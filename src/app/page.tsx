@@ -6,7 +6,6 @@ import { sceneFromSearch } from "../shell/scenes";
 import { MIN_DESKTOP_W } from "../shell/stageMath";
 import { SmallScreen } from "../shell/SmallScreen";
 import { Stage, useViewport } from "../shell/Stage";
-import { ThemeOverride } from "../shell/ThemeOverride";
 import { useShell } from "../store/shell";
 
 export default function Home() {
@@ -16,7 +15,6 @@ export default function Home() {
   }, []);
   return (
     <>
-      <ThemeOverride />
       {viewport.w < MIN_DESKTOP_W ? (
         <SmallScreen />
       ) : (

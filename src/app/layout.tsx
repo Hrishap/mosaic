@@ -3,6 +3,7 @@ import { Geist, JetBrains_Mono } from "next/font/google";
 import "../styles/tokens.css";
 import "./globals.css";
 import { PreferencesApplier } from "../store/PreferencesApplier";
+import { ThemeOverride } from "../shell/ThemeOverride";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${geist.variable} ${jetbrains.variable}`}>
-      <body><PreferencesApplier />{children}</body>
+      <body><PreferencesApplier /><ThemeOverride />{children}</body>
     </html>
   );
 }
