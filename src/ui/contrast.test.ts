@@ -67,3 +67,33 @@ describe("text contrast >= 4.5:1", () => {
     }
   }
 });
+
+// Button pairs derived from Button.module.css itself, so CSS edits are tested.
+const buttonCss = readFileSync("src/ui/Button.module.css", "utf8");
+const rules = new Map<string, Record<string, string>>();
+for (const m of buttonCss.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+  const decls: Record<string, string> = {};
+  for (const d of m[2].matchAll(/([\w-]+)\s*:\s*([^;]+);/g)) decls[d[1]] = d[2].trim();
+  rules.set(m[1].trim(), { ...rules.get(m[1].trim()), ...decls });
+}
+const token = (v?: string) => v?.match(/^var\((--[\w-]+)\)$/)?.[1];
+
+describe("Button.module.css contrast (derived from the CSS)", () => {
+  for (const variant of ["btn", "primary", "amber", "danger"]) {
+    for (const hover of [false, true]) {
+      // Cascade: base, variant, base:hover, variant:hover (hover rules win on specificity).
+      const order = [".btn", `.${variant}`, ...(hover ? [".btn:hover", `.${variant}:hover`] : [])];
+      const d = Object.assign({}, ...order.map((s) => rules.get(s) ?? {}));
+      const fg = token(d.color)!;
+      const bgRaw = token(d.background ?? d["background-color"]);
+      const bg = bgRaw ?? "--win"; // transparent: sits on --win
+      const label = `${variant === "btn" ? "default" : variant}${hover ? ":hover" : ""} ${fg} on ${bg}${bgRaw ? "" : " (transparent, surface --win)"}`;
+      for (const theme of ["dark", "light"] as const) {
+        it(`${theme}: ${label}`, () => {
+          expect(fg).toBeTruthy();
+          expect(ratio(themes[theme][fg], themes[theme][bg])).toBeGreaterThanOrEqual(4.5);
+        });
+      }
+    }
+  }
+});
