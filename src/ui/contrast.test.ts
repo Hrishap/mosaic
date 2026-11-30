@@ -37,6 +37,14 @@ const pairs: [string, string][] = [
   ["--mintx", "--win"],
   ["--ambx", "--win"],
   ["--red", "--win"],
+  // Button.module.css label/background pairs (default, primary, amber, danger, each :hover)
+  ["--tx", "--win3"],
+  ["--tx", "--tab"],
+  ["--on-mint", "--mint"],
+  ["--hit", "--mintx"],
+  ["--on-amb", "--amb"],
+  ["--hit", "--ambx"],
+  ["--hit", "--red"],
 ];
 
 // Pairs that fail 4.5:1 today: tokens are not edited here (see README Open issues).

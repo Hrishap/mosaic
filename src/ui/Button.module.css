@@ -16,7 +16,7 @@
 .s32 { height: 32px; }
 .s40 { height: 40px; }
 .s46 { height: 46px; }
-.primary { background: var(--mint); color: var(--hit); }
+.primary { background: var(--mint); color: var(--on-mint); }
 .primary:hover { background: var(--mintx); }
 .amber { background: var(--amb); color: var(--on-amb); }
 .amber:hover { background: var(--ambx); color: var(--hit); }

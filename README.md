@@ -57,3 +57,7 @@ Installed 30 November 2026 (Node 26, npm). Scripts: `lint`, `typecheck`, `test`,
 ## Simulated prototype
 
 Everything in the web prototype is simulated: no backend, no real shell commands, no real Git, no agent processes, no software installs. No real credentials are collected.
+
+## Open issues
+
+- Handoff token proposal: add `--on-mint` (#151A20 in both themes) to design/tokens.css. Light-theme `--hit` on `--mint` is about 1.5:1, so primary buttons need a text token that stays dark. It is currently added only in `src/styles/tokens.css`.
