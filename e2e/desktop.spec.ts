@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const KEY = "mosaic.system.v1";
 
@@ -94,3 +94,244 @@ for (const scene of ["", "?scene=light"]) {
     expect(violations).toEqual([]);
   });
 }
+
+// ---- Window component (Task 5). Stage-area coordinates: stage x minus the 68 px Spine. ----
+type Frame = { x: number; y: number; w: number; h: number; max: boolean; min: boolean; z: number };
+type Hook = { getState(): { current: string; sets: Record<string, (Frame & { app: string })[]> } & Record<string, (...a: unknown[]) => void> };
+const geo = (page: Page, app: string) =>
+  page.evaluate((a) => {
+    const s = (window as unknown as { __shell: Hook }).__shell.getState();
+    return s.sets[s.current].find((w) => w.app === a) as Frame;
+  }, app);
+const shellDo = (page: Page, fn: string, ...args: unknown[]) =>
+  page.evaluate(([f, a]) => (window as unknown as { __shell: Hook }).__shell.getState()[f as string](...(a as unknown[])), [fn, args] as const);
+const frame = (page: Page, app: string) => page.getByTestId(`win-${app}`);
+const tabBtn = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name} .* window:`) });
+const ghost = (page: Page) => page.getByTestId("snap-ghost");
+const center = async (l: Locator) => {
+  const b = (await l.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+async function openDesktop(page: Page, w = 1440, h = 900) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.goto("/");
+  await expect(frame(page, "code")).toBeVisible();
+}
+async function dragTab(page: Page, name: string, dx: number, dy: number, release = true) {
+  const c = await center(tabBtn(page, name));
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await page.mouse.move(c.x + dx, c.y + dy, { steps: 5 });
+  if (release) await page.mouse.up();
+  return c;
+}
+async function tabToLabel(page: Page, prefix: string) {
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    const label = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+    if (label.startsWith(prefix)) return;
+  }
+  throw new Error(`focus target "${prefix}" not reached by Tab`);
+}
+const focusTab = (page: Page, name: string) => tabToLabel(page, `${name} `);
+
+test("drag: Code tab 100 px right moves x by exactly 100 stage px at scale 1", async ({ page }) => {
+  await openDesktop(page);
+  const before = await geo(page, "code");
+  await dragTab(page, "Code", 100, 0);
+  const after = await geo(page, "code");
+  expect(after.x).toBe(before.x + 100);
+  expect(after.y).toBe(before.y);
+});
+
+test("drag at scale 1.25: 100 px pointer move is 80 stage px", async ({ page }) => {
+  await openDesktop(page, 1800, 1125);
+  expect(await scaleOf(page)).toBe(1.25);
+  const before = await geo(page, "code");
+  await dragTab(page, "Code", 100, 0);
+  expect((await geo(page, "code")).x).toBe(before.x + 80);
+});
+
+test("snap ghosts: left, right, top; release snaps", async ({ page }) => {
+  const cases = [
+    { to: [40, 400], rect: [16, 16, 808, 868] },
+    { to: [1430, 400], rect: [840, 16, 516, 868] },
+    { to: [700, 4], rect: [16, 16, 1340, 868] },
+  ] as const;
+  for (const c of cases) {
+    await openDesktop(page);
+    await page.reload();
+    await expect(frame(page, "code")).toBeVisible();
+    const start = await center(tabBtn(page, "Code"));
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(c.to[0], c.to[1], { steps: 6 });
+    await expect(ghost(page)).toHaveAttribute("data-on", "true");
+    await expect(ghost(page)).toHaveAttribute("aria-hidden", "true");
+    const b = (await ghost(page).boundingBox())!;
+    expect([b.x - 68, b.y, b.width, b.height].map(Math.round)).toEqual([...c.rect]);
+    await page.mouse.up();
+    await expect(ghost(page)).toHaveAttribute("data-on", "false");
+    const g = await geo(page, "code");
+    expect([g.x, g.y, g.w, g.h]).toEqual([...c.rect]);
+  }
+});
+
+test("Escape mid-drag restores the frame, no ghost, no snap", async ({ page }) => {
+  await openDesktop(page);
+  const before = await geo(page, "code");
+  await dragTab(page, "Code", -400, 0, false);
+  await expect(ghost(page)).toHaveAttribute("data-on", "true");
+  await page.keyboard.press("Escape");
+  await expect(ghost(page)).toHaveAttribute("data-on", "false");
+  expect(await geo(page, "code")).toMatchObject({ x: before.x, y: before.y, w: before.w, h: before.h });
+  await page.mouse.move(300, 300);
+  await page.mouse.up();
+  expect(await geo(page, "code")).toMatchObject({ x: before.x, y: before.y, w: before.w, h: before.h });
+});
+
+test("pointercancel mid-drag restores the frame, no ghost, no snap", async ({ page }) => {
+  await openDesktop(page);
+  const before = await geo(page, "code");
+  await dragTab(page, "Code", -400, 0, false);
+  await expect(ghost(page)).toHaveAttribute("data-on", "true");
+  await tabBtn(page, "Code").dispatchEvent("pointercancel", { pointerId: 1, bubbles: true });
+  await expect(ghost(page)).toHaveAttribute("data-on", "false");
+  expect(await geo(page, "code")).toMatchObject({ x: before.x, y: before.y, w: before.w, h: before.h });
+  await page.mouse.up();
+  expect(await geo(page, "code")).toMatchObject({ x: before.x, y: before.y });
+});
+
+test("resize: corner clamps at 340x220; edges resize one axis", async ({ page }) => {
+  await openDesktop(page);
+  const handle = (h: string) => frame(page, "code").locator(`[data-handle="${h}"]`);
+  const drag = async (h: string, dx: number, dy: number) => {
+    const c = await center(handle(h));
+    await page.mouse.move(c.x, c.y);
+    await page.mouse.down();
+    await page.mouse.move(c.x + dx, c.y + dy, { steps: 5 });
+    await page.mouse.up();
+  };
+  const g0 = await geo(page, "code");
+  await drag("e", 40, 30);
+  expect(await geo(page, "code")).toMatchObject({ w: g0.w + 40, h: g0.h });
+  await drag("s", 40, 30);
+  expect(await geo(page, "code")).toMatchObject({ w: g0.w + 40, h: g0.h + 30 });
+  await drag("se", -900, -700);
+  expect(await geo(page, "code")).toMatchObject({ w: 340, h: 220 });
+});
+
+test("double-click on the tab maximizes to the 1372x900 area; again restores", async ({ page }) => {
+  await openDesktop(page);
+  const g0 = await geo(page, "code");
+  const box = async () => (await frame(page, "code").boundingBox())!;
+  await tabBtn(page, "Code").dblclick();
+  expect((await geo(page, "code")).max).toBe(true);
+  await expect.poll(async () => { const b = await box(); return [b.x, b.y, b.width, b.height].map(Math.round); }).toEqual([68, 0, 1372, 900]);
+  await tabBtn(page, "Code").dblclick();
+  expect((await geo(page, "code")).max).toBe(false);
+  await expect.poll(async () => { const b = await box(); return [b.x - 68, b.y, b.width, b.height].map(Math.round); }).toEqual([g0.x, g0.y, g0.w, g0.h]);
+});
+
+test("Minimize hides the window from Tab and screen readers; reopening restores", async ({ page }) => {
+  await openDesktop(page);
+  await page.getByRole("button", { name: "Minimize Code" }).click();
+  const f = frame(page, "code");
+  await expect(f).toHaveAttribute("aria-hidden", "true");
+  await expect(f).toHaveAttribute("inert", "");
+  await expect(f).toBeHidden();
+  expect((await geo(page, "code")).min).toBe(true);
+  await page.getByRole("link", { name: "Design gallery" }).focus();
+  const visited: boolean[] = [];
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press("Tab");
+    visited.push(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="win-code"]')));
+  }
+  expect(visited).not.toContain(true);
+  await shellDo(page, "open", "code");
+  await expect(f).toBeVisible();
+  await expect(f).not.toHaveAttribute("aria-hidden", "true");
+  await expect(f).not.toHaveAttribute("inert");
+});
+
+test("the same DOM node survives maximize and minimize cycles", async ({ page }) => {
+  await openDesktop(page);
+  const h = (await frame(page, "code").elementHandle())!;
+  const same = async () => page.evaluate(([a, b]) => a === b, [h, (await frame(page, "code").elementHandle())!] as const);
+  await page.getByRole("button", { name: "Maximize Code" }).click();
+  await page.getByRole("button", { name: "Maximize Code" }).click();
+  expect(await same()).toBe(true);
+  await page.getByRole("button", { name: "Minimize Code" }).click();
+  await expect(frame(page, "code")).toBeHidden();
+  await shellDo(page, "open", "code");
+  await expect(frame(page, "code")).toBeVisible();
+  expect(await same()).toBe(true);
+});
+
+test("Close removes the window within 200 ms of animation, instantly with reduced motion", async ({ page }) => {
+  await openDesktop(page);
+  const timeClose = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((res) => {
+          const el = document.querySelector('[data-testid="win-code"]')!;
+          const t0 = performance.now();
+          const mo = new MutationObserver(() => {
+            if (!document.contains(el)) { mo.disconnect(); res(performance.now() - t0); }
+          });
+          mo.observe(document.body, { childList: true, subtree: true });
+          (el.querySelector('button[aria-label="Close Code"]') as HTMLElement).click();
+        }),
+    );
+  expect(await timeClose()).toBeLessThan(280);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(frame(page, "code")).toBeVisible();
+  expect(await timeClose()).toBeLessThan(60);
+});
+
+test("keyboard: Alt+Arrow moves, Alt+Shift+Arrow resizes, Alt+Enter maximizes", async ({ page }) => {
+  await openDesktop(page);
+  const g0 = await geo(page, "code");
+  await focusTab(page, "Code");
+  await page.keyboard.press("Alt+ArrowRight");
+  expect((await geo(page, "code")).x).toBe(g0.x + 16);
+  await page.keyboard.press("Alt+Shift+ArrowDown");
+  expect((await geo(page, "code")).h).toBe(g0.h + 16);
+  await page.keyboard.press("Alt+Enter");
+  expect((await geo(page, "code")).max).toBe(true);
+});
+
+test("focus ring: 2 px --focus outline on the tab and each window button", async ({ page }) => {
+  await openDesktop(page);
+  const want = await page.evaluate(() => {
+    const e = document.createElement("i");
+    e.style.color = "var(--focus)";
+    document.body.append(e);
+    const c = getComputedStyle(e).color;
+    e.remove();
+    return c;
+  });
+  const ring = () =>
+    page.evaluate(() => {
+      const s = getComputedStyle(document.activeElement!);
+      return { w: s.outlineWidth, c: s.outlineColor, st: s.outlineStyle };
+    });
+  await focusTab(page, "Code");
+  expect(await ring()).toEqual({ w: "2px", c: want, st: "solid" });
+  for (const n of ["Minimize Code", "Maximize Code", "Close Code"]) {
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: n })).toBeFocused();
+    expect(await ring()).toEqual({ w: "2px", c: want, st: "solid" });
+  }
+});
+
+test("clicking a window raises it", async ({ page }) => {
+  await openDesktop(page);
+  const z = (app: string) => frame(page, app).evaluate((e) => Number(getComputedStyle(e).zIndex));
+  expect(await z("web")).toBeLessThan(await z("code"));
+  await page.mouse.click(68 + 832, 90); // Browser body, above the Code window
+  const [w, c, t] = [await z("web"), await z("code"), await z("term")];
+  expect(w).toBeGreaterThan(c);
+  expect(w).toBeGreaterThan(t);
+});
