@@ -119,6 +119,49 @@ describe('shell store', () => {
     expect(st.getState().ghost).toBeNull()
   })
 
+  it('nudge moves by dx/dy with engine clamps, moves linked windows, ignores maximized windows', () => {
+    const { st } = mk()
+    const { x, y } = win(st, 'code')!
+    st.getState().nudge('code', 16, -16)
+    expect(win(st, 'code')).toMatchObject({ x: x + 16, y: y - 16 })
+    st.getState().nudge('code', 0, -9999)
+    expect(win(st, 'code')!.y).toBe(0)
+    st.getState().toggleMax('term')
+    const t = { ...win(st, 'term')! }
+    st.getState().nudge('term', 16, 16)
+    expect(win(st, 'term')).toMatchObject({ x: t.x, y: t.y })
+    const base = initialShell()
+    st.getState().applyScene({
+      ...base,
+      sets: { ...base.sets, dev: base.sets.dev.map((w) => (w.app === 'code' || w.app === 'web' ? { ...w, group: 'g' } : w)) },
+    })
+    const web = win(st, 'web')!.x
+    st.getState().nudge('code', 16, 0)
+    expect(win(st, 'web')!.x).toBe(web + 16)
+    expect(win(st, 'term')!.x).toBe(base.sets.dev.find((w) => w.app === 'term')!.x)
+  })
+
+  it('nudgeSize resizes by dw/dh, never below 340x220, and un-maximizes', () => {
+    const { st } = mk()
+    const { w, h } = win(st, 'code')!
+    st.getState().nudgeSize('code', 16, 16)
+    expect(win(st, 'code')).toMatchObject({ w: w + 16, h: h + 16 })
+    st.getState().nudgeSize('code', -9999, -9999)
+    expect(win(st, 'code')).toMatchObject({ w: 340, h: 220 })
+    st.getState().toggleMax('code')
+    st.getState().nudgeSize('code', 16, 0)
+    expect(win(st, 'code')!.max).toBe(false)
+  })
+
+  it('nudge and nudgeSize do nothing during a drag', () => {
+    const { st } = mk()
+    st.getState().startDrag('code', 'move', { x: 0, y: 0, rl: 0, rt: 0 }, 1)
+    const before = st.getState().sets
+    st.getState().nudge('code', 16, 16)
+    st.getState().nudgeSize('code', 16, 16)
+    expect(st.getState().sets).toBe(before)
+  })
+
   it('cancel after resizing a maximized window restores max', () => {
     const { st } = mk()
     st.getState().toggleMax('term')

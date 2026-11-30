@@ -12,6 +12,8 @@ type Actions = {
   minimize(app: AppId): void
   close(app: AppId): void
   toggleMax(app: AppId): void
+  nudge(app: AppId, dx: number, dy: number): void
+  nudgeSize(app: AppId, dw: number, dh: number): void
   setSpace(id: SpaceId): void
   startDrag(app: AppId, mode: DragState['mode'], p: Pointer & { rl: number; rt: number }, scale: number): void
   moveDrag(p: Pointer): void
@@ -43,6 +45,15 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         setWins(wins().filter((w) => w.app !== app))
       },
       toggleMax: (app) => setWins(toggleMax(wins(), app)),
+      nudge(app, dx, dy) {
+        const me = wins().find((w) => w.app === app)
+        if (get().drag || !me || me.max) return
+        setWins(wins().map((w) => (w === me || (me.group && w.group === me.group) ? { ...w, ...moveTo(w, dx, dy) } : w)))
+      },
+      nudgeSize(app, dw, dh) {
+        if (get().drag) return
+        setWins(wins().map((w) => (w.app === app ? { ...w, max: false, ...resizeTo(w, 'se', dw, dh) } : w)))
+      },
       setSpace: (id) => set({ current: id, ...clearDrag, menu: null }),
       startDrag(app, mode, p, scale) {
         if (get().drag) return // a second pointer must not overwrite the originals
