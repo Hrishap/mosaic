@@ -1,12 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { createPreferencesStore } from '../store/preferences'
+import { describe, expect, it, vi } from 'vitest'
 import { createShellStore } from '../store/shell'
 import { createManualScheduler } from '../sim/scheduler'
 import { effectiveTheme, initialShell, sceneFromSearch } from './scenes'
 import { snapshots } from './fixtures'
 
 describe('sceneFromSearch', () => {
-  it.each(['?scene=nonsense', '', '?scene=', '?scene=work&scene=light', 'scene=arrange&scene=arrange', '?scene=Light'])(
+  it.each(['?scene=nonsense', '', '?scene=', '?scene=work&scene=light', 'scene=arrange&scene=arrange', '?scene=Light', 'scene', '?scene', '?scene=%E0%A4%A'])(
     '%j falls back to work',
     (q) => expect(sceneFromSearch(q).id).toBe('work'),
   )
@@ -27,17 +26,24 @@ describe('sceneFromSearch', () => {
     expect(effectiveTheme('dark', 'light')).toBe('light')
     expect(effectiveTheme('dark', null)).toBe('dark')
   })
-  it('never touches preferences storage', () => {
+  it('never touches localStorage, for every scene or applyScene', () => {
     const calls: string[] = []
-    createPreferencesStore({
+    const fake = {
       getItem: () => (calls.push('get'), null),
       setItem: () => void calls.push('set'),
-    })
-    calls.length = 0 // creation itself reads once; scenes must add nothing
-    const shell = createShellStore(createManualScheduler(), initialShell())
-    shell.getState().applyScene(sceneFromSearch('?scene=light').state)
-    sceneFromSearch('?scene=arrange')
-    expect(calls).toEqual([])
+      removeItem: () => void calls.push('remove'),
+    }
+    vi.stubGlobal('localStorage', fake)
+    vi.stubGlobal('window', { localStorage: fake })
+    try {
+      const shell = createShellStore(createManualScheduler(), initialShell())
+      for (const q of ['', '?scene=work', '?scene=arrange', '?scene=light']) {
+        shell.getState().applyScene(sceneFromSearch(q).state)
+      }
+      expect(calls).toEqual([])
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
   it('fixtures are fresh per call', () => {
     const a = snapshots()

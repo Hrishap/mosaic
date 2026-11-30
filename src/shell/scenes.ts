@@ -8,7 +8,7 @@ export type DragState = {
   app: AppId
   mode: 'move' | 'e' | 's' | 'se'
   ids: AppId[]
-  orig: Partial<Record<AppId, Rect>>
+  orig: Partial<Record<AppId, Rect & { max: boolean }>>
   sx: number
   sy: number
   scale: number

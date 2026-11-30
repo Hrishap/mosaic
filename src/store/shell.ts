@@ -38,16 +38,20 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       open: (app) => setWins(openApp(wins(), app)),
       focus: (app) => setWins(focusApp(wins(), app)),
       minimize: (app) => setWins(wins().map((w) => (w.app === app ? { ...w, min: true } : w))),
-      close: (app) => setWins(wins().filter((w) => w.app !== app)),
+      close(app) {
+        if (get().drag?.ids.includes(app)) get().cancelDrag()
+        setWins(wins().filter((w) => w.app !== app))
+      },
       toggleMax: (app) => setWins(toggleMax(wins(), app)),
       setSpace: (id) => set({ current: id, ...clearDrag, menu: null }),
       startDrag(app, mode, p, scale) {
+        if (get().drag) return // a second pointer must not overwrite the originals
         const me = wins().find((w) => w.app === app)
         if (!me) return
         if (mode === 'move' && me.max) return get().focus(app)
         const ids = mode === 'move' && me.group ? wins().filter((w) => w.group === me.group).map((w) => w.app) : [app]
         const orig: DragState['orig'] = {}
-        for (const w of wins()) if (ids.includes(w.app)) orig[w.app] = { x: w.x, y: w.y, w: w.w, h: w.h }
+        for (const w of wins()) if (ids.includes(w.app)) orig[w.app] = { x: w.x, y: w.y, w: w.w, h: w.h, max: w.max }
         const z = topZ(wins())
         setWins(wins().map((w) => (w.app === app ? { ...w, z } : w)), {
           drag: { app, mode, ids, orig, sx: p.x, sy: p.y, scale, rl: p.rl, rt: p.rt },
