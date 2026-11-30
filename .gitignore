@@ -4,3 +4,5 @@ out
 test-results
 playwright-report
 .superpowers
+*.tsbuildinfo
+next-env.d.ts

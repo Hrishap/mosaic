@@ -38,3 +38,22 @@ MOSAIC OS is a context-aware, AI-native Linux desktop. This folder gives Claude 
 3. The current source files in `design/source/`
 4. The screenshots
 5. Anything in `_archive-v1/` (never build from it)
+
+## Versions
+
+Installed 30 November 2026 (Node 26, npm). Scripts: `lint`, `typecheck`, `test`, `e2e`, `build` (static export to `out/`).
+
+| Package | Version |
+|---|---|
+| next | 16.4.6 |
+| react, react-dom | 19.3.0 |
+| typescript | 5.9.3 |
+| zustand | 5.1.0 |
+| vitest | 5.1.2 |
+| @playwright/test | 1.65.1 |
+| @axe-core/playwright | 4.14.1 |
+| @types/node | 24.19.4 (vitest 5 needs 22 or newer) |
+
+## Simulated prototype
+
+Everything in the web prototype is simulated: no backend, no real shell commands, no real Git, no agent processes, no software installs. No real credentials are collected.
