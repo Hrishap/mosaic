@@ -1,0 +1,25 @@
+.page { max-width: 1200px; margin: 0 auto; padding: var(--space-6) var(--space-5); display: flex; flex-direction: column; gap: var(--space-6); }
+.eyebrow { font: 400 12px/1 var(--font-mono); color: var(--mu); }
+.title { font: 700 56px/1.05 var(--font-ui); letter-spacing: -0.04em; margin-top: var(--space-3); }
+.rule { height: 4px; background: var(--tx); }
+.h2 { font: 600 28px/1.2 var(--font-ui); letter-spacing: -0.03em; margin-bottom: var(--space-4); }
+.panel { background: var(--win); padding: var(--space-4); }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.label { font: 400 11px/1.2 var(--font-mono); color: var(--mu); margin-bottom: var(--space-2); }
+.state { font: 400 12px/1 var(--font-mono); color: var(--mu); }
+.table { width: 100%; border-collapse: collapse; background: var(--win); }
+.table th { text-align: left; font: 400 11px/1 var(--font-mono); color: var(--mu); padding: var(--space-3) var(--space-4); }
+.table td { padding: var(--space-2) var(--space-4); border-top: 1px solid var(--line); font: 400 13px/20px var(--font-ui); }
+.table td:first-child { font-family: var(--font-mono); font-size: 12px; }
+.pair { display: inline-flex; vertical-align: middle; }
+.chip { width: 14px; height: 24px; display: inline-block; }
+.type { display: grid; grid-template-columns: 220px 1fr; align-items: center; gap: var(--space-4); border-top: 1px solid var(--line); padding: var(--space-3) var(--space-4); background: var(--win); }
+.spec { font: 400 11px/1.4 var(--font-mono); color: var(--mu); }
+.shadows { display: flex; gap: var(--space-6); flex-wrap: wrap; padding: var(--space-3) var(--space-3) var(--space-6) 0; }
+.box { width: 160px; height: 90px; background: var(--hi); color: var(--hit); display: grid; place-items: center; font: 700 11px/1 var(--font-ui); }
+.sActive { box-shadow: var(--shadow-active); }
+.sInactive { background: var(--tab); color: var(--tx); box-shadow: var(--shadow-inactive); }
+.sMenu { background: var(--win2); color: var(--tx); box-shadow: var(--shadow-menu); }
+.badges { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.tabs { display: flex; gap: 2px; }
+.cut { background: var(--mint); color: var(--on-mint); padding: var(--space-4); font: 700 13px/1 var(--font-ui); }

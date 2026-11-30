@@ -61,3 +61,10 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 ## Open issues
 
 - Handoff token proposal: add `--on-mint` (#151A20 in both themes) to design/tokens.css. Light-theme `--hit` on `--mint` is about 1.5:1, so primary buttons need a text token that stays dark. It is currently added only in `src/styles/tokens.css`.
+
+## Run (web prototype)
+
+- `npm run dev`: dev server; open `/design` for the design gallery.
+- `npm run lint`, `npm run typecheck`, `npm test`: static checks and unit tests.
+- `npm run build`: production build.
+- `npm run e2e`: Playwright tests (starts `npm run dev -- -p 3100` if nothing is running there). First time: `npx playwright install chromium`.
