@@ -1,0 +1,96 @@
+import { APPS } from './apps'
+import type { AppId, Rect, Win } from './types'
+
+// Source: Desktop.dc.html window render (~line 2895): g = w.max ? {x:0,y:0,w:1372,h:900} : w. Stage is 1372x900.
+export const MAX_FRAME: Rect = { x: 0, y: 0, w: 1372, h: 900 }
+
+const mk = (app: AppId, x: number, y: number, w: number, h: number, z: number): Win => ({
+  app, x, y, w, h, z, min: false, max: false, group: null,
+})
+
+export const topZ = (wins: Win[]): number => wins.reduce((m, w) => Math.max(m, w.z), 0) + 1
+
+export function activeApp(wins: Win[]): AppId | null {
+  let best: Win | null = null
+  for (const w of wins) if (!w.min && (!best || w.z > best.z)) best = w
+  return best ? best.app : null
+}
+
+const raise = (wins: Win[], app: AppId): Win[] => {
+  const z = topZ(wins)
+  return wins.map((w) => (w.app === app ? { ...w, z, min: false } : w))
+}
+
+export function focusApp(wins: Win[], app: AppId): Win[] {
+  return activeApp(wins) === app ? wins : raise(wins, app)
+}
+
+export function openApp(wins: Win[], app: AppId): Win[] {
+  if (wins.some((w) => w.app === app)) return raise(wins, app)
+  const a = APPS[app]
+  const w = Math.min(a.w, 1340)
+  const h = Math.min(a.h, 860)
+  const x = Math.max(16, Math.round((1372 - w) / 2) + (wins.length % 3) * 28 - 28)
+  const y = Math.max(16, Math.round((900 - h) / 2) - 10)
+  return [...wins, mk(app, x, y, w, h, topZ(wins))]
+}
+
+type Place = Partial<Record<AppId, readonly [number, number, number, number, number]>>
+
+export function applyPreset(kind: 'build' | 'review' | 'focus', wins: Win[]): Win[] {
+  const top = topZ(wins)
+  const place = ({
+    build: { code: [16, 16, 808, 868, 3], web: [840, 16, 516, 488, 1], term: [840, 520, 516, 364, 2] },
+    review: { web: [16, 16, 872, 868, 3], code: [904, 16, 452, 560, 2], notes: [904, 592, 452, 292, 1] },
+    focus: { [activeApp(wins) ?? 'code']: [190, 24, 992, 852, 3] },
+  } satisfies Record<string, Place>)[kind] as Place
+  let out = wins
+  for (const app of Object.keys(place) as AppId[]) {
+    if (!out.some((w) => w.app === app)) out = [...out, mk(app, 0, 0, 500, 400, 0)]
+  }
+  return out.map((w) => {
+    const p = place[w.app]
+    return p
+      ? { ...w, x: p[0], y: p[1], w: p[2], h: p[3], z: top + p[4], min: false, max: false }
+      : { ...w, min: true }
+  })
+}
+
+export const pointerDelta = (client: number, start: number, scale: number): number =>
+  (client - start) / scale
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+export const moveTo = (o: Rect, dx: number, dy: number): { x: number; y: number } => ({
+  x: Math.round(clamp(o.x + dx, -o.w + 120, 1300)),
+  y: Math.round(clamp(o.y + dy, 0, 860)),
+})
+
+export const resizeTo = (
+  o: Rect,
+  mode: 'e' | 's' | 'se',
+  dx: number,
+  dy: number,
+): { w: number; h: number } => ({
+  w: mode === 's' ? o.w : Math.round(Math.max(340, o.w + dx)),
+  h: mode === 'e' ? o.h : Math.round(Math.max(220, o.h + dy)),
+})
+
+export function snapGhost(px: number, py: number): Rect | null {
+  if (px < 18) return { x: 16, y: 16, w: 808, h: 868 }
+  if (px > 1352) return { x: 840, y: 16, w: 516, h: 868 }
+  if (py < 8) return { x: 16, y: 16, w: 1340, h: 868 }
+  return null
+}
+
+export function toggleMax(wins: Win[], app: AppId): Win[] {
+  const z = topZ(wins)
+  return wins.map((w) => (w.app === app ? { ...w, max: !w.max, z } : w))
+}
+
+export function linkFront(wins: Win[]): Win[] {
+  const [a, b] = wins.filter((w) => !w.min).sort((p, q) => q.z - p.z)
+  if (!a || !b) return wins
+  const group = a.group !== null && a.group === b.group ? null : `${a.app}+${b.app}`
+  return wins.map((w) => (w === a || w === b ? { ...w, group } : w))
+}
