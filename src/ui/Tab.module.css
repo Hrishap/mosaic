@@ -10,5 +10,6 @@
   clip-path: polygon(0 0, calc(100% - var(--tab-slant)) 0, 100% 100%, 0 100%);
   transition: background-color var(--t-focus) var(--ease);
 }
-.tab:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; }
+.tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .active { background: var(--tx); color: var(--win); }
+.active:focus-visible { outline-color: var(--win); }

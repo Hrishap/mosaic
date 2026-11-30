@@ -88,3 +88,9 @@ test("keyboard: every focused button shows a focus outline", async ({ page }) =>
   }
   expect(seen.size).toBe(count);
 });
+
+test("home page applies stored preferences", async ({ page }) => {
+  await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, stored("light")]);
+  await page.goto("/");
+  await expect(html(page)).toHaveAttribute("data-theme", "light");
+});

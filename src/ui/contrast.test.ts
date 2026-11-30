@@ -97,3 +97,49 @@ describe("Button.module.css contrast (derived from the CSS)", () => {
     }
   }
 });
+
+// Comment-free, comma-split parse of a CSS module: selector -> declarations.
+function parse(src: string) {
+  const out = new Map<string, Record<string, string>>();
+  for (const m of src.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const decls: Record<string, string> = {};
+    for (const d of m[2].matchAll(/([\w-]+)\s*:\s*([^;]+);/g)) decls[d[1]] = d[2].trim();
+    for (const sel of m[1].split(",").map((s) => s.trim())) out.set(sel, { ...out.get(sel), ...decls });
+  }
+  return out;
+}
+const btn = parse(buttonCss);
+const tab = parse(readFileSync("src/ui/Tab.module.css", "utf8"));
+const cascade = (r: Map<string, Record<string, string>>, sels: string[]) =>
+  Object.assign({}, ...sels.map((s) => r.get(s) ?? {})) as Record<string, string>;
+const ringOf = (d: Record<string, string>) => token(d["outline-color"]) ?? token(d.outline?.replace(/^2px solid /, ""));
+
+describe("selectors the contrast tests rely on exist", () => {
+  const all = [".btn", ".btn:hover", ".btn:focus-visible"];
+  for (const v of ["primary", "amber", "danger"]) all.push(`.${v}`, `.${v}:hover`);
+  for (const s of all) it(`Button.module.css has ${s}`, () => expect(btn.has(s)).toBe(true));
+});
+
+// Focus ring (2px, inside the control) against the fill it sits on: WCAG 1.4.11 needs 3:1.
+describe("focus ring contrast >= 3:1 (derived from the CSS)", () => {
+  const cases: [string, string, string][] = [];
+  for (const v of ["btn", "primary", "amber", "danger"]) {
+    for (const hover of [false, true]) {
+      const fill = cascade(btn, [".btn", `.${v}`, ...(hover ? [".btn:hover", `.${v}:hover`] : [])]);
+      const ring = cascade(btn, [".btn:focus-visible", `.${v}:focus-visible`, ...(hover ? [`.${v}:hover:focus-visible`] : [])]);
+      cases.push([`button ${v}${hover ? ":hover" : ""}`, ringOf(ring)!, token(fill.background ?? fill["background-color"]) ?? "--win"]);
+    }
+  }
+  const inactive = cascade(tab, [".tab", ".tab:focus-visible"]);
+  cases.push(["tab inactive", ringOf(inactive)!, token(inactive.background)!]);
+  const active = cascade(tab, [".tab", ".active", ".tab:focus-visible", ".active:focus-visible"]);
+  cases.push(["tab active", ringOf(active)!, token(active.background)!]);
+  for (const [name, ring, fill] of cases) {
+    for (const theme of ["dark", "light"] as const) {
+      it(`${theme}: ${name} ring ${ring} on ${fill}`, () => {
+        expect(ring).toBeTruthy();
+        expect(ratio(themes[theme][ring], themes[theme][fill])).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+});

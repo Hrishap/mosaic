@@ -53,8 +53,8 @@ export default function DesignGallery() {
       <section aria-labelledby="g-settings">
         <h2 className={styles.h2} id="g-settings">Settings</h2>
         <div className={styles.row}>
-          <Button size={32} variant={prefs.theme === "dark" ? "primary" : "default"} aria-pressed={prefs.theme === "dark"} onClick={() => stored.set({ theme: "dark" })}>Dark theme</Button>
-          <Button size={32} variant={prefs.theme === "light" ? "primary" : "default"} aria-pressed={prefs.theme === "light"} onClick={() => stored.set({ theme: "light" })}>Light theme</Button>
+          <Toggle label="Dark theme" on={prefs.theme === "dark"} onClick={() => stored.set({ theme: "dark" })} />
+          <Toggle label="Light theme" on={prefs.theme === "light"} onClick={() => stored.set({ theme: "light" })} />
           <Toggle label="Reduce motion" on={prefs.motion === "off"} onClick={() => stored.set({ motion: prefs.motion === "off" ? "on" : "off" })} />
           <Toggle label="Reduce transparency" on={prefs.transparency === "off"} onClick={() => stored.set({ transparency: prefs.transparency === "off" ? "on" : "off" })} />
         </div>
