@@ -1,0 +1,14 @@
+.tab {
+  height: var(--tab-h);
+  padding: 0 calc(var(--tab-slant) + var(--space-2)) 0 var(--space-4);
+  font: 700 12px/1 var(--font-ui);
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  background: var(--tab);
+  color: var(--tx);
+  clip-path: polygon(0 0, calc(100% - var(--tab-slant)) 0, 100% 100%, 0 100%);
+  transition: background-color var(--t-focus) var(--ease);
+}
+.tab:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; }
+.active { background: var(--tx); color: var(--win); }

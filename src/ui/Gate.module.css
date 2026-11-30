@@ -1,0 +1,4 @@
+.gate { display: flex; align-items: center; gap: var(--space-3); color: var(--ambx); font: 700 11px/1 var(--font-ui); letter-spacing: .04em; }
+.gate::before, .gate::after { content: ""; height: 2px; background: var(--amb); }
+.gate::before { width: var(--space-5); }
+.gate::after { flex: 1; }
