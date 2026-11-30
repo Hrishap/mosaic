@@ -1,0 +1,23 @@
+"use client";
+
+import { useEffect } from "react";
+import { usePreferences } from "../store/preferences";
+import { useShell } from "../store/shell";
+import { effectiveTheme } from "./scenes";
+
+// A scene's theme override is display-only: never written to storage, dropped when the user picks a theme.
+export function ThemeOverride() {
+  const theme = usePreferences((p) => p.theme);
+  const override = useShell((s) => s.themeOverride);
+  useEffect(() => {
+    document.documentElement.dataset.theme = effectiveTheme(theme, override);
+  }, [theme, override]);
+  useEffect(
+    () =>
+      usePreferences.subscribe((p, prev) => {
+        if (p.theme !== prev.theme) useShell.setState({ themeOverride: null });
+      }),
+    [],
+  );
+  return null;
+}
