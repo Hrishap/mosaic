@@ -1,0 +1,39 @@
+export type Prefs = {
+  theme: "dark" | "light";
+  motion: "on" | "off";
+  transparency: "on" | "off";
+  scale: 90 | 100 | 110 | 125;
+};
+
+export const DEFAULT_PREFS: Prefs = { theme: "dark", motion: "on", transparency: "on", scale: 100 };
+
+const OPTIONS: { [K in keyof Prefs]: readonly Prefs[K][] } = {
+  theme: ["dark", "light"],
+  motion: ["on", "off"],
+  transparency: ["on", "off"],
+  scale: [90, 100, 110, 125],
+};
+
+/** Stored data is untrusted: bad JSON or version gives defaults; bad fields fall back one by one. */
+export function parsePrefs(raw: string | null): Prefs {
+  if (raw === null) return { ...DEFAULT_PREFS };
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+  if (typeof data !== "object" || data === null || (data as { v?: unknown }).v !== 1) {
+    return { ...DEFAULT_PREFS };
+  }
+  const obj = data as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(DEFAULT_PREFS) as (keyof Prefs)[]) {
+    out[key] = (OPTIONS[key] as readonly unknown[]).includes(obj[key]) ? obj[key] : DEFAULT_PREFS[key];
+  }
+  return out as Prefs; // every field validated above
+}
+
+export function serializePrefs(p: Prefs): string {
+  return JSON.stringify({ v: 1, ...p });
+}
