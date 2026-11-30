@@ -10,13 +10,13 @@ const RectContext = createContext<() => { left: number; top: number }>(() => ({ 
 export const useStageScale = () => useContext(ScaleContext);
 export const useStageRect = () => useContext(RectContext);
 
-type Viewport = { w: number; h: number };
+type Viewport = { w: number; h: number; ready: boolean };
 
 // First render uses the design size so server and client markup match; real size lands after mount.
 export function useViewport(): Viewport {
-  const [vp, setVp] = useState<Viewport>({ w: 1440, h: 900 });
+  const [vp, setVp] = useState<Viewport>({ w: 1440, h: 900, ready: false });
   useEffect(() => {
-    const read = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    const read = () => setVp({ w: window.innerWidth, h: window.innerHeight, ready: true });
     read();
     window.addEventListener("resize", read);
     return () => window.removeEventListener("resize", read);
@@ -35,7 +35,7 @@ export function Stage({ viewport, children }: { viewport: Viewport; children: Re
   return (
     <ScaleContext.Provider value={scale}>
       <RectContext.Provider value={getRect}>
-        <div ref={ref} className={css.stage} data-stage-scale={scale} style={{ left, top, transform: `scale(${scale})` }}>
+        <div ref={ref} className={css.stage} data-stage-scale={scale} style={{ left, top, transform: `scale(${scale})`, visibility: viewport.ready ? "visible" : "hidden" }}>
           {children}
         </div>
       </RectContext.Provider>

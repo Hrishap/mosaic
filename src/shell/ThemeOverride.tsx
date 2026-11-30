@@ -16,6 +16,10 @@ export function ThemeOverride() {
     () =>
       usePreferences.subscribe((p, prev) => {
         if (p.theme !== prev.theme) useShell.setState({ themeOverride: null });
+        // The store's own apply() writes data-theme right after notifying; write after it so the override wins.
+        queueMicrotask(() => {
+          document.documentElement.dataset.theme = effectiveTheme(p.theme, useShell.getState().themeOverride);
+        });
       }),
     [],
   );

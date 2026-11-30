@@ -20,6 +20,7 @@ test("1440x900: stage is 1440x900 at scale 1", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(stage(page)).toHaveAttribute("data-stage-scale", "1");
+  await expect(stage(page)).toBeVisible();
   const box = await stage(page).boundingBox();
   expect(box).toMatchObject({ x: 0, y: 0, width: 1440, height: 900 });
 });
@@ -59,6 +60,22 @@ test("scene=light overrides the theme without storing it", async ({ page }) => {
   expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBeNull();
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("scene=light survives other preference changes; a theme change clears it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?scene=light");
+  await page.getByRole("link", { name: "Design gallery" }).click(); // client-side: shell state persists
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Reduce motion" }).click();
+  await expect(html).toHaveAttribute("data-motion", "off");
+  await page.getByRole("button", { name: "Reduce transparency" }).click();
+  await expect(html).toHaveAttribute("data-transparency", "off");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Light theme" }).click();
+  await page.getByRole("button", { name: "Dark theme" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
 });
 
 test("scene=bogus renders the normal desktop", async ({ page }) => {
