@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sample screenshot</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:30px;padding:0 6px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0">
+<sc-if value="{{a}}" hint-placeholder-val="{{true}}"><svg width="100%" height="100%" viewBox="0 0 520 320" role="img" aria-label="Screenshot: sign in to DevPulse, brand panel beside the form"><path d="M10 10H510V310H10Z" fill="#F6F5F0"/><path d="M10 10H180V310H10Z" fill="#1B2228"/><path d="M34 44H60V62H34ZM64 44H72V76H64ZM34 66H60V76H34Z" fill="#70D6C2"/><text x="212" y="76" font-family="Geist,sans-serif" font-size="23" font-weight="700" fill="#1B2228">Sign in to DevPulse</text><path d="M212 104H478V138H212ZM212 158H478V192H212Z" fill="#E3E1D8"/><path d="M212 218H478V256H212Z" fill="#70D6C2"/><g font-family="Geist,sans-serif" font-size="12" fill="#44535B"><text x="224" y="126">Work email</text><text x="224" y="180">Password</text></g><text x="345" y="242" text-anchor="middle" font-family="Geist,sans-serif" font-size="14" font-weight="600" fill="#0E1A18">Continue</text></svg></sc-if>
+<sc-if value="{{b}}" hint-placeholder-val="{{false}}"><svg width="100%" height="100%" viewBox="0 0 520 320" role="img" aria-label="Screenshot: earlier sign in screen, one centred column with two buttons"><path d="M10 10H510V310H10Z" fill="#E9E7DF"/><text x="260" y="64" text-anchor="middle" font-family="Geist,sans-serif" font-size="25" font-weight="700" fill="#1B2228">Sign in</text><path d="M140 88H380V120H140ZM140 134H380V166H140Z" fill="#FBFAF6"/><path d="M140 188H380V222H140Z" fill="#1B2228"/><path d="M140 234H380V268H140ZM143 237V265H377V237Z" fill="#1B2228" fill-rule="evenodd"/><g font-family="Geist,sans-serif" font-size="12" fill="#44535B"><text x="152" y="109">Email</text><text x="152" y="155">Password</text></g><g text-anchor="middle" font-family="Geist,sans-serif" font-size="13" font-weight="600"><text x="260" y="210" fill="#F6F5F0">Sign in</text><text x="260" y="256" fill="#1B2228">Sign in with key</text></g></svg></sc-if>
+<sc-if value="{{c}}" hint-placeholder-val="{{false}}"><svg width="100%" height="100%" viewBox="0 0 520 320" role="img" aria-label="Screenshot: dashboard with a wide chart and side panels"><path d="M10 10H510V310H10Z" fill="#1B2228"/><text x="30" y="46" font-family="Geist,sans-serif" font-size="17" font-weight="700" fill="#F1F4F2">Overview</text><path d="M30 66H340V290H30Z" fill="#252F39"/><path d="M356 66H490V170H356ZM356 186H490V290H356Z" fill="#33414D"/><path d="M48 250L100 210L150 226L205 160L260 178L322 108V274H48Z" fill="#70D6C2" opacity=".8"/><g font-family="Geist,sans-serif" font-size="12" fill="#F1F4F2"><text x="48" y="90">Throughput</text><text x="372" y="92">Errors</text></g></svg></sc-if>
+<sc-if value="{{d}}" hint-placeholder-val="{{false}}"><svg width="100%" height="100%" viewBox="0 0 520 320" role="img" aria-label="Screenshot: chart of replica lag for follower 2"><path d="M10 10H510V310H10Z" fill="#F6F5F0"/><text x="32" y="50" font-family="Geist,sans-serif" font-size="17" font-weight="700" fill="#1B2228">Replica lag (ms) · follower-2</text><path d="M32 272H488V276H32Z" fill="#1B2228"/><path d="M50 272V240H86V272ZM106 272V226H142V272ZM162 272V190H198V272ZM218 272V104H254V272ZM274 272V150H310V272ZM330 272V214H366V272ZM386 272V236H422V272ZM442 272V248H478V272Z" fill="#C98A45"/></svg></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":null},"$preview":{"width":520,"height":320}}'>
+class Component extends DCLogic {
+renderVals() {
+const k = this.props.kind || 'login3'; return { a: k === 'login3', b: k === 'login2', c: k === 'dash', d: k === 'lag' };
+}
+}
+</script>
+</body>
+</html>

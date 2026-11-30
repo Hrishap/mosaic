@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div role="dialog" aria-label="Quick settings" tabindex="-1" style="outline:none;position:relative;max-height:884px;display:flex;flex-direction:column;background:var(--win2);color:var(--tx);font-family:Geist,sans-serif;font-size:13px;clip-path:polygon(0 0,calc(100% - 40px) 0,100% 40px,100% 100%,0 100%);overflow:hidden">
+<div style="flex:none;display:flex;align-items:center;gap:10px;background:var(--win);padding:10px 44px 10px 12px"><span style="{{me.tile}}">{{me.initial}}</span><span style="flex:1;min-width:0;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{me.name}}</span><button onClick="{{lock}}" title="Ctrl Alt L" style="height:30px;padding:0 12px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700">Lock</button><button onClick="{{signOut}}" style="height:30px;padding:0 10px;border:0;background:var(--win3);color:var(--tx)">Sign out</button></div>
+<sc-if value="{{isDetail}}" hint-placeholder-val="{{false}}"><div style="flex:1;min-height:0;display:flex;flex-direction:column"><dc-import name="SysQuickDetail" qs="{{qs}}" on-q="{{onQ}}" hint-size="100%,600px"></dc-import></div></sc-if>
+<sc-if value="{{isMain}}" hint-placeholder-val="{{true}}"><div style="flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px">
+<div style="flex:none;display:flex;align-items:center;gap:8px;background:var(--win);padding:8px 12px;box-shadow:inset 5px 0 0 #70D6C2"><div style="flex:1;min-width:0"><div style="font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Mode · {{modeName}}</div><div style="font-size:11px;color:var(--mu);overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{modeSub}}</div></div><sc-if value="{{hasPrev}}" hint-placeholder-val="{{false}}"><button aria-label="{{prevAria}}" onClick="{{modePrev}}" style="height:28px;border:0;background:var(--win3);color:var(--tx);padding:0 10px">Previous</button></sc-if><button onClick="{{modeSwitch}}" style="height:28px;border:0;background:var(--hi);color:var(--hit);padding:0 12px;font-weight:600">Switch mode</button></div>
+<div style="flex:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px"><sc-for list="{{tiles}}" as="t" hint-placeholder-count="7"><div style="{{t.box}}"><button role="switch" aria-checked="{{t.on}}" aria-label="{{t.name}}" aria-describedby="{{t.sid}}" disabled="{{t.disabled}}" onClick="{{t.flip}}" style="{{t.main}}"><span style="font-weight:700">{{t.name}}</span><span id="{{t.sid}}" style="font-size:11px;line-height:1.3;opacity:.85">{{t.state}}</span></button><sc-if value="{{t.more}}" hint-placeholder-val="{{true}}"><button aria-label="{{t.moreAria}}" onClick="{{t.open}}" style="{{t.chev}}"><svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M1 0H4L10 6L4 12H1L6 6Z" fill="currentColor"></path></svg></button></sc-if></div></sc-for></div>
+<div style="background:var(--win);padding:10px 12px;display:grid;grid-template-columns:74px 1fr auto;gap:8px 10px;align-items:center">
+<span>Brightness</span><input type="range" aria-label="Brightness" min="30" max="100" value="{{bright}}" onChange="{{setBright}}" style="width:100%;accent-color:#70D6C2"><button aria-label="Display details" onClick="{{openDisplay}}" style="height:26px;padding:0 8px;border:0;background:var(--win3);color:var(--tx);font:500 11px 'JetBrains Mono',monospace">{{brightText}}</button>
+<span>Sound</span><input type="range" aria-label="Volume" min="0" max="100" value="{{volume}}" onChange="{{setVolume}}" style="width:100%;accent-color:#70D6C2"><button aria-label="Sound details" onClick="{{openSound}}" style="height:26px;padding:0 8px;border:0;background:var(--win3);color:var(--tx);font:500 11px 'JetBrains Mono',monospace">{{volText}}</button>
+<span></span><button aria-pressed="{{muted}}" onClick="{{mute}}" style="{{muteStyle}}">{{muteLabel}}</button><span></span></div>
+<button aria-label="Power details" onClick="{{openPower}}" style="display:flex;align-items:center;gap:12px;background:var(--win);color:var(--tx);border:0;padding:10px 12px;text-align:left"><svg width="34" height="18" viewBox="0 0 34 18" aria-hidden="true"><path d="M0 0H30V18H0ZM2 2V16H28V2ZM31 6H34V12H31Z" fill="currentColor" fill-rule="evenodd"></path><path d="M4 4H25V14H4Z" fill="#70D6C2"></path></svg><span style="flex:1"><span style="display:block;font-weight:600">Battery 82%</span><span style="display:block;font-size:11px;color:var(--mu)">{{battery}}</span></span><span style="color:var(--mu)">Details</span></button>
+<div style="background:var(--win);padding:10px 12px;display:flex;align-items:center;gap:10px"><div style="flex:1"><div style="font-weight:600">Device Bridge · Pixel 9</div><div style="font-size:11px;color:var(--mu)">{{bridge}}</div></div><button disabled="{{noBridge}}" onClick="{{sendClip}}" style="height:28px;background:var(--win3);color:var(--tx);border:0;padding:0 10px">Send clipboard</button></div>
+<div style="display:flex;gap:6px"><button onClick="{{notifications}}" style="flex:1;height:36px;background:var(--win3);color:var(--tx);border:0;font-weight:600">{{noteLabel}}</button><button onClick="{{allSettings}}" style="flex:1;height:36px;background:var(--hi);color:var(--hit);border:0;font-weight:600">All settings</button></div>
+</div></sc-if>
+<div style="flex:none;padding:8px 14px;font-size:11px;color:var(--mu);background:var(--win)">Simulated controls. Nothing here changes your computer’s hardware.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"qs":{"editor":null},"onQ":{"editor":null},"$preview":{"width":420,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+const qs = this.props.qs || { me: {}, p: {}, link: {}, view: 'main', st: {}, focus: {}, unread: 0 };
+const send = (t, v) => () => this.props.onQ && this.props.onQ(t, v);
+const p = qs.p, st = qs.st;
+const tile = (id, name, span, view) => {
+const x = st[id] || { s: 'off', text: '' }, s = x.s;
+const look = s === 'on' ? 'background:#70D6C2;color:#0E1A18;' : s === 'connecting' ? 'background:repeating-linear-gradient(135deg,rgba(112,214,194,.28) 0 8px,rgba(112,214,194,.12) 8px 16px);color:var(--tx);' : s === 'error' ? 'background:var(--ambbg);color:var(--tx);box-shadow:inset 0 0 0 2px #E9AD69;' : s === 'unavailable' ? 'background:transparent;color:var(--mu);box-shadow:inset 0 0 0 1px var(--mu);' : 'background:var(--win);color:var(--tx);';
+return { name, sid: 'qs-' + id, on: x.on === undefined ? s === 'on' || s === 'connecting' : x.on, disabled: s === 'unavailable', state: x.text, flip: send('toggle', id), more: !!view, open: send('view', view), moreAria: name + ' details',
+box: 'grid-column:span ' + span + ';display:flex;min-height:62px;' + look + (id === 'focus' ? 'clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);' : ''),
+main: 'flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:6px 10px;border:0;background:transparent;color:inherit;text-align:left',
+chev: 'width:30px;flex:none;border:0;border-left:1px solid rgba(128,140,150,.35);background:transparent;color:inherit;padding:0;display:flex;align-items:center;justify-content:center' };
+};
+return { qs, onQ: this.props.onQ, me: qs.me, modeName: (qs.modeRow || {}).name, modeSub: (qs.modeRow || {}).sub, hasPrev: !!(qs.modeRow || {}).previous, prevAria: 'Return to ' + (qs.modeRow || {}).previous + ' mode', modeSwitch: send('modes'), modePrev: send('modePrev'), lock: send('lock'), signOut: send('signout'), isMain: qs.view === 'main', isDetail: qs.view !== 'main',
+tiles: [tile('wifi', 'Wi-Fi', 4, 'wifi'), tile('airplane', 'Airplane mode', 2), tile('bt', 'Bluetooth', 3, 'bt'), tile('vpn', 'VPN', 3, 'vpn'), tile('focus', 'Focus', 6, 'focus'), tile('power', 'Power saver', 3), tile('night', 'Night light', 3)],
+bright: p.bright, setBright: (e) => this.props.onQ('set', { k: 'bright', v: Number(e.target.value) }), brightText: p.bright + '%', openDisplay: send('view', 'display'),
+volume: p.volume, setVolume: (e) => this.props.onQ('set', { k: 'volume', v: Number(e.target.value) }), volText: p.muted ? 'Muted' : p.volume + '%', openSound: send('view', 'sound'), muted: !!p.muted, mute: send('toggle', 'muted'), muteLabel: p.muted ? 'Unmute' : 'Mute', muteStyle: 'justify-self:start;height:28px;padding:0 14px;border:0;font-weight:600;' + (p.muted ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)'),
+openPower: send('view', 'power'), battery: p.power ? 'About 6 h 10 min with power saver · sample' : 'About 4 h 40 min · sample',
+bridge: st.bridge, noBridge: !st.online, sendClip: send('set', { k: 'bridge', v: true }), notifications: send('notifications'), noteLabel: qs.unread ? 'Notifications · ' + qs.unread + ' new' : 'Notifications', allSettings: send('settings', 'appearance') };
+}
+}
+</script>
+</body>
+</html>

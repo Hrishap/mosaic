@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Isolated working copies</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex">
+<div style="flex:1;min-width:0;overflow:auto;padding:14px 18px 18px 20px">
+<div style="display:flex;gap:16px;align-items:center;padding:12px 16px;background:var(--win2);box-shadow:inset 0 5px 0 #F1F4F2"><div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--mu)">Base project</div><div style="font-size:20px;font-weight:600;letter-spacing:-.025em">{{project}}</div><div style="font:400 12px 'JetBrains Mono',monospace">{{dir}}</div></div><div style="text-align:right"><div style="font:700 13px 'JetBrains Mono',monospace">{{branch}} @ {{head}}</div><div style="font-size:12px;color:var(--mu)">{{baseState}}</div></div></div>
+<sc-if value="{{hasOverlap}}" hint-placeholder-val="{{false}}"><div role="status" style="margin-top:10px;display:flex;gap:12px;align-items:center;padding:9px 12px 9px 0;background:var(--ambbg)"><span aria-hidden="true" style="width:10px;align-self:stretch;margin:-9px 0;background:repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)"></span><span style="flex:1"><strong>Overlap.</strong> {{overlapText}}</span><button onClick="{{compare}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap">Compare versions</button></div></sc-if>
+<div style="position:relative;margin-left:26px;border-left:4px solid #F1F4F2;padding-top:2px">
+<sc-for list="{{copies}}" as="c" hint-placeholder-count="3"><div style="display:flex;align-items:center;margin-top:12px"><span aria-hidden="true" style="{{c.wire}}"></span><span aria-hidden="true" style="{{c.node}}"></span><button onClick="{{c.go}}" aria-pressed="{{c.on}}" aria-label="{{c.aria}}" style="{{c.style}}"><span style="{{c.tile}}">{{c.short}}</span><span style="flex:1;min-width:0;text-align:left"><span style="display:block;font:700 13px 'JetBrains Mono',monospace;overflow-wrap:anywhere">{{c.branch}}</span><span style="display:block;font-size:12px;opacity:.82">{{c.meta}}</span><span style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px"><sc-for list="{{c.files}}" as="f" hint-placeholder-count="2"><span style="{{f.s}}">{{f.t}}</span></sc-for></span></span><span style="{{c.chip}}">{{c.state}}</span></button></div></sc-for>
+</div>
+<div style="font-size:11.5px;color:var(--mu);margin-top:14px">A conceptual view. No Git worktree, branch or commit was created; commit counts are sample figures.</div>
+</div>
+<div style="width:620px;flex:none;display:flex;flex-direction:column;background:var(--win2);padding:14px 16px">
+<sc-if value="{{noSel}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu)">No working copy to show.</div></sc-if>
+<sc-if value="{{sel}}" hint-placeholder-val="{{true}}"><div style="font:700 14px 'JetBrains Mono',monospace">{{selDir}}</div><div style="font-size:12px;color:var(--mu);margin-bottom:8px">{{selMeta}}</div>
+<div style="flex:none;max-height:214px;overflow:auto;background:#0E1318;color-scheme:dark;padding:6px 0"><sc-for list="{{tree}}" as="n" hint-placeholder-count="8"><sc-if value="{{n.dir}}" hint-placeholder-val="{{false}}"><div style="{{n.s}}">{{n.name}}</div></sc-if><sc-if value="{{n.file}}" hint-placeholder-val="{{true}}"><button onClick="{{n.go}}" disabled="{{n.off}}" aria-label="{{n.aria}}" style="{{n.s}}"><span style="flex:1;text-align:left">{{n.name}}</span><span style="font-weight:700">{{n.mark}}</span></button></sc-if></sc-for></div>
+<sc-if value="{{hasDiff}}" hint-placeholder-val="{{false}}"><div style="flex:1;min-height:0;position:relative;margin-top:8px"><dc-import name="RoomDiff" d="{{diff}}" hint-size="100%,100%"></dc-import></div></sc-if><sc-if value="{{noDiff}}" hint-placeholder-val="{{false}}"><div style="padding:14px 0;color:var(--mu)">This copy matches the base so far.</div></sc-if></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1344,"height":704}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const r = v.room;
+if (!r) return { has: false, none: true };
+const s = this.state || {};
+const sel = r.tasks.find((t) => t.id === s.sel) || r.tasks.find((t) => t.files.length) || r.tasks[0];
+const over = r.files.filter((f) => f.props.length > 1);
+const cur = sel && (sel.files.find((f) => f.path === s.file) || sel.files.find((f) => f.overlap.length) || sel.files[0]);
+const nodes = [];
+if (sel) { const paths = [...new Set([...r.tree, ...sel.files.map((f) => f.path)])].sort(); const seen = new Set();
+paths.forEach((p) => { const parts = p.split('/'); for (let k = 1; k < parts.length; k += 1) { const d = parts.slice(0, k).join('/'); if (!seen.has(d)) { seen.add(d); nodes.push({ dir: true, file: false, name: parts[k - 1] + '/', s: 'padding:1px 14px 1px ' + (14 + (k - 1) * 16) + 'px;font:700 12px/19px ' + MONO + ';color:#8A9BA5' }); } }
+const f = sel.files.find((x) => x.path === p), on = !!cur && cur.path === p;
+nodes.push({ dir: false, file: true, name: parts[parts.length - 1], mark: f ? f.st : '', off: !f, aria: p + (f ? ', ' + KIND[f.st][0] : ', unchanged'), go: () => this.setState({ file: p }), s: 'display:flex;width:100%;border:0;padding:1px 14px 1px ' + (14 + (parts.length - 1) * 16) + 'px;font:400 12px/20px ' + MONO + ';background:' + (on ? '#26323D' : 'transparent') + ';color:' + (f ? KIND[f.st][1] : '#9FB1BB') }); }); }
+return { has: true, none: false, project: r.projectName, dir: r.dir, branch: r.branch, head: r.head, baseState: r.phase === 'merged' ? 'Merged · pre-merge snapshot kept' : 'Unchanged by the agents',
+hasOverlap: over.length > 0, overlapText: over.map((f) => f.path + ' is changed by ' + f.props.map((p) => p.name).join(' and ') + (f.conflict ? (f.chosen ? ' (you have chosen a result)' : ' with different content') : '') + '.').join(' '), compare: () => { act('tab', 'review'); act('ui', { file: over[0].path }); },
+copies: r.tasks.map((t) => { const on = !!sel && t.id === sel.id; return { short: t.short, branch: t.branch, meta: t.agentName + ' · ' + t.files.length + ' files changed · ' + t.commits + (t.commits === 1 ? ' commit' : ' commits') + ' · updated ' + (t.mins ? t.duration + ' of work' : 'not yet'), state: t.state, chip: chip(t.tone), tile: tile(t.color, 32), on, aria: t.agentName + ' working copy ' + t.branch, go: () => this.setState({ sel: t.id, file: null }), wire: 'width:40px;height:4px;flex:none;background:' + t.color, node: 'width:12px;height:12px;flex:none;transform:rotate(45deg);margin:0 10px 0 -2px;background:' + t.color,
+files: t.files.map((f) => ({ t: f.st + ' ' + f.path.split('/').pop() + (f.overlap.length ? ' ⚠ overlap' : ''), s: 'padding:1px 7px;font:400 11px ' + MONO + ';' + (f.overlap.length ? 'background:#E9AD69;color:#231605;font-weight:700' : on ? 'background:rgba(21,26,32,.12)' : 'background:var(--win3)') })),
+style: 'flex:1;min-width:0;display:flex;gap:12px;align-items:center;padding:11px 12px;border:0;color:' + (on ? 'var(--hit)' : 'var(--tx)') + ';background:' + (on ? 'var(--hi)' : 'var(--win2)') }; }),
+noSel: !sel, sel: !!sel, selDir: sel ? sel.dir + '/' : '', selMeta: sel ? 'Working copy of ' + sel.agentName + ' · based on ' + r.branch + ' @ ' + r.head : '', tree: nodes,
+hasDiff: !!cur, noDiff: !!sel && !cur, diff: cur ? { a: cur.st === 'A' ? null : (r.files.find((x) => x.path === cur.path) || {}).base, b: cur.after, mode: 'unified', color: sel.color, left: 'Base', right: sel.agentName, label: cur.path } : null };
+}
+}
+</script>
+</body>
+</html>

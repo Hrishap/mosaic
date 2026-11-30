@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Hub overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:32px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;overflow:auto;padding:22px 24px 26px 28px">
+<div style="display:flex;gap:24px;align-items:flex-end">
+<div style="flex:1;min-width:0"><h1 style="font-size:42px;font-weight:600;letter-spacing:-.05em;line-height:1">Agent Hub</h1><div style="color:var(--mu);margin-top:7px;font-size:14px">Use any agent. Work in one environment. Stay in control.</div></div>
+<button onClick="{{prefs}}" style="height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Agent preferences</button><button onClick="{{add}}" style="height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Add agent</button><button onClick="{{start}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">New session</button>
+</div>
+<div style="display:flex;margin-top:16px;border-top:2px solid var(--tx)">
+<div style="padding:8px 28px 0 0;display:flex;gap:10px;align-items:baseline"><span style="font-size:40px;font-weight:600;letter-spacing:-.05em;color:var(--mintx)">{{connected}}</span><span style="color:var(--mu)">connected<br>agents</span></div>
+<div style="padding:8px 28px 0;display:flex;gap:10px;align-items:baseline;border-left:1px solid var(--line)"><span style="font-size:40px;font-weight:600;letter-spacing:-.05em">{{running}}</span><span style="color:var(--mu)">running<br>sessions</span></div>
+<div style="padding:12px 0 0 28px;border-left:1px solid var(--line);flex:1"><div style="color:var(--mu)">Default agent</div><div style="font-size:21px;font-weight:600;letter-spacing:-.02em">{{defName}}</div><div style="font-size:12px;color:var(--mu)">{{defNote}}</div></div>
+</div>
+<sc-if value="{{hasWait}}" hint-placeholder-val="{{false}}"><div role="status" style="display:flex;gap:14px;align-items:center;margin-top:14px;padding:10px 14px;background:var(--ambbg);box-shadow:inset 6px 0 0 #E9AD69"><span style="flex:1"><strong>{{waitTitle}}</strong><br><span style="color:var(--mu)">{{waitSub}}</span></span><button onClick="{{waitGo}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap">Review request</button></div></sc-if>
+<div style="display:flex;gap:26px;margin-top:6px;align-items:flex-start">
+<div style="flex:1;min-width:0">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3"><section aria-label="{{g.name}}"><h2 style="font-size:14px;font-weight:700;margin:16px 0 8px">{{g.name}}</h2>
+<sc-for list="{{g.rows}}" as="a" hint-placeholder-count="1"><div data-agent="{{a.name}}" style="{{a.box}}">
+<span style="{{a.tile}}">{{a.short}}</span>
+<div style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="{{a.title}}">{{a.name}}</span><span style="color:var(--mu);font-size:12px">by {{a.by}}</span><sc-if value="{{a.isDef}}" hint-placeholder-val="{{false}}"><span style="font-size:10.5px;font-weight:700;background:var(--hi);color:var(--hit);padding:1px 7px">Default</span></sc-if></div>
+<div style="font-size:12.5px;margin-top:2px">{{a.text}}</div>
+<div style="font-size:12px;margin-top:5px"><span style="{{a.connStyle}}">{{a.conn}}</span><span style="color:var(--mu)"> · {{a.meta}}</span></div>
+<sc-if value="{{a.hasPref}}" hint-placeholder-val="{{false}}"><div style="font-size:12px;color:var(--mintx)">{{a.pref}}</div></sc-if>
+<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><sc-for list="{{a.actions}}" as="b" hint-placeholder-count="3"><button onClick="{{b.go}}" aria-label="{{b.aria}}" style="{{b.style}}">{{b.label}}</button></sc-for></div></div>
+</div></sc-for>
+</section></sc-for>
+</div>
+<div style="width:292px;flex:none;margin-top:16px;background:var(--win2);padding:14px 14px 16px;clip-path:polygon(0 0,100% 0,100% calc(100% - 22px),calc(100% - 22px) 100%,0 100%)">
+<h2 style="font-size:14px;margin-bottom:8px">Recent sessions</h2>
+<sc-if value="{{noRecent}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu)">Nothing yet. Start a session and it appears here.</div></sc-if>
+<sc-for list="{{recent}}" as="q" hint-placeholder-count="3"><button onClick="{{q.go}}" aria-label="{{q.aria}}" style="display:flex;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);padding:9px 0;background:transparent;color:var(--tx)"><span style="{{q.tile}}">{{q.short}}</span><span style="flex:1;min-width:0"><span style="display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{q.name}}</span><span style="display:block;font-size:11.5px;color:var(--mu)">{{q.project}} · {{q.last}}</span><span style="{{q.st}}">{{q.state}}</span></span></button></sc-for>
+<button onClick="{{all}}" style="height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap;width:100%;margin-top:10px">All sessions</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":984,"height":786}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct(t, x);
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.round(n * .34) + 'px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+if (!v) return { has: false, none: true };
+const def = v.agents.find((a) => a.id === v.def) || v.agents[0];
+const wait = v.sessions.find((q) => q.phase === 'waiting');
+const B = (label, go, style, name) => ({ label, go, style, aria: label + ' ' + name });
+const row = (a) => {
+const lead = a.isDef && a.st === 'ready', amber = ['signedout', 'signingin', 'failed'].includes(a.st), gone = a.st === 'missing' || a.st === 'installing';
+let actions;
+const conf = B('Configure', () => act('detail', a.id), 'height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap', a.name);
+if (a.st === 'ready') actions = [B('Launch', () => act('newSession', { agent: a.id }), lead ? 'height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)' : 'height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap', a.name), conf, ...(a.isDef ? [] : [B('Set as default', () => act('default', a.id), 'height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap', a.name)])];
+else if (amber) actions = [B(a.st === 'failed' ? 'Try again' : 'Sign in', () => act('detail', a.id), 'height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap', a.name), conf];
+else actions = [B('Set up', () => act('detail', a.id), 'height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap', a.name)];
+return { ...a, hasPref: !!a.pref, meta: a.install + ' · ' + (a.last === 'Never' ? 'never used' : 'last used ' + a.last) + ' · ' + a.live + (a.live === 1 ? ' active session' : ' active sessions'), actions,
+connStyle: 'font-weight:700;color:' + (a.st === 'ready' ? 'var(--mintx)' : amber ? 'var(--ambx)' : 'var(--mu)'),
+tile: tile(a.color, lead ? 60 : 40) + (gone ? ';opacity:.7' : ''), title: 'font-weight:600;letter-spacing:-.02em;font-size:' + (lead ? '24px' : '16px'),
+box: 'display:flex;gap:16px;align-items:flex-start;margin-bottom:8px;' + (lead ? 'padding:16px 18px;background:var(--win3);box-shadow:inset 7px 0 0 ' + a.color + ';clip-path:polygon(0 0,calc(100% - 30px) 0,100% 30px,100% 100%,0 100%)' : amber ? 'padding:12px 14px;background:var(--ambbg);box-shadow:inset 5px 0 0 #E9AD69' : gone ? 'padding:10px 14px;border:1px dashed var(--win3)' : 'padding:12px 14px;border-bottom:1px solid var(--line)') };
+};
+const G = (name, test) => ({ name, rows: v.agents.filter(test).sort((a, b) => (b.isDef ? 1 : 0) - (a.isDef ? 1 : 0)).map(row) });
+return { has: true, none: false, connected: v.connected, running: v.sessions.filter((q) => q.phase === 'working' || q.phase === 'waiting').length, defName: def.name, defNote: def.st === 'ready' ? (v.activeMode ? v.activeMode + ' mode is active' : 'Used when nothing else is preferred') : 'Not connected yet',
+prefs: () => act('view', 'prefs'), add: () => act('view', 'add'), start: () => act('newSession', null), all: () => act('view', 'sessions'),
+hasWait: !!wait, waitTitle: wait ? wait.agentName + ' is waiting for your approval' : '', waitSub: wait ? wait.name + ' · ' + wait.need.cmd : '', waitGo: () => wait && act('review', { sid: wait.id }),
+groups: [G('Connected', (a) => a.st === 'ready'), G('Installed, needs sign-in', (a) => ['signedout', 'signingin', 'failed'].includes(a.st)), G('Available', (a) => a.st === 'missing' || a.st === 'installing')].filter((g) => g.rows.length),
+noRecent: !v.sessions.length, recent: v.sessions.slice(0, 5).map((q) => ({ short: q.short, tile: tile(q.color, 30), name: q.name, project: q.projectName, last: q.last, state: q.state, st: 'display:block;font-size:11.5px;font-weight:700;color:' + q.tone, aria: 'Open session ' + q.name, go: () => act('open', q.id) })) };
+}
+}
+</script>
+</body>
+</html>

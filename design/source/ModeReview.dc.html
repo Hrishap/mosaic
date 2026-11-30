@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review mode changes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:32px;padding:0 8px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;background:rgba(6,9,12,.66);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;color:var(--tx)">
+<div role="dialog" aria-label="Review mode changes" style="position:absolute;left:86px;right:22px;top:22px;bottom:22px;display:flex;background:var(--win);box-shadow:18px 18px 0 rgba(6,9,12,.4);clip-path:polygon(0 0,calc(100% - 44px) 0,100% 44px,100% 100%,0 100%)">
+<sc-if value="{{isPlan}}" hint-placeholder-val="{{true}}">
+<div style="width:600px;flex:none;display:flex;flex-direction:column;min-height:0;box-shadow:inset 6px 0 0 {{tint}}">
+<div style="flex:none;padding:18px 24px 12px 28px"><h2>{{heading}}</h2><div role="status" style="font-size:17px;margin-top:4px">{{counted}}</div><div style="color:var(--mu)">From {{from}}. Nothing changes until you apply. No app is closed and nothing unsaved is lost.</div>
+<sc-if value="{{hasMemory}}" hint-placeholder-val="{{false}}"><div role="radiogroup" aria-label="What to restore" style="display:flex;gap:2px;margin-top:10px"><sc-for list="{{sources}}" as="o" hint-placeholder-count="2"><button role="radio" aria-checked="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.l}}</button></sc-for></div></sc-if></div>
+<div style="flex:1;min-height:0;overflow:auto;padding:0 24px 14px 28px">
+<sc-for list="{{blocked}}" as="b" hint-placeholder-count="0"><div style="display:flex;gap:12px;align-items:center;background:var(--ambbg);border-left:5px solid #E9AD69;padding:9px 12px;margin-bottom:6px"><div style="flex:1"><div style="font-weight:600">{{b.title}}</div><div style="color:var(--mu)">{{b.detail}}</div></div><button onClick="{{b.go}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;flex:none">{{b.label}}</button></div></sc-for>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3"><section><div style="display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 2px"><h3>{{g.label}}</h3><span style="{{g.undoStyle}}">{{g.undo}}</span></div>
+<sc-for list="{{g.items}}" as="c" hint-placeholder-count="2"><div style="display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:7px 0"><button role="checkbox" aria-checked="{{c.on}}" aria-label="{{c.title}}" onClick="{{c.flip}}" style="flex:1;min-width:0;display:flex;gap:12px;align-items:center;border:0;padding:0;background:transparent;color:var(--tx);text-align:left"><span aria-hidden="true" style="{{c.box}}">{{c.mark}}</span><span style="min-width:0"><span style="{{c.titleStyle}}">{{c.title}}</span><span style="display:block;font-size:11px;color:var(--mu)">{{c.detail}}</span></span></button><span style="font:400 11px 'JetBrains Mono',monospace;width:44px;color:var(--mu)">{{c.word}}</span><button aria-label="{{c.editAria}}" onClick="{{c.edit}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;background:transparent;text-decoration:underline;padding:0 4px">Edit</button></div></sc-for></section></sc-for>
+<sc-if value="{{nothing}}" hint-placeholder-val="{{false}}"><div style="padding:14px 0;color:var(--mu)">Your desktop already matches this mode. Applying only marks it active.</div></sc-if>
+<sc-if value="{{hasAlready}}" hint-placeholder-val="{{false}}"><div style="margin-top:14px;color:var(--mu)">Already open and left alone: {{already}}.</div></sc-if>
+<div style="margin-top:14px;color:var(--mu)">Not restored automatically: text you type, files apps write, and running processes.</div>
+</div>
+<div style="flex:none;display:flex;gap:8px;padding:14px 24px 18px 28px;background:var(--win2)"><button onClick="{{apply}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)">{{applyLabel}}</button><button onClick="{{cancel}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Cancel</button><span style="flex:1"></span><button onClick="{{skipAll}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{allLabel}}</button><button onClick="{{editMode}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Edit mode</button></div>
+</div>
+<div style="flex:1;min-width:0;overflow:auto;background:var(--win2);padding:20px 40px 24px 26px">
+<div style="display:flex;justify-content:space-between;margin-bottom:10px"><h3>After applying · {{target}} workspace</h3></div>
+<div style="position:relative;aspect-ratio:1440/900;box-shadow:14px 14px 0 rgba(6,9,12,.3)"><dc-import name="ModePreview" pv="{{pv}}" hint-size="100%,100%"></dc-import></div>
+<sc-if value="{{hasLayouts}}" hint-placeholder-val="{{true}}"><div role="radiogroup" aria-label="Layout" style="display:flex;flex-wrap:wrap;gap:2px;margin-top:22px"><sc-for list="{{layouts}}" as="o" hint-placeholder-count="4"><button role="radio" aria-checked="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.l}}</button></sc-for></div></sc-if>
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="1"><div style="{{n.style}}"><div style="flex:1"><div style="font-weight:600">{{n.title}}</div><div style="color:var(--mu)">{{n.detail}}</div></div><sc-if value="{{n.has}}" hint-placeholder-val="{{false}}"><button onClick="{{n.go}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;flex:none">{{n.label}}</button></sc-if></div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{isRun}}" hint-placeholder-val="{{false}}">
+<div style="width:600px;flex:none;display:flex;flex-direction:column;min-height:0;box-shadow:inset 6px 0 0 {{tint}}">
+<div style="flex:none;padding:22px 24px 12px 28px"><h2>{{heading}}</h2><div role="status" style="font-size:17px;margin-top:6px">{{counted}}</div><div style="height:8px;background:var(--win3);margin-top:12px"><div style="{{bar}}"></div></div></div>
+<div style="flex:1;min-height:0;overflow:auto;padding:0 24px 14px 28px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4"><div style="display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="{{s.box}}">{{s.mark}}</span><span style="flex:1">{{s.title}}</span><span style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{s.state}}</span></div></sc-for>
+<sc-if value="{{hasSkipped}}" hint-placeholder-val="{{false}}"><div style="margin-top:14px;color:var(--mu)">Skipped by you: {{skipped}}.</div></sc-if>
+<sc-if value="{{hasCannot}}" hint-placeholder-val="{{false}}"><div style="margin-top:8px;color:var(--ambx)">Could not be offered: {{cannot}}.</div></sc-if>
+</div>
+<div style="flex:none;display:flex;gap:8px;flex-wrap:wrap;padding:14px 24px 18px 28px;background:var(--win2)">
+<sc-if value="{{isRunning}}" hint-placeholder-val="{{false}}"><button onClick="{{stop}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Stop here</button></sc-if>
+<sc-if value="{{isStopped}}" hint-placeholder-val="{{false}}"><button onClick="{{resume}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)">Finish remaining</button><button onClick="{{revert}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Undo applied changes</button><button onClick="{{leave}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Keep as it is</button></sc-if>
+<sc-if value="{{isDone}}" hint-placeholder-val="{{false}}"><button onClick="{{cancel}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)">Done</button><sc-if value="{{canUndo}}" hint-placeholder-val="{{true}}"><button onClick="{{undo}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Undo switch</button></sc-if></sc-if>
+</div>
+</div>
+<div style="flex:1;min-width:0;overflow:auto;background:var(--win2);padding:22px 40px 24px 26px"><h3 style="margin-bottom:10px">Your desktop now</h3><div style="position:relative;aspect-ratio:1440/900;box-shadow:14px 14px 0 rgba(6,9,12,.3)"><dc-import name="ModePreview" pv="{{pv}}" hint-size="100%,100%"></dc-import></div></div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const m = this.props.m || { groups: [], blocked: [], notes: [], layouts: [], steps: [] }, act = (t, v) => this.props.onAct && this.props.onAct(t, v), run = !!m.running;
+const seg = (on) => 'min-height:30px;padding:0 12px;border:0;font-weight:600;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const done = run && m.state === 'done', stopped = run && m.state === 'interrupted';
+const n = m.count || 0, s = (k) => k + (k === 1 ? ' change' : ' changes');
+return { isPlan: !run, isRun: run, tint: m.tint, pv: m.pv, target: m.target, from: m.from,
+heading: run ? (done ? m.name + ' Mode is on' : stopped ? 'Switch interrupted' : 'Switching to ' + m.name) : m.name + ' Mode',
+counted: run ? (done ? (n ? s(n) + ' applied' : 'Marked active. Nothing else changed.') : m.at + ' of ' + n + ' applied' + (stopped ? '. The rest have not happened.' : '')) : s(n) + ' selected' + (m.total !== n ? ' of ' + m.total : ''),
+hasMemory: !run && !!m.memory, sources: [['config', 'Configured setup'], ['memory', 'As you left it · ' + m.memory]].map(([v, l]) => ({ l, on: m.source === v, go: () => act('source', v), style: seg(m.source === v) })),
+blocked: (m.blocked && !run ? m.blocked : []).map((b) => ({ title: b.title, detail: b.detail, label: b.label, go: () => act(b.act, b.v) })),
+groups: (run ? [] : m.groups).map((g) => ({ label: g.label, undo: g.undo, undoStyle: 'font:400 11px JetBrains Mono,monospace;color:' + (g.stays ? 'var(--ambx)' : 'var(--mintx)'), items: g.items.map((i) => ({ title: i.title, detail: i.detail, on: i.on, mark: i.on ? '✓' : '', word: i.on ? 'Apply' : 'Skip', flip: () => act('toggle', i.key), edit: () => act('edit', { id: m.id, step: i.step }), editAria: 'Edit setting: ' + i.title, titleStyle: 'display:block;font-weight:600;' + (i.on ? '' : 'color:var(--mu);text-decoration:line-through'), box: 'width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;' + (i.on ? 'background:#70D6C2;color:#0E1A18' : 'box-shadow:inset 0 0 0 2px var(--mu)') })) })),
+nothing: !run && !m.total, hasAlready: !!m.already, already: m.already,
+apply: () => act('apply'), applyLabel: n ? 'Apply ' + s(n) : 'Mark active without changes', cancel: () => act('close'), skipAll: () => act('skipAll', n > 0), allLabel: n > 0 ? 'Skip all' : 'Select all', editMode: () => act('edit', { id: m.id, step: 0 }),
+hasLayouts: !run && !!(m.layouts || []).length, layouts: (m.layouts || []).map((l) => ({ l: l.name, on: l.on, go: () => act('layoutPick', l.id), style: seg(l.on) })),
+notes: (run ? [] : m.notes).map((x) => ({ title: x.title, detail: x.detail, label: x.label, has: !!x.label, go: () => act(x.act, x.v), style: 'display:flex;gap:12px;align-items:center;margin-top:14px;padding:10px 12px;border-left:5px solid ' + (x.tone === 'amb' ? '#E9AD69;background:var(--ambbg)' : '#70D6C2;background:var(--mintbg)') })),
+steps: (m.steps || []).map((x) => ({ title: x.title, mark: x.done ? '✓' : '', state: x.done ? 'applied' : x.now ? 'applying' : 'not yet', box: 'width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;' + (x.done ? 'background:#70D6C2;color:#0E1A18' : x.now ? 'background:#E9AD69' : 'box-shadow:inset 0 0 0 2px var(--mu)') })),
+bar: 'height:100%;transition:width .3s ease;width:' + (n ? Math.round(100 * (m.at || 0) / n) : 100) + '%;background:' + (stopped ? '#E9AD69' : '#70D6C2'),
+hasSkipped: run && !!(m.skipped || []).length, skipped: (m.skipped || []).join('; '), hasCannot: run && !!(m.blocked || []).length, cannot: run ? (m.blocked || []).join('; ') : '',
+isRunning: run && m.state === 'running', isStopped: stopped, isDone: done, canUndo: !!m.canUndo, stop: () => act('stop'), resume: () => act('resume'), revert: () => act('abandon', 'undo'), leave: () => act('abandon', 'keep'), undo: () => act('undo') };
+}
+}
+</script>
+</body>
+</html>

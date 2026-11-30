@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC startup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--ink:#12171D;--spine:#0D1116;--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14);--w1:#1B2830;--w2:#243841;--w3:#2D4A52;--wa:#377F74;--wb:#CF9A5E}button,input,select{font:inherit}button{cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #70D6C2;outline-offset:2px}.pc{animation:bt .7s cubic-bezier(.2,.8,.2,1) both}.p1{animation-delay:.05s;--dx:-6px;--dy:-4px}.p2{animation-delay:.2s;--dx:7px;--dy:-3px}.p3{animation-delay:.35s;--dx:-6px;--dy:5px}.p4{animation-delay:.5s;--dx:5px;--dy:6px}.p5{animation-delay:.9s}@keyframes bt{from{opacity:0;transform:translate(var(--dx,0px),var(--dy,0px))}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.pc{animation:none}}</style>
+</helmet>
+<div style="position:absolute;inset:0;background:#0D1116;color:#F1F4F2;font-family:Geist,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden">
+<svg width="152" height="152" viewBox="0 0 32 32" aria-hidden="true">
+<path class="{{c1}}" d="M0 0H19V13H0Z" fill="#70D6C2"/><path class="{{c2}}" d="M22 0H32V22H22Z" fill="#F1F4F2"/><path class="{{c3}}" d="M0 16H10V32H0Z" fill="#F1F4F2"/><path class="{{c4}}" d="M13 16H19V25H32V32H13Z" fill="#9FB1BB"/><path class="{{c5}}" d="M13 13H19L13 19Z" fill="#E9AD69"/>
+</svg>
+<div style="margin-top:36px;font-size:34px;font-weight:600;letter-spacing:.22em;padding-left:.22em">MOSAIC</div>
+<div role="progressbar" aria-label="Starting MOSAIC" aria-valuemin="0" aria-valuemax="5" aria-valuenow="{{n}}" style="margin-top:44px;display:flex;gap:4px"><sc-for list="{{segs}}" as="g" hint-placeholder-count="5"><span style="{{g.s}}"></span></sc-for></div>
+<div role="status" style="margin-top:16px;font:400 12px 'JetBrains Mono',monospace;color:#9FB1BB">{{stage}}</div>
+<div style="position:absolute;left:32px;right:32px;bottom:28px;display:flex;justify-content:space-between;align-items:center"><button onClick="{{recovery}}" style="height:36px;padding:0 14px;border:0;background:#1C242D;color:#F1F4F2">Startup options</button><span style="font-size:12px;color:#9FB1BB">Prototype startup · simulated</span><button ref="{{skipRef}}" onClick="{{skip}}" style="height:36px;padding:0 14px;border:0;background:#1C242D;color:#F1F4F2">Skip animation</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"hold":{"editor":null},"quick":{"editor":null},"onDone":{"editor":null},"onRecovery":{"editor":null},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { n: null };
+skipRef = (el) => { this.el = el; };
+componentDidMount() {
+if (this.el) this.el.focus({ preventScroll: true });
+if (this.props.hold) return;
+const ms = this.props.quick ? 220 : 620;
+this.t = setInterval(() => { const n = (this.state.n ?? 0) + 1; this.setState({ n }); if (n >= 5) { clearInterval(this.t); this.d = setTimeout(() => this.props.onDone && this.props.onDone(), ms); } }, ms);
+}
+componentWillUnmount() { clearInterval(this.t); clearTimeout(this.d); }
+renderVals() {
+const n = this.state.n ?? (this.props.hold ? 3 : 0);
+const stages = ['Checking this computer', 'Mounting your files', 'Starting desktop services', 'Loading workspaces', 'Preparing sign-in', 'Ready'];
+const k = (i) => (this.props.quick ? '' : 'pc p' + i);
+return { n, stage: stages[n], c1: k(1), c2: k(2), c3: k(3), c4: k(4), c5: k(5),
+segs: [0, 1, 2, 3, 4].map((i) => ({ s: 'width:44px;height:6px;transform:skewX(-35deg);transition:background .3s;background:' + (i < n ? '#70D6C2' : '#252F39') })),
+skip: () => { clearInterval(this.t); this.props.onDone && this.props.onDone(); }, recovery: () => { clearInterval(this.t); this.props.onRecovery && this.props.onRecovery(); } };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent session terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:32px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:#0E1318;color:#D6DEE1;color-scheme:dark">
+<div role="tablist" aria-label="Open agent sessions" style="height:34px;flex:none;display:flex;gap:2px;background:#1C242D">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button role="tab" aria-selected="{{t.on}}" aria-label="{{t.aria}}" onClick="{{t.go}}" style="{{t.style}}"><span style="{{t.tile}}">{{t.short}}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{t.name}}</span><span aria-hidden="true" style="{{t.dot}}"></span></button></sc-for>
+<button onClick="{{newOne}}" style="margin-left:auto;flex:none;border:0;padding:0 12px;background:transparent;color:#70D6C2;font-weight:600">+ New session</button>
+</div>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:28px"><div style="font-size:22px;font-weight:600">No session selected</div><div style="color:#9FB1BB;margin:6px 0 16px">Start one, or open a recent session from the Hub.</div><button onClick="{{newOne}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">New session</button></div></sc-if>
+<sc-if value="{{on}}" hint-placeholder-val="{{true}}">
+<div style="flex:none;display:flex;gap:14px;align-items:center;padding:10px 14px 10px 0;background:#161D24"><span aria-hidden="true" style="{{edge}}"></span><span style="{{bigTile}}">{{short}}</span>
+<div style="flex:1;min-width:0"><div style="display:flex;gap:10px;align-items:baseline;white-space:nowrap;overflow:hidden"><span style="font-size:21px;font-weight:600;letter-spacing:-.03em;color:#F1F4F2">{{agent}}</span><span style="font-size:12px;color:#9FB1BB">by {{by}}</span></div><div style="font-weight:600;color:#F1F4F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{name}}</div><div style="font:400 11.5px 'JetBrains Mono',monospace;color:#9FB1BB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{dir}} · {{branch}}</div></div>
+<span role="status" style="{{chip}}">{{state}}</span></div>
+<div style="flex:none;padding:8px 14px 9px;background:#161D24;border-bottom:1px solid #26313B"><div style="display:flex;gap:3px" aria-hidden="true"><sc-for list="{{segs}}" as="g" hint-placeholder-count="6"><span style="{{g.s}}"></span></sc-for></div><div style="display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:12px"><span style="color:#F1F4F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{op}}</span><span style="color:#9FB1BB;white-space:nowrap">{{progress}}</span></div></div>
+<div role="log" aria-label="Session output" style="flex:1;min-height:0;display:flex;flex-direction:column-reverse;overflow:auto;padding:12px 16px;user-select:text"><div style="margin-bottom:auto"><sc-for list="{{lines}}" as="l" hint-placeholder-count="10"><div style="{{l.s}}">{{l.t}}</div></sc-for></div></div>
+<sc-if value="{{waiting}}" hint-placeholder-val="{{false}}"><div role="status" style="flex:none;display:flex;align-items:center;gap:12px;background:#3A3026;padding:10px 14px 10px 0"><span aria-hidden="true" style="width:12px;align-self:stretch;margin:-10px 0;background:repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)"></span><div style="flex:1;min-width:0;line-height:1.4;color:#F1F4F2"><strong>Waiting for your approval</strong><div style="font:400 12px 'JetBrains Mono',monospace;color:#F4D3AE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{waitText}}</div></div><button onClick="{{review}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap">Review request</button></div></sc-if>
+<sc-if value="{{blocked}}" hint-placeholder-val="{{false}}"><div role="status" style="flex:none;background:#3A2628;padding:10px 14px;color:#F1F4F2"><strong>Blocked · {{op}}</strong><div style="color:#E6C9C7">{{blockText}}</div><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><sc-for list="{{blockActions}}" as="b" hint-placeholder-count="2"><button onClick="{{b.go}}" style="{{b.style}}">{{b.label}}</button></sc-for></div></div></sc-if>
+<sc-if value="{{ended}}" hint-placeholder-val="{{false}}"><div role="status" style="flex:none;display:flex;align-items:center;gap:8px;background:#1E2B2D;padding:10px 14px;color:#F1F4F2;flex-wrap:wrap"><strong style="flex:1;min-width:140px">{{endText}}</strong><button onClick="{{summary}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">View summary</button><button onClick="{{changes}}" style="height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">View changes</button><button onClick="{{again}}" style="height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Start again</button></div></sc-if>
+<div onKeyDown="{{send}}" style="flex:none;display:flex;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid #26313B;font:400 12.5px 'JetBrains Mono',monospace"><span aria-hidden="true" style="{{caret}}">❯</span><input aria-label="Instruction for the agent" value="{{draft}}" onChange="{{type}}" disabled="{{closed}}" autocomplete="off" placeholder="{{hint}}" style="flex:1;min-width:0;background:transparent;border:0;color:#F1F4F2;font:inherit;padding:0"><button type="button" onClick="{{stop}}" disabled="{{closed}}" style="{{stopStyle}}">Stop session</button></div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":660,"height":562}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct(t, x);
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.round(n * .34) + 'px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+if (!v) return { has: false, none: true };
+const q = v.focus, G = '#70D6C2', A = '#E9AD69', R = '#F28B82';
+const s = this.state || {};
+const shown = v.sessions.filter((x) => x.on || (q && x.id === q.id)).slice(0, 4);
+const tabs = shown.map((x) => { const on = !!q && x.id === q.id; return { short: x.short, name: x.agentName, on, aria: x.agentName + ': ' + x.name + ', ' + x.state, go: () => act('open', x.id), style: 'min-width:0;max-width:200px;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:#0E1318;color:#F1F4F2;box-shadow:inset 0 3px 0 ' + x.color : 'background:#252F39;color:#9FB1BB'), tile: tile(x.color, 20), dot: 'width:9px;height:9px;flex:none;background:' + x.tone }; });
+const base = { has: true, none: false, tabs, empty: !q, on: !!q, newOne: () => act('newSession', null) };
+if (!q) return base;
+const tones = { task: q.color, dim: '#8A9BA5', ok: G, warn: A, err: R, ask: A, done: '#F1F4F2' };
+const draft = (s.draft || {})[q.id] || '';
+const BA = [];
+const B = (label, how, style) => BA.push({ label, style, go: () => act('unblock', { id: q.id, how }) });
+let blockText = '';
+if (q.phase === 'blocked') {
+if (q.block === 'auth') { const ok = v.st[q.agent] === 'ready'; blockText = ok ? q.agentName + ' is connected again.' : q.agentName + ' needs you to sign in with ' + q.by + ' before this session can continue.'; if (ok) B('Continue session', 'continue', 'height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)'); else B('Connect ' + q.agentName, 'auth', 'height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap'); }
+else if (q.block === 'edit') { blockText = 'This session may read but not edit. Choose how to go on.'; B('Allow editing for this session', 'allow', 'height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap'); B('Continue read-only (written plan)', 'ro', 'height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap'); }
+else { blockText = 'Without read access the agent cannot start.'; B('Allow reading for this session', 'allow', 'height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap'); }
+BA.push({ label: 'Stop session', style: 'height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap', go: () => act('stopSession', q.id) });
+}
+const send = (e) => { if (!e || e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); const t = draft.trim(); if (!t) return; this.setState({ draft: { ...(s.draft || {}), [q.id]: '' } }); act('say', { id: q.id, text: t }); };
+return { ...base, short: q.short, agent: q.agentName, by: q.by, name: q.name, dir: q.dir, branch: q.branch, state: q.state, op: q.op,
+edge: 'width:6px;align-self:stretch;margin:-10px 0;background:' + q.color, bigTile: tile(q.color, 46),
+chip: 'flex:none;padding:5px 12px;font-weight:700;font-size:12px;background:' + (q.phase === 'stopped' ? '#33414D' : q.tone) + ';color:' + (q.phase === 'stopped' ? '#F1F4F2' : '#12171D'),
+segs: Array.from({ length: q.steps }, (_, i) => ({ s: 'flex:1;height:6px;background:' + (i < q.at ? q.color : i === q.at && q.live ? q.tone : '#2C3944') })),
+progress: 'Step ' + Math.min(q.steps, q.at + (q.live ? 1 : 0)) + ' of ' + q.steps + ' · ' + q.duration,
+lines: q.log.map((l) => ({ t: l[0] || ' ', s: 'white-space:pre-wrap;overflow-wrap:anywhere;font:400 ' + v.text + 'px/' + Math.round(v.text * 1.75) + 'px JetBrains Mono,monospace;color:' + (tones[l[1]] || '#D6DEE1') + (l[1] === 'task' || l[1] === 'done' ? ';font-weight:700' : '') })),
+waiting: q.phase === 'waiting', waitText: q.need ? q.need.cmd : '', review: () => act('askSession', q.id),
+blocked: q.phase === 'blocked', blockText, blockActions: BA,
+ended: q.phase === 'done' || q.phase === 'stopped', endText: q.phase === 'done' ? 'Session completed · ' + q.changes.length + ' files changed' : 'Session stopped · changes so far are kept', summary: () => act('summary', q.id), changes: () => act('changes', q.id), again: () => act('again', q.id),
+caret: 'color:' + q.color + ';font-weight:700', draft, type: (e) => this.setState({ draft: { ...(s.draft || {}), [q.id]: e.target.value } }), send, closed: !q.live, hint: q.live ? 'Add an instruction, then press Enter' : 'This session has ended',
+stop: () => act('stopSession', q.id), stopStyle: 'height:28px;padding:0 12px;border:0;font:600 12px Geist,sans-serif;' + (q.live ? 'background:#33414D;color:#F1F4F2' : 'background:transparent;color:#8A9BA5') };
+}
+}
+</script>
+</body>
+</html>

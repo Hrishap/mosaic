@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notes window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}button{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #146A5B;outline-offset:1px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;background:#F4EFE2;color:#201D16;font-family:Geist,sans-serif;font-size:14px;overflow:hidden">
+<nav aria-label="Notes" style="width:148px;flex:none;background:#E8E1CF;padding:14px 0;display:flex;flex-direction:column">
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="3"><button onClick="{{n.go}}" style="{{n.style}}"><span style="font-weight:600">{{n.name}}</span><span style="font-size:11px;color:#5E5744">{{n.when}}</span></button></sc-for>
+</nav>
+<div style="flex:1;min-width:0;overflow:auto;padding:26px 30px">
+<div style="font-size:30px;font-weight:700;letter-spacing:-.04em;line-height:1.05">{{title}}</div>
+<div style="font:400 11px 'JetBrains Mono',monospace;color:#5E5744;margin:8px 0 18px">{{meta}}</div>
+<p style="margin:0 0 16px;line-height:1.65;user-select:text">{{body}}</p>
+<sc-for list="{{todos}}" as="t" hint-placeholder-count="3"><button role="checkbox" aria-checked="{{t.on}}" onClick="{{t.flip}}" style="width:100%;display:flex;gap:12px;align-items:flex-start;background:transparent;border:0;border-bottom:1px solid #D6CCB2;padding:10px 0;text-align:left;color:inherit"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="flex:none;margin-top:2px"><path d="{{t.box}}" fill="#201D16" fill-rule="evenodd"/></svg><span style="{{t.style}}">{{t.text}}</span></button></sc-for>
+<input aria-label="Add a line to this note" value="{{draft}}" onChange="{{type}}" onKeyDown="{{add}}" placeholder="Add a to-do and press Enter" style="width:100%;box-sizing:border-box;margin-top:12px;background:transparent;border:0;border-bottom:2px solid #201D16;padding:8px 0;font:inherit;color:inherit">
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"note":{"editor":null},"$preview":{"width":560,"height":486}}'>
+class Component extends DCLogic {
+state = { pick: null, from: null, done: { 'standup:0': true }, extra: {}, draft: '' };
+renderVals() {
+const s = this.state;
+const incoming = this.props.note || 'standup';
+const id = s.pick && s.from === incoming ? s.pick : incoming;
+const N = {
+standup: ['Standup', 'Today 09:30', 'Standup, Fri 27 Nov', '~/Notes/standup-2026-11-27.md', 'API review with Ananya at 15:00. The client is on v2; the test suite is behind.', ['Move pulse client to /v2', 'Update pulse.test.ts to the new path', 'Show Ananya the score clamp', 'Write release note']],
+auth: ['Auth sketch', 'Today 11:05', 'Auth sketch', '~/Projects/devpulse/docs/auth-sketch.md', 'Short-lived access tokens, refresh in an HTTP-only cookie. Rotate on each use and revoke the family if a token is replayed.', ['Decide token lifetime', 'Draw the refresh sequence']],
+api: ['API notes', 'Thu 19 Nov', 'Pulse API notes', 'pulse-api-notes.md', 'v2 keeps the response shape. score can exceed 100 before clamping. The v1 route is removed on 15 December.', ['Search the repo for /v1', 'Tell the web team about the date']]
+};
+const n = N[id] || N.standup;
+const todos = [...n[5], ...(s.extra[id] || [])];
+return {
+notes: Object.keys(N).map((k) => ({ name: N[k][0], when: N[k][1], go: () => this.setState({ pick: k, from: incoming }), style: 'display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 14px;border:0;text-align:left;color:inherit;' + (k === id ? 'background:#F4EFE2;box-shadow:inset 4px 0 0 #201D16' : 'background:transparent') })),
+title: n[2], meta: n[3], body: n[4], draft: s.draft, type: (e) => this.setState({ draft: e.target.value }),
+add: (e) => { if (e.key === 'Enter' && s.draft.trim()) this.setState({ draft: '', extra: { ...s.extra, [id]: [...(s.extra[id] || []), s.draft.trim()] } }); },
+todos: todos.map((text, i) => { const key = id + ':' + i, on = !!s.done[key]; return { text, on, flip: () => this.setState({ done: { ...s.done, [key]: !on } }), box: on ? 'M0 0H16V16H0ZM3 8L6.500 12L13 5L11 3.500L6.500 8.500L5 6.500Z' : 'M0 0H16V16H0ZM2 2V14H14V2Z', style: on ? 'text-decoration:line-through;color:#5E5744' : '' }; })
+};
+}
+}
+</script>
+</body>
+</html>

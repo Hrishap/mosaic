@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--red:#F28B82;--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambbg:rgba(233,173,105,.15)}button{font:inherit;cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;background:var(--win);color:var(--tx);font-family:Geist,sans-serif;font-size:12.5px;overflow:hidden">
+<nav aria-label="Places" style="width:172px;flex:none;background:var(--win2);padding:12px 0;display:flex;flex-direction:column;overflow:auto">
+<sc-for list="{{places}}" as="p" hint-placeholder-count="6"><button onClick="{{p.go}}" style="{{p.style}}"><span style="white-space:nowrap">{{p.name}}</span><span style="color:var(--mu)">{{p.count}}</span></button></sc-for>
+<div style="margin:auto 14px 4px;font-size:11px;color:var(--mu);line-height:1.5">Drive “ASSETS” is not connected</div>
+</nav>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<div style="flex:none;display:flex;align-items:flex-end;gap:12px;padding:16px 20px 12px"><div style="flex:1;min-width:0"><div style="font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.1">{{title}}</div><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);margin-top:4px;white-space:nowrap;overflow:hidden">{{path}}</div></div><sc-if value="{{canMake}}" hint-placeholder-val="{{true}}"><button onClick="{{newFolder}}" title="Ctrl Shift N" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);white-space:nowrap">New folder</button></sc-if><button onClick="{{toggleView}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);white-space:nowrap">{{viewLabel}}</button></div>
+<div style="flex:1;min-height:0;overflow:auto;padding:0 20px 16px">
+<sc-if value="{{isGrid}}" hint-placeholder-val="{{false}}"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px">
+<sc-for list="{{items}}" as="f" hint-placeholder-count="6"><sc-if value="{{f.show}}" hint-placeholder-val="{{true}}"><button draggable="true" onDragStart="{{f.drag}}" onDragEnd="{{f.dragEnd}}" onContextMenu="{{f.menu}}" onKeyDown="{{f.key}}" onClick="{{f.pick}}" onDoubleClick="{{f.open}}" style="{{f.tile}}"><svg width="48" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M0 0H34L48 14V56H0Z" fill="{{f.color}}"/><path d="{{f.glyph}}" fill="#151A20" opacity=".75"/></svg><span style="overflow-wrap:anywhere;line-height:1.35">{{f.name}}</span></button></sc-if><sc-if value="{{f.editing}}" hint-placeholder-val="{{false}}"><div style="{{f.tile}}"><svg width="48" height="56" viewBox="0 0 48 56" aria-hidden="true"><path d="M0 0H34L48 14V56H0Z" fill="{{f.color}}"/></svg><input type="text" aria-label="{{f.editAria}}" value="{{draft}}" onChange="{{f.type}}" onKeyDown="{{f.editKey}}" onBlur="{{f.commit}}" ref="{{f.ref}}" style="width:100%;box-sizing:border-box;height:28px;border:0;padding:0 6px;background:var(--win);color:var(--tx);outline:2px solid #70D6C2;outline-offset:-2px"></div></sc-if></sc-for>
+</div></sc-if>
+<sc-if value="{{isList}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;gap:12px;padding:0 8px 6px;color:var(--mu);font-size:11px;border-bottom:1px solid var(--line)"><span style="flex:1">Name</span><span style="width:92px">Changed</span><span style="width:64px;text-align:right">Size</span></div>
+<sc-for list="{{items}}" as="f" hint-placeholder-count="6"><sc-if value="{{f.show}}" hint-placeholder-val="{{true}}"><button draggable="true" onDragStart="{{f.drag}}" onDragEnd="{{f.dragEnd}}" onContextMenu="{{f.menu}}" onKeyDown="{{f.key}}" onClick="{{f.pick}}" onDoubleClick="{{f.open}}" style="{{f.row}}"><svg width="16" height="19" viewBox="0 0 48 56" aria-hidden="true" style="flex:none"><path d="M0 0H34L48 14V56H0Z" fill="{{f.color}}"/></svg><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{f.name}}</span><span style="width:92px;opacity:.75">{{f.when}}</span><span style="width:64px;text-align:right;opacity:.75">{{f.size}}</span></button></sc-if><sc-if value="{{f.editing}}" hint-placeholder-val="{{false}}"><div style="{{f.row}}"><svg width="16" height="19" viewBox="0 0 48 56" aria-hidden="true" style="flex:none"><path d="M0 0H34L48 14V56H0Z" fill="{{f.color}}"/></svg><input type="text" aria-label="{{f.editAria}}" value="{{draft}}" onChange="{{f.type}}" onKeyDown="{{f.editKey}}" onBlur="{{f.commit}}" ref="{{f.ref}}" style="flex:1;min-width:0;height:26px;border:0;padding:0 6px;background:var(--win);color:var(--tx);outline:2px solid #70D6C2;outline-offset:-2px"><span style="width:92px;opacity:.75">{{f.when}}</span><span style="width:64px;text-align:right;opacity:.75">{{f.size}}</span></div></sc-if></sc-for>
+</sc-if>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:28px 8px;color:var(--mu)">{{emptyText}}</div></sc-if>
+</div>
+<div style="flex:none;min-height:44px;display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--win2)"><span role="status" style="{{footerStyle}}">{{footer}}</span><sc-if value="{{hasUndo}}" hint-placeholder-val="{{false}}"><button onClick="{{undo}}" style="height:28px;padding:0 14px;border:0;background:transparent;color:var(--mintx);font-weight:700">Undo</button></sc-if><sc-if value="{{hasPick}}" hint-placeholder-val="{{false}}"><button onClick="{{openPick}}" style="height:28px;padding:0 14px;border:0;background:var(--hi);color:var(--hit);font-weight:600">Open</button></sc-if></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"moved":{"editor":null},"folder":{"editor":null},"picked":{"editor":null},"onFolder":{"editor":null},"onOpen":{"editor":null},"onMenu":{"editor":null},"onOpenWith":{"editor":null},"onCopyFile":{"editor":null},"onDragFile":{"editor":null},"store":{"editor":null},"onStore":{"editor":null},"onLog":{"editor":null},"shown":{"editor":null},"$preview":{"width":760,"height":466}}'>
+class Component extends DCLogic {
+componentDidMount() { const st = this.props.store; if (st) this.setState({ names: st.names || {}, trash: st.trash || [], made: st.made || {} }); }
+componentDidUpdate(pp, ps) { const t = this.state; if (this.props.onStore && ps && (ps.names !== t.names || ps.trash !== t.trash || ps.made !== t.made)) this.props.onStore({ names: t.names, trash: t.trash, made: t.made }); }
+hist(title, detail, before, after, why) { if (this.props.onLog) this.props.onLog(title, detail, before, after, why); }
+state = { view: 'list', folder: 'Downloads', picked: null, names: {}, trash: [], made: {}, edit: null, draft: '', err: '', undo: null };
+renderVals() {
+const s = this.state;
+const moved = this.props.moved || [false, false, false, false];
+const folder = this.props.onFolder ? (this.props.folder || 'Downloads') : s.folder;
+const picked = s.picked !== null ? s.picked : (this.props.picked || '');
+const K = { img: ['#9CC3D4', 'M10 40L20 26L27 35L32 30L39 40Z'], md: ['#EFE9DC', 'M10 24H38V28H10ZM10 33H38V37H10ZM10 42H28V46H10Z'], pdf: ['#E0A090', 'M10 28H38V46H10Z'], vid: ['#B8AFD0', 'M18 24L36 34L18 44Z'], sh: ['#E9AD69', 'M10 26L22 35L10 44V38L14 35L10 32ZM24 40H38V45H24Z'], dir: ['#D9C39A', 'M10 24H22L26 29H38V44H10Z'], code: ['#70D6C2', 'M20 24L9 35L20 46V39L16 35L20 31ZM28 24L39 35L28 46V39L32 35L28 31Z'] };
+const F = (name, k, when, size, app, note) => ({ name, k, when, size, app, note });
+const four = [F('login-flow-v3.png', 'img', 'Tue 24', '412 KB'), F('pulse-api-notes.md', 'md', 'Thu 19', '6 KB', 'notes', 'api'), F('invoice-oct-2026.pdf', 'pdf', '2 Nov', '88 KB'), F('standup-recording.webm', 'vid', 'Fri 20', '31 MB')];
+const dest = ['design', 'docs', 'Finance', 'Meetings'];
+const base = {
+Home: [F('Downloads', 'dir', 'Today', '', 'dir'), F('Documents', 'dir', 'Wed 25', '', 'Finance'), F('Projects', 'dir', 'Today', '', 'design'), F('Videos', 'dir', 'Fri 20', '', 'Meetings')],
+Downloads: [F('cleanup-tool.sh', 'sh', 'Today', '3 KB', 'safe'), F('pulse-v2-design.pdf', 'pdf', 'Wed 18', '1.2 MB', 'pdf'), F('node-v22-linux.tar.xz', 'dir', '3 Nov', '29 MB')],
+design: [F('dashboard-grid.png', 'img', 'Mon 16', '280 KB')],
+docs: [F('auth-sketch.md', 'md', 'Today', '4 KB', 'notes', 'auth'), F('migration-plan.md', 'md', 'Thu 19', '9 KB')],
+Finance: [F('budget-2026.ods', 'code', '1 Nov', '22 KB')],
+Meetings: []
+};
+four.forEach((f, i) => { base[moved[i] ? dest[i] : 'Downloads'].push(f); });
+const shown = this.props.shown;
+if (shown) base[shown.label] = shown.files.map((f) => F(f.name, f.k, f.when, f.size));
+/* Local file actions (simulated): renames, Trash and new folders live in this window's state. */
+const names = s.names || {}, T = s.trash || [], made = s.made || {};
+const mk = [];
+Object.keys(made).forEach((fd) => (made[fd] || []).forEach((nm) => mk.push([fd, nm])));
+mk.forEach(([fd, nm]) => { base['mk:' + fd + '/' + nm] = base['mk:' + fd + '/' + nm] || []; });
+mk.forEach(([fd, nm]) => { if (base[fd]) base[fd].push({ ...F(nm, 'dir', 'Today', '', 'mk'), key: 'mk:' + fd + '/' + nm }); });
+Object.keys(base).forEach((fd) => { base[fd] = base[fd].filter((f) => !T.some((t) => t.from === fd && t.orig === f.name)).map((f) => ({ ...f, orig: f.name, name: names[fd + '/' + f.name] || f.name })); });
+base.Trash = T.map((t) => ({ ...t, inTrash: true }));
+const paths = { Home: '~', Downloads: '~/Downloads', design: '~/Projects/devpulse/design', docs: '~/Projects/devpulse/docs', Finance: '~/Documents/Finance', Meetings: '~/Videos/Meetings' };
+if (shown) paths[shown.label] = shown.path;
+paths.Trash = '~/.local/share/Trash';
+const labels = { Home: 'Home', Downloads: 'Downloads', design: 'devpulse / design', docs: 'devpulse / docs', Finance: 'Documents / Finance', Meetings: 'Videos / Meetings' };
+if (shown) labels[shown.label] = shown.label.split('/').join(' / ');
+labels.Trash = 'Trash';
+mk.forEach(([fd, nm]) => { const key = 'mk:' + fd + '/' + nm, shownName = names[fd + '/' + nm] || nm; paths[key] = (paths[fd] || '~') + '/' + shownName; labels[key] = (labels[fd] || fd) + ' / ' + shownName; });
+const full = (f) => (f.inTrash ? (paths[f.from] || '~') : (paths[folder] || '~')) + '/' + f.name;
+const go = (name) => { this.setState({ picked: '', folder: name, undo: null, err: '', restored: '', edit: null }); if (this.props.onFolder) this.props.onFolder(name); };
+const openItem = (f, e) => {
+if (f.app === 'dir') return go(f.name);
+if (f.app === 'mk') return go(f.key);
+if (f.inTrash) return this.setState({ picked: f.name, err: '', undo: null });
+if (!f.app && f.k !== 'dir' && this.props.onOpenWith) { this.setState({ picked: f.name }); return this.props.onOpenWith(e, info(f)); }
+if (['Finance', 'design', 'Meetings'].includes(f.app)) return go(f.app);
+if (f.app && this.props.onOpen) return this.props.onOpen({ app: f.app, note: f.note });
+this.setState({ picked: f.name });
+};
+const list = base[folder] || [];
+const keyOf = (f) => folder + '/' + f.orig;
+const rename = (f) => { if (f.inTrash) return; this.setState({ edit: keyOf(f), draft: f.name, err: '', picked: f.name }); };
+const cancelEdit = () => this.setState({ edit: null, err: '' });
+const commit = () => {
+const st = this.state; if (!st.edit) return; const nm = (st.draft || '').trim(), cur = list.find((x) => keyOf(x) === st.edit);
+if (!cur) return cancelEdit();
+if (nm === cur.name) return cancelEdit();
+if (!nm) return this.setState({ err: 'A name cannot be empty.' });
+if (/[\/]/.test(nm)) return this.setState({ err: 'A name cannot contain “/”.' });
+if (list.some((x) => x.name === nm && keyOf(x) !== st.edit)) return this.setState({ err: 'There is already something called “' + nm + '” here.' });
+this.setState({ names: { ...st.names, [st.edit]: nm }, edit: null, err: '', picked: nm, undo: { kind: 'rename', key: st.edit, prev: st.names[st.edit], label: 'Renamed “' + cur.name + '” to “' + nm + '”' } });
+this.hist('Renamed “' + cur.name + '”', labels[folder] || folder, cur.name, nm, 'Rename it back from Files with Undo, or press F2 again.');
+};
+const trash = (f) => { if (f.inTrash || folder === 'Trash') return; this.setState({ trash: [...(this.state.trash || []), { ...f, from: folder }], picked: '', edit: null, err: '', undo: { kind: 'trash', from: folder, orig: f.orig, label: 'Moved “' + f.name + '” to Trash' } }); this.hist('Moved “' + f.name + '” to Trash', labels[folder] || folder, labels[folder] || folder, 'Trash', 'It is not deleted. Restore it from Trash in Files.'); };
+const restore = (f) => { this.setState({ trash: (this.state.trash || []).filter((t) => !(t.from === f.from && t.orig === f.orig)), picked: '', err: '', undo: null, restored: 'Restored “' + f.name + '” to ' + (labels[f.from] || f.from) }); this.hist('Restored “' + f.name + '” from Trash', labels[f.from] || f.from, 'Trash', labels[f.from] || f.from, 'Move it to Trash again from Files if you change your mind.'); }
+const newFolder = () => {
+if (folder === 'Trash') return; const st = this.state, taken = list.map((x) => x.name); let nm = 'New folder', n = 2; while (taken.includes(nm)) nm = 'New folder ' + n++;
+this.setState({ made: { ...st.made, [folder]: [...((st.made || {})[folder] || []), nm] }, edit: folder + '/' + nm, draft: nm, err: '', picked: nm, undo: { kind: 'new', folder, nm, label: 'Created “' + nm + '”' } });
+this.hist('Created folder “' + nm + '”', labels[folder] || folder, 'No folder', nm, 'Remove it with Undo in Files while it is empty.');
+};
+const undo = () => {
+const st = this.state, u = st.undo; if (!u) return;
+this.hist('Undid: ' + u.label, '', 'Changed', 'Back as before', 'Nothing else was touched.');
+if (u.kind === 'trash') return this.setState({ trash: (st.trash || []).filter((t) => !(t.from === u.from && t.orig === u.orig)), undo: null });
+if (u.kind === 'rename') { const nn = { ...st.names }; if (u.prev === undefined) delete nn[u.key]; else nn[u.key] = u.prev; return this.setState({ names: nn, undo: null }); }
+if (u.kind === 'new') return this.setState({ made: { ...st.made, [u.folder]: ((st.made || {})[u.folder] || []).filter((x) => x !== u.nm) }, edit: null, undo: null });
+};
+const info = (f) => ({ name: f.name, path: full(f), color: K[f.k][0], dir: f.k === 'dir' || f.app === 'dir' || f.app === 'mk', canOpen: !!f.app && !f.inTrash, app: f.app, inTrash: !!f.inTrash, from: f.inTrash ? (labels[f.from] || f.from) : '', open: () => openItem(f), rename: () => rename(f), trash: () => trash(f), restore: () => restore(f) });
+const items = list.map((f) => { const on = f.name === picked, editing = s.edit === keyOf(f); return { name: f.name, show: !editing, editing, editAria: 'New name for ' + f.name,
+type: (e) => this.setState({ draft: e.target.value, err: '' }), commit: () => commit(),
+editKey: (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); commit(); } else if (e.key === 'Escape') { e.preventDefault(); const u = this.state.undo; if (u && u.kind === 'new' && u.nm === f.orig) return; cancelEdit(); } },
+ref: (el) => { if (el && this._focused !== s.edit) { this._focused = s.edit; el.focus(); el.select(); } },
+menu: (e) => { e.preventDefault(); e.stopPropagation(); this.setState({ picked: f.name }); if (this.props.onMenu) this.props.onMenu(e, info(f)); },
+drag: (e) => { if (e.dataTransfer) { e.dataTransfer.setData('text/plain', full(f)); e.dataTransfer.effectAllowed = 'copy'; } this.setState({ picked: f.name }); if (this.props.onDragFile) this.props.onDragFile(info(f)); },
+dragEnd: () => { if (this.props.onDragFile) this.props.onDragFile(null); }, when: f.when, size: f.size, color: K[f.k][0], glyph: K[f.k][1], pick: () => this.setState({ picked: f.name }), open: (e) => openItem(f, e),
+key: (e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C') && this.props.onCopyFile) { e.preventDefault(); e.stopPropagation(); this.props.onCopyFile(info(f)); } else if (e.key === 'Enter') { e.preventDefault(); openItem(f, e); } else if (e.key === 'F2') { e.preventDefault(); rename(f); } else if (e.key === 'Delete') { e.preventDefault(); trash(f); } else if (e.ctrlKey && e.shiftKey && (e.key === 'N' || e.key === 'n')) { e.preventDefault(); newFolder(); } },
+tile: 'display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px;border:0;text-align:left;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:transparent;color:var(--tx)'),
+row: 'width:100%;display:flex;align-items:center;gap:12px;height:36px;padding:0 8px;border:0;border-bottom:1px solid var(--line);text-align:left;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:transparent;color:var(--tx)') }; });
+const sel = list.find((f) => f.name === picked);
+return {
+places: Object.keys(base).filter((name) => name.indexOf('mk:') !== 0).map((name) => ({ name: labels[name], count: base[name].length, go: () => go(name), style: 'display:flex;justify-content:space-between;gap:8px;align-items:center;height:31px;padding:0 14px;border:0;text-align:left;color:var(--tx);' + (folder === name ? 'background:var(--win);box-shadow:inset 4px 0 0 var(--mintx);font-weight:600' : 'background:transparent') })),
+title: labels[folder], path: paths[folder], items, draft: s.draft, canMake: folder !== 'Trash', newFolder, hasUndo: !!s.undo && !s.err, undo, emptyText: folder === 'Trash' ? 'Trash is empty. Files you move here can be restored until you empty it.' : 'This folder is empty.', footerStyle: 'flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + (s.err ? 'var(--red)' : s.undo || s.restored ? 'var(--tx)' : 'var(--mu)'), isGrid: s.view === 'grid' && list.length > 0, isList: s.view === 'list' && list.length > 0, empty: !list.length,
+viewLabel: s.view === 'list' ? 'Show as tiles' : 'Show as list', toggleView: () => this.setState({ view: s.view === 'list' ? 'grid' : 'list' }),
+hasPick: !!(sel && sel.app), openPick: () => sel && openItem(sel),
+footer: s.err ? s.err : s.undo ? s.undo.label : s.restored && !sel ? s.restored : sel ? (sel.inTrash ? sel.name + ' · from ' + (labels[sel.from] || sel.from) + '. Right-click to restore it.' : sel.name === 'cleanup-tool.sh' ? 'Unverified script. Open runs it in Safe Space only.' : sel.name + ' selected · F2 rename · Delete moves to Trash') : list.length + (list.length === 1 ? ' item' : ' items')
+};
+}
+}
+</script>
+</body>
+</html>

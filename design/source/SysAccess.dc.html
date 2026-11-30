@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Accessibility options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--ink:#12171D;--spine:#0D1116;--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14);--w1:#1B2830;--w2:#243841;--w3:#2D4A52;--wa:#377F74;--wb:#CF9A5E}button,input,select{font:inherit}button{cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #70D6C2;outline-offset:2px}</style>
+</helmet>
+<div role="dialog" aria-label="Accessibility options" style="width:360px;box-sizing:border-box;background:var(--win);color:var(--tx);font-family:Geist,sans-serif;font-size:14px;padding:18px 20px;box-shadow:14px 14px 0 rgba(6,9,12,.35);border-top:6px solid var(--tx)">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong style="font-size:17px">Accessibility</strong><button onClick="{{close}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx)">Done</button></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="3"><button role="switch" aria-checked="{{r.on}}" onClick="{{r.flip}}" style="width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--tx)"><span style="flex:1"><span style="display:block;font-weight:600">{{r.name}}</span><span style="display:block;font-size:12px;color:var(--mu)">{{r.desc}}</span></span><span style="{{r.badge}}">{{r.state}}</span></button></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"prefs":{"editor":null},"onPref":{"editor":null},"onClose":{"editor":null},"$preview":{"width":360,"height":300}}'>
+class Component extends DCLogic {
+state = { local: {} };
+renderVals() {
+const p = { scale: 100, contrast: false, animate: true, ...(this.props.prefs || {}), ...this.state.local };
+const set = (k, v) => { if (this.props.onPref) this.props.onPref(k, v); else this.setState({ local: { ...this.state.local, [k]: v } }); };
+const R = (name, desc, on, k, v) => ({ name, desc, on, state: on ? 'On' : 'Off', flip: () => set(k, v), badge: 'width:44px;text-align:center;padding:5px 0;font-size:12px;font-weight:700;' + (on ? 'background:#70D6C2;color:#0E1A18' : 'background:var(--win3);color:var(--tx)') });
+return { close: () => this.props.onClose && this.props.onClose(), rows: [
+R('Larger interface', 'Scales text and controls to 125%', p.scale === 125, 'scale', p.scale === 125 ? 100 : 125),
+R('Higher contrast', 'Stronger secondary text and dividers', !!p.contrast, 'contrast', !p.contrast),
+R('Reduce motion', 'Turns off transitions and animation', !p.animate, 'animate', !p.animate)] };
+}
+}
+</script>
+</body>
+</html>

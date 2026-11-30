@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room summary</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex">
+<div style="flex:1;min-width:0;overflow:auto;padding:22px 30px 26px">
+<div style="display:flex;gap:18px;align-items:center"><span aria-hidden="true" style="{{seal}}">{{sealMark}}</span><div style="flex:1;min-width:0"><h2 style="font-size:34px;font-weight:600;letter-spacing:-.045em;line-height:1.05">{{headline}}</h2><div style="color:var(--mu);margin-top:3px">{{sub}}</div></div></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 34px;margin-top:20px;border-top:2px solid var(--tx)"><sc-for list="{{facts}}" as="f" hint-placeholder-count="8"><div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)"><span style="width:150px;flex:none;color:var(--mu)">{{f.k}}</span><span style="{{f.s}}">{{f.v}}</span></div></sc-for></div>
+<h3 style="font-size:14px;margin:20px 0 6px">Remaining issues</h3><sc-for list="{{issues}}" as="i" hint-placeholder-count="2"><div style="padding:6px 10px;margin-bottom:4px;background:var(--win2);{{i.s}}">{{i.t}}</div></sc-for>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><button onClick="{{changes}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">View final changes</button><button onClick="{{timeline}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">View activity timeline</button><button onClick="{{workspace}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Open project workspace</button><button onClick="{{save}}" aria-pressed="{{saved}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">{{saveLabel}}</button><button onClick="{{close}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Close room</button></div>
+<div style="font-size:11.5px;color:var(--mu);margin-top:12px">The merge is simulated: no repository file or branch was changed. No time savings or productivity figures are estimated.</div>
+</div>
+<aside style="width:420px;flex:none;background:var(--win2);overflow:auto;padding:18px"><h3 style="font-size:14px">Files</h3><sc-for list="{{files}}" as="f" hint-placeholder-count="6"><div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)"><span style="{{f.mark}}">{{f.icon}}</span><span style="flex:1;min-width:0;font:400 12px 'JetBrains Mono',monospace;overflow-wrap:anywhere">{{f.path}}</span><span style="font-size:12px;color:var(--mu);text-align:right">{{f.word}}</span></div></sc-for>
+<h3 style="font-size:14px;margin:18px 0 6px">Tasks</h3><sc-for list="{{tasks}}" as="t" hint-placeholder-count="3"><div style="{{t.s}}"><strong>{{t.name}}</strong> · {{t.state}}<div style="font-size:12px;color:var(--mu)">{{t.summary}}</div></div></sc-for></aside>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1344,"height":704}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const r = v.room;
+if (!r) return { has: false, none: true };
+const merged = r.phase === 'merged', tests = r.tests;
+const left = r.files.filter((f) => f.state !== 'accepted');
+const issues = [...left.map((f) => f.path + ': ' + REV[f.state][0].toLowerCase() + ', not integrated.'), ...r.tasks.filter((t) => t.st !== 'done').map((t) => t.agentName + ': task ' + t.state.toLowerCase() + '.'), ...r.tasks.reduce((a, t) => [...a, ...t.denied.map((d) => t.agentName + ' was not allowed to ' + d + '.')], []), ...(tests.failed ? [tests.failed + ' test failing in the final selection.'] : []), ...(r.files.some((f) => f.path === 'src/api/pulse.ts' && f.state === 'accepted' && f.chosen === 't2') ? ['The chosen getPulse has no cache expiry.'] : [])];
+const F = (k, val, hot) => ({ k, v: val, s: 'flex:1;font-weight:600' + (hot ? ';color:' + hot : '') });
+return { has: true, none: false, headline: merged ? 'Room completed' : 'Room closed', sub: r.title + (merged ? ' · merged into ' + r.branch + ' (simulated)' : ' · not merged'), sealMark: merged ? '✓' : '–', seal: 'width:64px;height:64px;flex:none;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;color:#12171D;background:' + (merged ? '#70D6C2' : '#9FB1BB') + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)',
+facts: [F('Total agents', r.agents), F('Tasks completed', r.counts.done + ' of ' + r.tasks.length), F('Files changed', r.files.length), F('Files accepted', r.accepted, 'var(--mintx)'), F('Files rejected', r.rejected + (r.changes ? ' · ' + r.changes + ' need changes' : '')), F('Conflicts resolved', r.resolved + ' of ' + r.conflicts), F('Test results', tests.passed + ' passed · ' + tests.failed + ' failed · ' + tests.skipped + ' skipped', tests.failed ? '#F28B82' : ''), F('Merge state', merged ? 'Merged (simulated)' : 'Not merged'), F('Pre-merge snapshot', r.merge.snapshot || 'None needed'), F('Started', r.started)],
+issues: (issues.length ? issues : ['None recorded.']).map((t) => ({ t, s: 'box-shadow:inset 5px 0 0 ' + (issues.length ? '#E9AD69' : '#70D6C2') })),
+changes: () => act('tab', 'review'), timeline: () => act('tab', 'overview'), workspace: () => act('workspace'), save: () => act('saveSummary'), saved: !!r.saved, saveLabel: r.saved ? 'Summary saved ✓' : 'Save room summary', close: () => act('closeRoom'),
+files: r.files.map((f) => ({ path: f.path, icon: REV[f.state][2], mark: 'flex:none;width:16px;font-weight:700;color:' + REV[f.state][1], word: f.state === 'accepted' && merged ? 'Integrated' : REV[f.state][0] })),
+tasks: r.tasks.map((t) => ({ name: t.agentName, state: t.state, summary: t.summary || t.title, s: 'padding:6px 0 6px 10px;margin-bottom:6px;box-shadow:inset 4px 0 0 ' + t.color })) };
+}
+}
+</script>
+</body>
+</html>

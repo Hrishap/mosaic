@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Rooms list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex;flex-direction:column">
+<div style="flex:none;display:flex;gap:16px;align-items:flex-end;padding:18px 24px 12px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h1 style="font-size:32px;font-weight:600;letter-spacing:-.045em;line-height:1.05">Agent Rooms</h1><div style="color:var(--mu);margin-top:4px">Multiple agents, independent work, one unified review. You make the final decision.</div></div><button onClick="{{create}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);height:44px;font-size:14px">Create new room</button></div>
+<div style="flex:none;display:flex;gap:2px;padding:0 24px;flex-wrap:wrap"><sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><button onClick="{{f.go}}" aria-pressed="{{f.on}}" style="{{f.style}}">{{f.label}}</button></sc-for></div>
+<sc-if value="{{hasMode}}" hint-placeholder-val="{{false}}"><div style="flex:none;margin:10px 24px 0;padding:8px 12px;background:var(--mintbg);box-shadow:inset 5px 0 0 #70D6C2">{{modeText}}</div></sc-if>
+<div style="flex:1;min-height:0;overflow:auto;padding:6px 24px 12px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3"><section><h2 style="font-size:13px;margin:14px 0 4px;padding-bottom:5px;border-bottom:2px solid var(--tx)">{{g.title}} <span style="color:var(--mu);font-weight:400">{{g.n}}</span></h2>
+<sc-if value="{{g.empty}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu);padding:10px 0">{{g.emptyText}}</div></sc-if>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2"><button onClick="{{r.go}}" aria-label="{{r.aria}}" style="{{r.style}}"><span style="display:flex;gap:2px;width:112px;flex:none;align-items:center"><sc-for list="{{r.tiles}}" as="t" hint-placeholder-count="3"><span style="{{t.s}}">{{t.short}}</span></sc-for></span><span style="flex:1 1 200px;min-width:0;text-align:left"><span style="display:block;font-size:17px;font-weight:600;letter-spacing:-.02em">{{r.title}}</span><span style="display:block;color:var(--mu);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.meta}}</span></span><span style="width:150px;flex:none;text-align:left"><span style="{{r.chip}}">{{r.status}}</span><span style="display:block;font-size:11.5px;color:var(--mu);margin-top:3px">Review: {{r.review}}</span></span><span style="width:96px;flex:none;text-align:right;font:400 11.5px 'JetBrains Mono',monospace;color:var(--mu)">{{r.last}}</span></button></sc-for>
+</section></sc-for>
+</div>
+<div style="flex:none;display:flex;gap:14px;align-items:center;padding:8px 24px;border-top:1px solid var(--line);font-size:12px;color:var(--mu);flex-wrap:wrap"><span style="flex:1;min-width:200px">Sample rooms. No agent process, worktree or merge is real.</span><button onClick="{{reset}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Reset room demo data</button></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":984,"height":766}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const filter = v.ui.filter || 'all';
+const isDone = (r) => r.phase === 'merged', isHist = (r) => r.phase === 'closed' || r.phase === 'stopped';
+const row = (r) => ({ title: r.title, meta: r.agents + (r.agents === 1 ? ' agent' : ' agents') + ' · ' + r.tasks.length + (r.tasks.length === 1 ? ' task' : ' tasks') + (r.objective ? ' · ' + r.objective : ''), status: r.status, chip: chip(r.tone), review: r.reviewWord, last: r.last, aria: r.title + ', ' + r.agents + ' agents, ' + r.status + ', review ' + r.reviewWord, go: () => act('open', r.id), tiles: r.tasks.slice(0, 4).map((t) => ({ short: t.short, s: tile(t.color, 26) })), style: 'display:flex;gap:14px;align-items:center;width:100%;padding:11px 12px 11px 10px;border:0;border-bottom:1px solid var(--line);color:var(--tx);background:transparent;box-shadow:inset 4px 0 0 ' + r.tone });
+const G = [['active', 'Active rooms', v.rooms.filter((r) => !isDone(r) && !isHist(r)), 'No active rooms. Create one to put agents to work.'], ['done', 'Recently completed', v.rooms.filter((r) => isDone(r) && !r.closed), 'Nothing completed yet.'], ['saved', 'Saved rooms', v.rooms.filter((r) => r.saved), 'Save a room summary to keep it here.'], ['history', 'Room history', v.rooms.filter((r) => isHist(r) || (isDone(r) && r.closed)), 'Closed and stopped rooms appear here.']];
+const F = [['all', 'All'], ...G.map((g) => [g[0], g[1] + ' ' + g[2].length])];
+return { has: true, none: false, create: () => act('create'), reset: () => act('reset'), filters: F.map(([id, label]) => ({ label, on: filter === id, go: () => act('ui', { filter: id }), style: seg(filter === id) })), hasMode: !!v.mode, modeText: v.mode ? v.mode.name + ' mode is on: ' + v.mode.agent + ' is its preferred coding agent.' : '',
+groups: G.filter((g) => (filter === 'all' ? g[0] === 'active' || g[2].length : filter === g[0])).map((g) => ({ title: g[1], n: g[2].length, empty: !g[2].length, emptyText: g[3], rows: g[2].map(row) })) };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Hub window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:32px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex">
+<nav aria-label="Agent Hub sections" style="width:176px;flex:none;background:var(--win2);display:flex;flex-direction:column;padding-top:14px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5"><button onClick="{{n.go}}" aria-current="{{n.on}}" style="{{n.style}}"><span style="flex:1;text-align:left">{{n.name}}</span><sc-if value="{{n.has}}" hint-placeholder-val="{{false}}"><span style="{{n.badge}}">{{n.count}}</span></sc-if></button></sc-for>
+<div style="margin-top:auto;padding:14px 16px;font-size:11px;color:var(--mu);line-height:1.55">Providers own their agents, models and sign-in. MOSAIC manages the desktop and what each session may touch.<br><br><strong style="color:var(--tx)">Prototype:</strong> every connection and session is simulated.</div>
+</nav>
+<div style="flex:1;min-width:0;position:relative">
+<sc-if value="{{isHome}}" hint-placeholder-val="{{true}}"><dc-import name="HubHome" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isDetail}}" hint-placeholder-val="{{false}}"><dc-import name="HubDetail" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isAdd}}" hint-placeholder-val="{{false}}"><dc-import name="HubAdd" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isLaunch}}" hint-placeholder-val="{{false}}"><dc-import name="HubLaunch" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isSessions}}" hint-placeholder-val="{{false}}"><dc-import name="HubSessions" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isPrefs}}" hint-placeholder-val="{{false}}"><dc-import name="HubPrefs" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isRooms}}" hint-placeholder-val="{{false}}"><dc-import name="HubRooms" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1160,"height":786}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct(t, x);
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.round(n * .34) + 'px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+if (!v) return { has: false, none: true };
+const view = v.view || 'home';
+const live = v.sessions.filter((q) => q.on).length;
+const N = (id, name, count, tone) => { const on = view === id || (id === 'home' && view === 'detail') ; return { name, on, has: !!count, count, go: () => act('view', id), style: 'display:flex;align-items:center;gap:8px;height:42px;padding:0 14px 0 18px;border:0;font-weight:600;color:var(--tx);background:' + (on ? 'var(--win)' : 'transparent') + ';box-shadow:' + (on ? 'inset 5px 0 0 #70D6C2' : 'none'), badge: 'min-width:20px;height:20px;display:flex;align-items:center;justify-content:center;font:700 11px JetBrains Mono,monospace;color:#12171D;background:' + (tone || '#70D6C2') }; };
+return { has: true, none: false, v, pass: (t, x) => act(t, x),
+nav: [N('home', 'Overview'), N('sessions', 'Sessions', v.waiting || live, v.waiting ? '#E9AD69' : '#70D6C2'), N('add', 'Add agent'), N('prefs', 'Preferences'), N('rooms', 'Agent Rooms'), ...(view === 'launch' ? [N('launch', 'New session')] : [])],
+isHome: view === 'home', isDetail: view === 'detail', isAdd: view === 'add', isLaunch: view === 'launch', isSessions: view === 'sessions', isPrefs: view === 'prefs', isRooms: view === 'rooms' };
+}
+}
+</script>
+</body>
+</html>

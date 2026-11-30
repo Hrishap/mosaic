@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Personal Memory index</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="memory" hint-size="72px,900px"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<main style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px">
+<div style="display:flex;align-items:flex-end;gap:10px"><div style="flex:1"><h1 style="margin:0;font-size:20px">Personal Memory</h1><div style="color:var(--mu);margin-top:4px">{{summary}}</div></div>
+<button onClick="{{pause}}" disabled="{{deleted}}" style="height:34px;padding:0 14px;background:transparent;color:var(--tx);border:1px solid var(--sl)">{{pauseLabel}}</button>
+<button onClick="{{rebuild}}" style="height:34px;padding:0 14px;background:transparent;color:var(--tx);border:1px solid var(--sl)">{{rebuildLabel}}</button>
+<button onClick="{{ask}}" disabled="{{deleted}}" style="height:34px;padding:0 14px;background:var(--rbg);color:var(--red);border:1px solid var(--red);font-weight:600">Delete index</button></div>
+<sc-if value="{{rebuilding}}" hint-placeholder-val="{{false}}"><div role="status" style="background:var(--s1);border:1px solid var(--mint);padding:10px 14px;display:flex;align-items:center;gap:14px"><span>◌ Rebuilding index</span><div style="flex:1;height:6px;background:var(--bg)"><div style="width:42%;height:6px;background:var(--mf)"></div></div><span style="font-family:'IBM Plex Mono',monospace">42%</span></div></sc-if>
+<sc-if value="{{hasData}}" hint-placeholder-val="{{true}}">
+<section aria-label="Indexed folders" style="background:var(--s1);border:1px solid var(--ln)">
+<div style="display:grid;grid-template-columns:minmax(0,2fr) 1fr 1fr 1.4fr 110px;gap:12px;padding:10px 16px;font-size:11px;font-weight:600;color:var(--mu);border-bottom:1px solid var(--ln)"><span>Folder</span><span>Items</span><span>Last scan</span><span>Excluded</span><span>Status</span></div>
+<sc-for list="{{folders}}" as="f" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:minmax(0,2fr) 1fr 1fr 1.4fr 110px;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--ln)"><span style="font-family:'IBM Plex Mono',monospace">{{f.path}}</span><span style="font-family:'IBM Plex Mono',monospace">{{f.items}}</span><span>{{f.scan}}</span><span style="color:var(--mu)">{{f.ex}}</span><button onClick="{{f.toggle}}" aria-pressed="{{f.on}}" style="{{f.style}}">{{f.state}}</button></div></sc-for>
+</section>
+<section aria-label="Never indexed" style="background:var(--s2);border:1px solid var(--ln);padding:14px 16px;display:flex;gap:32px;line-height:1.6"><div style="flex:1"><div style="font-weight:600">Never read</div><div style="color:var(--mu)">Unselected folders, passwords and keys, the screen, browser history, messages.</div></div><div style="flex:1"><div style="font-weight:600">Where it is stored</div><div style="color:var(--mu)">On this device only. Deleting the index does not delete your files.</div></div><a href="Search.dc.html" style="align-self:center;height:34px;display:flex;align-items:center;padding:0 16px;background:var(--mf);color:#0E1A18;font-weight:600">Search memory</a></section>
+</sc-if>
+<sc-if value="{{deleted}}" hint-placeholder-val="{{false}}"><div style="flex:1;border:2px dashed var(--sl);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px"><div style="font-size:16px;font-weight:600">No index on this device</div><div style="color:var(--mu)">Your files are unchanged. Choose folders to start again.</div><a href="Onboarding.dc.html" style="height:36px;display:flex;align-items:center;padding:0 18px;background:var(--mf);color:#0E1A18;font-weight:600">Choose folders</a></div></sc-if>
+<sc-if value="{{confirm}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:0;background:rgba(10,13,16,.72);display:flex;align-items:center;justify-content:center"><div role="alertdialog" aria-label="Delete index" style="width:460px;background:var(--s2);border:1px solid var(--ln);border-top:4px solid var(--red);padding:20px;display:flex;flex-direction:column;gap:12px"><div style="font-size:16px;font-weight:600">Delete the memory index?</div><div style="color:var(--mu);line-height:1.55">Search history of file contents is removed and cannot be restored. You can rebuild it from your folders. No files are deleted.</div><div style="display:flex;justify-content:flex-end;gap:8px"><button onClick="{{cancel}}" style="height:34px;background:transparent;color:var(--tx);border:1px solid var(--sl);padding:0 14px">Cancel</button><button onClick="{{remove}}" style="height:34px;background:#F28B82;color:#151A20;border:0;padding:0 18px;font-weight:600">Delete index</button></div></div></div></sc-if>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { paused: {}, all: false, rebuilding: false, confirm: false, deleted: false };
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+const s = this.state;
+const F = [['~/Projects','1,284','14:05','node_modules, .env, .git'],['~/Notes','96','14:05','none'],['~/Pictures/Screenshots','211','13:48','none']];
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+summary: s.deleted ? 'Index deleted.' : 'Indexing: 3 selected folders · 1,591 items · stored locally',
+folders: F.map(([path, items, scan, ex], i) => { const on = !s.all && !s.paused[i]; return { path, items, scan, ex, on, state: on ? '■ Indexing' : '‖ Paused', toggle: () => this.setState({ paused: { ...s.paused, [i]: !s.paused[i] }, all: false }), style: 'height:28px;font-size:12px;font-weight:600;border:1px solid ' + (on ? 'var(--mint);background:var(--mbg);color:var(--mint)' : 'var(--amb);background:var(--abg);color:var(--amb)') }; }),
+pause: () => this.setState({ all: !s.all, paused: {} }), pauseLabel: s.all ? 'Resume indexing' : 'Pause all',
+rebuild: () => this.setState({ rebuilding: !s.rebuilding, deleted: false }), rebuildLabel: s.rebuilding ? 'Stop rebuild' : 'Rebuild index', rebuilding: s.rebuilding,
+ask: () => this.setState({ confirm: true }), cancel: () => this.setState({ confirm: false }), remove: () => this.setState({ confirm: false, deleted: true, rebuilding: false }),
+confirm: s.confirm, deleted: s.deleted, hasData: !s.deleted
+};
+}
+}
+</script>
+</body>
+</html>

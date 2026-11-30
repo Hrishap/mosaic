@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Indexing activity</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:30px;padding:0 6px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;overflow:auto;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;padding:20px 26px 26px">
+<div style="display:flex;align-items:flex-end;gap:16px"><div style="flex:1"><h2>Indexing activity</h2><div style="color:var(--mu)">What was read, skipped or refused. Sample log; no files are touched.</div></div><button onClick="{{pause}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)">{{pauseLabel}}</button></div>
+<div style="margin-top:16px;display:flex;gap:20px;align-items:center;background:var(--win2);padding:16px 18px;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)">
+<div style="font-size:54px;font-weight:700;letter-spacing:-.05em;line-height:1;width:150px">{{big}}</div>
+<div style="flex:1;min-width:0"><div style="font-size:16px;font-weight:600" role="status">{{state}}</div><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{detail}}</div><div style="display:flex;gap:3px;margin-top:8px"><sc-for list="{{cells}}" as="c" hint-placeholder-count="25"><span style="{{c.style}}"></span></sc-for></div></div>
+</div>
+<div role="group" aria-label="Filter activity" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:16px"><sc-for list="{{filters}}" as="f" hint-placeholder-count="7"><button aria-pressed="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.name}} {{f.n}}</button></sc-for></div>
+<table style="width:100%;border-collapse:collapse;margin-top:8px"><thead><tr style="text-align:left;color:var(--mu);border-bottom:2px solid var(--tx)"><th style="padding:6px 10px 6px 0">File</th><th style="padding:6px 10px">Source path</th><th style="padding:6px 10px">Operation</th><th style="padding:6px 10px">Time</th><th style="padding:6px 0">Result</th></tr></thead><tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8"><tr data-activity="{{r.file}}" style="border-bottom:1px solid var(--line);vertical-align:top"><td style="padding:8px 10px 8px 0;font-weight:600;overflow-wrap:anywhere">{{r.file}}</td><td style="padding:8px 10px;font:400 11px 'JetBrains Mono',monospace;color:var(--mu);overflow-wrap:anywhere">{{r.path}}</td><td style="padding:8px 10px;white-space:nowrap"><span style="{{r.mark}}">{{r.op}}</span></td><td style="padding:8px 10px;font:400 11px 'JetBrains Mono',monospace;white-space:nowrap">{{r.time}}</td><td style="padding:8px 0">{{r.result}}<sc-if value="{{r.canRetry}}" hint-placeholder-val="{{false}}"><button onClick="{{r.retry}}" aria-label="{{r.aria}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;height:26px;margin-left:8px">Retry</button></sc-if></td></tr></sc-for>
+</tbody></table>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu);padding:20px 0">Nothing in this view.</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1040,"height":794}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props, m = p.m || {}, ui = m.ui || {}, act = (t, v) => p.onAct && p.onAct(t, v);
+const scan = (m.scanning || []).length, all = m.act || [], f = ui.filter || 'All';
+const map = { All: null, Scans: 'Scan', New: 'New', Updated: 'Updated', Skipped: 'Skipped', Unsupported: 'Unsupported', Failed: 'Failed', 'Permission errors': 'Permission' };
+const state = m.demo ? 'Stopped: see the notice above' : m.deleted ? 'No index. Rebuild to start again.' : scan ? 'Scanning files (simulated)' : !m.indexing ? 'Paused by you' : !(m.sources || []).length ? 'No folder selected' : m.failed ? 'Completed, with ' + m.failed + ' file that failed' : 'Completed';
+const pct = m.deleted || !(m.sources || []).length ? 0 : m.percent;
+const tone = { New: '#70D6C2', Updated: '#9CC3D4', Scan: '#8EA1AD', Skipped: '#C5D0D6', Unsupported: '#C7BDE2', Failed: '#F28B82', Permission: '#E9AD69' };
+return { pause: () => act(m.indexing ? 'pauseAll' : 'resumeAll'), pauseLabel: m.indexing ? 'Pause indexing' : 'Resume indexing', big: scan ? pct + '%' : m.deleted ? '0' : !m.indexing ? 'Paused' : 'Done', state, detail: scan ? m.scanning.join(' · ') + (m.indexing ? '' : ' · held') : 'Last successful scan: ' + m.last + (m.paused && m.paused.length ? ' · paused: ' + m.paused.join(', ') : ''),
+cells: Array.from({ length: 25 }, (_, i) => ({ style: 'display:block;flex:1;height:14px;background:' + (i < Math.round(pct / 4) ? (m.indexing && !m.demo ? '#70D6C2' : '#8EA1AD') : 'var(--win3)') })),
+filters: Object.keys(map).map((name) => ({ name, n: all.filter((a) => !map[name] || a.op === map[name]).length, on: f === name, go: () => act('ui', { filter: name }), style: 'height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600' + (f === name ? ';background:var(--hi);color:var(--hit)' : '') })),
+rows: all.filter((a) => !map[f] || a.op === map[f]).map((a) => ({ ...a, canRetry: !!a.retry, aria: 'Retry ' + a.file, retry: () => act('retry', a.id), mark: 'padding:1px 8px;border-left:8px solid ' + tone[a.op] + ';background:var(--win2)' })), none: !all.filter((a) => !map[f] || a.op === map[f]).length };
+}
+}
+</script>
+</body>
+</html>

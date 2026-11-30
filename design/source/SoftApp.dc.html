@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Simulated application window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--win);color:var(--tx);font-family:Geist,sans-serif;font-size:13px;overflow:hidden">
+<div style="display:flex;gap:12px;align-items:center;padding:10px 14px;background:var(--win2)"><span aria-hidden="true" style="{{a.tile}}">{{a.mono}}</span><div style="min-width:0;flex:1"><div style="font-weight:600">{{a.name}} {{a.version}}</div><div style="font-size:11px;color:var(--ambx)">Simulated window. No real program is running.</div></div><button onClick="{{perms}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Permissions</button></div>
+<sc-if value="{{stale}}" hint-placeholder-val="{{false}}"><div role="status" style="display:flex;gap:12px;align-items:center;padding:8px 14px;background:var(--ambbg)"><span style="flex:1">{{staleText}}</span><button onClick="{{reopen}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Reopen now</button></div></sc-if>
+<div style="flex:1;min-height:0;position:relative;background:#141B22"><dc-import name="SoftArt" kind="{{a.kind}}" color="{{a.color}}" alt="{{false}}" hint-size="100%,100%"></dc-import><div style="position:absolute;left:0;bottom:0;padding:10px 14px;background:var(--win);line-height:1.5;max-width:100%;box-sizing:border-box"><strong>Illustrative preview</strong><div style="font-size:12px;color:var(--mu)">{{limits}}</div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"app":{"editor":null},"onSw":{"editor":null},"$preview":{"width":760,"height":520}}'>
+class Component extends DCLogic {
+renderVals() {
+const a = this.props.app || { id: '', name: 'Application', version: '', kind: 'editor', color: '#70D6C2', mono: 'AP', perms: [] };
+const f = (t, v) => () => this.props.onSw && this.props.onSw(t, v);
+const off = (a.perms || []).filter((r) => !r.on).map((r) => r.name.toLowerCase());
+return { a, perms: f('showPerms', a.id), reopen: f('reopen', a.id), stale: !!a.stale, staleText: a.stale || '', limits: off.length ? 'Blocked for this app: ' + off.join(', ') + '.' : 'All requested permissions are currently allowed.' };
+}
+}
+</script>
+</body>
+</html>

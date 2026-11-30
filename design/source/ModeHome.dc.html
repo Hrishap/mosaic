@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mode environment</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:32px;padding:0 8px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;overflow:auto;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45">
+<div style="display:flex;align-items:flex-end;gap:16px;padding:18px 24px 14px">
+<svg width="46" height="46" viewBox="0 0 18 18" aria-hidden="true" style="flex:none"><path d="{{d}}" fill="{{tint}}" fill-rule="evenodd"/></svg>
+<div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:12px"><h2>{{name}}</h2><sc-if value="{{hasTag}}" hint-placeholder-val="{{true}}"><span style="{{tagStyle}}">{{tag}}</span></sc-if></div><div style="color:var(--mu);margin-top:4px">{{desc}}</div></div>
+<button onClick="{{preview}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);flex:none">{{previewLabel}}</button>
+</div>
+<div style="display:flex;gap:8px;padding:0 24px 14px;flex-wrap:wrap"><button onClick="{{customize}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Customize</button><button onClick="{{duplicate}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Duplicate</button><sc-if value="{{isCustom}}" hint-placeholder-val="{{false}}"><button onClick="{{askDelete}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;color:var(--red)">Delete</button></sc-if><sc-if value="{{isBuiltin}}" hint-placeholder-val="{{true}}"><button onClick="{{reset}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Reset to original</button></sc-if><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button onClick="{{undo}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;box-shadow:inset 0 -3px 0 #70D6C2">Undo last switch</button></sc-if><span style="flex:1"></span><span style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);align-self:center">{{pending}}</span></div>
+<sc-if value="{{confirm}}" hint-placeholder-val="{{false}}"><div role="alertdialog" aria-label="Delete mode" style="margin:0 24px 14px;padding:14px 18px;background:var(--ambbg);border-left:6px solid #E9AD69;display:flex;gap:14px;align-items:center"><div style="flex:1"><strong>Delete {{name}}?</strong><div style="color:var(--mu)">Only this configuration is removed. Apps, files, workspaces and current settings stay.</div></div><button onClick="{{remove}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;background:#E9AD69;color:#151A20">Delete mode</button><button onClick="{{keep}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Keep it</button></div></sc-if>
+<div style="display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:22px;padding:0 24px 24px">
+<div>
+<div style="position:relative;aspect-ratio:1440/900;box-shadow:14px 14px 0 rgba(6,9,12,.3)"><dc-import name="ModePreview" pv="{{pv}}" hint-size="100%,100%"></dc-import></div>
+<div role="group" aria-label="Layouts" style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap"><sc-for list="{{layouts}}" as="l" hint-placeholder-count="4"><button aria-pressed="{{l.on}}" aria-label="{{l.aria}}" onClick="{{l.go}}" style="{{l.style}}"><span style="display:block;position:relative;width:100%;aspect-ratio:1440/900;pointer-events:none"><dc-import name="ModePreview" pv="{{l.mini}}" mini="{{yes}}" hint-size="100%,100%"></dc-import></span><span style="display:block;font-weight:600;margin-top:6px">{{l.name}}</span><span style="display:block;font:400 11px 'JetBrains Mono',monospace;opacity:.75">{{l.note}}</span></button></sc-for></div>
+<div style="margin-top:8px;color:var(--mu)">{{layoutDesc}}</div>
+<sc-if value="{{hasOther}}" hint-placeholder-val="{{false}}"><button onClick="{{previewLayout}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;margin-top:8px">{{otherLabel}}</button></sc-if>
+</div>
+<div>
+<sc-if value="{{hasBlocked}}" hint-placeholder-val="{{false}}"><div style="background:var(--ambbg);padding:10px 14px;margin-bottom:16px;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)"><strong>Needs attention</strong><sc-for list="{{blocked}}" as="b" hint-placeholder-count="1"><div style="margin-top:8px"><div>{{b.title}}</div><button onClick="{{b.go}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;margin-top:4px">{{b.label}}</button></div></sc-for></div></sc-if>
+<h3>What this mode does</h3>
+<dl style="margin:8px 0 0"><sc-for list="{{summary}}" as="r" hint-placeholder-count="8"><div style="padding:8px 0;border-bottom:1px solid var(--line)"><dt style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{r.k}}</dt><dd style="margin:2px 0 0">{{r.v}}</dd></div></sc-for></dl>
+<sc-if value="{{hasMemory}}" hint-placeholder-val="{{false}}"><div style="margin-top:18px;background:var(--win2);padding:14px;box-shadow:inset 5px 0 0 #9CC3D4"><h3>As you left it · {{memWhen}}</h3><div style="color:var(--mu);margin:3px 0 8px">{{memText}}. Remembered per mode. This is not a workspace snapshot.</div><div style="position:relative;aspect-ratio:1440/900;width:70%"><dc-import name="ModePreview" pv="{{memPv}}" mini="{{yes}}" hint-size="100%,100%"></dc-import></div><sc-if value="{{memGone}}" hint-placeholder-val="{{false}}"><div style="margin-top:8px;color:var(--ambx)">Not available any more: {{memGoneText}}</div></sc-if><div style="display:flex;gap:8px;margin-top:10px"><button onClick="{{restoreMem}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Preview restoring it</button><button onClick="{{forget}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;background:transparent;text-decoration:underline">Forget</button></div></div></sc-if>
+<sc-if value="{{hasDocs}}" hint-placeholder-val="{{false}}"><div style="margin-top:18px"><h3>Suggested from approved folders</h3><sc-for list="{{docs}}" as="f" hint-placeholder-count="3"><div style="padding:6px 0;border-bottom:1px solid var(--line)"><div>{{f.name}}</div><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);overflow-wrap:anywhere">{{f.path}}</div></div></sc-for><sc-if value="{{hasUnapproved}}" hint-placeholder-val="{{false}}"><div style="margin-top:8px;color:var(--mu)">Not looked in, because you have not approved it: {{unapproved}}</div><button onClick="{{memorySources}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;margin-top:6px">Review in Memory</button></sc-if></div></sc-if>
+<sc-if value="{{hasBreak}}" hint-placeholder-val="{{false}}"><button onClick="{{simBreak}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;margin-top:14px">Simulate a break reminder</button></sc-if>
+<div style="margin-top:16px;color:var(--mu);font-size:11px">Sample configuration. Opening apps, moving windows and changing sound are simulated inside this prototype.</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":990,"height":794}}'>
+class Component extends DCLogic {
+renderVals() {
+const m = this.props.m || { layouts: [], summary: [], blocked: [], docs: [], d: '' }, act = (t, v) => this.props.onAct && this.props.onAct(t, v);
+const mem = m.memory, other = (m.layouts || []).find((l) => l.on && !l.isDefault);
+return { yes: true, name: m.name, desc: m.desc, d: m.d, tint: m.tint, hasTag: !!m.tag, tag: m.tag, tagStyle: 'padding:3px 14px 3px 10px;font-weight:700;color:#151A20;clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%);background:' + (m.tag === 'Active' ? '#70D6C2' : m.tag === 'Suggested' ? '#E9AD69' : '#C5D0D6'),
+preview: () => act('preview', { id: m.id }), previewLabel: m.isActive ? 'Preview applying again' : 'Preview switch',
+customize: () => act('edit', { id: m.id, step: 0 }), duplicate: () => act('duplicate', m.id), askDelete: () => act('askDelete', m.id), reset: () => act('reset', m.id), undo: () => act('undo'), isCustom: !!m.custom, isBuiltin: !m.custom, canUndo: !!m.canUndo,
+pending: m.pending === 0 ? 'Matches your desktop now' : m.pending + (m.pending === 1 ? ' change' : ' changes') + ' would be offered', confirm: !!m.confirm, remove: () => act('delete', m.id), keep: () => act('cancelDelete'), pv: m.pv,
+layouts: (m.layouts || []).map((l) => ({ name: l.name, mini: l.mini, note: l.isDefault ? 'used by this mode' : l.id.startsWith('saved') ? 'saved by you' : 'also available', on: l.on, aria: 'Show ' + l.name + ' layout', go: () => act('look', { id: m.id, layout: l.id }), style: 'width:128px;border:0;padding:6px;text-align:left;color:var(--tx);background:' + (l.on ? 'var(--win3)' : 'transparent') + ';box-shadow:' + (l.on ? 'inset 0 -4px 0 ' + m.tint : 'none') })),
+layoutDesc: ((m.layouts || []).find((l) => l.on) || {}).desc || 'This mode has no layout yet.', hasOther: !!other, otherLabel: other ? 'Preview switch with ' + other.name : '', previewLayout: () => act('preview', { id: m.id, layout: other.id }),
+hasBlocked: !!(m.blocked || []).length, blocked: (m.blocked || []).map((b) => ({ title: b.title, label: b.label, go: () => act(b.act, b.v) })), summary: m.summary,
+hasMemory: !!mem, memWhen: mem ? mem.when : '', memText: mem ? mem.text : '', memPv: mem ? mem.pv : null, memGone: !!(mem && mem.missing), memGoneText: mem ? mem.missing : '', restoreMem: () => act('preview', { id: m.id, source: 'memory' }), forget: () => act('forget', m.id),
+hasDocs: !!(m.docs || []).length, docs: m.docs, hasUnapproved: !!m.unapproved, unapproved: m.unapproved, memorySources: () => act('memory', 'sources'), hasBreak: !!m.brk, simBreak: () => act('simBreak') };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adaptive Modes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="workspaces" hint-size="72px,900px"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<main style="flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px">
+<div><h1 style="margin:0;font-size:20px">Adaptive Modes</h1><div style="color:var(--mu);margin-top:4px">A mode changes only what is listed and checked. MOSAIC never switches modes on its own.</div></div>
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:320px minmax(0,1fr) 340px;gap:4px">
+<div style="display:flex;flex-direction:column;gap:4px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="5"><button onClick="{{m.pick}}" aria-pressed="{{m.on}}" style="{{m.style}}"><span style="display:flex;justify-content:space-between"><span style="font-size:15px;font-weight:600">{{m.name}}</span><span style="font-size:11px;color:var(--mint);font-weight:600">{{m.activeLabel}}</span></span><span style="font-size:12px;color:var(--mu)">{{m.summary}}</span></button></sc-for>
+</div>
+<section aria-label="Changes" style="background:var(--s1);border:1px solid var(--ln);display:flex;flex-direction:column;min-height:0">
+<h2 style="margin:0;font-size:15px;padding:14px 18px;border-bottom:1px solid var(--ln)">{{name}} · what will change</h2>
+<div style="flex:1;overflow:auto">
+<sc-for list="{{changes}}" as="c" hint-placeholder-count="5"><button role="checkbox" aria-checked="{{c.on}}" onClick="{{c.toggle}}" style="width:100%;display:flex;gap:14px;align-items:center;text-align:left;padding:16px 18px;background:transparent;color:var(--tx);border:0;border-bottom:1px solid var(--ln)"><span aria-hidden="true" style="{{c.box}}">{{c.mark}}</span><span style="width:110px;color:var(--mu)">{{c.area}}</span><span style="flex:1;{{c.text}}">{{c.value}}</span><span style="font-size:11px;color:var(--mu)">{{c.state}}</span></button></sc-for>
+</div>
+</section>
+<aside style="background:var(--s2);border:1px solid var(--ln);padding:18px;display:flex;flex-direction:column;gap:14px;line-height:1.5">
+<h2 style="margin:0;font-size:14px">Review before switching</h2>
+<div style="font-size:34px;font-weight:600;font-family:'IBM Plex Mono',monospace;color:var(--mint)">{{count}}</div><div>changes selected. Open apps stay open. Turning the mode off restores notification, sound and focus settings.</div>
+<sc-if value="{{done}}" hint-placeholder-val="{{false}}"><div role="status" style="background:var(--mbg);padding:10px">✓ {{name}} mode is on. Recorded in <a href="Activity.dc.html" style="text-decoration:underline">Action History</a>.</div></sc-if>
+<div style="flex:1"></div>
+<button onClick="{{activate}}" disabled="{{cant}}" style="height:40px;background:var(--mf);color:#0E1A18;border:0;font-weight:600">{{cta}}</button>
+</aside>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { sel: 0, active: 0, off: {} };
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+const s = this.state;
+const M = [
+['Developer','Build, test, read docs',['Editor, terminal, browser','Only CI and direct mentions','Build and test layout','Sound muted, no media autoplay','Focus until 12:00']],
+['Study','Read and take notes',['Notes, PDF reader','All muted except calendar','Reading layout, two columns','Low volume','Focus 50 min, break 10 min']],
+['Creator','Edit and review media',['Video editor, asset folder','Muted while recording','Canvas-first layout','Output to studio headphones','Do not dim the display']],
+['Meeting','Present with care',['Meeting app, shared notes','Hide message previews','Notes beside call','Microphone starts muted','Keep display awake']],
+['Custom','Define your own',['No apps selected','Keep current notifications','Keep current layout','Keep current sound','No focus timer']]
+];
+const areas = ['Apps to open','Notifications','Layout','Sound','Focus'];
+const cur = M[s.sel];
+const isCustom = s.sel === 4;
+const isOn = (i) => { const k = s.sel + ':' + i; return isCustom ? !!s.off[k] : !s.off[k]; };
+const count = areas.filter((_, i) => isOn(i)).length;
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+name: cur[0], count,
+modes: M.map((m, i) => ({ name: m[0], summary: m[1], on: i === s.sel, activeLabel: i === s.active ? '■ Active' : '', pick: () => this.setState({ sel: i }),
+style: 'flex:1;display:flex;flex-direction:column;justify-content:center;gap:5px;text-align:left;padding:0 16px;color:var(--tx);border:1px ' + (i === 4 ? 'dashed' : 'solid') + (i === s.sel ? ' var(--mint);background:var(--mbg);box-shadow:inset 4px 0 0 var(--mf)' : ' var(--ln);background:var(--s1)') })),
+changes: areas.map((area, i) => { const on = isOn(i), k = s.sel + ':' + i; return { area, value: cur[2][i], on, mark: on ? '✓' : '', state: on ? 'Will change' : 'Unchanged',
+box: 'width:18px;height:18px;flex:none;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#0E1A18;border:1.5px solid ' + (on ? 'var(--mf);background:var(--mf)' : 'var(--sl)'),
+text: on ? '' : 'color:var(--mu)', toggle: () => this.setState({ off: { ...s.off, [k]: !s.off[k] }, active: s.active === s.sel ? -1 : s.active }) }; }),
+done: s.active === s.sel && s.sel !== 0, cant: count === 0 || s.active === s.sel,
+cta: s.active === s.sel ? 'Mode is on' : 'Turn on with ' + count + ' changes', activate: () => this.setState({ active: s.sel })
+};
+}
+}
+</script>
+</body>
+</html>

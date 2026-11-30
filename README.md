@@ -1,0 +1,40 @@
+# MOSAIC OS design handoff
+
+Design snapshot: canvas version `1795962615-d0c7`, packaged 29 November 2026.
+
+MOSAIC OS is a context-aware, AI-native Linux desktop. This folder gives Claude Code what it needs to build the Next.js web prototype now and the real Linux desktop later.
+
+## What is here
+
+| Path | Contents |
+|---|---|
+| `CLAUDE.md` | Standing rules. Keep it at the repository root. |
+| `docs/01-product.md` | Users, problem, features, principles, scope |
+| `docs/02-design-system.md` | Colour, type, geometry, motion, accessibility |
+| `docs/03-effects.md` | Adopted Look v3 effects (these override the 00b "no glass or glow" rule) |
+| `docs/04-screens.md` | Every current screen with screenshot and source file (generated) |
+| `docs/05-components.md` | Building blocks, their inputs and nesting (generated) |
+| `docs/06-behaviour.md` | Windows, layers, keyboard, approvals, state flows |
+| `docs/07-web-architecture.md` | Next.js structure, state, data, testing |
+| `docs/08-os-architecture.md` | Proposed architecture on Linux |
+| `docs/09-build-plan.md` | Phases, acceptance checks, prompts to paste |
+| `docs/10-open-questions.md` | Gaps and decisions still needed |
+| `design/tokens.css`, `design/tokens.json` | Design tokens |
+| `design/screens/` | Screenshots |
+| `design/source/` | Exported design source. `_archive-v1/` is history only. |
+
+## Start
+
+1. Unzip into a new, empty project folder and run `git init`.
+2. Open the folder in Claude Code.
+3. Paste:
+
+> Read CLAUDE.md, then docs/01 to docs/07 and docs/09. Do not write code yet. Summarise what you will build in Phase 0, list anything unclear or contradictory, and wait for my go-ahead.
+
+## Order of authority when sources disagree
+
+1. `docs/03-effects.md` (only for the effects it covers)
+2. `docs/02-design-system.md` and `design/tokens.*`
+3. The current source files in `design/source/`
+4. The screenshots
+5. Anything in `_archive-v1/` (never build from it)

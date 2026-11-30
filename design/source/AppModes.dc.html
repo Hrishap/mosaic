@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adaptive Modes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:32px;padding:0 8px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;overflow:auto;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;display:flex">
+<div style="width:250px;flex:none;display:flex;flex-direction:column;background:var(--win2);min-height:0">
+<div style="padding:16px 16px 12px"><div style="font-size:19px;font-weight:700;letter-spacing:-.03em">Adaptive Modes</div><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);margin-top:3px">Active: {{activeName}}</div></div>
+<nav aria-label="Modes" style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column">
+<div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);padding:0 16px 4px">built in</div>
+<sc-for list="{{builtin}}" as="x" hint-placeholder-count="4"><button aria-current="{{x.current}}" aria-label="{{x.aria}}" onClick="{{x.go}}" style="{{x.style}}"><svg width="22" height="22" viewBox="0 0 18 18" aria-hidden="true" style="flex:none"><path d="{{x.d}}" fill="{{x.tint}}" fill-rule="evenodd"/></svg><span style="flex:1;min-width:0;text-align:left"><span style="display:block;font-weight:600">{{x.name}}</span><span style="{{x.tagStyle}}">{{x.tag}}</span></span></button></sc-for>
+<div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);padding:14px 16px 4px">yours</div>
+<sc-for list="{{custom}}" as="x" hint-placeholder-count="2"><button aria-current="{{x.current}}" aria-label="{{x.aria}}" onClick="{{x.go}}" style="{{x.style}}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="flex:none"><path d="{{x.d}}" fill="{{x.tint}}" fill-rule="evenodd"/></svg><span style="flex:1;min-width:0;text-align:left"><span style="display:block;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{x.name}}</span><span style="{{x.tagStyle}}">{{x.tag}}</span></span></button></sc-for>
+<sc-if value="{{noCustom}}" hint-placeholder-val="{{false}}"><div style="padding:4px 16px;color:var(--mu)">None yet.</div></sc-if>
+<button onClick="{{create}}" style="margin:8px 16px 12px;flex:none;height:36px;border:1px dashed var(--mu);background:transparent;color:var(--tx);font-weight:600">New custom mode</button>
+</nav>
+<div style="flex:none;border-top:1px solid var(--line);padding:10px 16px 14px">
+<sc-if value="{{hasRecent}}" hint-placeholder-val="{{true}}"><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">recently used</div><div style="margin:3px 0 8px">{{recent}}</div></sc-if>
+<sc-if value="{{hasPrev}}" hint-placeholder-val="{{false}}"><button onClick="{{previous}}" style="width:100%;height:34px;margin-bottom:6px;border:0;background:var(--win3);color:var(--tx);font-weight:600;overflow:hidden;white-space:nowrap">{{prevLabel}}</button></sc-if>
+<button aria-current="{{sugCurrent}}" onClick="{{openSuggest}}" style="{{sugStyle}}">Suggestions</button>
+</div>
+</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<sc-if value="{{hasMsg}}" hint-placeholder-val="{{false}}"><div role="status" style="flex:none;padding:9px 20px;background:var(--mintbg);border-left:6px solid #70D6C2">{{msg}}</div></sc-if>
+<div style="flex:1;min-height:0;position:relative">
+<sc-if value="{{isHome}}" hint-placeholder-val="{{true}}"><dc-import name="ModeHome" m="{{home}}" on-act="{{act}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}"><dc-import name="ModeEditor" m="{{edit}}" on-act="{{act}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isSuggest}}" hint-placeholder-val="{{false}}"><dc-import name="ModeSuggest" m="{{sug}}" on-act="{{act}}" hint-size="100%,100%"></dc-import></sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1240,"height":794}}'>
+class Component extends DCLogic {
+renderVals() {
+const m = this.props.m || { list: [], recent: [] }, act = (t, v) => this.props.onAct && this.props.onAct(t, v);
+const row = (x, big) => { const on = m.page !== 'suggest' && (m.page === 'edit' && m.edit ? m.edit.id : m.sel) === x.id; return { name: x.name, d: x.d, tint: x.tint, tag: x.tag || (x.custom ? 'custom' : ''), current: on ? 'true' : 'false', aria: x.name + (x.tag ? ', ' + x.tag : ''), go: () => act('sel', x.id), tagStyle: 'display:block;font:400 11px JetBrains Mono,monospace;color:' + (x.tag === 'Active' ? 'var(--mintx)' : x.tag === 'Suggested' ? 'var(--ambx)' : 'var(--mu)'),
+style: 'flex:none;display:flex;align-items:center;gap:12px;width:100%;border:0;color:var(--tx);padding:0 16px;height:' + (big ? '54px' : '46px') + ';background:' + (on ? 'var(--win)' : 'transparent') + ';box-shadow:' + (on ? 'inset 5px 0 0 ' + x.tint : 'none') }; };
+return { act, activeName: m.activeName, builtin: m.list.filter((x) => !x.custom).map((x) => row(x, true)), custom: m.list.filter((x) => x.custom).map((x) => row(x, false)), noCustom: !m.list.some((x) => x.custom), create: () => act('new'),
+hasRecent: !!(m.recent && m.recent.length), recent: (m.recent || []).map((x) => x.name).join(', '), hasPrev: !!m.previous, prevLabel: m.previous ? 'Return to ' + m.previous.name : '', previous: () => act('previous'),
+openSuggest: () => act('page', 'suggest'), sugCurrent: m.page === 'suggest' ? 'true' : 'false', sugStyle: 'width:100%;height:34px;border:0;font-weight:600;' + (m.page === 'suggest' ? 'background:var(--hi);color:var(--hit)' : 'background:transparent;color:var(--tx);box-shadow:inset 0 0 0 1px var(--mu)'),
+hasMsg: !!m.msg, msg: m.msg, isHome: m.page === 'home', isEdit: m.page === 'edit', isSuggest: m.page === 'suggest', home: m.home, edit: m.edit, sug: m.sug };
+}
+}
+</script>
+</body>
+</html>

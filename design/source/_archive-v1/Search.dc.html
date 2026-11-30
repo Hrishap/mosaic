@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search and Personal Memory</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="search" hint-size="72px,900px"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<main style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:16px">
+<h1 style="margin:0;font-size:18px">Search your selected files</h1>
+<div style="display:flex;gap:8px">
+<input aria-label="Search query" value="{{query}}" onChange="{{type}}" placeholder="Ask in your own words" style="flex:1;height:46px;box-sizing:border-box;padding:0 14px;background:var(--s1);color:var(--tx);border:1px solid var(--mint);font:500 15px 'IBM Plex Sans',sans-serif">
+<button onClick="{{q1}}" style="background:var(--s2);color:var(--tx);border:1px solid var(--ln);padding:0 14px">Find the API endpoint I changed last week</button>
+<button onClick="{{q2}}" style="background:var(--s2);color:var(--tx);border:1px solid var(--ln);padding:0 14px">Find the screenshot of the login flow</button>
+</div>
+<div style="display:flex;align-items:center;gap:12px;background:var(--mbg);padding:8px 12px"><span style="font-weight:600;color:var(--mint)">■ Local only</span><span style="flex:1">Indexing: 3 selected folders — ~/Projects, ~/Notes, ~/Pictures/Screenshots · last scan 14:05</span><a href="Memory.dc.html" style="color:var(--mint);font-weight:600">Manage index</a></div>
+<div style="display:flex;gap:16px;flex-wrap:wrap">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+<div role="group" aria-label="{{f.name}}" style="display:flex;align-items:center;gap:6px"><span style="font-size:11px;color:var(--mu)">{{f.name}}</span><div style="display:flex;border:1px solid var(--ln)"><sc-for list="{{f.opts}}" as="o" hint-placeholder-count="3"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="{{o.style}}">{{o.label}}</button></sc-for></div></div>
+</sc-for>
+</div>
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4px">
+<section aria-label="Results" style="background:var(--s1);border:1px solid var(--ln);overflow:auto">
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
+<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px">
+<svg width="64" height="48" viewBox="0 0 64 48" aria-hidden="true"><path d="M0 0h28v20H0zM32 10h32v18H32zM8 26h20v22H8z" fill="var(--s2)"/><path d="M32 32h18v10H32z" fill="var(--amb)"/></svg>
+<div style="font-size:15px;font-weight:600">No results with these filters</div><div style="color:var(--mu)">Only the 3 selected folders are searched.</div>
+<button onClick="{{reset}}" style="height:32px;background:var(--mf);color:#0E1A18;border:0;padding:0 16px;font-weight:600">Clear filters</button></div>
+</sc-if>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<h2 style="margin:0;padding:8px 14px;font-size:11px;color:var(--mu);background:var(--bg);border-bottom:1px solid var(--ln)">{{g.name}} · {{g.count}}</h2>
+<sc-for list="{{g.items}}" as="r" hint-placeholder-count="2">
+<button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="{{r.style}}">
+<span style="width:38px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--s2);font:600 10px 'IBM Plex Mono',monospace">{{r.ext}}</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-weight:600">{{r.name}}</span><span style="font:400 11px 'IBM Plex Mono',monospace;color:var(--mu);overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{r.path}}</span><span style="font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{r.snippet}}</span></span>
+<span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span style="{{r.confStyle}}">{{r.conf}}</span><span style="font-size:11px;color:var(--mu)">{{r.date}}</span></span>
+</button>
+</sc-for>
+</sc-for>
+</section>
+<section aria-label="Source and context" style="background:var(--s2);border:1px solid var(--ln);display:flex;flex-direction:column;min-height:0">
+<sc-if value="{{hasSel}}" hint-placeholder-val="{{true}}">
+<div style="padding:14px 16px;border-bottom:1px solid var(--ln);display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:10px;align-items:center"><h2 style="margin:0;font-size:16px;flex:1">{{sel.name}}</h2><span style="{{sel.confStyle}}">{{sel.conf}}</span></div><div style="font:400 12px 'IBM Plex Mono',monospace;color:var(--mu)">{{sel.path}}</div><div style="font-size:12px;color:var(--mu)">Modified {{sel.date}} · Source: {{sel.source}} · Workspace: {{sel.ws}}</div></div>
+<div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px;flex:1;overflow:auto">
+<h3 style="margin:0;font-size:12px;color:var(--mu)">Matching context</h3>
+<sc-if value="{{sel.isShot}}" hint-placeholder-val="{{false}}"><div aria-label="Screenshot thumbnail: sign-in form with GitHub button" role="img" style="height:180px;background:var(--bg);border:1px solid var(--ln);display:flex;align-items:center;justify-content:center"><div style="width:180px;display:flex;flex-direction:column;gap:8px"><div style="height:12px;width:90px;background:var(--sl)"></div><div style="height:24px;border:1px solid var(--sl)"></div><div style="height:24px;border:1px solid var(--sl)"></div><div style="height:26px;background:var(--mf);color:#0E1A18;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center">Continue with GitHub</div></div></div></sc-if>
+<div style="font:400 12px/22px 'IBM Plex Mono',monospace;background:var(--bg);padding:12px;white-space:pre-wrap">{{sel.context}}</div>
+<div style="{{sel.whyStyle}}"><strong>Why this matched:</strong> {{sel.why}}</div>
+</div>
+<div style="display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--ln)"><button onClick="{{open}}" style="height:36px;padding:0 20px;background:var(--mf);color:#0E1A18;border:0;font-weight:600">Open</button><button onClick="{{reveal}}" style="height:36px;padding:0 16px;background:transparent;color:var(--tx);border:1px solid var(--sl)">Reveal in folder</button></div>
+<sc-if value="{{toast}}" hint-placeholder-val="{{false}}"><div role="status" style="padding:10px 16px;background:var(--mbg);color:var(--mint);font-weight:600">✓ {{toastText}}</div></sc-if>
+</sc-if>
+<sc-if value="{{noSel}}" hint-placeholder-val="{{false}}"><div style="margin:auto;color:var(--mu)">Select a result to inspect its source.</div></sc-if>
+</section>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { q: 0, query: 'Find the API endpoint I changed last week', type: 'All', date: 'Any time', ws: 'All', source: 'All', sel: 0, toast: '' };
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+const s = this.state;
+const R = (group, ext, name, path, date, recent, ws, source, strong, snippet, context, why) => ({ group, ext, name, path, date, recent, ws, source, strong, snippet, context, why });
+const sets = [[
+R('Files','TS','pulse.ts','~/Projects/devpulse/src/api/pulse.ts','19 Nov',true,'DevPulse','Files',true,'const url = `/v2/repos/${repoId}/pulse`;','41  ): Promise<Pulse> {\n42    const url = `/v2/repos/${repoId}/pulse`;\n43    const res = await client.get(url, {','Contains an API route that changed from /v1 to /v2 on 19 November, inside the date range “last week”.'),
+R('Files','TS','pulse.test.ts','~/Projects/devpulse/tests/api/pulse.test.ts','12 Nov',false,'DevPulse','Files',false,'expect(url).toBe(`/v1/repos/42/pulse`)','18  expect(url).toBe(`/v1/repos/42/pulse`)','Mentions the same route, but this file was last modified before last week. It may be the old endpoint.'),
+R('Projects','DIR','devpulse','~/Projects/devpulse','27 Nov',true,'DevPulse','Files',false,'3 commits mention “pulse route”','19 Nov  move pulse route to v2\n19 Nov  add range param','The project holds matching files. The project itself is not an endpoint.'),
+R('Notes','MD','pulse-api-notes.md','~/Projects/devpulse/docs/pulse-api-notes.md','20 Nov',true,'DevPulse','Notes',true,'“v2 pulse accepts ?range=7d. Retire v1.”','## Pulse API\nv2 pulse accepts ?range=7d.\nRetire v1 after the chart PR merges.','Note describes the endpoint change and is dated last week.'),
+R('Apps','APP','API client','Installed app · saved request “Weekly pulse”','18 Nov',true,'DevPulse','Apps',false,'GET /v2/repos/42/pulse','GET http://localhost:3000/v2/repos/42/pulse','Only the saved request name is indexed, so MOSAIC cannot confirm when the URL changed.')
+], [
+R('Screenshots','PNG','login-flow-v3.png','~/Pictures/Screenshots/login-flow-v3.png','24 Nov',true,'DevPulse','Screenshots',true,'File name and text “Continue with GitHub”','Text found in image:\nSign in to DevPulse\nContinue with GitHub','File name contains “login flow” and the text in the image is a sign-in form.'),
+R('Screenshots','PNG','Screenshot_2026-11-03.png','~/Pictures/Screenshots/Screenshot_2026-11-03.png','3 Nov',false,'Thesis','Screenshots',false,'Text “Sign in” found','Text found in image:\nSign in\nUniversity library portal','Contains the words “Sign in”, but it appears to be a library site, not your project.'),
+R('Notes','MD','auth-sketch.md','~/Notes/auth-sketch.md','2 Nov',false,'DevPulse','Notes',false,'“login → OAuth → dashboard”','login → OAuth → dashboard','Describes a login flow in text. It is not a screenshot.')
+]];
+const all = sets[s.q];
+const typeMap = { Code: ['TS','DIR'], Docs: ['MD'], Images: ['PNG'] };
+const list = all.map((r, id) => ({ ...r, id })).filter((r) => (s.type === 'All' || typeMap[s.type].includes(r.ext)) && (s.date === 'Any time' || r.recent) && (s.ws === 'All' || r.ws === s.ws) && (s.source === 'All' || r.source === s.source));
+const conf = (strong) => 'font-size:11px;font-weight:600;padding:2px 7px;white-space:nowrap;' + (strong ? 'background:var(--mbg);color:var(--mint)' : 'background:var(--abg);color:var(--amb);border:1px dashed var(--amb)');
+const selected = list.find((r) => r.id === s.sel) || list[0];
+const groups = ['Files','Projects','Notes','Screenshots','Apps'].map((name) => {
+const items = list.filter((r) => r.group === name).map((r) => {
+const on = selected && r.id === selected.id;
+return { ...r, on, conf: r.strong ? '■ Strong match' : '? Possible match', confStyle: conf(r.strong), pick: () => this.setState({ sel: r.id, toast: '' }),
+style: 'width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:9px 14px;border:0;border-bottom:1px solid var(--ln);color:var(--tx);' + (on ? 'background:var(--mbg);box-shadow:inset 3px 0 0 var(--mf)' : 'background:transparent') };
+});
+return { name, items, count: items.length };
+}).filter((g) => g.count);
+const mk = (name, key, opts) => ({ name, opts: opts.map((label) => ({ label, on: s[key] === label, pick: () => this.setState({ [key]: label, toast: '' }), style: 'height:28px;padding:0 10px;font-size:12px;border:0;' + (s[key] === label ? 'background:var(--mf);color:#0E1A18;font-weight:600' : 'background:var(--s1);color:var(--tx)') })) });
+const load = (q, query) => this.setState({ q, query, sel: 0, toast: '', type: 'All', date: 'Any time', ws: 'All', source: 'All' });
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+query: s.query, type: (e) => { const v = e.target.value; this.setState({ query: v, q: /screenshot|login/i.test(v) ? 1 : 0, sel: 0, toast: '' }); },
+q1: () => load(0, 'Find the API endpoint I changed last week'), q2: () => load(1, 'Find the screenshot of the login flow'),
+filters: [mk('File type','type',['All','Code','Docs','Images']), mk('Date','date',['Any time','Since 16 Nov']), mk('Workspace','ws',['All','DevPulse','Thesis']), mk('Source','source',['All','Files','Notes','Screenshots','Apps'])],
+groups, empty: !list.length, reset: () => this.setState({ type: 'All', date: 'Any time', ws: 'All', source: 'All' }),
+hasSel: !!selected, noSel: !selected,
+sel: selected ? { ...selected, isShot: selected.ext === 'PNG', conf: selected.strong ? '■ Strong match' : '? Possible match', confStyle: conf(selected.strong), whyStyle: 'padding:10px 12px;line-height:1.5;' + (selected.strong ? 'background:var(--mbg)' : 'background:var(--abg)') } : {},
+open: () => this.setState({ toast: 'Opened ' + selected.name }), reveal: () => this.setState({ toast: 'Revealed ' + selected.name + ' in its folder' }),
+toast: !!s.toast, toastText: s.toast
+};
+}
+}
+</script>
+</body>
+</html>

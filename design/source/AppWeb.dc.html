@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Browser window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--tx:#F1F4F2;--mu:#9FB1BB}button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #2A8C7B;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;font-family:Geist,sans-serif;font-size:12px;overflow:hidden;background:#F6F5F0">
+<div role="tablist" style="height:32px;flex:none;display:flex;align-items:flex-end;gap:3px;padding:0 8px;background:var(--win2)">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button role="tab" aria-selected="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.name}}</button></sc-for>
+</div>
+<div style="height:38px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--win);color:var(--tx)">
+<button aria-label="Back" onClick="{{back}}" style="width:26px;height:26px;border:0;background:transparent;color:inherit;padding:0"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1L2 8L9 15L11 13L8 9.500H15V6.500H8L11 3Z" fill="currentColor"/></svg></button>
+<button aria-label="Reload" onClick="{{reload}}" style="width:26px;height:26px;border:0;background:transparent;color:inherit;padding:0"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2H14V9H11V5H5V11H9V14H2ZM9 8H16L12.500 13Z" fill="currentColor"/></svg></button>
+<div style="flex:1;min-width:0;height:26px;display:flex;align-items:center;gap:8px;background:var(--win2);padding:0 10px;font:400 11px 'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden"><span style="width:7px;height:7px;background:#70D6C2;flex:none"></span>{{url}}</div>
+<span style="color:var(--mu)">{{status}}</span>
+</div>
+<div style="flex:1;min-height:0;overflow:auto;color:#1B2228;color-scheme:light">
+<sc-if value="{{isDash}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;min-height:100%">
+<div style="width:176px;flex:none;background:#1B2228;color:#F1F4F2;padding:18px 16px;display:flex;flex-direction:column;gap:10px"><strong style="font-size:15px;letter-spacing:-.02em">DevPulse</strong><span style="color:#A9B8BF;margin-top:8px">Repositories</span>
+<sc-for list="{{repos}}" as="r" hint-placeholder-count="4"><button onClick="{{r.go}}" style="{{r.style}}"><span>{{r.name}}</span><span style="font-family:'JetBrains Mono',monospace">{{r.score}}</span></button></sc-for>
+</div>
+<div style="flex:1;min-width:0;padding:22px 26px">
+<div style="display:flex;align-items:flex-end;gap:18px"><span style="font-size:76px;font-weight:700;letter-spacing:-.06em;line-height:.85">{{score}}</span><div style="padding-bottom:4px"><div style="font-size:19px;font-weight:600;letter-spacing:-.02em">{{repo}}</div><div style="color:#55656E">Pulse score, last 7 days</div></div></div>
+<svg width="100%" height="150" viewBox="0 0 520 150" preserveAspectRatio="none" role="img" aria-label="Pulse score over seven days, trending upward" style="display:block;margin-top:20px"><path d="{{area}}" fill="#BFE5DD"/><path d="{{line}}" fill="none" stroke="#146A5B" stroke-width="3"/><path d="M0 149H520" stroke="#1B2228" stroke-width="2"/></svg>
+<div style="display:flex;justify-content:space-between;color:#55656E;font-family:'JetBrains Mono',monospace;font-size:10px;margin-top:6px"><span>Sat 21</span><span>Mon 23</span><span>Wed 25</span><span>Fri 27</span></div>
+<div style="margin-top:22px;font-weight:600">Recent checks</div>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="3"><div style="display:flex;gap:12px;padding:9px 0;border-bottom:1px solid #D8D6CD"><span style="{{c.mark}}"></span><span style="flex:1">{{c.name}}</span><span style="color:#55656E;white-space:nowrap">{{c.when}}</span></div></sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{isDocs}}" hint-placeholder-val="{{false}}">
+<div style="padding:32px 48px;max-width:560px;line-height:1.65;font-size:14px"><h2 style="margin:0 0 6px;font-size:28px;letter-spacing:-.03em;line-height:1.15">Pulse endpoint, version 2</h2><div style="color:#55656E">API reference · changed 19 November</div><p>The repository pulse moved under the v2 prefix. The response shape is unchanged except for <strong>score</strong>, which may now exceed 100 before clamping.</p><div style="background:#1B2228;color:#F1F4F2;padding:14px 16px;font:400 12px/20px 'JetBrains Mono',monospace;white-space:pre-wrap">GET /v2/repos/{repoId}/pulse?window=7d</div><p>Update clients and tests that still call <strong>/v1</strong>. The old route is removed on 15 December.</p></div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":486}}'>
+class Component extends DCLogic {
+state = { tab: 'dash', repo: 0, loads: 0 };
+renderVals() {
+const s = this.state;
+const repos = [['pulse-web', 86, 'M0 112L87 96L173 104L260 72L347 78L433 46L520 30'], ['pulse-api', 71, 'M0 84L87 92L173 66L260 98L347 80L433 70L520 62'], ['auth-service', 93, 'M0 60L87 48L173 52L260 34L347 38L433 22L520 18'], ['docs-site', 64, 'M0 90L87 86L173 104L260 100L347 112L433 94L520 88']];
+const r = repos[s.repo];
+const T = [['dash', 'DevPulse · Overview'], ['docs', 'Pulse API v2']];
+return {
+tabs: T.map(([id, name]) => { const on = s.tab === id; return { name, on, go: () => this.setState({ tab: id }), style: 'height:26px;width:180px;border:0;text-align:left;padding:0 18px 0 12px;white-space:nowrap;overflow:hidden;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 100%,0 100%);' + (on ? 'background:var(--win);color:var(--tx)' : 'background:var(--win3);color:var(--mu)') }; }),
+url: s.tab === 'dash' ? 'localhost:5173/repos/' + r[0] : 'docs.devpulse.local/api/v2/pulse',
+status: s.loads ? 'Reloaded' : '', back: () => this.setState({ tab: 'dash' }), reload: () => this.setState({ loads: s.loads + 1 }),
+isDash: s.tab === 'dash', isDocs: s.tab === 'docs', repo: r[0], score: r[1], line: r[2], area: r[2] + 'L520 149L0 149Z',
+repos: repos.map(([name, score], i) => ({ name, score, go: () => this.setState({ repo: i }), style: 'display:flex;justify-content:space-between;gap:8px;border:0;text-align:left;padding:7px 8px;margin:0 -8px;' + (i === s.repo ? 'background:#70D6C2;color:#0E1A18;font-weight:600' : 'background:transparent;color:#F1F4F2') })),
+checks: [['Build on feat/api-v2', '14:02', '#146A5B'], ['Contract tests for /v2', '13:55 · 2 failing', '#C57B2C'], ['Dependency audit', 'Yesterday', '#146A5B']].map(([name, when, c]) => ({ name, when, mark: 'width:9px;height:9px;margin-top:4px;flex:none;background:' + c }))
+};
+}
+}
+</script>
+</body>
+</html>

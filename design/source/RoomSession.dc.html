@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room agent session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex;flex-direction:column">
+<div style="flex:none;display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--win2)"><button onClick="{{back}}" style="border:0;background:transparent;color:var(--mintx);padding:0;font-weight:600">← Room</button><span style="{{tile}}">{{short}}</span><div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:600;letter-spacing:-.02em">{{name}} <span style="font-size:12px;color:var(--mu);font-weight:400">by {{by}}</span></div><div style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{title}}</div></div><span role="status" style="{{chip}}">{{state}}</span></div>
+<div role="tablist" aria-label="Session views" style="flex:none;display:flex;gap:2px;padding:6px 16px 0"><sc-for list="{{views}}" as="o" hint-placeholder-count="3"><button role="tab" aria-selected="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.label}}</button></sc-for></div>
+<div style="flex:1;min-height:0;display:flex">
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;padding:8px 16px 12px">
+<sc-if value="{{isOut}}" hint-placeholder-val="{{true}}"><div role="log" aria-label="Session output" tabindex="0" style="flex:1;min-height:0;display:flex;flex-direction:column-reverse;overflow:auto;background:#0E1318;color-scheme:dark;padding:12px 16px;user-select:text;font:400 12.5px/22px 'JetBrains Mono',monospace"><div style="margin-bottom:auto"><sc-for list="{{lines}}" as="l" hint-placeholder-count="10"><div style="{{l.s}}">{{l.t}}</div></sc-for></div></div>
+<div onKeyDown="{{enter}}" style="flex:none;display:flex;gap:8px;margin-top:8px"><input type="text" aria-label="Message to the agent" value="{{draft}}" onChange="{{type}}" disabled="{{closed}}" placeholder="{{hint}}" style="flex:1"><button type="button" onClick="{{send}}" disabled="{{closed}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Send</button></div></sc-if>
+<sc-if value="{{isChanges}}" hint-placeholder-val="{{false}}"><sc-if value="{{noFiles}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu);padding:12px 0">This agent has not changed a file yet.</div></sc-if><div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px"><sc-for list="{{files}}" as="f" hint-placeholder-count="2"><button onClick="{{f.go}}" aria-pressed="{{f.on}}" style="{{f.style}}"><span style="{{f.mark}}">{{f.letter}}</span>{{f.path}}</button></sc-for></div><sc-if value="{{hasDiff}}" hint-placeholder-val="{{false}}"><div style="flex:1;min-height:0;position:relative"><dc-import name="RoomDiff" d="{{diff}}" hint-size="100%,100%"></dc-import></div><sc-if value="{{overlap}}" hint-placeholder-val="{{false}}"><div style="flex:none;margin-top:6px;padding:7px 10px;background:var(--ambbg);box-shadow:inset 5px 0 0 #E9AD69">{{overlapText}} <button onClick="{{compare}}" style="border:0;background:transparent;color:var(--mintx);padding:0;font-weight:600;color:var(--ambx);text-decoration:underline">Compare in Review</button></div></sc-if></sc-if></sc-if>
+<sc-if value="{{isTests}}" hint-placeholder-val="{{false}}"><sc-if value="{{noTests}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu);padding:12px 0">{{noTestsText}}</div></sc-if><sc-if value="{{hasTests}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:22px;align-items:baseline;padding:6px 0 10px"><sc-for list="{{numbers}}" as="n" hint-placeholder-count="3"><span><span style="{{n.s}}">{{n.n}}</span> {{n.k}}</span></sc-for></div><div style="font-size:12px;color:var(--mu);margin-bottom:6px">Source: {{testBy}} · sample result</div><div tabindex="0" style="flex:1;min-height:0;overflow:auto;background:#0E1318;color-scheme:dark;padding:12px 16px;font:400 12.5px/22px 'JetBrains Mono',monospace;user-select:text"><sc-for list="{{testLines}}" as="l" hint-placeholder-count="5"><div style="{{l.s}}">{{l.t}}</div></sc-for></div></sc-if></sc-if>
+</div>
+<aside style="width:306px;flex:none;background:var(--win2);padding:12px 16px;overflow:auto">
+<sc-if value="{{asks}}" hint-placeholder-val="{{false}}"><div style="padding:9px 10px;background:var(--ambbg);box-shadow:inset 5px 0 0 #E9AD69;margin-bottom:10px"><strong>Waiting for your approval</strong><div style="font:400 11.5px 'JetBrains Mono',monospace;margin:3px 0 7px;overflow-wrap:anywhere">{{askText}}</div><button onClick="{{review}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap">Review request</button></div></sc-if>
+<sc-if value="{{hasErr}}" hint-placeholder-val="{{false}}"><div role="alert" style="padding:8px 10px;margin-bottom:10px;background:rgba(242,139,130,.14);box-shadow:inset 5px 0 0 #F28B82">{{err}}</div></sc-if>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{actions}}" as="x" hint-placeholder-count="3"><button onClick="{{x.go}}" style="{{x.style}}">{{x.label}}</button></sc-for></div>
+<sc-if value="{{canFail}}" hint-placeholder-val="{{false}}"><button onClick="{{fail}}" style="border:0;background:transparent;color:var(--mintx);padding:0;font-weight:600;color:var(--mu);font-weight:400;text-decoration:underline;margin-top:8px">Simulate an agent failure (demo)</button></sc-if>
+<div style="margin-top:12px;border-top:2px solid var(--tx)"><sc-for list="{{facts}}" as="f" hint-placeholder-count="5"><div style="padding:6px 0;border-bottom:1px solid var(--line)"><div style="font-size:11px;color:var(--mu)">{{f.k}}</div><div style="overflow-wrap:anywhere">{{f.v}}</div></div></sc-for></div>
+</aside></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1344,"height":704}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const r = v.room, t = r && r.tasks.find((q) => q.id === v.ui.task);
+if (!t) return { has: false, none: true };
+const view = v.ui.ses || 'output', s = this.state || {}, draft = (s.m || {})[t.id] || '';
+const TONE = { task: '#F1F4F2', dim: '#8A9BA5', ok: '#70D6C2', warn: '#E9AD69', ask: '#E9AD69', err: '#F28B82', done: '#F1F4F2', note: '#9CC3D4' };
+const live = ['working', 'waiting', 'queued', 'paused'].includes(t.st) && r.phase !== 'merged';
+const cur = t.files.find((f) => f.path === v.ui.file) || t.files[0];
+const send = () => { if (!draft.trim()) return; this.setState({ m: { ...(s.m || {}), [t.id]: '' } }); act('message', { id: t.id, text: draft }); };
+const B = (label, type, style) => ({ label, go: () => act(type, t.id), style: style || 'height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap' });
+const actions = [...(['working', 'waiting', 'queued'].includes(t.st) ? [B('Pause', 'pause'), B('Stop task', 'stopTask')] : []), ...(t.st === 'paused' ? [B('Resume', 'resume', 'height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)'), B('Stop task', 'stopTask')] : []), ...(['failed', 'stopped', 'done'].includes(t.st) && r.phase !== 'merged' && r.phase !== 'closed' ? [B('Retry task', 'retry', t.st === 'failed' ? 'height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)' : 'height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap')] : [])];
+const tl = t.tests;
+return { has: true, none: false, back: () => act('closeSession'), short: t.short, name: t.agentName, by: t.by, title: t.title, state: t.state, chip: chip(t.tone), tile: tile(t.color, 40),
+views: [['output', 'Output'], ['changes', 'Changes (' + t.files.length + ')'], ['tests', 'Tests']].map(([k, label]) => ({ label, on: view === k, go: () => act('ui', { ses: k, file: null }), style: seg(view === k) })), isOut: view === 'output', isChanges: view === 'changes', isTests: view === 'tests',
+lines: (t.log.length ? t.log : [[t.wait.length ? 'Queued until its prerequisite is completed.' : 'Not started yet.', 'dim']]).map((l) => ({ t: l[0] || ' ', s: 'white-space:pre-wrap;overflow-wrap:anywhere;color:' + (TONE[l[1]] || '#D6DEE1') + (l[1] === 'task' || l[1] === 'done' ? ';font-weight:700' : '') })),
+draft, type: (e) => this.setState({ m: { ...(s.m || {}), [t.id]: e.target.value } }), send, enter: (e) => { if (e && e.key === 'Enter') { e.preventDefault(); send(); } }, closed: !live, hint: live ? 'A visible message to this agent only' : 'This task has ended',
+noFiles: !t.files.length, files: t.files.map((f) => { const on = !!cur && f.path === cur.path; return { path: f.path, letter: f.st, on, go: () => act('ui', { file: f.path }), style: seg(on) + ';font:600 12px ' + MONO, mark: 'margin-right:6px;font-weight:700;color:' + (on ? 'inherit' : KIND[f.st][1]) }; }),
+hasDiff: !!cur, diff: cur ? { a: cur.st === 'A' ? null : (r.files.find((x) => x.path === cur.path) || {}).base, b: cur.after, mode: 'unified', color: t.color, left: r.branch, right: t.branch, label: cur.path } : null,
+overlap: !!cur && cur.overlap.length > 0, overlapText: cur && cur.overlap.length ? cur.path + ' was also changed by ' + cur.overlap.join(', ') + '.' : '', compare: () => { act('tab', 'review'); act('ui', { file: cur.path }); },
+noTests: !tl, noTestsText: t.denied.includes('run npm test') ? 'Tests were not run: you denied the command.' : 'This agent has not reported a test result.', hasTests: !!tl, testBy: tl ? tl.by : '',
+numbers: tl ? [['passed', tl.passed, '#70D6C2'], ['failed', tl.failed, tl.failed ? '#F28B82' : 'var(--mu)'], ['skipped', tl.skipped, 'var(--mu)']].map(([k, n, c]) => ({ k, n, s: 'font-size:30px;font-weight:600;color:' + c })) : [], testLines: tl ? tl.out.map((x) => ({ t: x, s: 'white-space:pre-wrap;color:' + (x.startsWith('✗') || x.startsWith('    ') ? '#F28B82' : x.startsWith('✓') ? '#70D6C2' : '#9FB1BB') })) : [],
+asks: t.st === 'waiting', askText: t.need ? t.need.target : '', review: () => act('review', t.id), hasErr: !!(v.ui.err || t.error), err: v.ui.err || t.error, actions, canFail: t.st === 'working' || t.st === 'waiting', fail: () => act('failTask', t.id),
+facts: [{ k: 'Step', v: t.i + ' of ' + t.steps + ' · ' + t.duration }, { k: 'Branch (simulated)', v: t.branch }, { k: 'Working copy', v: t.dir }, { k: 'Expected output', v: t.expect || 'Not stated' }, { k: 'Allowed for this agent in this room', v: Object.keys(t.grants).length ? Object.keys(t.grants).map((k) => ({ run: 'terminal commands', net: 'internet access', folder: 'the documentation folder' })[k]).join(', ') : 'Nothing beyond the defaults' }, { k: 'Shared instructions received', v: r.shared.filter((n) => n.got.includes(t.id)).map((n) => n.text).join(' · ') || 'None' }] };
+}
+}
+</script>
+</body>
+</html>

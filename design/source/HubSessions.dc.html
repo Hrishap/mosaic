@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Session manager</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:32px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex">
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;padding:18px 18px 0 26px">
+<div style="display:flex;align-items:flex-end;gap:12px"><h1 style="flex:1;font-size:28px;font-weight:600;letter-spacing:-.04em">Sessions</h1><button onClick="{{clear}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Remove finished</button><button onClick="{{start}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">New session</button></div>
+<div role="tablist" aria-label="Filter sessions" style="display:flex;gap:3px;margin-top:12px;border-bottom:2px solid var(--tx);flex-wrap:wrap"><sc-for list="{{filters}}" as="f" hint-placeholder-count="6"><button role="tab" aria-selected="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.name}} <span style="font:700 11px 'JetBrains Mono',monospace">{{f.n}}</span></button></sc-for></div>
+<div style="flex:1;min-height:0;overflow:auto;padding-bottom:16px">
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:34px 0;max-width:420px"><div style="font-size:20px;font-weight:600">{{emptyTitle}}</div><div style="color:var(--mu);margin:6px 0 14px">{{emptyText}}</div><button onClick="{{start}}" style="height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Start a session</button></div></sc-if>
+<sc-for list="{{rows}}" as="q" hint-placeholder-count="4"><div data-session="{{q.name}}" style="{{q.box}}"><button onClick="{{q.pick}}" aria-label="{{q.aria}}" aria-pressed="{{q.on}}" style="flex:1;min-width:0;display:flex;gap:12px;align-items:center;border:0;background:transparent;color:var(--tx);text-align:left;padding:0"><span style="{{q.tile}}">{{q.short}}</span><span style="flex:1;min-width:0"><span style="display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{q.name}}</span><span style="display:block;font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{q.who}}</span><span style="display:block;font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{q.activity}}</span></span><span style="width:130px;flex:none"><span style="{{q.st}}">{{q.state}}</span><span style="display:block;font-size:11.5px;color:var(--mu)">{{q.time}}</span></span></button><button onClick="{{q.open}}" aria-label="{{q.openAria}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Open</button></div></sc-for>
+</div>
+</div>
+<div style="width:310px;flex:none;background:var(--win2);padding:18px;overflow:auto">
+<sc-if value="{{noPick}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu)">Choose a session to see its details.</div></sc-if>
+<sc-if value="{{hasPick}}" hint-placeholder-val="{{true}}">
+<span style="{{pTile}}">{{pShort}}</span>
+<h2 style="font-size:20px;letter-spacing:-.025em;margin-top:10px">{{pName}}</h2>
+<div style="{{pState}}">{{pStateText}}</div>
+<div style="margin-top:8px">{{pTask}}</div>
+<div style="display:grid;grid-template-columns:84px 1fr;gap:3px 10px;margin-top:12px;font-size:12px"><sc-for list="{{pFacts}}" as="f" hint-placeholder-count="5"><span style="color:var(--mu)">{{f.k}}</span><span style="overflow-wrap:anywhere">{{f.v}}</span></sc-for></div>
+<div style="display:flex;flex-direction:column;gap:6px;margin-top:14px"><sc-for list="{{pActions}}" as="b" hint-placeholder-count="4"><button onClick="{{b.go}}" style="{{b.style}}">{{b.label}}</button></sc-for></div>
+<div style="font-weight:600;border-top:2px solid var(--tx);margin-top:14px;padding-top:6px">Activity</div>
+<sc-for list="{{pActivity}}" as="a" hint-placeholder-count="3"><div style="display:flex;gap:8px;font-size:12px;padding:3px 0"><span style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{a.t}}</span><span>{{a.x}}</span></div></sc-for>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":984,"height":786}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct(t, x);
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.round(n * .34) + 'px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+if (!v) return { has: false, none: true };
+const F = [['all', 'All'], ['working', 'Running'], ['waiting', 'Waiting for approval'], ['done', 'Completed'], ['stopped', 'Stopped'], ['blocked', 'Blocked']];
+const cur = v.filter || 'all';
+const list = v.sessions.filter((q) => cur === 'all' || q.phase === cur);
+const sel = list.find((q) => q.id === v.picked) || list[0];
+const E = { all: ['No sessions', 'Start a session and it appears here with its status.'], working: ['No running sessions', 'Nothing is working right now. Start a session, or reopen a finished one.'], waiting: ['No pending approvals', 'When an agent needs permission, it pauses and shows up here.'], done: ['Nothing completed yet', 'Finished sessions keep their summary and changes.'], stopped: ['No stopped sessions', 'Sessions you stop are listed here.'], blocked: ['Nothing is blocked', 'A session is blocked when a permission or sign-in is missing.'] };
+const A = (label, go, style) => ({ label, go, style });
+return { has: true, none: false, clear: () => act('clearRecent'), start: () => act('newSession', null),
+filters: F.map(([id, name]) => { const on = id === cur; return { name, on, n: id === 'all' ? v.sessions.length : v.sessions.filter((q) => q.phase === id).length, go: () => act('filter', id), style: 'height:32px;padding:0 10px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:transparent;color:var(--mu)') }; }),
+empty: !list.length, emptyTitle: E[cur][0], emptyText: E[cur][1],
+rows: list.map((q) => { const on = !!sel && q.id === sel.id; return { name: q.name, short: q.short, tile: tile(q.color, 34), who: q.agentName + ' · ' + q.projectName + ' · ' + q.task, activity: 'Last activity ' + q.last + ' · ' + (q.activity[0] || ['', q.op])[1], state: q.state, st: 'display:block;font-weight:700;font-size:12px;color:' + q.tone, time: q.duration, on, aria: 'Details of ' + q.name, openAria: 'Open ' + q.name, pick: () => act('pickSession', q.id), open: () => act('open', q.id), box: 'display:flex;gap:12px;align-items:center;padding:10px 8px 10px 12px;border-bottom:1px solid var(--line);background:' + (on ? 'var(--win2)' : 'transparent') + ';box-shadow:inset 5px 0 0 ' + (on ? q.color : q.phase === 'waiting' ? '#E9AD69' : 'transparent') }; }),
+noPick: !sel, hasPick: !!sel,
+...(sel ? { pShort: sel.short, pTile: tile(sel.color, 44), pName: sel.name, pStateText: sel.state + ' · ' + (sel.need ? sel.need.cmd : sel.op), pState: 'font-weight:700;margin-top:4px;color:' + sel.tone, pTask: sel.task,
+pFacts: [{ k: 'Agent', v: sel.agentName + ' by ' + sel.by }, { k: 'Project', v: sel.projectName }, { k: 'Folder', v: sel.dir }, { k: 'Started', v: sel.started }, { k: 'Duration', v: sel.duration }, { k: 'Changes', v: sel.changes.length + ' files' }],
+pActions: [...(sel.phase === 'waiting' ? [A('Review request', () => act('review', { sid: sel.id }), 'height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap')] : []), A('Open session', () => act('open', sel.id), 'height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)'), A('View summary', () => act('summary', sel.id), 'height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap'), A('View changes', () => act('changes', sel.id), 'height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap'), sel.live ? A('Stop session', () => act('stopSession', sel.id), 'height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap') : A('Remove from recent', () => act('remove', sel.id), 'height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap')],
+pActivity: sel.activity.slice(0, 6).map((a) => ({ t: a[0], x: a[1] })) } : { pFacts: [], pActions: [], pActivity: [] }) };
+}
+}
+</script>
+</body>
+</html>

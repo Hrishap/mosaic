@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Action History window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--mintbg:rgba(112,214,194,.14);--ambbg:rgba(233,173,105,.15)}button{font:inherit;cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;background:var(--win);color:var(--tx);font-family:Geist,sans-serif;font-size:13px;overflow:hidden">
+<div style="width:57%;min-width:0;display:flex;flex-direction:column">
+<div style="flex:none;padding:22px 24px 12px"><div style="font-size:30px;font-weight:600;letter-spacing:-.04em;line-height:1">Today</div><div style="color:var(--mu);margin-top:6px">{{summary}}</div>
+<div role="group" aria-label="Filter by category" style="display:flex;gap:4px;margin-top:14px;flex-wrap:wrap"><sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><button aria-pressed="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.name}}</button></sc-for></div></div>
+<div style="flex:1;min-height:0;overflow:auto;padding:0 0 20px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="{{r.style}}"><span style="width:44px;flex:none;font:500 11px 'JetBrains Mono',monospace;opacity:.75;padding-top:3px">{{r.time}}</span><span aria-hidden="true" style="position:relative;width:18px;flex:none;align-self:stretch"><span style="position:absolute;left:8px;top:-12px;bottom:-12px;width:2px;background:var(--mu);opacity:.35"></span><span style="{{r.node}}"></span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="{{r.titleStyle}}">{{r.title}}</span><span style="font-size:12px;opacity:.75;overflow-wrap:anywhere">{{r.cat}} · {{r.detail}}</span></span><span style="{{r.badge}}">{{r.state}}</span></button></sc-for>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:24px;color:var(--mu)">No actions in this category today.</div></sc-if>
+</div>
+</div>
+<div style="flex:1;min-width:0;background:var(--win2);padding:24px;overflow:auto;display:flex;flex-direction:column;gap:16px">
+<div><div style="font:500 11px 'JetBrains Mono',monospace;color:var(--mu)">{{id}} · {{time}}</div><div style="font-size:22px;font-weight:600;letter-spacing:-.025em;line-height:1.2;margin-top:6px">{{title}}</div></div>
+<div style="display:flex;flex-direction:column">
+<div style="background:var(--win);padding:14px 16px;clip-path:polygon(0 0,100% 0,100% 100%,56px 100%,36px calc(100% - 12px),0 calc(100% - 12px));padding-bottom:24px"><div style="color:var(--mu);font-size:12px">Before</div><div style="font:400 12px/1.6 'JetBrains Mono',monospace;overflow-wrap:anywhere;margin-top:4px">{{before}}</div></div>
+<div style="{{afterStyle}}"><div style="font-size:12px;opacity:.75">{{afterLabel}}</div><div style="font:400 12px/1.6 'JetBrains Mono',monospace;overflow-wrap:anywhere;margin-top:4px">{{after}}</div></div>
+</div>
+<div style="{{whyStyle}}"><strong>{{verdict}}</strong><div style="margin-top:4px;line-height:1.55;color:var(--tx)">{{why}}</div></div>
+<sc-if value="{{canUndo}}" hint-placeholder-val="{{true}}"><button onClick="{{ask}}" style="height:42px;flex:none;border:0;background:var(--hi);color:var(--hit);font-weight:600;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)">Undo this action</button></sc-if>
+<sc-if value="{{confirming}}" hint-placeholder-val="{{false}}"><div role="alertdialog" aria-label="Confirm undo" style="background:var(--ambbg);padding:14px 16px"><strong>Undo now?</strong><div style="margin:4px 0 12px;line-height:1.5">{{confirmText}}</div><div style="display:flex;gap:8px"><button onClick="{{doUndo}}" style="height:34px;padding:0 18px;border:0;background:#E9AD69;color:#231605;font-weight:600">Confirm undo</button><button onClick="{{cancel}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx)">Keep as is</button></div></div></sc-if>
+<div style="margin-top:auto;font-size:11px;color:var(--mu);line-height:1.5">History covers actions MOSAIC performs or tracks. Changes made inside other apps are not listed.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"entries":{"editor":null},"onUndo":{"editor":null},"$preview":{"width":1040,"height":666}}'>
+class Component extends DCLogic {
+state = { filter: 'All', sel: null, confirm: null, undone: {} };
+renderVals() {
+const s = this.state;
+const sample = [
+{ id: 'AH-0421', time: '13:48', cat: 'File', title: 'Renamed standup note', detail: '~/Notes', before: '~/Notes/untitled.md', after: '~/Notes/standup-2026-11-27.md', can: true, why: 'Undo restores the old name while the file is unchanged.' },
+{ id: 'AH-0417', time: '11:05', cat: 'AI', title: 'Sent selected text to cloud model', detail: '412 words', before: 'Text stayed on this computer', after: 'Provider received 412 words', can: false, why: 'Data that has left this computer cannot be recalled.' }
+];
+const all = (this.props.entries || sample).map((e) => ({ ...e, undone: e.undone || !!s.undone[e.id] }));
+const shown = all.filter((e) => s.filter === 'All' || e.cat === s.filter);
+const cur = shown.find((e) => e.id === s.sel) || shown[0] || all[0];
+const can = cur.can && !cur.undone, confirming = s.confirm === cur.id && can;
+return {
+summary: all.length + ' actions · ' + all.filter((e) => e.can && !e.undone).length + ' can be undone',
+filters: ['All', 'File', 'AI', 'Agent', 'Software', 'Workspace', 'System'].map((name) => ({ name, on: s.filter === name, go: () => this.setState({ filter: name, sel: null, confirm: null }), style: 'height:28px;padding:0 12px;border:0;' + (s.filter === name ? 'background:var(--hi);color:var(--hit);font-weight:600' : 'background:var(--win2);color:var(--tx)') })),
+rows: shown.map((e) => { const on = e.id === cur.id; return { time: e.time, cat: e.cat, title: e.title, detail: e.detail, on, pick: () => this.setState({ sel: e.id, confirm: null }),
+state: e.undone ? 'Undone' : e.can ? 'Reversible' : 'Final',
+style: 'width:100%;display:flex;align-items:flex-start;gap:12px;padding:12px 20px 12px 24px;border:0;text-align:left;color:var(--tx);background:' + (on ? 'var(--win2)' : 'transparent'),
+titleStyle: 'font-weight:600;' + (e.undone ? 'text-decoration:line-through;opacity:.7' : ''),
+node: 'position:absolute;left:3px;top:4px;width:12px;height:12px;background:' + (e.undone ? 'var(--mu)' : e.can ? 'var(--mintx)' : 'var(--ambx)') + (e.can ? '' : ';clip-path:polygon(50% 0,100% 100%,0 100%)'),
+badge: 'flex:none;font-size:11px;font-weight:600;padding:3px 8px;' + (e.undone ? 'color:var(--mu)' : e.can ? 'color:var(--mintx);background:var(--mintbg)' : 'color:var(--ambx);background:var(--ambbg)') }; }),
+none: !shown.length, id: cur.id, time: cur.time, title: cur.title, before: cur.before, after: cur.after,
+afterLabel: cur.undone ? 'After (reversed: now as before)' : 'After',
+afterStyle: 'padding:14px 16px;margin-top:-6px;margin-left:36px;' + (cur.undone ? 'background:transparent;outline:2px dashed var(--mu);outline-offset:-2px;opacity:.75' : 'background:var(--win3)'),
+verdict: cur.undone ? 'Undone' : cur.can ? 'This can be undone' : 'This cannot be undone',
+why: cur.undone ? 'The earlier state was restored.' : cur.why,
+whyStyle: 'padding:12px 16px;border-left:6px solid ' + (cur.undone ? 'var(--mu)' : cur.can ? 'var(--mintx)' : 'var(--ambx)') + ';background:' + (cur.can || cur.undone ? 'var(--mintbg)' : 'var(--ambbg)'),
+canUndo: can && !confirming, confirming, confirmText: 'This returns to: ' + cur.before,
+ask: () => this.setState({ confirm: cur.id, sel: cur.id }), cancel: () => this.setState({ confirm: null }),
+doUndo: () => { if (this.props.onUndo) this.props.onUndo(cur.id); else this.setState({ undone: { ...s.undone, [cur.id]: true } }); this.setState({ confirm: null, sel: cur.id }); }
+};
+}
+}
+</script>
+</body>
+</html>

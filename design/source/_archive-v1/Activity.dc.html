@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Action History</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="activity" hint-size="72px,900px"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<main style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px">
+<div style="display:flex;align-items:flex-end;gap:16px"><div style="flex:1"><h1 style="margin:0;font-size:20px">Action History</h1><div style="color:var(--mu);margin-top:4px">Only actions MOSAIC manages appear here. Only supported actions can be undone.</div></div>
+<div role="group" aria-label="Filter by action type" style="display:flex;border:1px solid var(--ln)"><sc-for list="{{filters}}" as="f" hint-placeholder-count="6"><button onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="{{f.style}}">{{f.label}}</button></sc-for></div></div>
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:4px">
+<section aria-label="Timeline" style="background:var(--s1);border:1px solid var(--ln);overflow:auto">
+<h2 style="margin:0;padding:8px 16px;font-size:11px;color:var(--mu);background:var(--bg)">Today, Friday 27 November</h2>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+<button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="{{r.style}}">
+<span style="width:44px;font:500 12px 'IBM Plex Mono',monospace;color:var(--mu)">{{r.time}}</span>
+<span aria-hidden="true" style="{{r.node}}"></span>
+<span style="width:80px;font-size:11px;font-weight:600;color:var(--mu)">{{r.type}}</span>
+<span style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{r.title}}</span><span style="display:block;font-size:11px;color:var(--mu);margin-top:3px">{{r.meta}}</span></span>
+<span style="{{r.tagStyle}}">{{r.tag}}</span>
+</button>
+</sc-for>
+</section>
+<section aria-label="Action detail" style="background:var(--s2);border:1px solid var(--ln);display:flex;flex-direction:column;min-height:0">
+<div style="padding:16px 18px;border-bottom:1px solid var(--ln)"><div style="font:500 11px 'IBM Plex Mono',monospace;color:var(--mu)">{{sel.id}} · {{sel.time}}</div><h2 style="margin:6px 0 8px;font-size:17px">{{sel.title}}</h2><span style="{{sel.tagStyle}}">{{sel.tag}}</span></div>
+<div style="flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:14px">
+<div style="display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px"><span style="color:var(--mu)">Started by</span><span>{{sel.by}}</span><span style="color:var(--mu)">Workspace</span><span>{{sel.ws}}</span><span style="color:var(--mu)">Permission</span><span>{{sel.perm}}</span><span style="color:var(--mu)">Outcome</span><span>{{sel.outcome}}</span></div>
+<div style="display:flex;flex-direction:column;gap:4px;font:400 12px/20px 'IBM Plex Mono',monospace">
+<div style="background:var(--bg);padding:10px 12px"><div style="font:600 11px 'IBM Plex Sans',sans-serif;color:var(--mu)">Before</div>{{sel.before}}</div>
+<div style="background:var(--bg);padding:10px 12px;border-left:3px solid var(--mf)"><div style="font:600 11px 'IBM Plex Sans',sans-serif;color:var(--mu)">After</div>{{sel.after}}</div>
+</div>
+<div style="{{sel.noteStyle}}">{{sel.note}}</div>
+</div>
+<div style="display:flex;gap:8px;padding:12px 18px;border-top:1px solid var(--ln)">
+<button onClick="{{ask}}" disabled="{{cantUndo}}" style="height:36px;padding:0 20px;background:var(--mf);color:#0E1A18;border:0;font-weight:600">{{undoLabel}}</button>
+<a href="Search.dc.html" style="height:36px;display:flex;align-items:center;padding:0 14px;border:1px solid var(--sl)">Find the item</a>
+</div>
+</section>
+</div>
+<sc-if value="{{confirm}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:rgba(10,13,16,.7);display:flex;align-items:center;justify-content:center">
+<div role="dialog" aria-label="Confirm undo" style="width:480px;background:var(--s2);border:1px solid var(--amb);padding:20px;display:flex;flex-direction:column;gap:12px"><div style="font-size:16px;font-weight:600">{{sel.undo}}?</div><div style="line-height:1.5;color:var(--mu)">{{sel.undoText}}</div><div style="display:flex;justify-content:flex-end;gap:8px"><button onClick="{{cancel}}" style="height:34px;background:transparent;color:var(--tx);border:1px solid var(--sl);padding:0 14px">Cancel</button><button onClick="{{apply}}" style="height:34px;background:var(--mf);color:#0E1A18;border:0;padding:0 18px;font-weight:600">{{sel.undo}}</button></div></div>
+</div>
+</sc-if>
+<sc-if value="{{toast}}" hint-placeholder-val="{{false}}"><div role="status" style="position:absolute;left:32px;bottom:32px;background:var(--s2);border:1px solid var(--mint);border-left:4px solid var(--mf);padding:12px 16px;font-weight:600">✓ Undo complete. A new entry records the reversal.</div></sc-if>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { filter: 'All', sel: 'AH-0421', undone: {}, confirm: false, toast: false };
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+const s = this.state;
+const E = (id, time, type, title, meta, kind, by, ws, perm, outcome, before, after, note, undo, undoText) => ({ id, time, type, title, meta, kind, by, ws, perm, outcome, before, after, note, undo, undoText });
+let data = [
+E('AH-0424','14:12','Workspace','Saved snapshot “Current”','DevPulse · 6 items','ok','MOSAIC, automatic snapshot','DevPulse','Workspace metadata','Saved','Snapshot from 11:40','Snapshot from 14:12','Removing this snapshot restores the previous one.','Remove snapshot','The 11:40 snapshot becomes Current. No files change.'),
+E('AH-0423','13:55','AI','Ran project test script','DevPulse · 46 passed, 2 failed','no','You approved a MOSAIC AI plan','DevPulse','Run script: npm test','Finished with 2 failures','Not run','Test report written to coverage/','A script run cannot be reversed. MOSAIC cannot know every effect a script has.'),
+E('AH-0421','13:48','File','Moved login-flow-v3.png','Downloads → devpulse/design · 1 of 4 moves','ok','You approved a MOSAIC AI plan','DevPulse','Modify files in 3 folders','Moved','~/Downloads/login-flow-v3.png','~/Projects/devpulse/design/login-flow-v3.png','Undo is available while the file stays unchanged at its new path.','Undo move','login-flow-v3.png returns to ~/Downloads. The other 3 moves are not affected.'),
+E('AH-0420','13:48','File','Moved pulse-api-notes.md','Downloads → devpulse/docs · 2 of 4 moves','blocked','You approved a MOSAIC AI plan','DevPulse','Modify files in 3 folders','Moved, then edited','~/Downloads/pulse-api-notes.md','~/Projects/devpulse/docs/pulse-api-notes.md','Undo is blocked: the file was edited after the move. Open it and move it yourself if needed.'),
+E('AH-0417','11:05','AI','Sent selected text to cloud model','412 words from auth-sketch.md','no','You approved this one request','DevPulse','External: cloud provider','Summary returned','Text stayed on this device','412 words received by the provider','Data sent outside this device cannot be recalled by MOSAIC.'),
+E('AH-0415','10:02','User','Switched to Developer mode','Notifications muted until 12:00','ok','You','DevPulse','System preference','Applied','Mode: none','Mode: Developer','Switching back restores notification settings. Apps stay open.','Revert mode','Mode settings return to their previous values.'),
+E('AH-0412','09:56','System','Workspace restore, 1 item missing','USB drive “ASSETS” not connected','ok','You selected Restore','DevPulse','Open apps and arrange layout','6 of 7 restored','Empty desktop','Layout: Build and test','Undo returns the previous layout. Opened apps stay open.','Undo layout','Window positions return to how they were before the restore.')
+];
+const list = data.filter((e) => s.filter === 'All' || e.type === s.filter);
+const cur = list.find((e) => e.id === s.sel) || list[0] || data[2];
+const tagFor = (e) => s.undone[e.id] ? ['↶ Undone','var(--s2)','var(--tx)','1px solid var(--sl)'] : e.kind === 'ok' ? ['↶ Can undo','var(--mbg)','var(--mint)','1px solid var(--mint)'] : e.kind === 'no' ? ['✕ Cannot undo','var(--abg)','var(--amb)','1px solid var(--amb)'] : ['▲ Undo blocked','var(--abg)','var(--amb)','1px dashed var(--amb)'];
+const tagStyle = (t) => 'display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;padding:3px 8px;background:' + t[1] + ';color:' + t[2] + ';border:' + t[3];
+const t = tagFor(cur);
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+filters: ['All','File','Workspace','AI','System','User'].map((label) => ({ label, on: s.filter === label, pick: () => this.setState({ filter: label, toast: false }), style: 'height:32px;padding:0 14px;border:0;' + (s.filter === label ? 'background:var(--mf);color:#0E1A18;font-weight:600' : 'background:var(--s1);color:var(--tx)') })),
+rows: list.map((e) => { const tg = tagFor(e); const on = e.id === cur.id; return { ...e, on, tag: tg[0], tagStyle: tagStyle(tg),
+node: 'width:11px;height:11px;flex:none;box-sizing:border-box;' + (e.kind === 'ok' ? 'background:var(--mf)' : 'border:2px solid var(--amb)'),
+pick: () => this.setState({ sel: e.id, toast: false }),
+style: 'width:100%;display:flex;align-items:center;gap:12px;padding:13px 16px;text-align:left;border:0;border-bottom:1px solid var(--ln);color:var(--tx);' + (on ? 'background:var(--mbg);box-shadow:inset 3px 0 0 var(--mf)' : 'background:transparent') }; }),
+sel: { ...cur, tag: t[0], tagStyle: tagStyle(t), outcome: s.undone[cur.id] ? 'Reversed at 14:20' : cur.outcome, noteStyle: 'padding:10px 12px;line-height:1.5;background:' + (cur.kind === 'ok' ? 'var(--mbg)' : 'var(--abg)') },
+cantUndo: cur.kind !== 'ok' || !!s.undone[cur.id],
+undoLabel: s.undone[cur.id] ? '✓ Undone' : cur.kind === 'ok' ? cur.undo : 'Undo not available',
+confirm: s.confirm, toast: s.toast,
+ask: () => this.setState({ confirm: true }), cancel: () => this.setState({ confirm: false }),
+apply: () => this.setState({ confirm: false, toast: true, undone: { ...s.undone, [cur.id]: true } })
+};
+}
+}
+</script>
+</body>
+</html>

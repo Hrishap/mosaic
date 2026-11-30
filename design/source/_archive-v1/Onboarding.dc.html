@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC privacy setup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;position:relative;overflow:hidden;display:grid;grid-template-columns:420px minmax(0,1fr);background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:14px">
+<div style="background:var(--s1);border-right:1px solid var(--ln);padding:56px 44px;display:flex;flex-direction:column;gap:28px">
+<svg width="120" height="88" viewBox="0 0 120 88" aria-hidden="true"><path d="M0 0h58v38H0zM0 44h34v44H0z" fill="var(--mf)"/><path d="M64 0h56v56H64zM40 62h80v26H40z" fill="var(--s2)"/><path d="M40 44h18v12H40z" fill="var(--amb)"/></svg>
+<div><h1 style="margin:0;font-size:28px;line-height:1.2">Set up what MOSAIC may see</h1><p style="color:var(--mu);line-height:1.6">Nothing is indexed or allowed until you choose it. You can change every answer later in Settings.</p></div>
+<ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px"><sc-for list="{{nav}}" as="n" hint-placeholder-count="5"><li style="{{n.style}}"><span style="font-family:'IBM Plex Mono',monospace">{{n.n}}</span><span>{{n.label}}</span></li></sc-for></ol>
+</div>
+<div style="display:flex;flex-direction:column;min-height:0">
+<div style="flex:1;padding:56px 72px;display:flex;flex-direction:column;gap:20px;max-width:820px">
+<h2 style="margin:0;font-size:22px">{{title}}</h2><p style="margin:0;color:var(--mu);line-height:1.6">{{lead}}</p>
+<sc-for list="{{options}}" as="o" hint-placeholder-count="3"><button role="{{o.role}}" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}"><span aria-hidden="true" style="{{o.box}}">{{o.mark}}</span><span style="flex:1;display:flex;flex-direction:column;gap:4px"><span style="font-weight:600">{{o.name}}</span><span style="font-size:13px;color:var(--mu);line-height:1.5">{{o.desc}}</span></span></button></sc-for>
+<sc-if value="{{isSummary}}" hint-placeholder-val="{{false}}"><div style="background:var(--s1);border:1px solid var(--ln);padding:20px;display:grid;grid-template-columns:160px 1fr;gap:14px"><span style="color:var(--mu)">Indexed folders</span><span>{{sumFolders}}</span><span style="color:var(--mu)">Models</span><span>{{sumModel}}</span><span style="color:var(--mu)">AI permission</span><span>{{sumPerm}}</span><span style="color:var(--mu)">Always asks first</span><span>Delete, send, upload, install or change system settings</span></div></sc-if>
+<div style="font-size:13px;color:var(--amb)">{{hint}}</div>
+</div>
+<div style="display:flex;gap:10px;padding:20px 72px;border-top:1px solid var(--ln)">
+<button onClick="{{back}}" disabled="{{noBack}}" style="height:42px;padding:0 20px;background:transparent;color:var(--tx);border:1px solid var(--sl)">Back</button><span style="flex:1"></span>
+<sc-if value="{{notSummary}}" hint-placeholder-val="{{true}}"><button onClick="{{next}}" disabled="{{cant}}" style="height:42px;padding:0 28px;background:var(--mf);color:#0E1A18;border:0;font-weight:600">{{nextLabel}}</button></sc-if>
+<sc-if value="{{isSummary}}" hint-placeholder-val="{{false}}"><a href="Main.dc.html" style="height:42px;display:flex;align-items:center;padding:0 28px;background:var(--mf);color:#0E1A18;font-weight:600">Finish and open desktop</a></sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { step: 0, folders: {}, model: null, perm: null };
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+const s = this.state;
+const folders = [['~/Projects','1,284 files'],['~/Documents','342 files'],['~/Notes','96 files'],['~/Pictures/Screenshots','211 images'],['~/Downloads','158 files']];
+const models = [['Local models only','Run on this computer. Private and works offline. Slower on modest hardware.'],['Local first, ask before cloud','Cloud models can be faster and stronger. You see the data and destination before each request.'],['No AI','Search, workspaces and history work without any model.']];
+const perms = [['Ask every time','Approve even read-only steps.'],['Read within selected folders','Search and summarize without asking. Everything else asks.'],['Read and open','Also open apps and folders you request. Changes always ask.']];
+const titles = ['Local-first, in plain words','Choose folders to index','Where should AI run?','What may MOSAIC AI do?','Review your choices'];
+const leads = ['Your index, history and workspaces are stored on this computer. MOSAIC does not record your screen. Data leaves the device only when you approve it.','None are selected. MOSAIC reads only the folders you check.','A local model runs on your own hardware. A cloud model runs on a company’s servers and receives the text you send.','Choose one. Destructive, external and system-level actions always need approval.','Nothing starts until you finish.'];
+const box = (on) => 'width:20px;height:20px;flex:none;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#0E1A18;border:1.5px solid ' + (on ? 'var(--mf);background:var(--mf)' : 'var(--sl)');
+const opt = (role, name, desc, on, pick) => ({ role, name, desc, on, pick, mark: on ? '✓' : '', box: box(on), style: 'display:flex;gap:16px;align-items:center;text-align:left;padding:14px 18px;color:var(--tx);border:1px solid ' + (on ? 'var(--mint);background:var(--mbg)' : 'var(--ln);background:var(--s1)') });
+let options = [];
+if (s.step === 1) options = folders.map(([n, c]) => opt('checkbox', n, c, !!s.folders[n], () => this.setState({ folders: { ...s.folders, [n]: !s.folders[n] } })));
+const noAI = s.model === 'No AI';
+if (s.step === 2) options = models.map(([n, d]) => opt('radio', n, d, s.model === n, () => this.setState({ model: n, perm: n === 'No AI' ? null : s.perm })));
+if (s.step === 3 && !noAI) options = perms.map(([n, d]) => opt('radio', n, d, s.perm === n, () => this.setState({ perm: n })));
+const picked = folders.map((f) => f[0]).filter((n) => s.folders[n]);
+const cant = (s.step === 2 && !s.model) || (s.step === 3 && !s.perm && !noAI);
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+nav: ['Local-first','Folders','Models','Permissions','Review'].map((label, i) => ({ label, n: i < s.step ? '✓' : String(i + 1), style: 'display:flex;gap:14px;padding:11px 14px;' + (i === s.step ? 'background:var(--mbg);box-shadow:inset 3px 0 0 var(--mf);font-weight:600' : 'color:var(--mu)') })),
+title: titles[s.step], lead: leads[s.step], options, isSummary: s.step === 4, notSummary: s.step !== 4,
+hint: s.step === 1 && !picked.length ? 'You can continue with no folders. Memory search will be empty.' : cant ? 'Select one option to continue.' : s.step === 3 && noAI ? 'AI is disabled, so no AI permissions are needed.' : '',
+nextLabel: s.step === 1 ? (picked.length ? 'Index ' + picked.length + ' folders' : 'Continue without indexing') : 'Continue',
+cant, noBack: s.step === 0, back: () => this.setState({ step: s.step - 1 }), next: () => this.setState({ step: s.step + 1 }),
+sumFolders: picked.length ? picked.join(', ') : 'None', sumModel: s.model || '', sumPerm: noAI ? 'Not applicable' : (s.perm || '')
+};
+}
+}
+</script>
+</body>
+</html>

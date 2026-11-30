@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notification settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="color:var(--tx);font-family:Geist,sans-serif;font-size:13px;display:flex;flex-direction:column;gap:16px">
+<div role="group" aria-label="Settings sections" style="display:flex;gap:2px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button aria-pressed="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.name}}</button></sc-for></div>
+<dc-import name="SysRows" groups="{{groups}}" hint-size="100%,500px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"nc":{"editor":null},"onN":{"editor":null},"$preview":{"width":420,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const nc = this.props.nc || { apps: {}, np: { apps: {} }, tab: 'general', focus: {}, fp: { quiet: {}, allow: {} }, lockPreview: 'names' };
+const send = (t, v) => this.props.onN && this.props.onN(t, v);
+const np = nc.np, fp = nc.fp, tab = nc.tab || 'general';
+const sw = (name, sub, k, extra) => ({ name, sub, on: !!np[k], flip: () => send('np', { k, v: !np[k] }), ...(extra || {}) });
+const choice = (name, sub, cur, opts, go) => ({ name, sub, options: opts.map(([v, label]) => ({ name: label, on: cur === v, go: () => go(v) })) });
+let groups;
+if (tab === 'general') groups = [
+{ name: 'Delivery', rows: [sw('Notifications', np.on ? 'Collected and shown' : 'Off: nothing new is collected', 'on', { label: 'Allow notifications', strong: true }), sw('Banners', 'Brief card at the top right', 'banners', { disabled: !np.on }), sw('Sound', 'Simulated: a banner says when it would chime', 'sound', { disabled: !np.on }), sw('Show previews', 'Off hides message text in banners and in this list until opened', 'previews'), choice('Banners stay', 'Approvals and critical alerts always stay', np.keep, [['temp', '7 seconds'], ['stay', 'Until dismissed']], (v) => send('np', { k: 'keep', v })), choice('Group notifications', 'How the list is arranged', np.group, [['app', 'By app'], ['priority', 'By priority'], ['time', 'Newest']], (v) => send('np', { k: 'group', v }))] },
+{ name: 'Lock screen', rows: [choice('Visibility', nc.lockPreview === 'hidden' ? 'Nothing about notifications is shown' : nc.lockPreview === 'full' ? 'App names and message previews' : 'Only which apps have something', nc.lockPreview, [['hidden', 'Hide all'], ['names', 'App names'], ['full', 'Previews']], (v) => send('lockPreview', v)), { name: 'Agent approvals', sub: 'Always require unlocking. They cannot be allowed or denied from the lock screen.' }] },
+{ name: 'Try it · demo', rows: [{ name: 'Send a sample', sub: 'Follows your settings and Focus', buttons: [['info', 'Information'], ['success', 'Success'], ['warning', 'Warning'], ['error', 'Error'], ['approval', 'Approval'], ['system', 'System'], ['task', 'Background task'], ['later', 'Approval in 6 s'], ['device', 'Device disconnected'], ['burst', '12 at once']].map(([k, label]) => ({ label, aria: 'Send sample: ' + label, go: () => send('sample', k) })) }] }];
+else if (tab === 'apps') groups = Object.keys(nc.apps).map((id) => { const a = { on: true, banner: true, sound: true, lock: true, ...(np.apps[id] || {}) }, name = nc.apps[id][0];
+const row = (label, k, sub, off) => ({ name: label, sub, label: label + ' for ' + name, on: a[k], disabled: off, flip: () => send('app', { id, k, v: !a[k] }) });
+return { name, rows: [row('Allow', 'on', '', !np.on), row('Banners', 'banner', '', !np.on || !a.on || !np.banners), row('Sound', 'sound', '', !np.on || !a.on || !np.sound), row('Show on lock screen', 'lock', nc.lockPreview === 'hidden' ? 'All are hidden on the lock screen' : '', !a.on || nc.lockPreview === 'hidden')] }; });
+else { const q = fp.quiet;
+const hours = (name, k) => ({ name, sub: String(q[k]).padStart(2, '0') + ':00', buttons: [{ label: '−1 h', aria: name + ' earlier', go: () => send('quiet', { k, v: (q[k] + 23) % 24 }) }, { label: '+1 h', aria: name + ' later', go: () => send('quiet', { k, v: (q[k] + 1) % 24 }) }] });
+groups = [
+{ name: 'Quiet hours', rows: [{ name: 'Scheduled quiet hours', sub: q.on ? (nc.focus.quietNow ? 'Active now (demo time 14:20)' : 'Not active at 14:20') : 'Off', on: !!q.on, flip: () => send('quiet', { k: 'on', v: !q.on }) }, hours('Starts', 'from'), hours('Ends', 'to')] },
+{ name: 'Allowed during Focus and quiet hours', rows: [{ name: 'Important system notifications', sub: 'Critical and important alerts from System', on: !!fp.important, flip: () => send('important', !fp.important) }, ...Object.keys(nc.apps).map((id) => ({ name: nc.apps[id][0], label: 'Allow ' + nc.apps[id][0] + ' during Focus', on: !!fp.allow[id], flip: () => send('allow', { id, v: !fp.allow[id] }) }))] },
+{ name: 'Session', rows: [{ name: nc.focus.active ? nc.focus.title : 'Focus is off', sub: nc.modeNote ? nc.modeNote + '. Presets are in Quick Settings' : 'Presets and duration are in Quick Settings', buttons: [{ label: 'Open Focus', go: () => send('focusView'), primary: true }] }] }]; }
+return { tabs: [['general', 'General'], ['apps', 'Applications'], ['focus', 'Focus rules']].map(([id, name]) => ({ name, on: tab === id, go: () => send('tab', id), style: 'height:30px;padding:0 14px;border:0;' + (tab === id ? 'background:var(--hi);color:var(--hit);font-weight:600' : 'background:var(--win2);color:var(--tx)') })), groups };
+}
+}
+</script>
+</body>
+</html>

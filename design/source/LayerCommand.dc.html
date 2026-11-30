@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC AI command layer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}button{font:inherit;cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}input::placeholder{color:#6F828E}</style>
+</helmet>
+<div role="dialog" aria-label="Ask MOSAIC" style="position:absolute;inset:0;background:#0D1116;color:#F1F4F2;font-family:Geist,sans-serif;font-size:13px;overflow:hidden">
+<svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true" style="position:absolute;right:0;bottom:0"><path d="M120 0V120H0Z" fill="#70D6C2" opacity=".9"/></svg>
+<button onClick="{{close}}" style="position:absolute;right:32px;top:30px;height:32px;padding:0 14px;background:transparent;border:0;color:#9FB1BB">Close · Esc</button>
+
+<div style="position:absolute;left:96px;top:68px;width:1080px;display:flex;flex-direction:column;gap:18px">
+<div onKeyDown="{{submit}}" style="display:flex;align-items:flex-end;gap:16px;border-bottom:4px solid #70D6C2;padding-bottom:12px">
+<input aria-label="Tell MOSAIC what to do" value="{{q}}" onChange="{{type}}" disabled="{{off}}" placeholder="Ask a question or describe a change" style="flex:1;min-width:0;background:transparent;border:0;color:#F1F4F2;font:500 38px Geist,sans-serif;letter-spacing:-.035em;padding:0;outline:none">
+<button type="button" onClick="{{submit}}" style="height:40px;padding:0 20px;border:0;background:#70D6C2;color:#0E1A18;font-weight:600;flex:none">Send · Enter</button>
+</div>
+<div role="group" aria-label="What MOSAIC can see" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:-6px">
+<span style="font-size:12px;font-weight:600;color:#9FB1BB;margin-right:6px">MOSAIC sees</span>
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="3"><button aria-pressed="{{c.on}}" onClick="{{c.flip}}" title="{{c.tip}}" aria-label="{{c.aria}}" style="{{c.style}}"><svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true" style="flex:none"><path d="M0 0H23L32 9V32H0Z" fill="{{c.color}}"/><path d="{{c.glyph}}" fill="#151A20"/></svg><span style="font-weight:600;white-space:nowrap">{{c.name}}</span><span style="font-size:11px;opacity:.75">{{c.state}}</span></button></sc-for>
+<sc-if value="{{noChips}}" hint-placeholder-val="{{false}}"><span style="color:#9FB1BB">No windows are open in {{space}}</span></sc-if>
+<span style="flex:1"></span>
+<span style="display:flex;align-items:center;gap:8px;font-size:12px;color:#9FB1BB"><span style="{{dot}}"></span><strong style="color:#F1F4F2">{{model}}</strong><span>{{modelNote}}</span></span>
+</div>
+<sc-if value="{{hasThread}}" hint-placeholder-val="{{false}}">
+<div role="log" aria-label="Conversation with MOSAIC" aria-live="polite" style="display:flex;flex-direction:column;gap:12px;max-height:{{threadH}}px;overflow:auto">
+<sc-for list="{{thread}}" as="t" hint-placeholder-count="2">
+<sc-if value="{{t.you}}" hint-placeholder-val="{{true}}"><div style="align-self:flex-end;max-width:80%;background:#252F39;padding:9px 14px;line-height:1.45;clip-path:polygon(0 0,100% 0,100% 100%,10px 100%,0 calc(100% - 10px))">{{t.text}}</div></sc-if>
+<sc-if value="{{t.ai}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:0;max-width:92%"><span style="width:4px;flex:none;background:{{t.bar}}"></span><div style="flex:1;min-width:0;background:#1C242D;padding:12px 16px;display:flex;flex-direction:column;gap:8px"><div style="font-size:15px;line-height:1.5">{{t.text}}</div><sc-if value="{{t.hasFrom}}" hint-placeholder-val="{{true}}"><div style="font:400 11px 'JetBrains Mono',monospace;color:#9FB1BB">{{t.from}}</div></sc-if><sc-if value="{{t.hasAct}}" hint-placeholder-val="{{false}}"><div><button onClick="{{t.go}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700">{{t.act}}</button></div></sc-if></div></div></sc-if>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isIdle}}" hint-placeholder-val="{{false}}">
+<div style="color:#9FB1BB">{{idleNote}}</div>
+<div style="display:flex;flex-direction:column">
+<sc-for list="{{suggestions}}" as="s" hint-placeholder-count="3"><button onClick="{{s.go}}" style="display:flex;align-items:center;gap:20px;text-align:left;background:transparent;border:0;border-bottom:1px solid #2B3742;color:#F1F4F2;padding:18px 0"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="{{s.d}}" fill="#70D6C2"/></svg><span style="flex:1"><span style="display:block;font-size:20px;font-weight:600;letter-spacing:-.02em">{{s.title}}</span><span style="display:block;color:#9FB1BB;margin-top:3px">{{s.desc}}</span></span><span style="font-size:12px;color:#9FB1BB">{{s.tag}}</span></button></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{hasPlan}}" hint-placeholder-val="{{true}}">
+<div><div style="font-size:19px;font-weight:600;letter-spacing:-.02em">{{planTitle}}</div><div role="status" style="color:#9FB1BB;margin-top:4px">{{planNote}}</div></div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<sc-if value="{{hasReads}}" hint-placeholder-val="{{true}}"><div style="font-size:12px;color:#9FB1BB">Reading and opening</div></sc-if>
+<sc-for list="{{reads}}" as="p" hint-placeholder-count="2"><div style="{{p.style}}"><span style="{{p.num}}">{{p.n}}</span><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">{{p.title}}</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#9FB1BB;margin-top:3px;overflow-wrap:anywhere">{{p.detail}}</div></div><sc-if value="{{p.showTog}}" hint-placeholder-val="{{false}}"><button aria-pressed="{{p.inc}}" aria-label="{{p.togAria}}" onClick="{{p.toggle}}" style="{{p.tog}}">{{p.togLabel}}</button></sc-if><span style="{{p.badge}}">{{p.state}}</span></div></sc-for>
+<div style="display:flex;align-items:center;gap:14px;margin:10px 0 6px"><span style="background:#E9AD69;color:#231605;font-weight:700;padding:5px 12px 5px 10px;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%);white-space:nowrap">{{gate}}</span><span style="flex:1;height:3px;background:repeating-linear-gradient(90deg,#E9AD69 0 14px,transparent 14px 20px)"></span><span style="color:#E9AD69;font-size:12px;white-space:nowrap">Changes below this line</span></div>
+<sc-for list="{{changes}}" as="p" hint-placeholder-count="2"><div style="{{p.style}}"><span style="{{p.num}}">{{p.n}}</span><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">{{p.title}}</div><div style="font:400 11px 'JetBrains Mono',monospace;color:#9FB1BB;margin-top:3px;overflow-wrap:anywhere">{{p.detail}}</div></div><sc-if value="{{p.showTog}}" hint-placeholder-val="{{false}}"><button aria-pressed="{{p.inc}}" aria-label="{{p.togAria}}" onClick="{{p.toggle}}" style="{{p.tog}}">{{p.togLabel}}</button></sc-if><span style="{{p.badge}}">{{p.state}}</span></div></sc-for>
+</div>
+<sc-if value="{{review}}" hint-placeholder-val="{{false}}"><div style="background:#1C242D;padding:14px 18px;display:grid;grid-template-columns:140px 1fr;gap:8px 16px;line-height:1.5"><span style="color:#9FB1BB">Reads</span><span>{{rReads}}</span><span style="color:#9FB1BB">Changes</span><span>{{rChanges}}</span><span style="color:#9FB1BB">Undo</span><span>{{rUndo}}</span><span style="color:#9FB1BB">Leaves this device</span><span>Nothing</span></div></sc-if>
+<sc-if value="{{awaiting}}" hint-placeholder-val="{{true}}"><div style="display:flex;gap:10px;align-items:center"><button disabled="{{noneChosen}}" onClick="{{approve}}" style="{{approveStyle}}">{{approveLabel}}</button><button onClick="{{toggleReview}}" style="height:46px;padding:0 18px;border:0;background:#252F39;color:#F1F4F2">{{reviewLabel}}</button><button onClick="{{toggleEdit}}" style="height:46px;padding:0 18px;border:0;background:#252F39;color:#F1F4F2">{{editLabel}}</button><button onClick="{{cancel}}" style="height:46px;padding:0 18px;border:0;background:transparent;color:#9FB1BB">Cancel</button></div></sc-if>
+<sc-if value="{{running}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:16px;align-items:center"><div role="progressbar" aria-valuenow="{{pct}}" aria-valuemin="0" aria-valuemax="100" aria-label="Plan progress" style="flex:1;height:12px;background:#252F39"><div style="{{bar}}"></div></div><button onClick="{{stop}}" style="height:40px;padding:0 18px;border:0;background:#252F39;color:#F1F4F2">Stop</button></div></sc-if>
+<sc-if value="{{stopped}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:18px;align-items:center;background:#E9AD69;color:#231605;padding:16px 20px;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)"><div style="flex:1"><div style="font-weight:700;font-size:16px">{{stopTitle}}</div><div style="margin-top:3px;line-height:1.45">{{stopBody}}</div></div><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button onClick="{{undo}}" style="height:38px;padding:0 16px;border:0;background:#231605;color:#F1F4F2;font-weight:700">{{undoLabel}}</button></sc-if><button onClick="{{cancel}}" style="height:38px;padding:0 16px;border:0;background:transparent;color:#231605;font-weight:600">Dismiss</button></div></sc-if>
+<sc-if value="{{done}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:18px;align-items:center;background:#70D6C2;color:#0E1A18;padding:16px 20px;clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)"><div style="flex:1"><div style="font-weight:700;font-size:16px">{{resultTitle}}</div><div style="margin-top:3px;line-height:1.45">{{resultBody}}</div></div><sc-if value="{{canUndo}}" hint-placeholder-val="{{true}}"><button onClick="{{undo}}" style="height:38px;padding:0 16px;border:0;background:#0E1A18;color:#F1F4F2;font-weight:700">{{undoLabel}}</button></sc-if><button onClick="{{history}}" style="height:38px;padding:0 16px;border:2px solid #0E1A18;background:transparent;color:#0E1A18;font-weight:600">{{historyLabel}}</button><button onClick="{{close}}" style="height:38px;padding:0 16px;border:0;background:transparent;color:#0E1A18;font-weight:600">Back to desktop</button></div></sc-if>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"context":{"editor":null},"spaceName":{"editor":null},"privateMode":{"editor":null},"start":{"editor":null},"onClose":{"editor":null},"onDone":{"editor":null},"onSearch":{"editor":null},"onHistory":{"editor":null},"onOpen":{"editor":null},"onUndo":{"editor":null},"testsFixed":{"editor":null},"$preview":{"width":1372,"height":900}}'>
+class Component extends DCLogic {
+state = { q: null, task: null, phase: null, off: {}, step: 0, excluded: {}, edit: false, review: false, thread: [], ran: null, undone: false };
+componentWillUnmount() { clearInterval(this.t); }
+reversible(task, i) { return task === 'organize' ? true : task === 'fixtest' ? i === 1 : task === 'prepare' ? i === 2 : false; }
+plans() {
+return {
+prepare: { q: 'Prepare my DevPulse workspace', title: 'Get DevPulse ready for the 15:00 review', note: 'Found: DevPulse snapshot from 14:12, two related files, a failing test script.', steps: [
+['read', 'Read the workspace snapshot and today’s note', '~/Notes/standup-2026-11-27.md'],
+['read', 'Open pulse.ts and pulse.test.ts', '~/Projects/devpulse/src/api · tests'],
+['change', 'Apply the Build layout', 'Editor left, browser and terminal stacked right. Reversible.'],
+['change', 'Run the project tests', 'npm test · runs project code. Cannot be undone.']] },
+organize: { q: 'Organize my Downloads folder', title: 'Move four files to where their kind already lives', note: 'cleanup-tool.sh and the Node archive stay where they are.', steps: [
+['change', 'Move login-flow-v3.png', '~/Downloads → ~/Projects/devpulse/design/'],
+['change', 'Move pulse-api-notes.md', '~/Downloads → ~/Projects/devpulse/docs/'],
+['change', 'Move invoice-oct-2026.pdf', '~/Downloads → ~/Documents/Finance/'],
+['change', 'Move standup-recording.webm', '~/Downloads → ~/Videos/Meetings/']] },
+fixtest: { q: 'Fix the failing pulse test', title: 'Update the test to the v2 path', note: 'Only pulse.test.ts changes. pulse.ts already calls /v2.', steps: [
+['read', 'Read pulse.test.ts and pulse.ts', '~/Projects/devpulse · tests/pulse.test.ts · src/api/pulse.ts'],
+['change', 'Edit line 18 of pulse.test.ts', "'/v1/repos/r1/pulse' → '/v2/repos/r1/pulse' · reversible"],
+['change', 'Run the project tests', 'npm test · runs project code. Cannot be undone.']] }
+};
+}
+/* Answers come only from what is included on the left. Sample content stands in for a local model. */
+answer(text, chips) {
+const low = text.toLowerCase(), on = (n) => chips.some((c) => c.name === n && c.on), open = (n) => chips.some((c) => c.name === n);
+const file = chips.find((c) => / · read only$/.test(c.sub || ''));
+const hidden = (names) => 'I cannot see ' + names.join(' or ') + ' right now because ' + (names.length > 1 ? 'they are' : 'it is') + ' hidden on the left. Include ' + (names.length > 1 ? 'one of them' : 'it') + ' and ask again.';
+const fixed = !!this.props.testsFixed;
+if (file && file.on && (low.includes(file.name.toLowerCase()) || /this file|the file|summari[sz]e|inside it|what does (it|this)|is (it|this) safe|explain (it|this)|what is (it|this)\b/.test(low))) {
+const name = file.name, known = {
+'cleanup-tool.sh': ['cleanup-tool.sh is a 3 KB shell script you downloaded today. It is not signed, and MOSAIC has not run it. I can read its name and place, not prove what it does, so I will not guess. Open it in Safe Space to look inside or run it away from your files.', { act: 'Open Safe Space', app: 'safe', amber: true }],
+'pulse-v2-design.pdf': ['The design document for Pulse API v2. The repository pulse endpoint moves under a versioned prefix, so score rules can change without breaking current clients.'],
+'pulse-api-notes.md': ['Your notes on the Pulse API: v2 keeps the response shape, a score can go above 100 before it is clamped, and the /v1 route is removed on 15 December.'],
+'auth-sketch.md': ['A sketch of the login token flow: short-lived access tokens, with the refresh token kept in an HTTP-only cookie and rotated on each use.']
+}[name];
+if (known) return { text: known[0], from: [name], extra: known[1] };
+return { text: 'I can see that ' + name + ' is at ' + file.sub.replace(/ · read only$/, '') + ', but there is no sample text for it in this prototype, so I will not guess what is inside.', from: [name] };
+}
+if (/fail|test|broken|error|red\b|pass/.test(low)) {
+const src = ['Code', 'Terminal'].filter(on);
+if (!src.length) return open('Code') || open('Terminal') ? { text: hidden(['Code', 'Terminal']), from: [], warn: true } : { text: 'No editor or terminal is open in this space, so I have no test results to read.', from: [], warn: true };
+if (fixed) return { text: 'Line 18 of pulse.test.ts now expects the /v2 path (changed at 14:20), so both failing tests should pass. Run npm test to confirm. The edit can still be undone from Action History.', from: src };
+return { text: '2 tests fail in pulse.test.ts. Line 18 still expects /v1/repos/r1/pulse, but getPulse in pulse.ts has called /v2 since 19 Nov. Changing the expected path in the test should fix both.', from: [...src.map((n) => n === 'Code' ? 'pulse.ts, pulse.test.ts' : 'Terminal: npm test')], plan: 'fixtest' };
+}
+if (/review|15:00|meeting|ananya|standup|today|agenda/.test(low)) {
+if (!open('Notes')) return { text: 'No note is open in this space, so I do not know your plans for today. Open Notes and ask again.', from: [], warn: true };
+if (!on('Notes')) return { text: hidden(['Notes']), from: [], warn: true };
+return { text: 'Your API review with Ananya is at 15:00. Today’s standup note says the client is already on v2 and the test suite is behind.', from: ['Notes: standup-2026-11-27.md'] };
+}
+if (/pulse|v2|v1|api|endpoint|getpulse/.test(low)) {
+if (!on('Code')) return { text: open('Code') ? hidden(['Code']) : 'No editor is open in this space, so I cannot read the code.', from: [], warn: true };
+return { text: 'getPulse in pulse.ts requests /v2/repos/{repoId}/pulse with a 7-day window unless you pass another one. The v1 route goes away on 15 December.', from: ['Code: src/api/pulse.ts'] };
+}
+if (/what.*(see|open|included)|context|which windows/.test(low)) {
+const list = chips.filter((c) => c.on).map((c) => c.name);
+return { text: list.length ? 'I can see ' + list.length + ': ' + list.join(', ') + '. Anything hidden on the left stays out of my answers.' : 'Nothing. Every window is hidden on the left.', from: [] };
+}
+const list = chips.filter((c) => c.on).map((c) => c.name);
+return { text: 'I did not find an answer in what is included' + (list.length ? ' (' + list.join(', ') + ')' : '') + '. I only answer from the windows and files on the left, so I will not guess.', from: [], warn: true };
+}
+nothing() {
+}
+renderVals() {
+const s = this.state;
+const say = (you, a) => this.setState({ thread: [...(this.state.thread || []), { you: true, text: you }, { ai: true, ...a }].slice(-8), q: '' });
+const mode = this.props.privateMode || 'local';
+const start = this.props.start || '';
+const task = s.task === null ? start : s.task;
+const phase = s.phase || (task ? 'plan' : 'idle');
+const P = this.plans();
+const plan = P[task];
+const hasPlan = !!plan && phase !== 'idle' && mode !== 'off';
+const q = s.q === null ? (plan ? plan.q : '') : s.q;
+const off = s.off || {};
+const chips = (this.props.context || [{ name: 'Code', sub: 'devpulse — pulse.ts', color: '#70D6C2', glyph: 'M14 20H24V23H14Z' }]).map((c) => { const on = !off[c.name]; return { ...c, on, state: on ? 'Included' : 'Hidden', tip: c.sub || '', aria: (on ? 'Hide ' : 'Include ') + c.name + (c.sub ? ' (' + c.sub + ')' : '') + ' from MOSAIC', flip: () => this.setState({ off: { ...off, [c.name]: on } }), style: 'display:flex;align-items:center;gap:7px;height:30px;border:0;padding:0 10px;color:#F1F4F2;' + (on ? 'background:#252F39;box-shadow:inset 0 -3px 0 #70D6C2' : 'background:transparent;opacity:.65;outline:1px dashed #33414D;outline-offset:-1px') }; });
+const make = (t) => { clearInterval(this.t); this.setState({ task: t, q: '', phase: 'plan', excluded: {}, edit: false, review: false, step: 0, message: '', ran: null, undone: false }); };
+const submit = (e) => {
+if (e && e.key !== undefined && (e.key !== 'Enter' || e.target.tagName !== 'INPUT')) return; 
+e.preventDefault();
+if (mode === 'off') return;
+const raw = (q || '').trim(), text = raw.toLowerCase();
+if (!raw) return;
+const question = /\?$/.test(raw) || /^(what|why|how|when|who|where|which|is|are|can|could|does|do|should|summari[sz]e|explain|tell|describe|list)\b/.test(text);
+if (!question) {
+if (/\b(fix|repair)\b|make (the )?tests? pass|update the test/.test(text)) { say(raw, { text: 'Here is a plan. Nothing changes until you approve the steps below the amber line.', from: [], plan: true }); return make('fixtest'); }
+if (/organi|download|tidy|sort/.test(text)) { say(raw, { text: 'Here is a plan for Downloads. Skip any move you do not want.', from: [], plan: true }); return make('organize'); }
+if (/prepare|get .*ready|set ?up devpulse/.test(text)) { say(raw, { text: 'Here is a plan for DevPulse. Skip any step you do not want.', from: [], plan: true }); return make('prepare'); }
+if (/^(find|search|look for)\b/.test(text) && this.props.onSearch) return this.props.onSearch();
+}
+const a = this.answer(raw, chips);
+say(raw, a);
+};
+const steps = plan ? plan.steps : [];
+const chosen = steps.map((x, i) => !s.excluded[i]);
+const count = chosen.filter(Boolean).length;
+const approve = () => {
+this.setState({ phase: 'running', step: 0, task, q, edit: false, review: false });
+clearInterval(this.t);
+this.t = setInterval(() => { const n = (this.state.step || 0) + 1; if (n >= steps.length) { clearInterval(this.t); this.setState({ phase: 'done', step: n, ran: chosen, undone: false }); if (this.props.onDone) this.props.onDone(task, chosen); } else this.setState({ step: n }); }, 700);
+};
+const rows = steps.map(([kind, title, detail], i) => {
+const inc = chosen[i];
+const state = !inc ? 'Skipped' : phase === 'done' ? (s.undone && kind === 'change' && (s.ran || [])[i] && this.reversible(task, i) ? 'Undone' : 'Done') : phase === 'stopped' && s.ran ? (s.ran[i] ? (s.undone && kind === 'change' && this.reversible(task, i) ? 'Undone' : 'Done') : 'Not run') : phase === 'running' ? (i < s.step ? 'Done' : i === s.step ? 'Running' : 'Waiting') : kind === 'read' ? 'Read only' : 'Needs approval';
+const hot = state === 'Done' || state === 'Read only';
+return { kind, title, detail, n: i + 1, inc, state, showTog: (phase === 'plan' || (phase === 'stopped' && !s.ran)) && (s.edit || kind === 'change'), togAria: (inc ? 'Skip step ' : 'Include step ') + (i + 1), togLabel: inc ? 'Included' : 'Skipped', toggle: () => this.setState({ excluded: { ...s.excluded, [i]: inc }, task }),
+style: 'display:flex;align-items:center;gap:16px;background:' + (state === 'Running' ? '#33414D' : '#1C242D') + ';padding:12px 16px 12px 0;' + (inc ? '' : 'opacity:.55;') + (kind === 'change' ? 'margin-left:32px;' : ''),
+num: 'align-self:stretch;width:46px;margin:-12px 0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;flex:none;' + (state === 'Done' ? 'background:#70D6C2;color:#0E1A18' : kind === 'change' ? 'background:#3A3026;color:#E9AD69' : 'background:#252F39;color:#F1F4F2'),
+tog: 'height:28px;padding:0 12px;border:0;' + (inc ? 'background:#F1F4F2;color:#151A20' : 'background:#33414D;color:#F1F4F2'),
+badge: 'width:112px;flex:none;text-align:right;font-size:12px;font-weight:600;color:' + (hot ? '#70D6C2' : state === 'Skipped' || state === 'Waiting' ? '#9FB1BB' : '#E9AD69') };
+});
+const changed = rows.filter((r) => r.kind === 'change' && r.inc).length;
+const moveTask = task === 'organize', fixTask = task === 'fixtest';
+const ranRev = (s.ran || []).filter((r, i) => r && this.reversible(task, i)).length;
+const ranAny = (s.ran || []).filter(Boolean).length;
+const undoLabel = moveTask ? 'Undo ' + ranRev + (ranRev === 1 ? ' move' : ' moves') : fixTask ? 'Undo the edit' : 'Undo layout';
+const thread = (s.thread || []).map((t) => ({ ...t, you: !!t.you, ai: !!t.ai, bar: t.warn ? '#E9AD69' : '#70D6C2', from: t.from && t.from.length ? 'From ' + t.from.join(' · ') : '', hasFrom: !!(t.from && t.from.length), hasAct: !!(t.plan && t.plan !== true) || !!(t.extra && t.extra.act), act: t.extra && t.extra.act ? t.extra.act : t.plan === 'fixtest' ? 'Make a plan to fix it' : '', go: () => (t.extra && t.extra.app ? this.props.onOpen && this.props.onOpen({ app: t.extra.app }) : t.plan && t.plan !== true ? make(t.plan) : null) }));
+return {
+space: this.props.spaceName || 'DevPulse', chips, noChips: !chips.length,
+model: mode === 'off' ? 'AI is disabled' : mode === 'cloud' ? 'Cloud model, ask first' : 'Local model',
+modelNote: mode === 'off' ? 'Turn it on in Settings' : mode === 'cloud' ? 'Shows you the data before sending' : 'Nothing leaves this computer',
+dot: 'width:12px;height:12px;background:' + (mode === 'off' ? '#6F828E' : mode === 'cloud' ? '#E9AD69' : '#70D6C2'),
+off: mode === 'off', q, type: (e) => this.setState({ q: e.target.value }), submit, close: () => this.props.onClose && this.props.onClose(),
+isIdle: !hasPlan, idleNote: mode === 'off' ? 'AI is disabled. Search and apps still work.' : (s.thread || []).length && !s.message ? '' : s.message || 'Say it in your own words, or start from what is happening in this space.',
+suggestions: mode === 'off' || (s.thread || []).length ? [] : [
+{ title: 'Prepare my DevPulse workspace', desc: 'Open the failing test, apply the Build layout, run tests', tag: 'Asks before changes', d: 'M3 3H14V21H3ZM16 3H21V11H16ZM16 13H21V21H16Z', go: () => make('prepare') },
+{ title: 'Start an Agent Room for DevPulse', desc: 'Give separate tasks to coding agents, each in its own worktree', tag: 'Third-party agents', d: 'M3 4H21V9H3ZM9 11H21V15H9ZM3 17H15V21H3Z', go: () => this.props.onOpen && this.props.onOpen({ app: 'room' }) },
+{ title: 'Organize my Downloads folder', desc: 'Preview four moves before any file is touched', tag: 'Asks before changes', d: 'M3 5H10L13 8H21V20H3Z', go: () => make('organize') },
+{ title: 'Find the login screen screenshot', desc: 'Search names and text inside images', tag: 'Read only', d: 'M3 3H16V16H3ZM15 17L17 15L22 20L20 22Z', go: () => this.props.onSearch && this.props.onSearch() }],
+hasPlan, planTitle: plan ? plan.title : '', planNote: phase === 'running' ? 'Step ' + (s.step + 1) + ' of ' + steps.length : phase === 'done' ? (s.undone ? 'Finished at 14:20 · undone' : 'Finished at 14:20') : phase === 'stopped' ? (s.ran && s.ran.some(Boolean) ? 'Stopped part way' : 'Stopped. Nothing was changed.') : plan ? plan.note : '',
+hasReads: rows.some((r) => r.kind === 'read'), reads: rows.filter((r) => r.kind === 'read'), changes: rows.filter((r) => r.kind === 'change'),
+gate: phase === 'done' ? 'Approved by you' : phase === 'running' ? 'Approved' : 'Your approval',
+editing: s.edit, review: s.review,
+rReads: moveTask ? 'Names and types of files in Downloads' : fixTask ? 'pulse.test.ts and pulse.ts' : 'Workspace snapshot, today’s note, two source files',
+rChanges: changed ? (moveTask ? changed + ' files move. None are deleted or overwritten.' : fixTask ? 'One line in one file' + (chosen[2] ? ', then a test run' : '') : changed + ' step(s): window layout and, if included, a test run') : 'None',
+rUndo: moveTask ? 'Each move can be undone while the file is unchanged' : fixTask ? 'The edit can be undone while the file is unchanged. A test run cannot.' : 'Layout can be restored. A test run cannot be undone.',
+awaiting: phase === 'plan' || (phase === 'stopped' && !s.ran), running: phase === 'running', done: phase === 'done', stopped: phase === 'stopped' && !!s.ran,
+noneChosen: count === 0, approve, approveLabel: count === 0 ? 'Nothing selected' : moveTask ? 'Approve ' + count + (count === 1 ? ' move' : ' moves') : 'Approve and run ' + count + ' steps',
+approveStyle: 'height:46px;padding:0 26px;border:0;font-weight:700;font-size:14px;' + (count ? 'background:#E9AD69;color:#231605' : 'background:#33414D;color:#9FB1BB;cursor:not-allowed'),
+toggleReview: () => this.setState({ review: !s.review }), reviewLabel: s.review ? 'Hide details' : 'Review details',
+toggleEdit: () => this.setState({ edit: !s.edit }), editLabel: s.edit ? 'Finish editing' : 'Edit steps',
+cancel: () => this.setState({ task: '', q: '', phase: 'idle', excluded: {}, ran: null, undone: false, message: phase === 'stopped' && s.ran && s.ran.some(Boolean) ? 'Dismissed. What ran is in Action History.' : 'Cancelled. Nothing was changed.' }),
+pct: Math.round(100 * (s.step || 0) / (steps.length || 1)), bar: 'height:12px;background:#70D6C2;transition:width .6s linear;width:' + Math.round(100 * ((s.step || 0) + 1) / (steps.length || 1)) + '%',
+stop: () => { clearInterval(this.t); const ran = chosen.map((c, i) => c && i < (this.state.step || 0)); this.setState({ phase: 'stopped', ran, undone: false }); if (ran.some(Boolean) && this.props.onDone) this.props.onDone(task, ran); },
+resultTitle: s.undone ? 'Undone' : moveTask ? count + ' files moved' : fixTask ? (chosen[1] ? 'pulse.test.ts updated' : 'Nothing changed') : 'DevPulse is ready',
+resultBody: s.undone ? (moveTask ? 'The files are back in Downloads.' : fixTask ? 'Line 18 expects /v1 again.' + (chosen[2] ? ' The test run cannot be undone.' : '') : 'The previous layout is back.' + (chosen[3] ? ' The test run cannot be undone.' : '')) : moveTask ? 'Each move is recorded. Undo them here or later from Action History.' : fixTask ? (chosen[1] ? (chosen[2] ? 'All 48 tests pass. The edit can be undone; the test run cannot.' : 'Tests were not run yet. The edit can be undone.') : 'The edit step was skipped.') : chosen[3] ? '46 tests passed, 2 failed in pulse.test.ts. The layout can be undone; the test run cannot.' : 'Tests were not run. Layout changes can be undone.',
+canUndo: !s.undone && ranRev > 0 && !!this.props.onUndo, undoLabel, undo: () => { if (this.props.onUndo && this.props.onUndo()) this.setState({ undone: true }); },
+stopTitle: 'Stopped after ' + ranAny + ' of ' + count + (count === 1 ? ' step' : ' steps'), stopBody: s.undone ? 'What ran has been undone where possible.' : ranRev ? 'The steps marked Done happened and are in Action History. The rest did not run.' : 'Only reading happened. Nothing on this computer changed.',
+hasThread: thread.length > 0, thread, threadH: hasPlan ? 250 : 460,
+history: () => this.props.onHistory && this.props.onHistory(), historyLabel: 'Open Action History'
+};
+}
+}
+</script>
+</body>
+</html>

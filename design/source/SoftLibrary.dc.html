@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Installed applications</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="color:var(--tx);font-family:Geist,sans-serif;font-size:13px;padding:20px 24px 28px">
+<div style="display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap"><div><h2 style="margin:0;font-size:30px;letter-spacing:-.035em;font-weight:600">Installed</h2><div style="color:var(--mu);margin-top:4px">{{summary}}</div></div>
+<div style="flex:1;min-width:300px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px"><span style="font-weight:600">Application storage</span><span style="color:var(--mu)">{{total}} · sample data</span></div><div role="img" aria-label="{{storageAria}}" style="display:flex;height:18px;gap:2px;background:var(--win3)"><sc-for list="{{storage}}" as="s" hint-placeholder-count="5"><span title="{{s.title}}" style="{{s.style}}"></span></sc-for></div><div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:11px;color:var(--mu)"><sc-for list="{{legend}}" as="s" hint-placeholder-count="4"><span><span aria-hidden="true" style="{{s.dot}}"></span>{{s.title}}</span></sc-for></div></div></div>
+<div role="group" aria-label="Show" style="display:flex;gap:4px;margin-top:18px"><sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button aria-pressed="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.name}}</button></sc-for></div>
+<div style="margin-top:10px;border-top:2px solid var(--tx)">
+<sc-for list="{{list}}" as="a" hint-placeholder-count="5">
+<div data-app="{{a.id}}" style="display:flex;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><span aria-hidden="true" style="{{a.tile}}">{{a.mono}}</span>
+<div style="flex:1;min-width:190px"><button onClick="{{a.details}}" style="background:none;border:0;padding:0;color:var(--tx);font-weight:600;font-size:15px">{{a.name}}</button><sc-if value="{{a.running}}" hint-placeholder-val="{{false}}"><span style="margin-left:8px;padding:2px 7px;background:#70D6C2;color:#0E1A18;font-size:11px;font-weight:700">Running</span></sc-if><div style="font-size:11px;color:var(--mu);margin-top:2px">Version {{a.version}} · {{a.sourceName}}</div></div>
+<div style="width:150px;font-size:12px"><div>{{a.disk}}</div><div style="color:var(--mu);font-size:11px">Last used: {{a.used}}</div></div>
+<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;width:520px">
+<sc-if value="{{a.openable}}" hint-placeholder-val="{{true}}"><button onClick="{{a.open}}" style="height:30px;padding:0 14px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700">Open</button></sc-if>
+<sc-if value="{{a.running}}" hint-placeholder-val="{{false}}"><button onClick="{{a.close}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Close</button></sc-if>
+<sc-if value="{{a.openable}}" hint-placeholder-val="{{true}}"><button aria-pressed="{{a.pin}}" onClick="{{a.pinGo}}" style="{{a.pinStyle}}">{{a.pinLabel}}</button><button aria-pressed="{{a.lpin}}" onClick="{{a.lpinGo}}" style="{{a.lpinStyle}}">{{a.lpinLabel}}</button></sc-if>
+<button onClick="{{a.permsGo}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Permissions</button>
+<button onClick="{{a.details}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Details</button>
+<sc-if value="{{a.removable}}" hint-placeholder-val="{{true}}"><button onClick="{{a.remove}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Uninstall</button></sc-if>
+<sc-if value="{{a.fixed}}" hint-placeholder-val="{{false}}"><span style="align-self:center;font-size:11px;color:var(--mu)">Required by the system</span></sc-if>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:28px 0;color:var(--mu)">{{emptyText}}</div></sc-if>
+</div>
+<h3 style="margin:26px 0 8px;font-size:15px">Part of MOSAIC</h3>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{builtins}}" as="b" hint-placeholder-count="6"><button onClick="{{b.open}}" style="display:flex;gap:10px;align-items:center;height:42px;padding:0 14px 0 10px;border:0;background:var(--win2);color:var(--tx)"><span aria-hidden="true" style="{{b.dot}}"></span><span style="font-weight:600">{{b.name}}</span></button></sc-for></div>
+<div style="font-size:11px;color:var(--mu);margin-top:8px">Built-in applications are updated with the system and cannot be uninstalled here.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"items":{"editor":null},"view":{"editor":null},"builtins":{"editor":null},"onSw":{"editor":null},"$preview":{"width":1240,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.view || {}, all = (this.props.items || []).filter((a) => a.installed);
+const go = (t, x) => () => this.props.onSw && this.props.onSw(t, x);
+const filter = v.filter || 'all';
+const F = { all: () => true, running: (a) => a.running, recent: (a) => a.recent > 0, system: (a) => !a.sandbox };
+const style = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+let list = all.filter(F[filter]);
+if (filter === 'recent') list = list.slice().sort((a, b) => b.recent - a.recent);
+const total = all.reduce((n, a) => n + a.mb, 0);
+const gb = (m) => (m >= 1000 ? (m / 1000).toFixed(1) + ' GB' : m + ' MB');
+const big = all.slice().sort((a, b) => b.mb - a.mb);
+return {
+summary: all.length + ' applications and packages · ' + all.filter((a) => a.running).length + ' running', total: gb(total),
+storage: big.map((a) => ({ title: a.name + ' ' + gb(a.mb), style: 'flex:' + Math.max(a.mb, total / 80) + ' 1 0;background:' + a.color })),
+legend: big.slice(0, 4).map((a) => ({ title: a.name + ' ' + gb(a.mb), dot: 'display:inline-block;width:8px;height:8px;margin-right:5px;background:' + a.color })),
+storageAria: 'Storage by application: ' + big.map((a) => a.name + ' ' + gb(a.mb)).join(', '),
+filters: [['all', 'All'], ['running', 'Running'], ['recent', 'Recently used'], ['system', 'System packages']].map(([id, name]) => ({ name, on: filter === id, go: go('view', { filter: id }), style: style(filter === id) })),
+list: list.map((a) => ({ ...a, details: go('detail', a.id), open: go('open', a.id), close: go('close', a.id), pinGo: go('pin', a.id), lpinGo: go('lpin', a.id), permsGo: go('showPerms', a.id), remove: go('askRemove', a.id), fixed: !a.removable, pinLabel: a.pin ? 'Unpin Spine' : 'Pin Spine', lpinLabel: a.lpin ? 'Unpin launcher' : 'Pin launcher', pinStyle: style(a.pin), lpinStyle: style(a.lpin) })),
+empty: !list.length, emptyText: filter === 'running' ? 'Nothing from this list is running. Open an application to see it here.' : filter === 'recent' ? 'No recently used applications.' : 'No applications to show.',
+builtins: (this.props.builtins || []).map((b) => ({ name: b.name, open: go('openBuiltin', b.id), dot: 'width:14px;height:14px;background:' + b.color }))
+};
+}
+}
+</script>
+</body>
+</html>

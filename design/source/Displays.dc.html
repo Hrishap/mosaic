@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two displays</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}button{font:inherit}</style>
+</helmet>
+<div style="width:1440px;height:1180px;box-sizing:border-box;padding:56px 64px;background:#12171D;color:#F1F4F2;font-family:Geist,system-ui,sans-serif;font-size:13px;line-height:20px;display:flex;flex-direction:column;gap:36px">
+
+<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:32px;border-bottom:4px solid #F1F4F2;padding-bottom:20px">
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font:500 11px 'JetBrains Mono',monospace;color:#9FB1BB">17 · DISPLAYS · DESIGN PROPOSAL</span><h1 style="margin:0;font-size:52px;line-height:1;font-weight:700;letter-spacing:-.05em">Two displays</h1><p style="margin:0;max-width:760px;color:#9FB1BB;font-size:15px;line-height:24px">A laptop at 1440 × 900 with an external display at 2560 × 1440. Each display gets its own Spine, and workspaces remember where every window was for each set of displays.</p></div>
+<span style="padding:6px 12px;background:#E9AD69;color:#231605;font-weight:700;flex:none">Not interactive yet · needs compositor work</span>
+</header>
+
+<section style="display:flex;gap:40px;align-items:flex-end">
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="width:704px;height:396px;background:#0D1116;padding:8px;box-sizing:border-box;box-shadow:16px 16px 0 rgba(6,9,12,.45)">
+<div style="position:relative;width:100%;height:100%;background:#1B2830;overflow:hidden">
+<div style="position:absolute;left:0;top:0;bottom:0;width:20px;background:#0D1116;display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:8px"><span style="width:10px;height:10px;background:#70D6C2"></span><span style="width:8px;height:8px;background:#33414D"></span><span style="width:8px;height:8px;background:#33414D"></span><span style="width:8px;height:8px;background:#F1F4F2"></span></div>
+<div style="position:absolute;left:32px;top:12px;width:400px;height:360px;display:flex;flex-direction:column"><div style="height:14px;width:62%;background:#F1F4F2;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,0 100%);font:600 9px Geist,sans-serif;color:#151A20;padding-left:6px;box-sizing:border-box">Code</div><div style="flex:1;background:#1C242D;border-top:2px solid #F1F4F2;box-shadow:8px 8px 0 rgba(6,9,12,.45)"></div></div>
+<div style="position:absolute;left:446px;top:12px;width:244px;height:200px;display:flex;flex-direction:column"><div style="height:14px;width:62%;background:#303D48;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,0 100%);font:600 9px Geist,sans-serif;color:#9FB1BB;padding-left:6px;box-sizing:border-box">Browser</div><div style="flex:1;background:#F4EFE2;border-top:2px solid #303D48"></div></div>
+<div style="position:absolute;left:446px;top:224px;width:244px;height:148px;display:flex;flex-direction:column"><div style="height:14px;width:62%;background:#303D48;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 100%,0 100%);font:600 9px Geist,sans-serif;color:#9FB1BB;padding-left:6px;box-sizing:border-box">Agent Room</div><div style="flex:1;background:#1C242D;border-top:2px solid #303D48"></div></div>
+</div></div>
+<div style="display:flex;justify-content:space-between"><strong>Display 2 · external · 2560 × 1440 · 125%</strong><span style="font:400 11px 'JetBrains Mono',monospace;color:#9FB1BB">Spine: places + apps on this display</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="width:352px;height:220px;background:#0D1116;padding:6px;box-sizing:border-box;box-shadow:16px 16px 0 rgba(6,9,12,.45)">
+<div style="position:relative;width:100%;height:100%;background:#1B2830;overflow:hidden">
+<div style="position:absolute;left:0;top:0;bottom:0;width:16px;background:#0D1116;display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:6px"><span style="width:8px;height:8px;background:#70D6C2"></span><span style="width:6px;height:6px;background:#33414D"></span><span style="width:6px;height:6px;background:#F1F4F2"></span></div>
+<div style="position:absolute;left:24px;top:8px;width:180px;height:196px;display:flex;flex-direction:column"><div style="height:11px;width:62%;background:#303D48;clip-path:polygon(0 0,calc(100% - 6px) 0,100% 100%,0 100%);font:600 8px Geist,sans-serif;color:#9FB1BB;padding-left:5px;box-sizing:border-box">Notes</div><div style="flex:1;background:#F4EFE2;border-top:2px solid #303D48"></div></div>
+<div style="position:absolute;left:212px;top:8px;width:126px;height:196px;display:flex;flex-direction:column"><div style="height:11px;width:62%;background:#303D48;clip-path:polygon(0 0,calc(100% - 6px) 0,100% 100%,0 100%);font:600 8px Geist,sans-serif;color:#9FB1BB;padding-left:5px;box-sizing:border-box">Terminal</div><div style="flex:1;background:#10151A;border-top:2px solid #303D48"></div></div>
+</div></div>
+<div style="display:flex;flex-direction:column"><strong>Display 1 · laptop · 1440 × 900 · 100%</strong><span style="font:400 11px 'JetBrains Mono',monospace;color:#9FB1BB">Primary: notifications, clock, lock</span></div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;align-self:stretch">
+<span style="font:500 11px 'JetBrains Mono',monospace;color:#9FB1BB">WHEN DISPLAY 2 IS UNPLUGGED</span>
+<div style="display:flex;background:#252F39;box-shadow:12px 12px 0 rgba(6,9,12,.35)"><span style="width:8px;flex:none;background:#E9AD69"></span><div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px"><strong>External display disconnected</strong><span style="color:#9FB1BB;line-height:1.45">Code, Browser and Agent Room moved here in the Build layout. Plug it back in and they return to where they were.</span><span style="display:flex;gap:14px"><button type="button" style="border:0;padding:0;background:transparent;color:#70D6C2;font-weight:600">Arrange differently</button><button type="button" style="border:0;padding:0;background:transparent;color:#9FB1BB">Dismiss</button></span></div></div>
+<span style="font:500 11px 'JetBrains Mono',monospace;color:#9FB1BB;margin-top:8px">RIGHT-CLICK A WINDOW TAB</span>
+<div style="filter:drop-shadow(12px 12px 0 rgba(6,9,12,.35))"><div style="background:#252F39;padding:6px 0;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)">
+<div style="padding:4px 14px 6px;font:400 11px 'JetBrains Mono',monospace;color:#9FB1BB;border-bottom:1px solid rgba(241,244,242,.09)">Code · Display 2</div>
+<div style="height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#33414D;box-shadow:inset 3px 0 0 #70D6C2">Move to laptop display<span style="font:400 11px 'JetBrains Mono',monospace;color:#9FB1BB">Super Shift ←</span></div>
+<div style="height:30px;display:flex;align-items:center;padding:0 14px">Move to Thesis</div>
+</div></div>
+</div>
+</section>
+
+<section style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="6"><div style="background:#1C242D;padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)"><span style="font:700 11px 'JetBrains Mono',monospace;color:#70D6C2">{{r.n}}</span><strong style="font-size:15px;line-height:21px">{{r.t}}</strong><span style="color:#9FB1BB;line-height:1.5">{{r.d}}</span></div></sc-for>
+</section>
+
+<section style="display:flex;gap:12px;align-items:stretch">
+<div style="flex:1;background:#1C242D;padding:16px 18px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 4px 0 0 #E9AD69"><strong>Open questions to test</strong><span style="color:#9FB1BB;line-height:1.5">Should workspaces span both displays or switch each display on its own? This proposal has one workspace across both, because DevPulse is one task. Test with people who keep chat on the second screen all day.</span></div>
+<div style="flex:1;background:#1C242D;padding:16px 18px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 4px 0 0 #9FB1BB"><strong>Linux mapping to validate</strong><span style="color:#9FB1BB;line-height:1.5">KWin outputs and per-output scale; a Spine panel per output; store window positions per output set (EDID) in the workspace snapshot.</span></div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+return {
+rules: [
+{ n: '01', t: 'A Spine on every display', d: 'Places are the same on both. Running apps show on the Spine of the display they are on, so you never reach across screens to switch.' },
+{ n: '02', t: 'One workspace, both displays', d: 'Switching to DevPulse arranges both screens at once. The workspace remembers positions for each set of displays it has seen.' },
+{ n: '03', t: 'Three ways to move a window', d: 'Drag the tab across the edge, right-click › Move to the other display, or Super Shift with an arrow. Snap targets exist on each display.' },
+{ n: '04', t: 'Layers follow the pointer', d: 'MOSAIC AI, Search and the switcher open on the display under the pointer. An approval sheet opens on the display of the window that asked.' },
+{ n: '05', t: 'Unplugging loses nothing', d: 'Windows from the missing display come to the laptop in the Build layout, with a message. Plugging back in restores their places, no question asked.' },
+{ n: '06', t: 'One home for alerts', d: 'Notifications, the clock and the lock screen live on the primary display. Pick the primary in Settings › Displays.' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

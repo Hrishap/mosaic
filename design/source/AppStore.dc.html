@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Software Center</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--win);color:var(--tx);font-family:Geist,sans-serif;font-size:13px;overflow:hidden">
+<div style="flex:none;display:flex;gap:18px;align-items:flex-end;padding:10px 24px 0;background:var(--win2);flex-wrap:wrap">
+<nav aria-label="Software Center sections" style="display:flex;gap:2px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button aria-current="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.name}}<sc-if value="{{t.hasN}}" hint-placeholder-val="{{false}}"><span style="{{t.badge}}">{{t.n}}</span></sc-if></button></sc-for></nav>
+<span style="flex:1"></span>
+<div style="display:flex;align-items:center;gap:6px;padding-bottom:8px;width:340px;max-width:100%"><input aria-label="Search applications" value="{{q}}" onChange="{{type}}" placeholder="Search name, task, developer, feature" style="flex:1;min-width:0;height:34px;box-sizing:border-box;background:var(--win);color:var(--tx);border:0;border-bottom:3px solid var(--mintx);padding:0 10px;font-size:13px"><sc-if value="{{hasQ}}" hint-placeholder-val="{{false}}"><button onClick="{{clear}}" aria-label="Clear search" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Clear</button></sc-if></div>
+</div>
+<div style="flex:1;min-height:0;overflow:auto">
+
+<sc-if value="{{showDetail}}" hint-placeholder-val="{{false}}"><sc-for list="{{detailList}}" as="d" hint-placeholder-count="1"><dc-import name="SoftDetail" app="{{d}}" on-sw="{{onSw}}" hint-size="100%,900px"></dc-import></sc-for></sc-if>
+
+<sc-if value="{{showResults}}" hint-placeholder-val="{{false}}"><div style="padding:18px 24px 28px">
+<h2 style="margin:0;font-size:26px;letter-spacing:-.03em;font-weight:600">{{resultTitle}}</h2>
+<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:12px"><div role="group" aria-label="Filter by status" style="display:flex;gap:4px"><sc-for list="{{statusFilters}}" as="f" hint-placeholder-count="3"><button aria-pressed="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.name}}</button></sc-for></div><div role="group" aria-label="Filter by category" style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{catFilters}}" as="f" hint-placeholder-count="7"><button aria-pressed="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.name}}</button></sc-for></div></div>
+<div style="margin-top:14px;border-top:2px solid var(--tx)"><sc-for list="{{results}}" as="r" hint-placeholder-count="4"><div data-app="{{r.id}}" style="display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="{{r.tile}}">{{r.mono}}</span><button onClick="{{r.go}}" style="flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--tx)"><span style="display:block;font-weight:600;font-size:15px">{{r.name}} <span style="font-weight:400;font-size:11px;color:var(--mu)">{{r.category}}</span></span><span style="display:block;color:var(--mu);margin-top:2px;line-height:1.4">{{r.summary}}</span></button><button onClick="{{r.act}}" style="{{r.actStyle}}">{{r.actLabel}}</button></div></sc-for></div>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{false}}"><div style="padding:32px 0;max-width:520px"><div style="font-size:18px;font-weight:600">Nothing matches</div><div style="color:var(--mu);margin:6px 0 16px;line-height:1.5">Try a task such as “photo”, “code” or “video”, or remove a filter. This demo catalog holds {{catalogSize}} entries.</div><button onClick="{{resetSearch}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Clear search and filters</button></div></sc-if>
+</div></sc-if>
+
+<sc-if value="{{showHome}}" hint-placeholder-val="{{true}}"><div style="padding:18px 24px 30px">
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<div data-app="{{hero.id}}" style="flex:1.7;min-width:420px;height:372px;position:relative;background:#141B22;overflow:hidden"><dc-import name="SoftArt" kind="{{hero.kind}}" color="{{hero.color}}" alt="{{false}}" hint-size="100%,100%"></dc-import><div style="position:absolute;left:0;bottom:0;width:66%;background:var(--win2);padding:18px 40px 18px 20px;clip-path:polygon(0 0,calc(100% - 44px) 0,100% 100%,0 100%);box-shadow:inset 0 5px 0 {{hero.color}}"><div style="font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1">{{hero.name}}</div><div style="margin:8px 0 14px;line-height:1.45;max-width:380px">{{hero.pitch}}</div><div style="display:flex;gap:8px"><button onClick="{{hero.go}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)">View {{hero.name}}</button></div></div></div>
+<div style="flex:1;min-width:330px;display:flex;flex-direction:column;gap:10px">
+<button data-app="{{second.id}}" onClick="{{second.go}}" style="height:148px;display:flex;padding:0;border:0;background:var(--win2);color:var(--tx);text-align:left;overflow:hidden"><span style="width:44%;flex:none;pointer-events:none"><dc-import name="SoftArt" kind="{{second.kind}}" color="{{second.color}}" alt="{{false}}" hint-size="100%,100%"></dc-import></span><span style="padding:16px;min-width:0"><span style="display:block;font-size:20px;font-weight:600;letter-spacing:-.025em">{{second.name}}</span><span style="display:block;margin-top:6px;line-height:1.45;color:var(--mu)">{{second.pitch}}</span></span></button>
+<button data-app="{{third.id}}" onClick="{{third.go}}" style="height:214px;display:flex;flex-direction:column;padding:0;border:0;background:{{third.color}};color:#151A20;text-align:left;overflow:hidden"><span style="display:block;padding:14px 18px 10px"><span style="display:block;font-size:24px;font-weight:700;letter-spacing:-.03em">{{third.name}}</span><span style="display:block;margin-top:3px;line-height:1.4">{{third.pitch}}</span></span><span style="display:block;flex:1;min-height:0;width:100%;pointer-events:none;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)"><dc-import name="SoftArt" kind="{{third.kind}}" color="{{third.color}}" alt="{{true}}" hint-size="100%,100%"></dc-import></span></button>
+</div></div>
+<h2 style="margin:28px 0 10px;font-size:20px;letter-spacing:-.025em;font-weight:600">Browse by kind of work</h2>
+<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:112px;gap:6px"><sc-for list="{{categories}}" as="c" hint-placeholder-count="6"><button onClick="{{c.go}}" aria-label="{{c.aria}}" style="{{c.style}}"><svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true" style="position:absolute;right:0;bottom:0;pointer-events:none"><path d="{{c.shape}}" fill="{{c.ink}}"></path></svg><span style="position:relative;display:block;font-size:24px;font-weight:700;letter-spacing:-.03em">{{c.name}}</span><span style="position:relative;display:block;margin-top:5px;line-height:1.4;max-width:75%">{{c.names}}</span></button></sc-for></div>
+<div style="display:flex;gap:32px;margin-top:28px;flex-wrap:wrap">
+<sc-for list="{{columns}}" as="col" hint-placeholder-count="2"><div style="flex:1;min-width:360px"><h2 style="margin:0 0 6px;font-size:20px;letter-spacing:-.025em;font-weight:600">{{col.name}}</h2><div style="border-top:2px solid var(--tx)"><sc-for list="{{col.list}}" as="r" hint-placeholder-count="3"><div data-app="{{r.id}}" style="display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="{{r.tile}}">{{r.mono}}</span><button onClick="{{r.go}}" style="flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--tx)"><span style="display:block;font-weight:600;font-size:15px">{{r.name}} <span style="font-weight:400;font-size:11px;color:var(--mu)">{{r.category}}</span></span><span style="display:block;color:var(--mu);margin-top:2px;line-height:1.4">{{r.summary}}</span></button><button onClick="{{r.act}}" style="{{r.actStyle}}">{{r.actLabel}}</button></div></sc-for></div></div></sc-for>
+</div>
+</div></sc-if>
+
+<sc-if value="{{showCategory}}" hint-placeholder-val="{{false}}"><div>
+<div style="display:flex;gap:18px;align-items:flex-end;padding:20px 24px;background:{{cat.color}};color:#151A20;flex-wrap:wrap"><button onClick="{{allCats}}" style="height:30px;padding:0 12px;border:0;background:#151A20;color:#F1F4F2;font-weight:600">All categories</button><h2 style="margin:0;font-size:54px;line-height:.9;letter-spacing:-.05em;font-weight:700">{{cat.name}}</h2><span style="flex:1;min-width:200px;font-size:15px">{{cat.line}}</span><div role="group" aria-label="Other categories" style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{otherCats}}" as="c" hint-placeholder-count="5"><button onClick="{{c.go}}" style="height:28px;padding:0 10px;border:0;background:rgba(21,26,32,.16);color:#151A20;font-weight:600">{{c.name}}</button></sc-for></div></div>
+<div style="display:flex;gap:28px;padding:20px 24px 28px;flex-wrap:wrap;align-items:flex-start">
+<sc-for list="{{leadList}}" as="l" hint-placeholder-count="1"><button data-app="{{l.id}}" onClick="{{l.go}}" style="flex:1.2;min-width:380px;padding:0;border:0;background:var(--win2);color:var(--tx);text-align:left"><span style="display:block;aspect-ratio:16/10;pointer-events:none"><dc-import name="SoftArt" kind="{{l.kind}}" color="{{l.color}}" alt="{{false}}" hint-size="100%,100%"></dc-import></span><span style="display:block;padding:16px 18px"><span style="display:block;font-size:26px;font-weight:600;letter-spacing:-.03em">{{l.name}}</span><span style="display:block;margin-top:6px;line-height:1.5">{{l.desc}}</span></span></button></sc-for>
+<div style="flex:1;min-width:360px;border-top:2px solid var(--tx)"><sc-for list="{{rest}}" as="r" hint-placeholder-count="3"><div data-app="{{r.id}}" style="display:flex;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="{{r.tile}}">{{r.mono}}</span><button onClick="{{r.go}}" style="flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--tx)"><span style="display:block;font-weight:600;font-size:15px">{{r.name}} <span style="font-weight:400;font-size:11px;color:var(--mu)">{{r.category}}</span></span><span style="display:block;color:var(--mu);margin-top:2px;line-height:1.4">{{r.summary}}</span></button><button onClick="{{r.act}}" style="{{r.actStyle}}">{{r.actLabel}}</button></div></sc-for></div>
+</div></div></sc-if>
+
+<sc-if value="{{isInstalled}}" hint-placeholder-val="{{false}}"><dc-import name="SoftLibrary" items="{{items}}" view="{{view}}" builtins="{{builtins}}" on-sw="{{onSw}}" hint-size="100%,800px"></dc-import></sc-if>
+<sc-if value="{{isUpdates}}" hint-placeholder-val="{{false}}"><dc-import name="SoftUpdates" items="{{items}}" restart="{{restartNeeded}}" on-sw="{{onSw}}" hint-size="100%,800px"></dc-import></sc-if>
+<sc-if value="{{isSources}}" hint-placeholder-val="{{false}}"><dc-import name="SoftSources" sources="{{sources}}" on-sw="{{onSw}}" hint-size="100%,800px"></dc-import></sc-if>
+<sc-if value="{{isPerms}}" hint-placeholder-val="{{false}}"><div style="display:flex;align-items:flex-start;min-height:100%;flex-wrap:wrap">
+<div role="group" aria-label="Choose an application" style="width:290px;flex:none;padding:16px 0"><div style="padding:0 24px 8px;font-size:12px;color:var(--mu)">Installed applications</div><sc-for list="{{permApps}}" as="a" hint-placeholder-count="5"><button aria-pressed="{{a.on}}" onClick="{{a.pick}}" style="{{a.style}}"><span aria-hidden="true" style="{{a.tile}}">{{a.mono}}</span><span style="min-width:0;text-align:left"><span style="display:block;font-weight:600">{{a.name}}</span><span style="display:block;font-size:11px;color:var(--mu)">{{a.permSummary}}</span></span></button></sc-for></div>
+<div style="flex:1;min-width:380px;padding:20px 28px 28px">
+<sc-for list="{{permList}}" as="p" hint-placeholder-count="1"><div>
+<div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap"><h2 style="margin:0;font-size:30px;letter-spacing:-.035em;font-weight:600;flex:1">{{p.name}}</h2><button onClick="{{p.go}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Details</button></div>
+<div style="color:var(--mu);margin-top:4px">{{p.sourceName}} · {{p.type}}</div>
+<sc-if value="{{p.stale}}" hint-placeholder-val="{{false}}"><div role="status" style="display:flex;gap:12px;align-items:center;margin-top:10px;padding:8px 12px;background:var(--ambbg)"><span style="flex:1">{{p.stale}}</span><button onClick="{{p.reopen}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Reopen now</button></div></sc-if>
+<div style="margin-top:12px;border-top:2px solid var(--tx)"><dc-import name="SoftPerms" rows="{{p.perms}}" app-id="{{p.id}}" on-sw="{{onSw}}" hint-size="100%,300px"></dc-import></div>
+</div></sc-for>
+<div style="margin-top:18px;padding:14px 16px;background:var(--win2);line-height:1.6;font-size:12px"><strong style="font-size:13px">Who enforces what</strong><br><span style="color:var(--mintx);font-weight:700">Flatpak sandbox</span> limits are applied when an app starts.<br><span style="color:var(--ambx);font-weight:700">Needs MOSAIC</span> means the sandbox alone cannot enforce it; the operating system would have to.<br><span style="color:var(--ambx);font-weight:700">Not sandboxed</span> packages cannot be limited here at all.</div>
+</div></div></sc-if>
+</div>
+<div style="flex:none;display:flex;gap:12px;align-items:center;padding:7px 24px;border-top:1px solid var(--line);font-size:11px;color:var(--mu)"><span aria-hidden="true" style="width:8px;height:8px;background:#E9AD69"></span><span>Demo: sample catalog. Nothing is downloaded, installed or removed on your real computer.</span></div>
+
+<sc-if value="{{sheet}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:0;background:rgba(6,9,12,.66);z-index:5">
+<div role="alertdialog" aria-label="{{sheetTitle}}" style="position:absolute;left:0;top:24px;bottom:auto;width:640px;max-width:96%;max-height:calc(100% - 48px);display:flex;flex-direction:column;background:var(--win);box-shadow:20px 20px 0 rgba(6,9,12,.45)">
+<div style="height:10px;flex:none;background:repeating-linear-gradient(135deg,#E9AD69 0 12px,#151A20 12px 24px)"></div>
+<div style="padding:18px 28px 8px;flex:none"><div style="font-size:12px;color:var(--ambx);font-weight:700">{{sheetKind}}</div><div style="font-size:26px;font-weight:600;letter-spacing:-.03em;margin-top:4px">{{sheetTitle}}</div><div style="color:var(--mu);margin-top:6px;line-height:1.5">{{sheetBody}}</div></div>
+<div style="overflow:auto;min-height:0;padding:0 28px"><sc-if value="{{reviewing}}" hint-placeholder-val="{{false}}"><div style="border-top:2px solid var(--tx)"><dc-import name="SoftPerms" rows="{{sheetPerms}}" app-id="{{sheetId}}" hint-size="100%,260px"></dc-import></div></sc-if></div>
+<div style="display:flex;gap:10px;padding:16px 28px 20px;flex:none;flex-wrap:wrap"><button ref="{{cancelRef}}" onClick="{{sheetNo}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Cancel</button><span style="flex:1"></span><button onClick="{{sheetYes}}" style="height:40px;padding:0 22px;border:0;background:#E9AD69;color:#231605;font-weight:700">{{sheetConfirm}}</button></div>
+</div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"store":{"editor":null},"onSw":{"editor":null},"$preview":{"width":1260,"height":786}}'>
+class Component extends DCLogic {
+cancelRef = (el) => { if (el && this.lastSheet !== this.sheetKey) { this.lastSheet = this.sheetKey; el.focus({ preventScroll: true }); } };
+renderVals() {
+const data = this.props.store || { items: [], view: { tab: 'discover' }, sources: [], categories: [], builtins: [] };
+const items = data.items, v = data.view || {}, tab = v.tab || 'discover';
+const send = (t, x) => this.props.onSw && this.props.onSw(t, x);
+const go = (t, x) => () => send(t, x);
+const byId = (id) => items.find((a) => a.id === id);
+const tile = (a, n) => 'width:' + n + 'px;height:' + n + 'px;flex:none;display:flex;align-items:center;justify-content:center;font:700 ' + Math.round(n * .36) + 'px JetBrains Mono,monospace;color:#151A20;background:' + a.color + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const actBase = 'flex:none;min-width:92px;height:32px;padding:0 12px;border:0;font-weight:700;';
+const card = (a) => {
+const label = a.busy ? a.pct + '%' : a.hasUpdate && a.installed ? 'Update' : a.installed ? (a.openable ? 'Open' : 'Details') : 'View';
+return { ...a, tile: tile(a, 38), go: go('detail', a.id), actLabel: label, act: label === 'Open' ? go('open', a.id) : label === 'Update' ? go('view', { tab: 'updates', app: null, q: '', cat: null }) : go('detail', a.id), actStyle: actBase + (label === 'Open' ? 'background:#70D6C2;color:#0E1A18' : label === 'Update' ? 'background:#E9AD69;color:#231605' : 'background:var(--win3);color:var(--tx)') };
+};
+const style = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const q = v.q || '', needle = q.trim().toLowerCase();
+const status = v.status || 'any', fcat = v.fcat || null;
+const results = !needle ? [] : items.filter((a) => needle.split(/\s+/).every((w) => [a.name, a.category, a.summary, a.desc, a.by].concat(a.features).join(' ').toLowerCase().includes(w)))
+.filter((a) => status === 'any' || (status === 'installed') === !!a.installed).filter((a) => !fcat || a.category === fcat)
+.sort((a, b) => (b.name.toLowerCase().includes(needle) ? 1 : 0) - (a.name.toLowerCase().includes(needle) ? 1 : 0));
+const detail = v.app ? byId(v.app) : null;
+const showDetail = !!detail, showResults = !detail && !!needle, plain = !detail && !needle;
+const cats = data.categories || [];
+const cat = cats.find((c) => c.name === v.cat) || null;
+const inCat = cat ? items.filter((a) => a.category === cat.name) : [];
+const nUp = items.filter((a) => a.installed && a.hasUpdate).length, nIn = items.filter((a) => a.installed).length;
+const tabs = [['discover', 'Discover', 0], ['installed', 'Installed', nIn], ['updates', 'Updates', nUp], ['permissions', 'Permissions', 0], ['sources', 'Sources', 0]].map(([id, name, n]) => { const on = tab === id && !needle; return { name, on, n, hasN: n > 0, go: go('view', { tab: id, app: null, q: '', cat: null, sheet: null }), style: 'height:40px;padding:0 24px 0 14px;border:0;display:flex;align-items:center;gap:8px;font-weight:600;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 100%,0 100%);' + (on ? 'background:var(--win);color:var(--tx);box-shadow:inset 0 4px 0 var(--tx)' : 'background:transparent;color:var(--mu)'), badge: 'padding:1px 6px;font-size:11px;font-weight:700;' + (id === 'updates' ? 'background:#E9AD69;color:#231605' : 'background:var(--win3);color:var(--tx)') }; });
+const feat = (id, pitch) => { const a = byId(id) || items[0] || { color: '#70D6C2', kind: 'editor', name: '' }; return { ...a, pitch, go: go('detail', a.id) }; };
+const LAY = [['grid-column:span 5;grid-row:span 2', 'M96 0V96H0Z'], ['grid-column:span 4', 'M40 96V40h56v56Z'], ['grid-column:span 3', 'M96 24A72 72 0 0 0 24 96H96Z'], ['grid-column:span 3', 'M96 40L60 96H96Z'], ['grid-column:span 4', 'M30 96L96 30V96Z'], ['grid-column:span 12;grid-row:span 1', 'M0 96V70h30V44h30V18h36v78Z']];
+const categories = cats.map((c, i) => { const l = LAY[i % LAY.length], n = items.filter((a) => a.category === c.name); return { name: c.name, names: n.map((a) => a.name).join(', '), aria: c.name + ': ' + n.length + ' applications', shape: l[1], ink: 'rgba(21,26,32,.16)', go: go('view', { cat: c.name }), style: l[0] + ';position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:' + (i === 0 ? 'flex-end' : 'center') + ';text-align:left;padding:16px 20px;border:0;background:' + c.color + ';color:#151A20' }; });
+const pick = (ids) => ids.map(byId).filter(Boolean).map(card);
+const installed = items.filter((a) => a.installed);
+const permId = installed.some((a) => a.id === v.perm) ? v.perm : (installed[0] || {}).id;
+const permApps = installed.map((a) => ({ ...a, on: a.id === permId, tile: tile(a, 30), pick: go('view', { perm: a.id }), style: 'width:100%;display:flex;gap:12px;align-items:center;padding:8px 24px;border:0;color:var(--tx);background:' + (a.id === permId ? 'var(--win2)' : 'transparent') + ';box-shadow:' + (a.id === permId ? 'inset 6px 0 0 var(--tx)' : 'none') }));
+const permApp = byId(permId);
+const sh = v.sheet, target = sh ? byId(v.target || v.app) : null;
+this.sheetKey = sh ? sh + ':' + (target ? target.id : '') : null;
+if (!sh) this.lastSheet = null;
+let S = { sheetKind: '', sheetTitle: '', sheetBody: '', sheetConfirm: '', sheetYes: go('noop') };
+if (sh === 'install' && target) S = { sheetKind: 'Review before installing', sheetTitle: 'Install ' + target.name + '?', sheetBody: target.version + ' · ' + target.size + ' download · ' + target.disk + ' on disk · from ' + target.sourceName + '. These are the permissions it asks for.', sheetConfirm: 'Confirm install (simulated)', sheetYes: go('install', target.id) };
+if (sh === 'remove' && target) S = { sheetKind: 'Uninstall · simulated', sheetTitle: 'Uninstall ' + target.name + '?', sheetBody: (target.running ? 'It is running and will be closed. ' : '') + 'The application and its pins are removed from this demo. Your documents stay where they are.' + (target.sandbox ? '' : ' On a real system, removing a distribution package needs administrator approval.'), sheetConfirm: 'Uninstall', sheetYes: go('remove', target.id) };
+if (sh === 'restart') S = { sheetKind: 'System request', sheetTitle: 'Restart to finish updating?', sheetBody: 'The prototype shows the startup and sign-in screens. Running application installs and agent sessions stop.', sheetConfirm: 'Restart now', sheetYes: go('restart') };
+if (sh === 'reset') S = { sheetKind: 'Demo data', sheetTitle: 'Reset Software Center?', sheetBody: 'Installed applications, updates, pins, permissions and sources go back to the sample starting state. Desktop settings and your profile are not changed.', sheetConfirm: 'Reset demo data', sheetYes: go('reset') };
+return {
+tabs, q, hasQ: !!q, type: (e) => send('view', { q: e.target.value, app: null, sheet: null }), clear: go('view', { q: '', status: 'any', fcat: null }),
+showDetail, detailList: detail ? [detail] : [], onSw: send,
+showResults, resultTitle: results.length + (results.length === 1 ? ' result' : ' results') + ' for “' + q.trim() + '”', results: results.map(card), noResults: !results.length, catalogSize: items.length, resetSearch: go('view', { q: '', status: 'any', fcat: null }),
+statusFilters: [['any', 'Any status'], ['installed', 'Installed'], ['available', 'Not installed']].map(([id, name]) => ({ name, on: status === id, go: go('view', { status: id }), style: style(status === id) })),
+catFilters: [null].concat(cats.map((c) => c.name)).map((c) => ({ name: c || 'All kinds', on: fcat === c, go: go('view', { fcat: c }), style: style(fcat === c) })),
+showHome: plain && tab === 'discover' && !cat, hero: feat('blender', 'Model, animate and render in one place.'), second: feat('vscode', 'A code editor with terminals, debugging and extensions.'), third: feat('krita', 'Digital painting with brushes made for artists.'),
+categories, columns: [{ name: 'For study and writing', list: pick(['obsidian', 'anki', 'stellarium', 'libreoffice']) }, { name: 'Everyday tools', list: pick(['thunderbird', 'keepassxc', 'audacity', 'vlc']) }],
+showCategory: plain && tab === 'discover' && !!cat, cat: cat || { name: '', color: '#70D6C2', line: '' }, allCats: go('view', { cat: null }), otherCats: cats.filter((c) => !cat || c.name !== cat.name).map((c) => ({ name: c.name, go: go('view', { cat: c.name }) })),
+leadList: inCat.slice(0, 1).map((a) => ({ ...a, go: go('detail', a.id) })), rest: inCat.slice(1).map(card),
+isInstalled: plain && tab === 'installed', isUpdates: plain && tab === 'updates', isSources: plain && tab === 'sources', isPerms: plain && tab === 'permissions',
+items, view: v, builtins: data.builtins, restartNeeded: !!data.restart, sources: data.sources,
+permApps, permList: permApp ? [{ ...permApp, go: go('detail', permApp.id), reopen: go('reopen', permApp.id) }] : [],
+sheet: !!(sh && (target || sh === 'restart' || sh === 'reset')), ...S, reviewing: sh === 'install', sheetPerms: target ? target.perms : [], sheetId: target ? target.id : '', cancelRef: this.cancelRef, sheetNo: go('view', { sheet: null })
+};
+}
+}
+</script>
+</body>
+</html>

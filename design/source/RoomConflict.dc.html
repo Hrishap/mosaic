@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Conflict resolution</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}.rc{container-type:inline-size}@container (max-width:620px){.rc-grid{grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:minmax(230px,1fr);overflow:auto}}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div class="rc" style="position:absolute;inset:0;display:flex;flex-direction:column">
+<div style="flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 12px;background:var(--ambbg);box-shadow:inset 6px 0 0 #E9AD69"><span style="flex:1;min-width:220px;line-height:1.35"><strong>{{headline}}</strong><br><span style="font-size:12px">{{finalText}}</span></span><sc-for list="{{choices}}" as="c" hint-placeholder-count="4"><button onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+<div style="flex:none;display:flex;gap:2px;padding:6px 12px;align-items:center"><span style="font-size:12px;color:var(--mu);margin-right:6px">View</span><sc-for list="{{views}}" as="o" hint-placeholder-count="3"><button onClick="{{o.go}}" aria-pressed="{{o.on}}" style="{{o.style}}">{{o.label}}</button></sc-for></div>
+<sc-if value="{{three}}" hint-placeholder-val="{{true}}"><div class="rc-grid" style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:0 12px 10px"><sc-for list="{{panes}}" as="p" hint-placeholder-count="3"><section aria-label="{{p.aria}}" style="display:flex;flex-direction:column;min-height:0;background:#0E1318;color:#D6DEE1;color-scheme:dark"><div style="{{p.head}}"><div style="font-weight:700;color:#F1F4F2">{{p.title}}</div><div style="font-size:11.5px;color:#9FB1BB;line-height:1.35">{{p.sub}}</div></div><div tabindex="0" style="flex:1;min-height:0;overflow:auto;padding:6px 0;user-select:text;font:400 12px/21px 'JetBrains Mono',monospace"><div style="min-width:max-content"><sc-for list="{{p.lines}}" as="l" hint-placeholder-count="12"><div style="{{l.s}}"><span style="display:inline-block;width:28px;text-align:right;margin-right:10px;color:#8A9BA5;user-select:none">{{l.n}}</span><span style="white-space:pre;padding-right:12px">{{l.t}}</span></div></sc-for></div></div><sc-if value="{{p.canPick}}" hint-placeholder-val="{{false}}"><button onClick="{{p.pick}}" style="{{p.btn}}">{{p.btnLabel}}</button></sc-if></section></sc-for></div></sc-if>
+<sc-if value="{{compare}}" hint-placeholder-val="{{false}}"><div style="flex:1;min-height:0;position:relative;margin:0 12px 10px"><dc-import name="RoomDiff" d="{{diff}}" hint-size="100%,100%"></dc-import></div></sc-if>
+<sc-if value="{{manual}}" hint-placeholder-val="{{false}}"><div style="flex:1;min-height:0;display:flex;flex-direction:column;padding:0 12px 10px"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;align-items:center"><span style="font-size:12px;color:var(--mu)">Start from</span><sc-for list="{{starts}}" as="b" hint-placeholder-count="3"><button onClick="{{b.go}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">{{b.label}}</button></sc-for></div><textarea aria-label="Combined result" spellcheck="false" value="{{text}}" onChange="{{typeText}}" style="flex:1;min-height:0;white-space:pre;overflow:auto;font:400 12.5px/21px 'JetBrains Mono',monospace;border:0;border-left:4px solid #F1F4F2"></textarea><div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button onClick="{{save}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">Save combined result</button><span role="status" style="color:var(--ambx);font-weight:600">{{err}}</span></div></div></sc-if>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1044,"height":654}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const r = v.room, f = r && r.files.find((x) => x.path === v.ui.file);
+if (!f || !f.conflict) return { has: false, none: true };
+const a = f.props[0], b = f.props[1], locked = r.phase === 'merged' || r.phase === 'closed';
+const view = v.ui.manual !== null && v.ui.manual !== undefined ? 'manual' : v.ui.cmp || 'three';
+const sum = (p) => { const t = r.tasks.find((q) => q.id === p.tid); return t ? t.summary || t.title : ''; };
+const base = f.base || [];
+const pane = (title, sub, lines, color, ref, canPick, p) => ({ title, sub, aria: title + ' version', lines: (lines || ['(file does not exist)']).map((t, i) => ({ n: i + 1, t: t || ' ', s: ref && !ref.includes(t) && t.trim() ? 'background:' + color + '2E;box-shadow:inset 4px 0 0 ' + color : '' })), head: 'flex:none;padding:7px 10px;min-height:52px;box-shadow:inset 0 4px 0 ' + color + ';background:#1A222B', canPick: !!canPick && !locked, pick: p ? () => act('pick', { path: f.path, pick: p.tid }) : null, btnLabel: p ? (f.chosen === p.tid ? (f.state === 'accepted' ? '✓ In the final result' : '✓ Chosen · not included yet') : 'Use ' + p.name + '’s version') : '', btn: p ? 'flex:none;height:36px;border:0;font-weight:700;' + (f.chosen === p.tid ? 'background:#70D6C2;color:#0E1A18' : 'background:' + color + ';color:#151A20') : '' });
+const lines = (x) => x.join('\n');
+const text = v.ui.manual !== null && v.ui.manual !== undefined ? v.ui.manual : '';
+const startManual = (t) => act('ui', { manual: t, err: '' });
+const C = (label, on, go) => ({ label, on, go, style: seg(on) });
+const chosenName = f.chosen === 'manual' ? 'your combined edit' : f.chosen ? f.props.find((p) => p.tid === f.chosen).name + '’s version' : '';
+return { has: true, none: false, headline: 'Conflict: ' + f.props.map((p) => p.name).join(' and ') + ' both changed this file', finalText: f.state === 'rejected' ? 'Final result: the file stays as it is on ' + r.branch + ' (rejected).' : f.state === 'changes' ? 'Final result: left out until the changes you asked for are made.' : f.chosen ? 'Final result will use ' + chosenName + '.' : 'Nothing is chosen. This file blocks the merge until you decide.',
+choices: locked ? [] : [...f.props.map((p) => C('Choose ' + p.name, f.chosen === p.tid, () => act('pick', { path: f.path, pick: p.tid }))), C(f.chosen === 'manual' ? 'Edit combined result ✓' : 'Edit combined result', view === 'manual' || f.chosen === 'manual', () => startManual(lines(f.chosen === 'manual' ? f.result : f.draft))), C('Leave unresolved', !f.chosen && f.state === 'conflict', () => act('pick', { path: f.path, pick: null }))],
+views: [C('Three-way', view === 'three', () => act('ui', { cmp: 'three', manual: null })), C('Compare both', view === 'compare', () => act('ui', { cmp: 'compare', manual: null })), ...(f.chosen ? [C('Final result', view === 'final', () => act('ui', { cmp: 'final', manual: null }))] : [])],
+three: view === 'three' || (view === 'final' && !f.chosen), compare: view === 'compare' || (view === 'final' && !!f.chosen), manual: view === 'manual' && !locked,
+panes: [pane(a.name, sum(a), a.after, a.color, base, true, a), pane('Base · ' + r.branch, 'The file before either agent changed it.', f.base, '#7A8A94', null, false), pane(b.name, sum(b), b.after, b.color, base, true, b)],
+diff: view === 'final' ? { a: f.base, b: f.result, mode: 'split', color: '#70D6C2', left: 'Base', right: 'Final result · ' + chosenName, label: f.path } : { a: a.after, b: b.after, mode: 'split', color: b.color, left: a.name, right: b.name, label: f.path },
+starts: [...f.props.map((p) => ({ label: p.name + '’s version', go: () => startManual(lines(p.after)) })), { label: 'Combined draft', go: () => startManual(lines(f.draft)) }], text, typeText: (e) => act('ui', { manual: e.target.value }), save: () => act('saveManual', { path: f.path, text }), err: v.ui.err || '' };
+}
+}
+</script>
+</body>
+</html>

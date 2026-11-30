@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent tracks, live work</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;overflow:auto">
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="margin:auto;color:var(--mu)">No tasks yet. Add one in the Tasks view.</div></sc-if>
+<sc-for list="{{bands}}" as="b" hint-placeholder-count="3"><section aria-label="{{b.aria}}" style="{{b.s}}">
+<div style="width:262px;flex:none;padding:10px 14px 8px 18px;overflow:auto;background:var(--win2)"><div style="display:flex;gap:10px;align-items:center"><span style="{{b.tile}}">{{b.short}}</span><div style="min-width:0"><div style="font-size:16px;font-weight:600;letter-spacing:-.02em">{{b.name}}</div><span role="status" style="{{b.chip}}">{{b.state}}</span></div></div><div style="font-weight:600;margin-top:8px;line-height:1.35">{{b.title}}</div><ol style="list-style:none;padding:0;margin:8px 0 0;font-size:12px"><sc-for list="{{b.plan}}" as="p" hint-placeholder-count="4"><li style="{{p.s}}"><span aria-hidden="true" style="width:16px;flex:none;font-family:'JetBrains Mono',monospace">{{p.m}}</span><span>{{p.t}}</span></li></sc-for></ol></div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;background:#0E1318;color:#D6DEE1;color-scheme:dark">
+<div role="tablist" aria-label="{{b.viewAria}}" style="flex:none;display:flex;gap:2px;background:#1A222B"><sc-for list="{{b.views}}" as="o" hint-placeholder-count="2"><button role="tab" aria-selected="{{o.on}}" aria-label="{{o.aria}}" onClick="{{o.go}}" style="{{o.style}}">{{o.label}}</button></sc-for></div>
+<div tabindex="0" style="{{b.scroll}}"><div style="margin-bottom:auto"><sc-for list="{{b.lines}}" as="l" hint-placeholder-count="8"><div style="{{l.s}}">{{l.t}}</div></sc-for></div></div></div>
+<div style="width:300px;flex:none;display:flex;flex-direction:column;padding:12px 14px;min-height:0">
+<div style="flex:1;min-height:0;overflow:auto"><div style="font-size:11.5px;color:var(--mu)">Working copy</div><div style="font:700 12px 'JetBrains Mono',monospace;overflow-wrap:anywhere">{{b.branch}}</div><div style="font-size:12px;margin-top:6px">{{b.facts}}</div><sc-for list="{{b.notes}}" as="n" hint-placeholder-count="1"><div style="font-size:12px;margin-top:6px;padding:5px 8px;background:var(--win2)">{{n.t}}</div></sc-for></div>
+<sc-if value="{{b.asks}}" hint-placeholder-val="{{false}}"><button onClick="{{b.review}}" aria-label="{{b.reviewAria}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap;margin-top:6px">Review request</button></sc-if>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><sc-for list="{{b.actions}}" as="x" hint-placeholder-count="3"><button onClick="{{x.go}}" aria-label="{{x.aria}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">{{x.label}}</button></sc-for></div>
+<div onKeyDown="{{b.enter}}" style="display:flex;gap:6px;margin-top:8px"><input type="text" aria-label="{{b.msgAria}}" value="{{b.draft}}" onChange="{{b.type}}" disabled="{{b.closed}}" placeholder="{{b.hint}}" style="flex:1"><button type="button" onClick="{{b.send}}" disabled="{{b.closed}}" aria-label="{{b.sendAria}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap;height:34px">Send</button></div></div>
+</section></sc-for>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1344,"height":704}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const r = v.room;
+if (!r) return { has: false, none: true };
+const s = this.state || {}, drafts = s.m || {}, views = s.v || {};
+const TONE = { task: '#F1F4F2', dim: '#8A9BA5', ok: '#70D6C2', warn: '#E9AD69', ask: '#E9AD69', err: '#F28B82', done: '#F1F4F2', note: '#9CC3D4' };
+return { has: true, none: false, empty: !r.tasks.length, bands: r.tasks.map((t) => {
+const view = views[t.id] || (t.files.length ? 'code' : 'out');
+const L = (text, c, bg) => ({ t: text || ' ', s: 'white-space:pre-wrap;overflow-wrap:anywhere;color:' + (c || '#D6DEE1') + (bg ? ';background:' + bg : '') });
+let lines;
+if (view === 'code' && t.files.length) lines = t.files.slice().reverse().reduce((out, f) => [...out, L(({ A: 'added', M: 'modified', D: 'deleted' })[f.st] + '  ' + f.path + '   +' + f.add + ' −' + f.del, '#F1F4F2', '#1E2933'), ...(f.after ? f.after.map((x, i) => L(String(i + 1).padStart(2, ' ') + '  ' + x)) : [L('    file removed in this working copy', '#F28B82')]), L('')], []);
+else if (view === 'code') lines = [L('No file changed yet.', '#8A9BA5')];
+else lines = t.log.length ? t.log.map((x) => L(x[0], TONE[x[1]])) : [L(t.wait.length ? 'Queued until its prerequisite is completed.' : 'Not started.', '#8A9BA5')];
+const sg = []; t.stages.forEach((g) => sg.push({ t: g.name, state: t.st === 'done' || t.i >= g.to ? 'done' : t.i >= g.from && t.st !== 'queued' ? 'now' : 'next' }));
+const draft = drafts[t.id] || '', live = ['working', 'waiting', 'queued', 'paused'].includes(t.st) && r.phase !== 'merged';
+const send = () => { if (!draft.trim()) return; this.setState({ m: { ...drafts, [t.id]: '' } }); act('message', { id: t.id, text: draft }); };
+const A = (label, type) => ({ label, go: () => act(type, t.id), aria: label + ' ' + t.agentName });
+const actions = [{ label: 'Open session', go: () => act('session', { task: t.id }), aria: 'Open session ' + t.agentName }, ...(t.st === 'working' || t.st === 'waiting' || t.st === 'queued' ? [A('Pause', 'pause'), A('Stop', 'stopTask')] : []), ...(t.st === 'paused' ? [A('Resume', 'resume'), A('Stop', 'stopTask')] : []), ...(['failed', 'stopped', 'done'].includes(t.st) && r.phase !== 'merged' ? [A('Retry', 'retry')] : [])];
+const got = r.shared.filter((n) => n.got.includes(t.id));
+return { name: t.agentName, short: t.short, title: t.title, state: t.state, chip: chip(t.tone) + ';font-size:11px;padding:1px 7px', tile: tile(t.color, 34), aria: t.agentName + ' track: ' + t.title, viewAria: t.agentName + ' view', msgAria: 'Message ' + t.agentName + ' task ' + t.n, sendAria: 'Send to ' + t.agentName,
+plan: sg.map((p) => ({ t: p.t, m: p.state === 'done' ? '✓' : p.state === 'now' ? '▸' : '·', s: 'display:flex;gap:4px;padding:1px 0;color:' + (p.state === 'next' ? 'var(--mu)' : 'var(--tx)') + (p.state === 'now' ? ';font-weight:700' : '') })),
+views: [['code', 'Code (' + t.files.length + ')'], ['out', 'Output']].map(([k, label]) => ({ label, on: view === k, aria: t.agentName + ' ' + label, go: () => this.setState({ v: { ...views, [t.id]: k } }), style: 'height:28px;padding:0 14px;border:0;font-size:12px;font-weight:600;' + (view === k ? 'background:#0E1318;color:#F1F4F2;box-shadow:inset 0 3px 0 ' + t.color : 'background:transparent;color:#9FB1BB') })),
+lines, branch: t.branch, facts: t.op + ' · ' + t.duration + (t.wait.length ? ' · waiting on a prerequisite' : ''), notes: got.map((n) => ({ t: 'Received: “' + n.text + '”' })), asks: t.st === 'waiting', review: () => act('review', t.id), reviewAria: 'Review request from ' + t.agentName, actions, draft, type: (e) => this.setState({ m: { ...drafts, [t.id]: e.target.value } }), send, enter: (e) => { if (e && e.key === 'Enter') { e.preventDefault(); send(); } }, closed: !live, hint: live ? 'Message ' + t.agentName : 'Task has ended',
+scroll: 'flex:1;min-height:0;overflow:auto;display:flex;flex-direction:' + (view === 'code' ? 'column' : 'column-reverse') + ';padding:8px 14px;user-select:text;font:400 12px/19px ' + 'JetBrains Mono,monospace', s: 'flex:1 0 214px;min-height:214px;display:flex;border-bottom:3px solid #0E1318;box-shadow:inset 6px 0 0 ' + t.color };
+}) };
+}
+}
+</script>
+</body>
+</html>

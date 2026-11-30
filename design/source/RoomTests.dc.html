@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room test results</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex">
+<div style="flex:1;min-width:0;overflow:auto;padding:16px 20px 20px 24px">
+<h2 style="font-size:22px;letter-spacing:-.03em">Result for your current selection</h2><div style="color:var(--mu)">{{basis}}</div>
+<div role="status" style="display:flex;gap:34px;align-items:flex-end;margin-top:12px;padding:14px 18px;background:var(--win2);{{edge}}"><sc-for list="{{numbers}}" as="n" hint-placeholder-count="3"><div><div style="{{n.s}}">{{n.n}}</div><div style="font-size:12px;color:var(--mu)">{{n.k}}</div></div></sc-for><span style="flex:1"></span><sc-if value="{{hasCov}}" hint-placeholder-val="{{true}}"><div style="width:240px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>Line coverage</span><strong>{{cov}}%</strong></div><div aria-hidden="true" style="height:10px;background:var(--win3);margin-top:5px"><div style="{{covBar}}"></div></div><div style="font-size:11px;color:var(--mu);margin-top:4px">Sample figure; base branch 61%.</div></div></sc-if></div>
+<div style="margin-top:14px;border-top:2px solid var(--tx)"><sc-for list="{{tests}}" as="t" hint-placeholder-count="4"><div style="{{t.s}}"><span style="{{t.mark}}">{{t.icon}}</span><div style="flex:1;min-width:0"><div style="font:700 13px 'JetBrains Mono',monospace">{{t.name}}</div><div style="font-size:12px;color:var(--mu)">{{t.by}}</div><sc-if value="{{t.hasOut}}" hint-placeholder-val="{{false}}"><div style="margin-top:6px;background:#0E1318;color:#F2B8B2;padding:8px 10px;font:400 12px/19px 'JetBrains Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text">{{t.out}}</div></sc-if></div><span style="font-size:12px;font-weight:700">{{t.word}}</span></div></sc-for></div>
+<div style="color:var(--mu);font-size:12px;margin-top:8px">{{rest}}</div>
+<sc-if value="{{failing}}" hint-placeholder-val="{{false}}"><div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-weight:600">A failing test blocks the merge unless you accept the risk.</span><button onClick="{{fix}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap">Open the file to change it</button></div></sc-if>
+<div style="font-size:11.5px;color:var(--mu);margin-top:14px">Nothing runs. This result is worked out from the text of the selected files.</div>
+</div>
+<div style="width:440px;flex:none;background:var(--win2);overflow:auto;padding:16px"><h2 style="font-size:14px">What each agent reported <span style="color:var(--mu);font-weight:400">· from its own copy</span></h2>
+<sc-for list="{{agents}}" as="a" hint-placeholder-count="3"><section style="{{a.s}}"><div style="display:flex;gap:10px;align-items:center"><span style="{{a.tile}}">{{a.short}}</span><div style="flex:1;min-width:0"><strong>{{a.name}}</strong><div style="font-size:11.5px;color:var(--mu)">{{a.by}}</div></div><span style="font:700 12px 'JetBrains Mono',monospace">{{a.sum}}</span></div><sc-if value="{{a.has}}" hint-placeholder-val="{{true}}"><div style="margin-top:8px;background:#0E1318;color-scheme:dark;padding:8px 10px;font:400 11.5px/19px 'JetBrains Mono',monospace;user-select:text"><sc-for list="{{a.lines}}" as="l" hint-placeholder-count="3"><div style="{{l.s}}">{{l.t}}</div></sc-for></div></sc-if></section></sc-for></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1344,"height":704}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const r = v.room;
+if (!r) return { has: false, none: true };
+const t = r.tests, fail = t.failed > 0;
+const first = t.list.find((x) => !x.ok);
+return { has: true, none: false, basis: r.accepted ? r.accepted + ' accepted files on top of ' + r.branch + '. It updates as you change decisions.' : 'No file accepted yet, so this is ' + r.branch + ' as it is.', edge: 'box-shadow:inset 8px 0 0 ' + (fail ? '#F28B82' : '#70D6C2'),
+numbers: [['passed', t.passed, '#70D6C2'], ['failed', t.failed, fail ? '#F28B82' : 'var(--mu)'], ['skipped', t.skipped, 'var(--mu)']].map(([k, n, c]) => ({ k, n, s: 'font-size:44px;line-height:1;font-weight:600;letter-spacing:-.04em;color:' + c })), hasCov: t.coverage !== null, cov: t.coverage, covBar: 'height:10px;background:#70D6C2;width:' + (t.coverage || 0) + '%',
+tests: t.list.slice().sort((a, b) => a.ok - b.ok).map((x) => ({ name: x.name, by: (x.ok ? 'Relevant changes: ' : 'Affected by: ') + x.by, hasOut: !x.ok, out: x.out, word: x.ok ? 'Passed' : 'Failed', icon: x.ok ? '✓' : '✕', mark: 'width:24px;height:24px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;color:#12171D;background:' + (x.ok ? '#70D6C2' : '#F28B82'), s: 'display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)' })),
+rest: t.passed > t.list.filter((x) => x.ok).length ? 'Plus ' + (t.passed - t.list.filter((x) => x.ok).length) + ' other passing tests from the base project, and ' + t.skipped + ' skipped (dashboard · renders trend).' : '',
+failing: fail && r.phase !== 'merged', fix: () => { act('tab', 'review'); act('ui', { file: first && first.name.startsWith('pulse') ? 'tests/pulse.test.ts' : 'src/api/pulse.ts' }); },
+agents: r.tasks.map((q) => { const x = q.tests; return { name: q.agentName, short: q.short, tile: tile(q.color, 28), by: x ? x.by : q.denied.includes('run npm test') ? 'Not run: you denied the command' : q.st === 'done' ? 'Reported no test result' : 'No result yet', sum: x ? x.passed + ' ✓  ' + x.failed + ' ✕  ' + x.skipped + ' –' : '—', has: !!x, lines: x ? x.out.map((l) => ({ t: l, s: 'white-space:pre-wrap;color:' + (l.startsWith('✗') || l.startsWith('    ') ? '#F28B82' : l.startsWith('✓') ? '#70D6C2' : '#9FB1BB') })) : [], s: 'margin-top:12px;padding:10px 0 2px 10px;box-shadow:inset 4px 0 0 ' + q.color }; }) };
+}
+}
+</script>
+</body>
+</html>

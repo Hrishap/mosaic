@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mode desktop preview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:32px;padding:0 8px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div role="img" aria-label="{{label}}" style="position:absolute;inset:0;overflow:hidden;background:#1B2830;font-family:Geist,sans-serif">
+<div style="position:absolute;left:0;top:0;bottom:0;width:4.7%;background:#0D1116;display:flex;flex-direction:column;align-items:center"><span style="display:block;width:70%;height:7%;background:#70D6C2;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)"></span><sc-for list="{{tray}}" as="d" hint-placeholder-count="2"><span style="{{d.s}}"></span></sc-for></div>
+<div style="position:absolute;left:0;bottom:0;width:60%;height:55%;background:#243841;clip-path:polygon(0 30%,100% 100%,0 100%)"></div>
+<div style="position:absolute;left:4.7%;right:0;top:0;bottom:0">
+<sc-for list="{{wins}}" as="w" hint-placeholder-count="3"><div style="{{w.box}}"><sc-if value="{{labels}}" hint-placeholder-val="{{true}}"><div style="{{w.tab}}">{{w.name}}</div></sc-if><div style="{{w.body}}"><sc-for list="{{w.bars}}" as="b" hint-placeholder-count="0"><span style="{{b.s}}"></span></sc-for></div></div></sc-for>
+</div>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#C5D0D6;font-size:12px;padding:0 12%;text-align:center">No windows are arranged</div></sc-if>
+<sc-if value="{{showFlags}}" hint-placeholder-val="{{false}}"><div style="position:absolute;right:0;bottom:0;z-index:20;background:#E9AD69;color:#151A20;font-size:10px;font-weight:700;padding:3px 8px 3px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%)">{{flags}}</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"pv":{"editor":null},"mini":{"editor":null},"$preview":{"width":640,"height":420}}'>
+class Component extends DCLogic {
+renderVals() {
+const pv = this.props.pv || { wins: [], tray: [] }, mini = !!this.props.mini;
+return { label: pv.label || 'Desktop preview', wins: pv.wins, tray: pv.tray, empty: !!pv.empty && !mini, labels: !mini, flags: pv.flags, showFlags: !!pv.flags && !mini };
+}
+}
+</script>
+</body>
+</html>

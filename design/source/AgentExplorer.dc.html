@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Project explorer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:32px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--win)">
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:16px;color:var(--mu)">No session selected.</div></sc-if>
+<sc-if value="{{on}}" hint-placeholder-val="{{true}}">
+<div style="padding:12px 14px 10px;background:var(--win2)"><div style="font-size:19px;font-weight:600;letter-spacing:-.02em">{{project}}/</div><div style="font:400 10.5px 'JetBrains Mono',monospace;color:var(--mu);overflow-wrap:anywhere">{{root}}</div></div>
+<div style="flex:1;min-height:0;overflow:auto;padding:6px 0">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10"><sc-if value="{{r.dir}}" hint-placeholder-val="{{false}}"><div style="{{r.style}}">{{r.name}}</div></sc-if><sc-if value="{{r.file}}" hint-placeholder-val="{{true}}"><button onClick="{{r.go}}" aria-label="{{r.aria}}" aria-pressed="{{r.on}}" style="{{r.style}}"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;{{r.strike}}">{{r.name}}</span><span style="{{r.mark}}">{{r.letter}}</span></button></sc-if></sc-for>
+</div>
+<div style="flex:none;padding:10px 14px;background:var(--win2);font-size:11px;color:var(--mu)"><div><strong style="color:var(--mintx)">A</strong> added&#160; <strong style="color:var(--ambx)">M</strong> modified&#160; <strong style="color:var(--red)">D</strong> deleted</div><div style="margin:4px 0 8px">▍ marks files the agent has just read.</div><button onClick="{{files}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Open Files</button></div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":220,"height":834}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct(t, x);
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.round(n * .34) + 'px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+if (!v) return { has: false, none: true };
+const q = v.focus;
+if (!q) return { has: true, none: false, empty: true, on: false };
+const rows = [], seen = {}, col = { A: '#70D6C2', M: '#E9AD69', D: '#F28B82' };
+const pad = (d) => 14 + d * 14;
+[...q.paths].sort((a, b) => (a.includes('/') === b.includes('/') ? a.localeCompare(b) : a.includes('/') ? -1 : 1)).forEach((path) => {
+const parts = path.split('/');
+parts.slice(0, -1).forEach((p, i) => { const key = parts.slice(0, i + 1).join('/'); if (!seen[key]) { seen[key] = 1; rows.push({ dir: true, file: false, name: p + '/', style: 'padding:3px 10px 3px ' + pad(i) + 'px;font:700 12px/20px JetBrains Mono,monospace;color:var(--mu)' }); } });
+const m = q.marks[path] || '', read = q.reading.includes(path), on = !!(v.file && v.file.path === path), name = parts[parts.length - 1];
+rows.push({ dir: false, file: true, name, letter: m, on, aria: 'Open ' + path + (m ? ', ' + { A: 'added', M: 'modified', D: 'deleted' }[m] : ''), go: () => act('file', path), strike: m === 'D' ? 'text-decoration:line-through' : '', mark: 'flex:none;width:12px;font:700 12px JetBrains Mono,monospace;color:' + (col[m] || 'transparent'), style: 'display:flex;gap:8px;align-items:center;width:100%;height:27px;border:0;text-align:left;padding:0 12px 0 ' + pad(parts.length - 1) + 'px;font:400 12px JetBrains Mono,monospace;color:var(--tx);background:' + (on ? 'var(--win3)' : 'transparent') + ';box-shadow:' + (read ? 'inset 4px 0 0 ' + q.color : 'none') });
+});
+return { has: true, none: false, empty: false, on: true, project: q.projectName, root: q.root, rows, files: () => act('app', 'files') };
+}
+}
+</script>
+</body>
+</html>

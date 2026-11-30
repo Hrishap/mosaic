@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Project explorer window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--tx:#F1F4F2;--mu:#9FB1BB;--mintx:#70D6C2;--ambx:#E9AD69}button{font:inherit;cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--win);color:var(--tx);font-family:Geist,sans-serif;font-size:12px;overflow:hidden">
+<div style="flex:none;padding:8px 12px;background:var(--win2);display:flex;gap:8px;align-items:center"><span style="{{chip}}"></span><span style="flex:1;min-width:0"><strong>devpulse</strong><span style="display:block;font:400 10.5px 'JetBrains Mono',monospace;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{where}}</span></span></div>
+<div style="flex:1;min-height:0;overflow:auto;padding:4px 0"><sc-for list="{{rows}}" as="r" hint-placeholder-count="10"><button onClick="{{r.go}}" aria-expanded="{{r.open}}" style="{{r.style}}"><span style="width:10px;flex:none;color:var(--mu)">{{r.caret}}</span><span style="flex:1;text-align:left;white-space:nowrap">{{r.name}}</span><span style="{{r.markStyle}}">{{r.mark}}</span></button></sc-for></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ag":{"editor":null},"$preview":{"width":360,"height":270}}'>
+class Component extends DCLogic {
+state = { shut: {}, pick: '' };
+renderVals() {
+const s = this.state;
+const ag = this.props.ag || { sel: 'claude', run: { claude: { phase: 'done' } } };
+const id = ['claude', 'codex', 'gemini'].includes(ag.sel) ? ag.sel : 'claude';
+const info = { claude: ['claude-trend', '#E0A090', { 'trend.ts': 'A', 'pulse.ts': 'M', 'types.ts': 'M' }], codex: ['codex-review', '#9CC3D4', { 'trend.ts': 'M', 'trend-review.md': 'A' }], gemini: ['gemini-coverage', '#B8AFD0', { 'trend.test.ts': 'A', 'pulse.test.ts': 'M' }] }[id];
+const active = ag.run && ag.run[id] && !['idle', 'queued', 'blocked'].includes(ag.run[id].phase);
+const marks = active ? info[2] : {};
+const tree = [['src', 0, true], ['api', 1, true], ['http.ts', 2], ['pulse.ts', 2], ['trend.ts', 2], ['types.ts', 2], ['tests', 0, true], ['pulse.test.ts', 1], ['trend.test.ts', 1], ['review', 0, true], ['trend-review.md', 1], ['package.json', 0]];
+let hide = 99;
+const rows = [];
+tree.forEach(([name, depth, dir]) => {
+if (depth > hide) return; hide = 99;
+if (!dir && (name.startsWith('trend') && !marks[name])) return;
+if (name === 'review' && !marks['trend-review.md']) return;
+const shut = !!s.shut[name]; if (dir && shut) hide = depth;
+const mark = marks[name] || '';
+rows.push({ name, caret: dir ? (shut ? '▸' : '▾') : '', open: !shut, mark, markStyle: 'width:14px;font:700 11px JetBrains Mono,monospace;color:' + (mark === 'A' ? 'var(--mintx)' : 'var(--ambx)'), go: () => this.setState(dir ? { shut: { ...s.shut, [name]: !shut } } : { pick: name }), style: 'width:100%;display:flex;gap:6px;align-items:center;height:24px;border:0;padding:0 12px 0 ' + (10 + depth * 14) + 'px;color:var(--tx);background:' + (s.pick === name ? 'var(--win3)' : 'transparent') + (dir ? ';font-weight:600' : '') });
+});
+return { rows, where: 'worktrees/' + info[0], chip: 'width:6px;height:28px;flex:none;background:' + info[1] };
+}
+}
+</script>
+</body>
+</html>

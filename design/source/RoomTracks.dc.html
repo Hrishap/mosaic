@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room overview and execution lanes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}.rt{container-type:inline-size}@container (max-width:1060px){.rt-ctx{display:none!important}}@container (max-width:740px){.rt-act{display:none!important}}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div class="rt" style="position:absolute;inset:0"><div style="position:absolute;inset:0;display:flex">
+<aside class="rt-ctx" aria-label="Shared project context" style="width:232px;flex:none;background:var(--win2);overflow:auto;padding:10px 0">
+<h2 style="font-size:12px;padding:0 14px 4px">Agents</h2>
+<sc-for list="{{roster}}" as="a" hint-placeholder-count="3"><button onClick="{{a.go}}" aria-label="{{a.aria}}" style="{{a.style}}"><span style="{{a.tile}}">{{a.short}}</span><span style="min-width:0;text-align:left"><span style="display:block;font-weight:600">{{a.name}}</span><span style="display:block;font-size:11.5px;color:var(--mu)"><span aria-hidden="true" style="{{a.dot}}"></span>{{a.state}}</span></span></button></sc-for>
+<h2 style="font-size:12px;padding:12px 14px 4px">Base project</h2>
+<div style="margin:0 14px;padding:8px 10px;background:var(--win);box-shadow:inset 0 4px 0 #F1F4F2"><div style="font:700 12px 'JetBrains Mono',monospace">{{branch}} @ {{head}}</div><div style="font-size:11.5px;color:var(--mu)">{{baseState}}</div></div>
+<h2 style="font-size:12px;padding:12px 14px 4px">Shared context</h2>
+<div style="padding:0 14px;font-size:12px"><sc-for list="{{context}}" as="c" hint-placeholder-count="2"><div style="padding:3px 0;overflow-wrap:anywhere"><span style="color:var(--mintx)">▪</span> {{c.t}}</div></sc-for><div style="color:var(--mu);padding-top:3px">{{objective}}</div></div>
+<h2 style="font-size:12px;padding:12px 14px 4px">{{project}} files</h2>
+<sc-for list="{{files}}" as="f" hint-placeholder-count="8"><button onClick="{{f.go}}" disabled="{{f.off}}" aria-label="{{f.aria}}" style="{{f.style}}"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{f.path}}</span><sc-for list="{{f.marks}}" as="m" hint-placeholder-count="1"><span aria-hidden="true" style="{{m.s}}"></span></sc-for></button></sc-for>
+<div style="padding:8px 14px 0;font-size:11px;color:var(--mu)">Squares show whose working copy changed a file. The base files are unchanged.</div>
+</aside>
+<main style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto">
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="margin:auto;max-width:430px;padding:20px"><div style="font-size:26px;font-weight:600;letter-spacing:-.035em">This room has no tasks yet</div><div style="color:var(--mu);margin:8px 0 14px">Add a task and give it to an agent. It gets its own working copy from {{branch}}.</div><button onClick="{{addTask}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">Add a task</button></div></sc-if>
+<sc-for list="{{lanes}}" as="l" hint-placeholder-count="3"><section aria-label="{{l.aria}}" style="{{l.s}}">
+<div style="display:flex;gap:12px;align-items:center"><span style="{{l.tile}}">{{l.short}}</span><div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><strong style="font-size:16px;letter-spacing:-.02em">{{l.name}}</strong> <span style="color:var(--mu)">· {{l.title}}</span></div><div style="font:400 11.5px 'JetBrains Mono',monospace;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{l.branch}} · {{l.duration}} · {{l.filesText}}</div></div><span role="status" style="{{l.chip}}">{{l.state}}</span><button onClick="{{l.open}}" aria-label="{{l.openAria}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">View session</button></div>
+<div role="list" aria-label="{{l.trackAria}}" style="display:flex;gap:3px;margin-top:10px"><sc-for list="{{l.track}}" as="g" hint-placeholder-count="5"><div role="listitem" style="{{g.s}}"><span style="display:flex;gap:2px;height:14px"><sc-for list="{{g.cells}}" as="c" hint-placeholder-count="2"><span style="{{c.s}}"></span></sc-for></span><span style="{{g.label}}">{{g.name}}</span></div></sc-for></div>
+<div style="display:flex;gap:12px;margin-top:9px;align-items:stretch"><div style="width:236px;flex:none;min-width:0"><div style="font-size:11.5px;color:var(--mu)">Latest</div><div style="font-weight:600;line-height:1.35">{{l.latest}}</div><sc-if value="{{l.asks}}" hint-placeholder-val="{{false}}"><button onClick="{{l.review}}" aria-label="{{l.reviewAria}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap;margin-top:6px">Review request</button></sc-if><sc-if value="{{l.failed}}" hint-placeholder-val="{{false}}"><button onClick="{{l.retry}}" aria-label="{{l.retryAria}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap;margin-top:6px">Retry task</button></sc-if></div>
+<div aria-label="{{l.peekAria}}" style="flex:1;min-width:0;background:#0E1318;color:#D6DEE1;color-scheme:dark;padding:6px 10px;font:400 11.5px/18px 'JetBrains Mono',monospace;overflow:hidden"><sc-for list="{{l.peek}}" as="p" hint-placeholder-count="3"><div style="{{p.s}}">{{p.t}}</div></sc-for></div></div>
+</section></sc-for>
+</main>
+<aside class="rt-act" aria-label="Room activity" style="width:268px;flex:none;background:var(--win2);display:flex;flex-direction:column;min-height:0">
+<h2 style="font-size:12px;padding:10px 14px 4px">Activity</h2>
+<div role="log" style="flex:1;min-height:0;overflow:auto;padding:0 14px"><sc-for list="{{events}}" as="e" hint-placeholder-count="8"><div style="display:flex;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)"><span aria-hidden="true" style="{{e.mark}}"></span><div style="min-width:0"><div style="font-size:11px;color:var(--mu)"><span style="font-family:'JetBrains Mono',monospace">{{e.at}}</span> · {{e.who}}</div><div style="{{e.text}}">{{e.t}}</div></div></div></sc-for></div>
+<div style="flex:none;padding:10px 14px 12px;border-top:2px solid var(--tx)"><h2 style="font-size:12px">Shared instruction to every agent</h2>
+<sc-for list="{{shared}}" as="n" hint-placeholder-count="1"><div style="margin-top:6px;padding:7px 9px;background:var(--win)"><div>“{{n.text}}”</div><div style="font-size:11px;color:var(--mu);margin-top:2px">{{n.got}}</div></div></sc-for>
+<div onKeyDown="{{enter}}" style="display:flex;gap:6px;margin-top:8px"><input type="text" aria-label="Shared instruction" value="{{note}}" onChange="{{typeNote}}" disabled="{{locked}}" placeholder="Visible to all agents" style="flex:1"><button type="button" onClick="{{send}}" disabled="{{locked}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap;height:34px">Share</button></div><div style="font-size:11px;color:var(--mu);margin-top:5px">Agents do not talk to each other here. They receive only what you see.</div></div>
+</aside>
+</div></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1344,"height":704}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const r = v.room;
+if (!r) return { has: false, none: true };
+const locked = r.phase === 'merged' || r.phase === 'closed';
+const open = (id) => act('session', { task: id });
+const lanes = r.tasks.map((t) => {
+const waiting = t.st === 'waiting', failed = t.st === 'failed';
+const names = [{ name: 'Queued', from: 0, to: 0, q: true }, ...t.stages, { name: 'Completed', done: true }];
+const track = names.map((g) => {
+const started = t.st !== 'queued';
+let cells;
+if (g.q) cells = [{ s: 'flex:1;background:' + (started ? t.color : '#5A6D79') }];
+else if (g.done) cells = [{ s: 'flex:1;background:' + (t.st === 'done' ? '#70D6C2' : 'var(--win3)') + ';clip-path:polygon(0 0,100% 0,100% 50%,calc(100% - 7px) 100%,0 100%)' }];
+else cells = Array.from({ length: g.to - g.from }, (_, k) => { const i = g.from + k; const cur = i === t.i && started && t.st !== 'done'; return { s: 'flex:1;background:' + (i < t.i ? t.color : cur ? (waiting ? HATCH : failed ? '#F28B82' : t.st === 'working' ? '#70D6C2' : '#7A8A94') : 'var(--win3)') + (cur && t.st === 'working' ? ';box-shadow:inset 0 0 0 3px #0E1318' : '') }; });
+const active = g.q ? t.st === 'queued' : g.done ? t.st === 'done' : t.st !== 'queued' && t.st !== 'done' && t.i >= g.from && t.i < g.to;
+return { name: active && waiting ? g.name + ' · approval' : active && failed ? g.name + ' · failed' : active && (t.st === 'paused' || t.st === 'stopped') ? g.name + ' · ' + t.st : g.name, cells, s: 'min-width:0;flex:' + (g.q ? '0 0 62px' : g.done ? '0 0 76px' : Math.max(1, g.to - g.from) + ' 1 0'), label: 'display:block;margin-top:3px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + (active ? 'font-weight:700;color:' + (waiting ? 'var(--ambx)' : failed ? '#F28B82' : 'var(--tx)') : 'color:var(--mu)') };
+});
+const code = t.files.filter((f) => f.after);
+const lastFile = code[code.length - 1];
+const L = (text, c) => ({ t: text || ' ', s: 'white-space:pre;overflow:hidden;text-overflow:ellipsis;color:' + c });
+let peek;
+if (waiting) peek = [L('permission requested', '#E9AD69'), L(t.need.target, '#F4D3AE'), L(t.need.reason, '#8A9BA5'), L('the agent is waiting', '#8A9BA5')];
+else if (failed) peek = [L('process ended', '#F28B82'), L(t.error, '#E6C9C7'), L('changes made before the failure are kept', '#8A9BA5')];
+else if (lastFile && (t.st === 'working' || t.st === 'done')) { const base = lastFile.after; peek = [L(lastFile.path + '  +' + lastFile.add + ' −' + lastFile.del, '#F1F4F2'), ...base.filter((x) => x.trim()).slice(-3).map((x) => L('+ ' + x, '#70D6C2'))]; }
+else peek = t.log.length ? t.log.slice(-4).map((x) => L(x[0], x[1] === 'ok' ? '#70D6C2' : x[1] === 'warn' || x[1] === 'ask' ? '#E9AD69' : x[1] === 'err' ? '#F28B82' : '#B7C3C9')) : [L('no output yet', '#8A9BA5'), L(t.wait.length ? 'starts when its prerequisite is completed' : 'waiting to start', '#8A9BA5')];
+return { short: t.short, name: t.agentName, title: t.title, branch: t.branch, duration: t.duration, filesText: t.files.length + (t.files.length === 1 ? ' file changed' : ' files changed'), state: t.st === 'working' || t.st === 'queued' ? t.stage : t.state, chip: waiting ? 'flex:none;padding:3px 9px 3px 16px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#231605;background:linear-gradient(90deg,transparent 9px,#E9AD69 9px),' + HATCH : chip(t.tone), tile: tile(t.color, 34), track, latest: t.st === 'queued' ? t.stage : t.op, asks: waiting, failed, review: () => act('review', t.id), retry: () => act('retry', t.id), open: () => open(t.id), openAria: 'View session of ' + t.agentName + ', task ' + t.n, reviewAria: 'Review request from ' + t.agentName, retryAria: 'Retry ' + t.agentName, peek, peekAria: t.agentName + ' latest output', aria: t.agentName + ' lane: ' + t.title + ', ' + t.state, trackAria: t.agentName + ' progress: ' + t.stage + ', step ' + t.i + ' of ' + t.steps,
+s: 'flex:1 0 auto;min-height:176px;padding:12px 16px 12px 18px;border-bottom:1px solid var(--line);box-shadow:inset 6px 0 0 ' + t.color + (waiting ? ';background:var(--ambbg)' : '') };
+});
+const byPath = {}; r.files.forEach((f) => { byPath[f.path] = f; });
+const paths = [...new Set([...r.tree, ...r.files.map((f) => f.path)])].sort();
+const note = v.ui.note || '';
+const send = () => { if (note.trim()) act('share', note); };
+return { has: true, none: false, branch: r.branch, head: r.head, project: r.projectName, baseState: r.phase === 'merged' ? 'Accepted files merged (simulated). Snapshot kept.' : 'Unchanged. Agents work in copies.',
+roster: r.tasks.map((t) => ({ name: t.agentName, short: t.short, state: t.state, tile: tile(t.color, 28), dot: 'display:inline-block;width:8px;height:8px;margin-right:6px;background:' + t.tone, go: () => open(t.id), aria: t.agentName + ', ' + t.state + '. Open session ' + t.n, style: 'display:flex;gap:10px;align-items:center;width:100%;padding:6px 14px;border:0;background:transparent;color:var(--tx)' })),
+context: [...r.context.map((c) => ({ t: c })), ...(r.desc ? [{ t: r.desc }] : []), ...(!r.context.length && !r.desc ? [{ t: 'Room objective only' }] : [])], objective: r.objective,
+files: paths.map((p) => { const f = byPath[p]; return { path: p, off: !f, aria: p + (f ? ', changed by ' + f.props.map((x) => x.name).join(' and ') : ', unchanged'), go: () => { act('tab', 'review'); act('ui', { file: p }); }, marks: f ? f.props.map((x) => ({ s: 'flex:none;width:9px;height:9px;background:' + x.color })) : [], style: 'display:flex;gap:4px;align-items:center;width:100%;height:23px;padding:0 14px;border:0;text-align:left;font:400 11.5px ' + MONO + ';background:' + (f && f.conflict ? 'var(--ambbg)' : 'transparent') + ';color:' + (f ? 'var(--tx)' : 'var(--mu)') }; }),
+empty: !r.tasks.length, addTask: () => { act('tab', 'tasks'); act('ui', { add: true }); }, lanes,
+events: r.events.map((e) => ({ at: e.at, who: e.who, t: e.text, mark: 'flex:none;width:8px;height:8px;margin-top:5px;transform:rotate(45deg);background:' + (e.tone === 'amb' ? '#E9AD69' : e.tone === 'err' ? '#F28B82' : e.color), text: 'overflow-wrap:anywhere;line-height:1.35;' + (e.tone === 'amb' ? 'color:var(--ambx);font-weight:600' : e.tone === 'err' ? 'color:#F28B82;font-weight:600' : '') })),
+shared: r.shared.map((n) => ({ text: n.text, got: r.tasks.map((t) => t.agentName + (n.got.includes(t.id) ? ' ✓ received' : t.st === 'done' || t.st === 'stopped' || t.st === 'failed' ? ' · not received (' + t.state.toLowerCase() + ')' : ' · pending')).join(' · ') || 'No agents yet' })),
+note, typeNote: (e) => act('ui', { note: e.target.value }), send, enter: (e) => { if (e && e.key === 'Enter') { e.preventDefault(); if (e.target.value && e.target.value.trim()) act('share', e.target.value); } }, locked };
+}
+}
+</script>
+</body>
+</html>

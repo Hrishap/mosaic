@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC recovery</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--ink:#12171D;--spine:#0D1116;--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14);--w1:#1B2830;--w2:#243841;--w3:#2D4A52;--wa:#377F74;--wb:#CF9A5E}button,input,select{font:inherit}button{cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #70D6C2;outline-offset:2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;font-family:Geist,sans-serif;font-size:14px;color:#F1F4F2;background:#0D1116;overflow:auto">
+<sc-if value="{{isDark}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:0;background:#000;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center"><div role="status" style="color:#9FB1BB">{{darkText}}</div><button ref="{{focusRef}}" onClick="{{darkGo}}" style="height:48px;padding:0 24px;border:0;background:#1C242D;color:#F1F4F2">{{darkLabel}}</button></div></sc-if>
+<sc-if value="{{isRecovery}}" hint-placeholder-val="{{true}}">
+<div style="height:14px;background:repeating-linear-gradient(135deg,#E9AD69 0 14px,#0D1116 14px 28px)"></div>
+<div style="max-width:1080px;margin:0 auto;padding:clamp(24px,6vh,60px) 40px 32px">
+<div style="color:#E9AD69;font-weight:700">MOSAIC recovery</div>
+<h1 style="margin:10px 0 0;font-size:44px;line-height:1.05;letter-spacing:-.045em;font-weight:600">{{title}}</h1>
+<p style="margin:12px 0 0;font-size:17px;line-height:1.5;color:#C9D3D7;max-width:700px">{{body}}</p>
+<div role="group" aria-label="What happened" style="display:flex;gap:4px;margin-top:22px;flex-wrap:wrap"><span style="align-self:center;color:#9FB1BB;margin-right:8px;font-size:12px">Preview a case</span><sc-for list="{{cases}}" as="c" hint-placeholder-count="3"><button aria-pressed="{{c.on}}" onClick="{{c.go}}" style="{{c.style}}">{{c.name}}</button></sc-for></div>
+<div style="display:flex;gap:36px;margin-top:26px;flex-wrap:wrap">
+<div style="flex:1.2;min-width:360px;display:flex;flex-direction:column;gap:6px"><sc-for list="{{options}}" as="o" hint-placeholder-count="3"><button onClick="{{o.go}}" style="{{o.style}}"><span style="display:block;font-size:18px;font-weight:600">{{o.name}}</span><span style="display:block;margin-top:3px;line-height:1.45">{{o.desc}}</span></button></sc-for>
+<sc-if value="{{settings}}" hint-placeholder-val="{{false}}"><div role="region" aria-label="Recovery settings" style="background:#1C242D;padding:16px 18px"><strong>Recovery settings</strong><sc-for list="{{tools}}" as="t" hint-placeholder-count="2"><div style="display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #33414D"><span style="flex:1"><span style="display:block;font-weight:600">{{t.name}}</span><span style="display:block;font-size:12px;color:#9FB1BB">{{t.desc}}</span></span><button onClick="{{t.go}}" aria-pressed="{{t.done}}" style="height:34px;padding:0 14px;border:0;background:#33414D;color:#F1F4F2">{{t.label}}</button></div></sc-for><div role="status" style="margin-top:10px;color:#70D6C2;min-height:18px">{{toolNote}}</div></div></sc-if></div>
+<div style="flex:1;min-width:300px"><div style="font-weight:600;border-bottom:2px solid #F1F4F2;padding-bottom:8px">What MOSAIC knows</div><sc-for list="{{facts}}" as="f" hint-placeholder-count="3"><div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #252F39"><span style="{{f.dot}}"></span><span style="flex:1;line-height:1.45">{{f.t}}</span></div></sc-for><div style="margin-top:14px;font-size:12px;color:#9FB1BB;line-height:1.5">Illustration of the recovery experience. No disk or system setting is read or changed.</div></div>
+</div></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phase":{"editor":null},"reason":{"editor":"enum","options":["startup","session","profile"],"default":"startup"},"onAct":{"editor":null},"onReason":{"editor":null},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { settings: false, done: {}, checked: 0 };
+focusRef = (el) => { if (el && !this.focused) { this.focused = true; el.focus({ preventScroll: true }); } };
+renderVals() {
+const s = this.state, phase = this.props.phase || 'recovery';
+const r = this.props.reason || 'startup';
+const act = (a) => () => this.props.onAct && this.props.onAct(a);
+const C = {
+startup: ['MOSAIC did not finish starting', 'The desktop stopped while loading. Your files have not been changed.', ['ok|Your home folder is available', 'warn|The desktop shell stopped during the last start', 'ok|A previous system version is available']],
+session: ['Your last session could not be restored', 'The saved window layout is incomplete. You can start fresh and reopen things yourself.', ['ok|Files are where you left them', 'warn|The saved layout for DevPulse cannot be read', 'warn|Running programs cannot be brought back']],
+profile: ['This profile is not available', 'Studio keeps its home folder on the drive “ASSETS”, which is not connected.', ['warn|Drive “ASSETS” is not connected', 'ok|Other profiles on this computer work', 'ok|Nothing in the profile has been deleted']]
+};
+const O = (name, desc, go, primary) => ({ name, desc, go, style: 'text-align:left;border:0;padding:14px 18px;color:' + (primary ? '#0E1A18' : '#F1F4F2') + ';background:' + (primary ? '#70D6C2' : '#1C242D') });
+const safe = O('Start in safe startup mode', 'Desktop only. No restored windows, AI off, agents not started.', act('safe'), r === 'startup');
+const restart = O('Restart', 'Try a normal start again.', act('restart'));
+const settings = O(s.settings ? 'Hide recovery settings' : 'Open recovery settings', 'Previous system version and saved layouts.', () => this.setState({ settings: !s.settings }));
+const options = r === 'profile' ? [O('Choose another profile', 'Return to sign-in.', act('login'), true), O('Check again', s.checked ? 'Checked ' + s.checked + (s.checked === 1 ? ' time' : ' times') + '. “ASSETS” is still not connected.' : 'After connecting the drive.', () => this.setState({ checked: s.checked + 1 })), settings] : r === 'session' ? [O('Start a fresh session', 'Empty desktop. Saved snapshots are kept.', act('fresh'), true), safe, restart, settings] : [safe, restart, settings];
+const T = (id, name, desc, label, doneText) => ({ name, desc, label: s.done[id] ? 'Selected' : label, done: !!s.done[id], go: () => this.setState({ done: { ...s.done, [id]: !s.done[id] } }), doneText });
+const tools = [T('prev', 'Use the previous system version', 'Version from 20 November, applied at next restart', 'Select', 'The previous version would be used at the next restart.'), T('layout', 'Set aside the saved layout', 'Keeps a copy and starts with a clean desktop', 'Select', 'The saved layout would be set aside, not deleted.')];
+return {
+isDark: phase === 'asleep' || phase === 'off', isRecovery: phase === 'recovery', focusRef: this.focusRef,
+darkText: phase === 'asleep' ? 'Asleep. Your session is kept.' : 'The computer is off.', darkLabel: phase === 'asleep' ? 'Wake' : 'Press power button', darkGo: act(phase === 'asleep' ? 'wake' : 'restart'),
+title: C[r][0], body: C[r][1], facts: C[r][2].map((x) => { const [k, t] = x.split('|'); return { t: (k === 'ok' ? 'OK · ' : 'Problem · ') + t, dot: 'width:10px;height:10px;margin-top:5px;flex:none;background:' + (k === 'ok' ? '#70D6C2' : '#E9AD69') }; }),
+cases: [['startup', 'Startup failed'], ['session', 'Session not restored'], ['profile', 'Profile unavailable']].map(([id, name]) => ({ name, on: id === r, go: () => { this.setState({ settings: false }); this.props.onReason && this.props.onReason(id); }, style: 'height:32px;padding:0 12px;border:0;' + (id === r ? 'background:#F1F4F2;color:#151A20;font-weight:600' : 'background:#252F39;color:#F1F4F2') })),
+options, settings: s.settings, tools, toolNote: tools.filter((t) => t.done).map((t) => t.doneText).join(' ')
+};
+}
+}
+</script>
+</body>
+</html>

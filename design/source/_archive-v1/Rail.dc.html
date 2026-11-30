@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Command rail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover{filter:brightness(1.25)}a:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}</style>
+</helmet>
+<nav aria-label="Command rail" style="width:72px;height:{{height}};flex:none;box-sizing:border-box;background:var(--s1,#1C232B);border-right:1px solid var(--ln,#34434F);display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;font-family:'IBM Plex Sans',sans-serif;color:var(--mu,#A9B7BF)">
+<a href="Handoff.dc.html" aria-label="MOSAIC: prototype map" style="width:44px;height:36px;display:flex;align-items:center;justify-content:center;margin-bottom:8px">
+<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 2h14v9H2zM2 13h8v13H2z" fill="var(--mf,#70D6C2)"/><path d="M18 2h8v15h-8zM12 19h14v7H12z" fill="var(--sl,#3D4F5D)"/><path d="M12 13h4v4h-4z" fill="var(--amb,#E9AD69)"/></svg>
+</a>
+<sc-for list="{{items}}" as="it" hint-placeholder-count="8">
+<sc-if value="{{it.gap}}" hint-placeholder-val="{{false}}"><div style="flex:1"></div></sc-if>
+<a href="{{it.href}}" aria-label="{{it.label}}" aria-current="{{it.current}}" style="{{it.style}}">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="{{it.d}}"/></svg>
+<span style="font-size:10px;font-weight:500;line-height:1">{{it.short}}</span>
+</a>
+</sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["home","workspaces","search","apps","memory","activity","safe","settings"],"default":"home"},"height":{"editor":null},"$preview":{"width":72,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const active = this.props.active ?? 'home';
+const defs = [
+['home','Main','Home','Home','M3 11L12 4l9 7M6 10v10h5v-6h2v6h5V10'],
+['workspaces','Workspaces','Workspaces','Spaces','M3 3h11v8H3zM16 3h5v12h-5zM3 13h6v8H3zM11 17h10v4H11z'],
+['search','Search','Search','Search','M4 4h12v12H4zM16 16l5 5'],
+['apps','Apps','Apps','Apps','M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 13l4 4-4 4-4-4z'],
+['memory','Memory','Memory','Memory','M4 8l8-4 8 4-8 4zM4 12l8 4 8-4M4 16l8 4 8-4'],
+['activity','Activity','Activity','Activity','M6 3v18M4 6h4v4H4zM4 15h4v4H4zM11 8h10M11 17h7'],
+['safe','SafeSpace','Safe Space','Safe','M4 8V4h4M10 4h4M16 4h4v4M20 10v4M20 16v4h-4M14 20h-4M8 20H4v-4M4 14v-4M9 9h6v6H9z'],
+['settings','Settings','Settings','Settings','M3 7h10M17 7h4M13 4h4v6h-4zM3 17h4M11 17h10M7 14h4v6H7z']
+];
+const base = 'width:60px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;box-sizing:border-box;';
+return {
+height: this.props.height ?? '900px',
+items: defs.map(([id, file, label, short, d]) => ({
+d, label, short, href: file + '.dc.html', gap: id === 'safe',
+current: id === active ? 'page' : 'false',
+style: base + (id === active
+? 'background:var(--mbg,#1D3A38);color:var(--mint,#70D6C2);box-shadow:inset 3px 0 0 var(--mf,#70D6C2);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);'
+: 'color:var(--mu,#A9B7BF);')
+}))
+};
+}
+}
+</script>
+</body>
+</html>

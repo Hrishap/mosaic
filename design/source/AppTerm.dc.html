@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Terminal window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}input:focus-visible{outline:1px dashed #70D6C2;outline-offset:2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column-reverse;overflow:auto;color-scheme:dark;background:#0E1318;color:#D6DEE1;font:400 12px/20px 'JetBrains Mono',monospace;padding:12px 16px;box-sizing:border-box;user-select:text">
+<div style="margin-bottom:auto">
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="12"><div style="{{l.s}}">{{l.t}}</div></sc-for>
+<div onKeyDown="{{run}}" style="display:flex;gap:8px;margin:4px 0 0"><span style="color:#70D6C2;white-space:nowrap">devpulse ❯</span><input aria-label="Terminal command" value="{{cmd}}" onChange="{{type}}" autocomplete="off" placeholder="npm test, ls, git status, clear" style="flex:1;min-width:0;background:transparent;border:0;color:#F1F4F2;font:inherit;padding:0;caret-color:#70D6C2"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ran":{"editor":"boolean","default":true},"$preview":{"width":520,"height":316}}'>
+class Component extends DCLogic {
+state = { cmd: '', extra: [], cleared: false };
+renderVals() {
+const s = this.state;
+const G = 'color:#70D6C2', A = 'color:#E9AD69', M = 'color:#8A9BA5', R = 'color:#F28B82', N = '';
+const L = (t, st) => ({ t, s: 'white-space:pre-wrap;' + (st || '') });
+const report = [L('✓ http.test.ts (14)', G), L('✓ types.test.ts (22)', G), L('✗ pulse.test.ts (2 failed, 10 passed)', A), L('  expected  /v1/repos/r1/pulse', M), L('  received  /v2/repos/r1/pulse', R), L('  at tests/pulse.test.ts:18', M), L(''), L('Tests  46 passed · 2 failed   1.84s', 'font-weight:700')];
+const ran = this.props.ran ?? true;
+const first = ran ? [L('devpulse ❯ npm test', M), ...report, L('')] : [L('devpulse · feat/api-v2 · tests not run since Thu 19 Nov', M), L('')];
+const run = (e) => {
+if (e && e.key !== undefined && (e.key !== 'Enter' || e.target.tagName !== 'INPUT')) return; 
+e.preventDefault();
+const c = s.cmd.trim();
+if (!c) return;
+if (c === 'clear') return this.setState({ cmd: '', extra: [], cleared: true });
+let out;
+if (c === 'npm test') out = report;
+else if (c === 'ls') out = [L('coverage/  design/  docs/  node_modules/  src/  tests/  package.json')];
+else if (c === 'git status') out = [L('On branch feat/api-v2'), L('  modified: src/api/pulse.ts', A), L('  modified: src/api/types.ts', A), L('  modified: package.json', A)];
+else out = [L('This prototype shell knows npm test, ls, git status and clear.', M)];
+this.setState({ cmd: '', extra: [...s.extra, L('devpulse ❯ ' + c, M), ...out, L('')] });
+};
+return { lines: [...(s.cleared ? [] : first), ...s.extra], cmd: s.cmd, type: (e) => this.setState({ cmd: e.target.value }), run };
+}
+}
+</script>
+</body>
+</html>

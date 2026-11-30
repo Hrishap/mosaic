@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Git changes window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--code:#161C23;--mintbg:rgba(112,214,194,.14)}button{font:inherit;cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--win);color:var(--tx);font-family:Geist,sans-serif;font-size:12px;overflow:hidden">
+<div role="group" aria-label="Worktrees" style="flex:none;display:flex;gap:2px;background:var(--win2);padding:6px 6px 0">
+<sc-for list="{{trees}}" as="t" hint-placeholder-count="4"><button aria-pressed="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}"><span style="{{t.bar}}"></span><span style="display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{t.name}}</span><span style="display:block;font-size:10.5px;color:var(--mu);white-space:nowrap">{{t.count}}</span></button></sc-for>
+</div>
+<div style="flex:1;min-height:0;display:flex">
+<div style="width:44%;flex:none;overflow:auto;padding:4px 0">
+<sc-for list="{{files}}" as="f" hint-placeholder-count="3"><button onClick="{{f.go}}" aria-pressed="{{f.on}}" style="{{f.style}}"><span style="{{f.markStyle}}">{{f.mark}}</span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left">{{f.path}}</span><span style="font:400 10.5px 'JetBrains Mono',monospace;color:var(--mintx)">{{f.add}}</span><span style="font:400 10.5px 'JetBrains Mono',monospace;color:var(--red)">{{f.del}}</span></button></sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:14px;color:var(--mu);line-height:1.5">No changes in this worktree yet.</div></sc-if>
+</div>
+<div style="flex:1;min-width:0;overflow:auto;background:var(--code);font:400 11px/19px 'JetBrains Mono',monospace;padding:8px 0;user-select:text"><sc-for list="{{diff}}" as="l" hint-placeholder-count="6"><div style="{{l.s}}">{{l.t}}</div></sc-for></div>
+</div>
+<div style="flex:none;height:40px;display:flex;align-items:center;gap:10px;padding:0 10px 0 12px;background:var(--win2)"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{footer}}</span><button onClick="{{review}}" style="height:28px;padding:0 12px;border:0;background:var(--hi);color:var(--hit);font-weight:700;white-space:nowrap">Review all</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"ag":{"editor":null},"onAct":{"editor":null},"$preview":{"width":480,"height":270}}'>
+class Component extends DCLogic {
+state = { file: null, pick: null };
+renderVals() {
+const s = this.state;
+const ag = this.props.ag || { sel: 'claude', run: { claude: { phase: 'done' } } };
+const act = (t, p) => this.props.onAct && this.props.onAct(t, p);
+const sel = s.pick === 'base' ? 'base' : (this.props.onAct ? ag.sel : (s.pick || 'claude'));
+const F = (path, mark, add, del, diff) => ({ path, mark, add, del, diff });
+const C = {
+base: [F('src/api/pulse.ts', 'M', '+1', '−1', [' const res = await client.get<Pulse>(', '-  `/v1/repos/${repoId}/pulse`,', '+  `/v2/repos/${repoId}/pulse`,', '   { query: { window } },'])],
+claude: [F('src/api/trend.ts', 'A', '+2', '', ['+export const trend = (now: number, before: number) =>', '+  now - before;']), F('src/api/pulse.ts', 'M', '+4', '−1', [' return {', '   ...res.data,', '-  score: clamp(res.data.score, 0, 100),', '+  score: clamp(res.data.score, 0, 100),', '+  trend: trend(', '+    res.data.score, res.data.previous,', '+  ),', ' };']), F('src/api/types.ts', 'M', '+1', '', [' export interface Pulse {', '   score: number;', '+  trend: number;', ' }'])],
+codex: [F('src/api/trend.ts', 'M', '+2', '−1', ['-export const trend = (now: number, before: number) =>', '-  now - before;', '+export const trend = (now: number, before?: number) =>', '+  before === undefined ? 0 : now - before;']), F('review/trend-review.md', 'A', '+9', '', ['+# Review: score trend', '+', '+1. Empty previous window yields NaN.', '+   Return 0 and say so in the docs.'])],
+gemini: [F('tests/trend.test.ts', 'A', '+12', '', ["+it('is zero without a previous window', () => {", '+  expect(trend(70)).toBe(0);', '+});']), F('tests/pulse.test.ts', 'M', '+1', '−1', ["   expect(seen.path).toBe(", "-    '/v1/repos/r1/pulse',", "+    '/v2/repos/r1/pulse',", '   );'])]
+};
+const names = { base: ['feat/api-v2', '#70D6C2'], claude: ['claude-trend', '#E0A090'], codex: ['codex-review', '#9CC3D4'], gemini: ['gemini-coverage', '#B8AFD0'] };
+const has = (k) => k === 'base' || (ag.run && ag.run[k] && !['idle', 'queued', 'blocked'].includes(ag.run[k].phase));
+const key = C[sel] ? sel : 'base';
+const list = has(key) ? C[key] : [];
+const cur = list.find((f) => f.path === s.file) || list[0];
+return {
+trees: Object.keys(names).map((k) => { const on = k === key; return { name: names[k][0], count: has(k) ? C[k].length + (C[k].length === 1 ? ' file' : ' files') : 'clean', on, go: () => { this.setState({ pick: k, file: null }); if (k !== 'base') act('select', k); }, bar: 'display:block;height:3px;margin:-6px -8px 5px;background:' + names[k][1], style: 'flex:1;min-width:0;border:0;text-align:left;padding:6px 8px;color:var(--tx);background:' + (on ? 'var(--win)' : 'transparent') }; }),
+files: list.map((f) => { const on = cur && f.path === cur.path; return { ...f, on, go: () => this.setState({ file: f.path }), markStyle: 'width:14px;flex:none;font:700 11px JetBrains Mono,monospace;color:' + (f.mark === 'A' ? 'var(--mintx)' : 'var(--ambx)'), style: 'width:100%;display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border:0;color:var(--tx);background:' + (on ? 'var(--win3)' : 'transparent') }; }),
+empty: !list.length,
+diff: cur ? cur.diff.map((t) => ({ t, s: 'white-space:pre;min-width:max-content;padding:0 10px;' + (t[0] === '+' ? 'background:var(--mintbg);color:var(--mintx)' : t[0] === '-' ? 'color:var(--red);background:rgba(242,139,130,.12)' : 'color:var(--tx)') })) : [],
+footer: key === 'base' ? '~/Projects/devpulse' : 'devpulse.worktrees/' + names[key][0], review: () => act('review')
+};
+}
+}
+</script>
+</body>
+</html>

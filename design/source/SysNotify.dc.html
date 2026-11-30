@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notification Center</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div role="dialog" aria-label="Notification Center" tabindex="-1" style="outline:none;position:absolute;inset:0;display:flex;flex-direction:column;background:var(--win);color:var(--tx);font-family:Geist,sans-serif;font-size:13px;clip-path:polygon(0 0,100% 0,100% calc(100% - 56px),calc(100% - 56px) 100%,0 100%);overflow:hidden">
+<header style="flex:none;background:var(--win2);padding:18px 22px 14px">
+<div style="display:flex;align-items:flex-end;gap:14px"><span style="font-size:64px;font-weight:600;letter-spacing:-.06em;line-height:.8">27</span><span style="flex:1;min-width:0"><span style="display:block;font-size:18px;font-weight:600">Friday</span><span style="display:block;font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">NOVEMBER 2026 · 14:20</span></span><button onClick="{{close}}" aria-label="Close Notification Center" style="height:30px;padding:0 10px;border:0;background:transparent;color:var(--mu)">Esc</button></div>
+<div style="display:flex;align-items:center;gap:6px;margin-top:14px;flex-wrap:wrap"><strong role="status" style="flex:1;min-width:110px;color:{{countColor}}">{{count}}</strong>
+<sc-if value="{{isList}}" hint-placeholder-val="{{true}}"><button disabled="{{noUnread}}" onClick="{{readAll}}" style="height:30px;padding:0 10px;border:0;background:var(--win3);color:var(--tx)">Mark all read</button><button disabled="{{empty}}" onClick="{{clearAll}}" style="height:30px;padding:0 10px;border:0;background:var(--win3);color:var(--tx)">Clear all</button></sc-if>
+<button onClick="{{togglePrefs}}" style="height:30px;padding:0 12px;border:0;background:var(--hi);color:var(--hit);font-weight:600">{{prefsLabel}}</button></div>
+</header>
+<sc-if value="{{focusOn}}" hint-placeholder-val="{{false}}"><div style="flex:none;display:flex;gap:12px;align-items:center;padding:9px 22px;background:var(--mintbg);box-shadow:inset 6px 0 0 #70D6C2"><span style="flex:1"><strong>{{focusTitle}}</strong><span style="display:block;font-size:12px;color:var(--mu)">{{focusSub}}</span></span><button onClick="{{openFocus}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx)">Focus controls</button></div></sc-if>
+<sc-if value="{{offNow}}" hint-placeholder-val="{{false}}"><div style="flex:none;padding:9px 22px;background:var(--win3)"><span>Notifications are off. New ones are not collected until you turn them on.</span> <button onClick="{{turnOn}}" style="height:26px;margin-left:8px;padding:0 10px;border:0;background:var(--hi);color:var(--hit);font-weight:600">Turn on</button></div></sc-if>
+<div style="flex:1;min-height:0;overflow:auto;padding:0 0 60px">
+<sc-if value="{{isPrefs}}" hint-placeholder-val="{{false}}"><div style="padding:14px 22px"><dc-import name="SysNotePrefs" nc="{{nc}}" on-n="{{onN}}" hint-size="100%,600px"></dc-import></div></sc-if>
+<sc-if value="{{isList}}" hint-placeholder-val="{{true}}"><div>
+<sc-if value="{{hasTrash}}" hint-placeholder-val="{{false}}"><div role="status" style="display:flex;gap:10px;align-items:center;padding:8px 22px;border-bottom:1px solid var(--line)"><span style="flex:1;color:var(--mu)">{{trashText}}</span><button onClick="{{restore}}" style="height:26px;border:0;padding:0;background:transparent;color:var(--mintx);font-weight:600">Restore</button></div></sc-if>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:48px 22px"><div style="font-size:22px;font-weight:600;letter-spacing:-.03em">Nothing waiting.</div><div style="color:var(--mu);margin-top:6px;line-height:1.5">New activity from applications, agents and the system appears here.</div></div></sc-if>
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="3"><section aria-label="{{s.name}}">
+<div style="{{s.head}}"><sc-if value="{{s.mono}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="{{s.tile}}">{{s.mono}}</span></sc-if><button aria-expanded="{{s.open}}" aria-label="{{s.aria}}" onClick="{{s.flip}}" style="flex:1;min-width:0;text-align:left;border:0;padding:0;background:transparent;color:inherit;font-weight:700">{{s.name}} <span style="font:500 11px 'JetBrains Mono',monospace;color:var(--mu)">{{s.meta}}</span></button><sc-if value="{{s.canClear}}" hint-placeholder-val="{{true}}"><button aria-label="{{s.clearAria}}" onClick="{{s.clear}}" style="border:0;padding:0 2px;height:24px;background:transparent;color:var(--mu)">Clear group</button></sc-if></div>
+<sc-for list="{{s.items}}" as="n" hint-placeholder-count="2"><article data-note="{{n.id}}" aria-label="{{n.aria}}" style="{{n.box}}">
+<svg width="22" height="22" viewBox="0 0 22 22" role="img" aria-label="{{n.typeName}}" style="flex:none;margin-top:2px"><path d="{{n.icon}}" fill="{{n.iconColor}}" fill-rule="evenodd"></path></svg>
+<div style="flex:1;min-width:0">
+<button aria-expanded="{{n.expanded}}" onClick="{{n.expand}}" style="width:100%;text-align:left;border:0;padding:0;background:transparent;color:inherit"><span style="display:flex;gap:8px;align-items:baseline"><span style="{{n.titleStyle}}">{{n.title}}</span><span style="flex:none;font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{n.time}}</span></span><span style="{{n.bodyStyle}}">{{n.body}}</span></button>
+<div style="font-size:11px;color:var(--mu);margin-top:3px">{{n.meta}}</div>
+<sc-if value="{{n.expanded}}" hint-placeholder-val="{{false}}"><div style="margin-top:8px;padding:8px 10px;background:var(--win2);font:400 11px/1.6 'JetBrains Mono',monospace;overflow-wrap:anywhere">{{n.detail}}</div></sc-if>
+<div style="display:flex;gap:4px;margin-top:8px;flex-wrap:wrap"><sc-if value="{{n.canOpen}}" hint-placeholder-val="{{true}}"><button onClick="{{n.go}}" style="{{n.goStyle}}">{{n.action}}</button></sc-if><sc-if value="{{n.canSnooze}}" hint-placeholder-val="{{false}}"><button aria-expanded="{{n.snoozing}}" onClick="{{n.snooze}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx)">Snooze</button></sc-if><button aria-label="{{n.dismissAria}}" onClick="{{n.dismiss}}" style="height:28px;padding:0 8px;border:0;background:transparent;color:var(--mu)">Dismiss</button></div>
+<sc-if value="{{n.snoozing}}" hint-placeholder-val="{{false}}"><div role="group" aria-label="Snooze for" style="display:flex;gap:2px;margin-top:4px;flex-wrap:wrap"><sc-for list="{{n.snoozeOpts}}" as="o" hint-placeholder-count="3"><button onClick="{{o.go}}" style="height:28px;padding:0 10px;border:0;background:var(--hi);color:var(--hit);font-weight:600">{{o.name}}</button></sc-for></div></sc-if>
+</div></article></sc-for>
+<sc-if value="{{s.more}}" hint-placeholder-val="{{false}}"><button onClick="{{s.flip}}" style="width:100%;text-align:left;border:0;padding:6px 22px 8px 56px;background:transparent;color:var(--mintx);font-weight:600">{{s.more}}</button></sc-if>
+</section></sc-for>
+<sc-if value="{{hasSnoozed}}" hint-placeholder-val="{{false}}"><section aria-label="Snoozed" style="padding:14px 22px"><strong>Snoozed</strong><sc-for list="{{snoozed}}" as="z" hint-placeholder-count="1"><div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)"><span style="flex:1;min-width:0"><span style="display:block">{{z.title}}</span><span style="display:block;font-size:11px;color:var(--mu)">{{z.until}}</span></span><button onClick="{{z.wake}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx)">Show now</button></div></sc-for></section></sc-if>
+</div></sc-if>
+</div>
+<footer style="flex:none;display:flex;gap:10px;align-items:center;padding:10px 70px 12px 22px;background:var(--win2);font-size:11px;color:var(--mu)"><span style="flex:1">Sample notifications. This prototype has no live system feed.</span><button onClick="{{quick}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-size:12px">Quick settings</button></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"nc":{"editor":null},"onN":{"editor":null},"$preview":{"width":470,"height":900}}'>
+class Component extends DCLogic {
+state = {};
+renderVals() {
+const nc = this.props.nc || { list: [], apps: {}, np: { on: true, group: 'app', apps: {} }, open: {}, exp: {}, view: 'list', trash: 0, focus: {} };
+const send = (t, v) => () => this.props.onN && this.props.onN(t, v);
+const np = nc.np, live = nc.list.filter((n) => !n.snooze), unread = live.filter((n) => !n.read).length;
+const T = { info: ['Information', 'M2 2H20V20H2ZM9 9V17H13V9ZM9 5V7.500H13V5Z', 'var(--mu)'], success: ['Success', 'M2 11L6 7L9 10L16 3L20 7L9 18Z', 'var(--mintx)'], warning: ['Warning', 'M11 2L21 20H1ZM9.500 8V14H12.500V8ZM9.500 15.500V18H12.500V15.500Z', '#E9AD69'], error: ['Error', 'M2 2H20V14L14 20H2ZM6 8L9 11L6 14L8 16L11 13L14 16L16 14L13 11L16 8L14 6L11 9L8 6Z', 'var(--red)'], approval: ['Approval request', 'M3 9H6V6L9 3H13L16 6V9H19V20H3ZM9 9H13V7H9ZM9.500 12V17H12.500V12Z', '#E9AD69'], system: ['System', 'M2 2H10V10H2ZM12 2H20V16L16 20H12ZM2 12H10V20H2Z', 'var(--mu)'], task: ['Background task', 'M2 4H20V7H2ZM2 10H14V13H2ZM2 16H9V19H2ZM14 16L16 14L18 16L21 13V17L18 20Z', 'var(--mu)'] };
+const rank = { critical: 0, important: 1, normal: 2, background: 3 };
+const row = (n) => {
+const t = T[n.type] || T.info, ex = !!nc.exp[n.id], app = nc.apps[n.app] || ['App', '#8EA1AD', 'Ap'];
+const pending = n.type === 'approval' && !n.resolved, hide = np.previews === false && !ex;
+return { id: n.id, aria: app[0] + ': ' + n.title + (n.read ? ', read' : ', unread'), typeName: t[0], icon: t[1], iconColor: n.resolved ? 'var(--mu)' : t[2], title: hide ? app[0] + ' notification' : n.title, body: hide ? 'Preview hidden. Select to read.' : n.body, time: n.time, detail: n.detail, expanded: ex, expand: send('expand', n.id),
+meta: [app[0], n.priority === 'critical' ? 'Critical' : n.priority === 'important' ? 'Important' : '', n.resolved ? 'Answered: ' + n.resolved : '', n.held ? 'Held during Focus' : '', n.read ? 'Read' : 'Unread'].filter(Boolean).join(' · '),
+box: 'display:flex;gap:12px;padding:11px 22px;border-bottom:1px solid var(--line);' + (n.read ? '' : 'background:var(--win2);box-shadow:inset 4px 0 0 ' + (n.priority === 'critical' ? 'var(--red)' : pending || n.type === 'warning' ? '#E9AD69' : '#70D6C2') + ';'),
+titleStyle: 'flex:1;min-width:0;line-height:1.35;overflow-wrap:anywhere;' + (n.read ? 'font-weight:400;color:var(--mu)' : 'font-weight:700'),
+bodyStyle: 'display:block;margin-top:3px;line-height:1.45;color:var(--mu)',
+canOpen: !!n.action, action: n.resolved ? (n.app === 'ai' ? 'Open history' : 'Open Agent Hub') : n.action, go: send('open', n.id), goStyle: 'height:28px;padding:0 12px;border:0;font-weight:600;' + (pending ? 'background:#E9AD69;color:#231605' : 'background:var(--win3);color:var(--tx)'),
+canSnooze: !!n.canSnooze, snoozing: nc.snoozing === n.id, snooze: send('askSnooze', n.id), snoozeOpts: [['moment', 'In 8 s (demo)'], ['hour', '1 hour'], ['tomorrow', 'Tomorrow']].map(([k, name]) => ({ name, go: send('snooze', { id: n.id, for: k }) })),
+dismiss: send('dismiss', n.id), dismissAria: 'Dismiss ' + n.title };
+};
+const sortP = (a, b) => rank[a.priority] - rank[b.priority] || b.order - a.order;
+const sections = [];
+const tile = (c) => 'width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center;font:700 10px JetBrains Mono,monospace;color:#151A20;background:' + c + ';clip-path:polygon(0 0,70% 0,100% 30%,100% 100%,0 100%)';
+const section = (key, name, items, o) => {
+if (!items.length) return;
+const isOpen = nc.open[key] === undefined ? !o.closed && !(o.limit && items.length > 2) : nc.open[key];
+const limit = o.closed ? (isOpen ? items.length : 0) : o.limit && !isOpen ? o.limit : items.length;
+const un = items.filter((n) => !n.read).length;
+sections.push({ name, mono: o.mono || '', tile: o.mono ? tile(o.color) : '', meta: items.length + (un ? ' · ' + un + ' unread' : ''), open: isOpen, flip: send('group', { key, open: !isOpen }), aria: (isOpen ? 'Collapse ' : 'Expand ') + name + ' group', clear: send('clearGroup', items.map((n) => n.id)), clearAria: 'Clear ' + name + ' group', canClear: items.some((n) => !(n.type === 'approval' && !n.resolved)),
+head: 'display:flex;align-items:center;gap:10px;padding:14px 22px 7px;border-bottom:2px solid ' + (o.line || 'var(--line)') + ';',
+items: items.slice(0, limit).map(row), more: limit < items.length ? 'Show ' + (items.length - limit) + ' more from ' + name : (o.limit && isOpen && items.length > o.limit ? 'Show less' : '') });
+};
+if (np.group === 'priority') { [['critical', 'Critical'], ['important', 'Important'], ['normal', 'Normal'], ['background', 'Background']].forEach(([k, name]) => section('p-' + k, name, live.filter((n) => n.priority === k).sort(sortP), { closed: k === 'background', line: k === 'critical' ? 'var(--red)' : 'var(--line)' })); }
+else if (np.group === 'time') section('all', 'Newest first', [...live].sort((a, b) => b.order - a.order), {});
+else {
+const top = live.filter((n) => n.priority === 'critical' || (n.type === 'approval' && !n.resolved)).sort(sortP);
+section('needs', 'Needs you', top, { line: '#E9AD69' });
+const rest = live.filter((n) => !top.includes(n) && n.priority !== 'background');
+const ids = [...new Set([...rest].sort(sortP).map((n) => n.app))];
+ids.forEach((id) => { const a = nc.apps[id]; section('a-' + id, a[0], rest.filter((n) => n.app === id).sort((a, b) => b.order - a.order), { mono: a[2], color: a[1], limit: 1 }); });
+section('bg', 'Background', live.filter((n) => !top.includes(n) && n.priority === 'background').sort(sortP), { closed: true });
+}
+const f = nc.focus || {};
+return { nc, onN: this.props.onN, close: send('close'), count: unread ? unread + ' unread' : 'All read', countColor: unread ? 'var(--mintx)' : 'var(--mu)', isList: nc.view !== 'prefs', isPrefs: nc.view === 'prefs', noUnread: !unread, empty: !live.length, readAll: send('readAll'), clearAll: send('clearAll'), togglePrefs: send('view', nc.view === 'prefs' ? 'list' : 'prefs'), prefsLabel: nc.view === 'prefs' ? 'Back to list' : 'Settings',
+focusOn: !!f.active, focusTitle: f.title, focusSub: f.sub, openFocus: send('focusView'), offNow: !np.on, turnOn: send('np', { k: 'on', v: true }), hasTrash: !!nc.trash, trashText: nc.trash + ' cleared' + (nc.kept ? ' · unanswered approvals were kept' : ''), restore: send('restore'), sections, hasSnoozed: nc.list.some((n) => n.snooze), snoozed: nc.list.filter((n) => n.snooze).map((n) => ({ title: n.title, until: n.snooze === 'moment' ? 'Returns in a few seconds' : n.snooze === 'hour' ? 'Until 15:20 (demo clock)' : 'Until tomorrow 09:00', wake: send('wake', n.id) })), quick: send('quick') };
+}
+}
+</script>
+</body>
+</html>

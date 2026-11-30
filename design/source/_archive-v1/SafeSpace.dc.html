@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Safe Space</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="safe" hint-size="72px,900px"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<main style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px">
+<div style="display:flex;align-items:flex-end;gap:16px"><div style="flex:1"><h1 style="margin:0;font-size:20px">Safe Space</h1><div style="color:var(--mu);margin-top:4px">A temporary, separate environment for software and scripts you do not trust yet.</div></div><span style="font-size:12px;font-weight:600;padding:6px 10px;border:1px solid var(--amb);color:var(--amb)">{{status}}</span></div>
+
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{true}}">
+<div style="flex:1;border:2px dashed var(--sl);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center">
+<svg width="96" height="72" viewBox="0 0 96 72" aria-hidden="true"><path d="M1 1h94v70H1z" fill="none" stroke="var(--amb)" stroke-width="2" stroke-dasharray="8 6"/><path d="M20 18h26v20H20zM50 28h26v26H50z" fill="var(--s2)"/><path d="M20 42h14v12H20z" fill="var(--amb)"/></svg>
+<div style="font-size:17px;font-weight:600">{{emptyTitle}}</div>
+<div style="color:var(--mu);max-width:440px;line-height:1.5">New environments start with no network and no access to your files.</div>
+<div style="font:400 12px 'IBM Plex Mono',monospace;background:var(--s1);border:1px solid var(--ln);padding:8px 12px">~/Downloads/cleanup-tool.sh · downloaded today 12:31 · unknown source</div>
+<button onClick="{{create}}" style="height:38px;padding:0 20px;background:var(--mf);color:#0E1A18;border:0;font-weight:600">Create temporary environment</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isActive}}" hint-placeholder-val="{{false}}">
+<div style="flex:1;min-height:0;padding:8px;background:repeating-linear-gradient(135deg,var(--amb) 0 10px,var(--bg) 10px 20px);display:flex;flex-direction:column">
+<div style="background:var(--amb);color:#151A20;font-weight:700;padding:6px 12px;display:flex;gap:16px"><span>ISOLATED · TEMPORARY</span><span style="flex:1;font-weight:500">safe-0127 · discarded when you close it, unless you keep it</span><span>Network: {{netState}}</span></div>
+<div style="flex:1;min-height:0;background:var(--bg);display:grid;grid-template-columns:360px minmax(0,1fr) 280px;gap:4px;padding:4px">
+<section aria-label="Permissions" style="background:var(--s1);border:1px solid var(--ln);overflow:auto">
+<h2 style="margin:0;font-size:13px;padding:12px 14px;border-bottom:1px solid var(--ln)">Permissions</h2>
+<sc-for list="{{perms}}" as="p" hint-placeholder-count="5">
+<div style="display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--ln)"><div style="flex:1"><div style="font-weight:600">{{p.name}}</div><div style="font-size:12px;color:var(--mu);margin-top:3px">{{p.desc}}</div></div><button role="switch" aria-checked="{{p.on}}" aria-label="{{p.name}}" onClick="{{p.toggle}}" disabled="{{p.locked}}" style="{{p.style}}">{{p.state}}</button></div>
+</sc-for>
+<div style="padding:12px 14px;color:var(--mu);font-size:12px">Permissions lock after launch. Discard and create a new environment to change them.</div>
+</section>
+<section aria-label="Test window" style="background:var(--s1);border:1px solid var(--amb);display:flex;flex-direction:column;min-height:0">
+<h2 style="margin:0;font-size:13px;padding:12px 14px;border-bottom:1px solid var(--ln)">cleanup-tool.sh · test copy</h2>
+<sc-if value="{{notLaunched}}" hint-placeholder-val="{{true}}"><div style="margin:auto;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center"><div style="color:var(--mu)">Review permissions, then launch.</div><button onClick="{{launch}}" style="height:38px;padding:0 22px;background:var(--mf);color:#0E1A18;border:0;font-weight:600">Launch in Safe Space</button></div></sc-if>
+<sc-if value="{{launched}}" hint-placeholder-val="{{false}}"><div style="flex:1;background:var(--bg);padding:14px;font:400 12px/22px 'IBM Plex Mono',monospace"><div>$ sh cleanup-tool.sh</div><div style="color:var(--mu)">scanning /sandbox/home …</div><div>wrote /sandbox/home/.cache/report.txt</div><div style="color:var(--amb)">{{netLine}}</div><div style="color:var(--amb)">▲ attempted to edit .bashrc (sandbox copy)</div><div>exit 0</div></div></sc-if>
+</section>
+<aside style="background:var(--s2);border:1px solid var(--ln);padding:14px;display:flex;flex-direction:column;gap:12px;line-height:1.5">
+<h2 style="margin:0;font-size:13px">What stays isolated?</h2>
+<div>Files written inside the environment, its settings and its processes stay inside until you choose to keep specific files.</div>
+<div>Your home folder is not visible unless you share a folder.</div>
+<div style="background:var(--abg);padding:10px">▲ This prototype assumes container isolation. A container is not the same security boundary as a virtual machine. Do not use it to run known malware.</div>
+<div style="flex:1"></div>
+<button onClick="{{keep}}" disabled="{{notLaunched}}" style="height:36px;background:transparent;color:var(--tx);border:1px solid var(--sl)">{{keepLabel}}</button>
+<button onClick="{{askDiscard}}" style="height:36px;background:var(--rbg);color:var(--red);border:1px solid var(--red);font-weight:600">Discard environment</button>
+</aside>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{dialog}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:rgba(10,13,16,.72);display:flex;align-items:center;justify-content:center">
+<div role="alertdialog" aria-label="{{dTitle}}" style="width:480px;background:var(--s2);border:1px solid var(--ln);border-top:4px solid var(--amb);padding:20px;display:flex;flex-direction:column;gap:12px"><div style="font-size:16px;font-weight:600">{{dTitle}}</div><div style="line-height:1.55;color:var(--mu)">{{dText}}</div><div style="display:flex;justify-content:flex-end;gap:8px"><button onClick="{{closeD}}" style="height:34px;background:transparent;color:var(--tx);border:1px solid var(--sl);padding:0 14px">Cancel</button><button onClick="{{confirmD}}" style="{{dStyle}}">{{dAction}}</button></div></div>
+</div>
+</sc-if>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { phase: 'empty', on: {}, dialog: null, kept: false, discarded: false };
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+const s = this.state;
+const defs = [['net','Network access','Lets the script send and receive data.'],['fs','Shared folder (read-only)','Only a folder you pick: ~/Downloads/test-input'],['clip','Clipboard','Paste into or copy out of the environment.'],['dev','Camera and microphone','Hardware access.'],['gpu','Graphics acceleration','Needed by some desktop apps.']];
+const locked = s.phase === 'launched';
+const d = s.dialog;
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+isEmpty: s.phase === 'empty', isActive: s.phase !== 'empty', notLaunched: s.phase !== 'launched', launched: locked,
+status: s.phase === 'empty' ? 'No environment running' : locked ? '■ Running in isolation' : '◌ Ready to review',
+emptyTitle: s.discarded ? 'Environment discarded' : 'No Safe Space is running',
+netState: s.on.net ? 'ON' : 'Off', netLine: s.on.net ? '▲ connected to an unknown host (allowed by you)' : '✕ network request blocked',
+create: () => this.setState({ phase: 'ready', on: {}, kept: false, discarded: false }), launch: () => this.setState({ phase: 'launched' }),
+perms: defs.map(([id, name, desc]) => { const on = !!s.on[id]; return { name, desc, on, locked, state: on ? '▲ Allowed' : 'Off',
+toggle: () => { if (!on && (id === 'net' || id === 'fs')) this.setState({ dialog: id }); else this.setState({ on: { ...s.on, [id]: !on } }); },
+style: 'width:90px;height:30px;font-size:12px;font-weight:600;' + (on ? 'background:var(--abg);color:var(--amb);border:1px solid var(--amb)' : 'background:var(--bg);color:var(--tx);border:1px solid var(--sl)') }; }),
+keep: () => this.setState({ kept: true }), keepLabel: s.kept ? '✓ Kept: report.txt copied to ~/Downloads' : 'Keep report.txt',
+askDiscard: () => this.setState({ dialog: 'discard' }), dialog: !!d,
+dTitle: d === 'net' ? 'Allow network access?' : d === 'fs' ? 'Share a folder?' : 'Discard safe-0127?',
+dText: d === 'net' ? 'An unknown script could send data out or download more code. This applies only to this temporary environment.' : d === 'fs' ? 'The script will be able to read every file in ~/Downloads/test-input. It cannot change them.' : 'All files and processes inside this environment are permanently deleted. This cannot be undone. Files you already kept stay on your computer.',
+dAction: d === 'net' ? 'Allow network' : d === 'fs' ? 'Share read-only' : 'Discard permanently',
+dStyle: 'height:34px;padding:0 18px;font-weight:600;border:0;color:#151A20;background:' + (d === 'discard' ? '#F28B82' : '#E9AD69'),
+closeD: () => this.setState({ dialog: null }),
+confirmD: () => { if (d === 'discard') this.setState({ phase: 'empty', dialog: null, discarded: true, on: {} }); else this.setState({ dialog: null, on: { ...s.on, [d]: true } }); }
+};
+}
+}
+</script>
+</body>
+</html>

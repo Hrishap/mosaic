@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC AI command layer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.5}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="home" hint-size="72px,900px"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<div style="flex:1;min-height:0;display:flex">
+
+<div aria-label="Workspace behind command layer" style="flex:1;min-width:0;display:grid;grid-template-columns:1fr 1.3fr;grid-template-rows:1.4fr 1fr;gap:4px;padding:16px;opacity:.6">
+<div style="grid-column:span 2;background:var(--s2);border:1px solid var(--ln);padding:18px"><div style="font-size:18px;font-weight:600">Your day, Hrishap</div><div style="color:var(--mu);margin-top:6px">API review with Ananya at 15:00</div></div>
+<div style="background:var(--s1);border:1px solid var(--ln);padding:14px;line-height:2"><div style="font-weight:600">DevPulse tasks</div><div>Fix 2 failing pulse tests</div><div>Update API docs for /v2/pulse</div></div>
+<div style="background:var(--s1);border:1px solid var(--ln);padding:14px;line-height:2;font-family:'IBM Plex Mono',monospace;font-size:12px"><div style="font:600 13px 'IBM Plex Sans',sans-serif">Recent files</div><div>pulse.ts</div><div>pulse.test.ts</div><div>pulse-api-notes.md</div></div>
+</div>
+
+<aside aria-label="MOSAIC AI command layer" style="width:680px;flex:none;background:var(--s1);border-left:3px solid var(--mf);box-shadow:-16px 0 40px rgba(0,0,0,.3);display:flex;flex-direction:column;min-height:0">
+<div style="display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--ln)">
+<span style="width:12px;height:12px;background:var(--mf);clip-path:polygon(0 0,60% 0,100% 40%,100% 100%,0 100%)"></span><h1 style="margin:0;font-size:15px;flex:1">MOSAIC AI</h1>
+<span style="font-size:11px;font-weight:600;padding:3px 8px;background:var(--mbg);color:var(--mint)">■ Local model · nothing leaves this device</span>
+<a href="Main.dc.html" aria-label="Close command layer" style="font:500 11px 'IBM Plex Mono',monospace;border:1px solid var(--ln);padding:5px 8px">Esc</a>
+</div>
+<div onKeyDown="{{submit}}" style="display:flex;gap:8px;padding:14px 20px 8px">
+<input aria-label="Request" value="{{query}}" onChange="{{type}}" placeholder="Describe what you want done" style="flex:1;min-width:0;height:40px;box-sizing:border-box;padding:0 12px;background:var(--bg);border:1px solid var(--sl);color:var(--tx);font:500 14px 'IBM Plex Sans',sans-serif">
+<button type="button" onClick="{{submit}}" disabled="{{cantSubmit}}" style="height:40px;padding:0 16px;background:var(--mf);color:#0E1A18;border:0;font-weight:600">Make plan</button>
+</div>
+<div style="display:flex;gap:8px;padding:0 20px 12px;border-bottom:1px solid var(--ln)">
+<button onClick="{{usePrepare}}" style="height:28px;background:var(--s2);color:var(--tx);border:1px solid var(--ln);font-size:12px">Prepare DevPulse and show failing tests</button>
+<button onClick="{{useOrganize}}" style="height:28px;background:var(--s2);color:var(--tx);border:1px solid var(--ln);font-size:12px">Organize my Downloads folder</button>
+</div>
+
+<div style="flex:1;min-height:0;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div style="margin:auto;text-align:center;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:10px">
+<svg width="64" height="48" viewBox="0 0 64 48" aria-hidden="true"><path d="M0 0h28v20H0zM32 10h32v18H32zM8 26h20v22H8z" fill="var(--s2)"/><path d="M32 32h18v10H32z" fill="var(--mf)"/></svg>
+<div style="font-size:15px;font-weight:600">No plan yet</div><div style="color:var(--mu);line-height:1.5">Choose an example or type a request. You see every step and permission before anything changes.</div></div>
+</sc-if>
+
+<sc-if value="{{hasPlan}}" hint-placeholder-val="{{true}}">
+<div style="border:1px solid var(--ln);padding:12px 14px;background:var(--bg)"><div style="font-size:11px;font-weight:600;color:var(--mu)">What MOSAIC understood</div><div style="margin-top:4px;line-height:1.5">{{intent}}</div></div>
+<div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;font-size:13px;flex:1">{{planTitle}}</h2><span style="font-size:11px;font-weight:600;padding:3px 8px;{{stateStyle}}">{{stateLabel}}</span></div>
+<sc-if value="{{showBar}}" hint-placeholder-val="{{false}}"><div style="height:6px;flex:none;background:var(--bg)"><div style="{{bar}}"></div></div></sc-if>
+<ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+<li style="{{s.style}}">
+<button onClick="{{s.toggle}}" disabled="{{locked}}" aria-label="{{s.aria}}" aria-pressed="{{s.on}}" style="{{s.box}}">{{s.mark}}</button>
+<div style="flex:1;min-width:0"><div style="font-weight:600">{{s.title}}</div>
+<sc-if value="{{review}}" hint-placeholder-val="{{false}}"><div style="margin-top:5px;font:400 11px/18px 'IBM Plex Mono',monospace;color:var(--mu)"><div>tool: {{s.tool}}</div><div>change: {{s.change}}</div></div></sc-if>
+<sc-if value="{{isMoves}}" hint-placeholder-val="{{false}}"><div style="margin-top:5px;font:400 11px/18px 'IBM Plex Mono',monospace"><div style="color:var(--mu)">from {{s.from}}</div><div style="color:var(--mint)">to&nbsp;&nbsp; {{s.to}}</div></div></sc-if>
+</div>
+<span style="{{s.badgeStyle}}">{{s.badge}}</span>
+</li>
+</sc-for>
+</ol>
+<sc-if value="{{editing}}" hint-placeholder-val="{{false}}"><div role="status" style="background:var(--abg);padding:10px 12px">Editing: clear a checkbox to remove that step. Nothing runs until you approve.</div></sc-if>
+<sc-if value="{{pending}}" hint-placeholder-val="{{true}}">
+<div style="border:1px solid var(--amb);background:var(--abg);padding:10px 12px;line-height:1.5"><strong>Approval needed.</strong> {{changes}}</div>
+</sc-if>
+<sc-if value="{{resultPrepare}}" hint-placeholder-val="{{false}}">
+<div role="status" style="border:1px solid var(--mint);padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:15px;font-weight:600">{{resultTitle}}</div>
+<sc-if value="{{testsRan}}" hint-placeholder-val="{{true}}"><div style="font:400 12px/20px 'IBM Plex Mono',monospace;background:var(--bg);padding:8px 10px"><div style="color:var(--red)">✕ returns weekly pulse for repo · 404</div><div style="color:var(--red)">✕ passes range to the pulse route · 404</div><div style="color:var(--mu)">Likely cause: pulse.test.ts:18 still calls /v1. pulse.ts:42 calls /v2.</div></div></sc-if>
+<div style="color:var(--mu);font-size:12px">Undo restores the previous layout only. Opened apps stay open, and a test run cannot be undone.</div>
+<div style="display:flex;gap:8px"><a href="Developer.dc.html" style="height:34px;display:flex;align-items:center;padding:0 16px;background:var(--mf);color:#0E1A18;font-weight:600">Open workspace</a><button onClick="{{undo}}" disabled="{{noUndo}}" style="height:34px;background:transparent;color:var(--tx);border:1px solid var(--sl)">{{undoLabel}}</button></div>
+</div>
+</sc-if>
+<sc-if value="{{resultMoves}}" hint-placeholder-val="{{false}}">
+<div role="status" style="border:1px solid var(--mint);padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:15px;font-weight:600">{{resultTitle}}</div><div style="color:var(--mu);font-size:12px">Record AH-0421 saved with before and after paths. No files were overwritten or deleted.</div>
+<div style="display:flex;gap:8px"><a href="Activity.dc.html" style="height:34px;display:flex;align-items:center;padding:0 16px;background:var(--mf);color:#0E1A18;font-weight:600">View in Action History</a><button onClick="{{undo}}" disabled="{{noUndo}}" style="height:34px;background:transparent;color:var(--tx);border:1px solid var(--sl)">{{undoLabel}}</button></div>
+</div>
+</sc-if>
+</sc-if>
+</div>
+
+<sc-if value="{{hasPlan}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;gap:8px;align-items:center;padding:12px 20px;border-top:1px solid var(--ln);background:var(--s2)">
+<button onClick="{{toggleReview}}" aria-pressed="{{review}}" style="height:36px;background:transparent;color:var(--tx);border:1px solid var(--sl)">{{reviewLabel}}</button>
+<button onClick="{{toggleEdit}}" disabled="{{locked}}" style="height:36px;background:transparent;color:var(--tx);border:1px solid var(--sl)">{{editLabel}}</button>
+<span style="flex:1"></span>
+<button onClick="{{cancel}}" style="height:36px;background:transparent;color:var(--tx);border:0">{{cancelLabel}}</button>
+<button onClick="{{approve}}" disabled="{{cantApprove}}" style="height:36px;padding:0 20px;background:var(--mf);color:#0E1A18;border:0;font-weight:600;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)">{{approveLabel}}</button>
+</div>
+</sc-if>
+</aside>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { kind: 'prepare', query: 'Prepare my DevPulse workspace and show the failing tests.', phase: 'plan', review: false, off: {}, step: 0 };
+componentWillUnmount() { clearInterval(this.timer); }
+load(kind) {
+clearInterval(this.timer);
+this.setState({ kind, phase: 'plan', off: {}, step: 0, review: false, query: kind === 'prepare' ? 'Prepare my DevPulse workspace and show the failing tests.' : 'Organize my Downloads folder.' });
+}
+run(total) {
+clearInterval(this.timer);
+this.setState({ phase: 'running', step: 0 });
+this.timer = setInterval(() => {
+const n = this.state.step + 1;
+if (n >= total) { clearInterval(this.timer); this.setState({ phase: 'done', step: total }); }
+else this.setState({ step: n });
+}, 800);
+}
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+const { kind, query, phase, review, off, step } = this.state;
+const isMoves = kind === 'organize';
+const defs = isMoves ? [
+{ title: 'login-flow-v3.png', tool: 'files.move', change: 'moves 1 file', from: '~/Downloads/', to: '~/Projects/devpulse/design/' },
+{ title: 'pulse-api-notes.md', tool: 'files.move', change: 'moves 1 file', from: '~/Downloads/', to: '~/Projects/devpulse/docs/' },
+{ title: 'invoice-oct-2026.pdf', tool: 'files.move', change: 'moves 1 file', from: '~/Downloads/', to: '~/Documents/Finance/' },
+{ title: 'standup-recording.webm', tool: 'files.move', change: 'moves 1 file', from: '~/Downloads/', to: '~/Videos/Meetings/' }
+] : [
+{ title: 'Read the “Current” workspace snapshot', tool: 'workspace.read', change: 'none', type: 'read' },
+{ title: 'Open editor, terminal and 2 docs pages', tool: 'apps.open', change: 'opens apps', type: 'open' },
+{ title: 'Apply the “Build and test” layout', tool: 'layout.apply', change: 'moves windows, reversible', type: 'modify' },
+{ title: 'Run the project test script', tool: 'project.runScript("test")', change: 'runs package.json script only', type: 'run' }
+];
+const badges = { read: ['Read-only', 'var(--s2)', 'var(--tx)'], open: ['Opens', 'var(--s2)', 'var(--tx)'], modify: ['▲ Modifies', 'var(--abg)', 'var(--amb)'], run: ['▲ Runs script', 'var(--abg)', 'var(--amb)'], move: ['▲ Modifies', 'var(--abg)', 'var(--amb)'] };
+const chosen = defs.map((_, i) => i).filter((i) => !off[i]);
+const n = chosen.length;
+const locked = phase === 'running' || phase === 'done' || phase === 'undone';
+const has = phase !== 'empty';
+const done = phase === 'done' || phase === 'undone';
+const steps = defs.map((d, i) => {
+const on = !off[i];
+const pos = chosen.indexOf(i);
+let mark = on ? '✓' : '';
+let status = null;
+if (locked && on) { status = (done || pos < step) ? ['✓ Done', 'var(--mbg)', 'var(--mint)'] : pos === step ? ['◌ Running', 'var(--abg)', 'var(--amb)'] : ['Waiting', 'var(--s2)', 'var(--mu)']; }
+if (locked && !on) status = ['Skipped', 'var(--s2)', 'var(--mu)'];
+if (phase === 'undone' && on && (isMoves || d.type === 'modify')) status = ['↶ Undone', 'var(--s2)', 'var(--tx)'];
+const b = status || badges[d.type || 'move'];
+return { ...d, on, mark, aria: 'Include step: ' + d.title, toggle: () => this.setState({ off: { ...off, [i]: on }, phase: 'editing' }),
+style: 'display:flex;gap:12px;align-items:flex-start;padding:10px 12px;background:var(--s2);border:1px solid var(--ln);' + (on ? '' : 'opacity:.6;'),
+box: 'width:18px;height:18px;flex:none;padding:0;font-size:12px;font-weight:700;line-height:1;color:#0E1A18;border:1.5px solid ' + (on ? 'var(--mf);background:var(--mf)' : 'var(--sl);background:transparent'),
+badge: b[0], badgeStyle: 'flex:none;font-size:11px;font-weight:600;padding:3px 8px;background:' + b[1] + ';color:' + b[2] };
+});
+const labels = { plan: 'Waiting for approval', editing: 'Editing plan', running: 'Running', done: 'Complete', undone: 'Undone', cancelled: 'Cancelled' };
+const testsRan = !isMoves && !off[3];
+const layoutRan = !isMoves && !off[2];
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+query, cantSubmit: !query.trim() || phase === 'running',
+type: (e) => this.setState({ query: e.target.value }),
+submit: (e) => { if (e && e.key !== undefined && (e.key !== 'Enter' || e.target.tagName !== 'INPUT')) return; e.preventDefault(); this.load(/organi|download|move/i.test(this.state.query) ? 'organize' : 'prepare'); },
+usePrepare: () => this.load('prepare'), useOrganize: () => this.load('organize'),
+isEmpty: !has, hasPlan: has, isMoves, review, locked: locked || phase === 'cancelled', editing: phase === 'editing', steps,
+intent: isMoves ? 'Sort loose files in ~/Downloads into folders you already use. Show every move first.' : 'Open the DevPulse development workspace, then run its tests and list the failures.',
+planTitle: isMoves ? 'Proposed file moves · ' + n + ' of 4' : 'Plan · ' + n + ' of 4 steps',
+stateLabel: labels[phase] || '', stateStyle: (done || phase === 'running') ? 'background:var(--mbg);color:var(--mint)' : 'background:var(--abg);color:var(--amb)',
+showBar: phase === 'running', bar: 'height:6px;background:var(--mf);transition:width .6s;width:' + Math.round((step / Math.max(n, 1)) * 100) + '%',
+pending: phase === 'plan' || phase === 'editing',
+changes: n === 0 ? 'No steps selected.' : isMoves ? n + ' files will move. Nothing is renamed, overwritten or deleted. You can undo afterwards.' : 'Approving allows read and open actions' + (layoutRan ? ', changes your window layout' : '') + (testsRan ? ', and runs the test script once' : '') + '. No files are edited. Nothing is sent online.',
+resultPrepare: done && !isMoves, resultMoves: done && isMoves, testsRan,
+resultTitle: isMoves ? (phase === 'undone' ? n + ' files returned to Downloads' : n + ' files moved') : (testsRan ? 'Workspace ready · 46 passed, 2 failed' : 'Selected steps complete'),
+undo: () => this.setState({ phase: 'undone' }), noUndo: phase === 'undone' || (!isMoves && !layoutRan),
+undoLabel: phase === 'undone' ? '✓ Undone' : isMoves ? 'Undo ' + n + ' moves' : layoutRan ? 'Undo layout change' : 'Nothing to undo',
+toggleReview: () => this.setState({ review: !review }), reviewLabel: review ? 'Hide details' : 'Review plan',
+toggleEdit: () => this.setState({ phase: phase === 'editing' ? 'plan' : 'editing' }), editLabel: phase === 'editing' ? 'Done editing' : 'Edit',
+cancel: () => { clearInterval(this.timer); this.setState(phase === 'running' ? { phase: 'cancelled' } : { phase: 'empty', query: '' }); },
+cancelLabel: phase === 'running' ? 'Stop' : done || phase === 'cancelled' ? 'Clear' : 'Cancel',
+approve: () => this.run(n), cantApprove: n === 0 || !(phase === 'plan' || phase === 'editing'),
+approveLabel: phase === 'running' ? 'Running…' : done ? 'Approved' : phase === 'cancelled' ? 'Stopped' : isMoves ? 'Approve ' + n + ' file moves' : 'Approve ' + n + ' steps'
+};
+}
+}
+</script>
+</body>
+</html>

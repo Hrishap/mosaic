@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Launch a session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:32px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex">
+<div style="flex:1;min-width:0;overflow:auto;padding:18px 22px 24px 26px">
+<h1 style="font-size:28px;font-weight:600;letter-spacing:-.04em">New session</h1>
+<h2 style="font-size:13px;margin:14px 0 6px">Agent <span style="font-weight:400;color:var(--mu)">· {{why}}</span></h2>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{agents}}" as="a" hint-placeholder-count="4"><button onClick="{{a.go}}" aria-pressed="{{a.on}}" aria-label="{{a.aria}}" style="{{a.style}}"><span style="{{a.tile}}">{{a.short}}</span><span style="text-align:left"><span style="display:block;font-weight:600">{{a.name}}</span><span style="{{a.sub}}">{{a.state}}</span></span></button></sc-for></div>
+<sc-if value="{{notReady}}" hint-placeholder-val="{{false}}"><div role="status" style="display:flex;gap:12px;align-items:center;margin-top:8px;padding:9px 12px;background:var(--ambbg);box-shadow:inset 5px 0 0 #E9AD69"><span style="flex:1">{{notReadyText}}</span><button onClick="{{connect}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap">{{connectLabel}}</button></div></sc-if>
+<h2 style="font-size:13px;margin:14px 0 6px">Project</h2>
+<div style="display:flex;gap:8px"><sc-for list="{{projects}}" as="p" hint-placeholder-count="3"><button onClick="{{p.go}}" aria-pressed="{{p.on}}" style="{{p.style}}"><span style="display:block;font-weight:600;font-size:15px">{{p.name}}</span><span style="display:block;font-size:11px;opacity:.8">{{p.note}}</span></button></sc-for></div>
+<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-top:12px"><label style="display:flex;flex-direction:column;gap:3px;font-weight:600">Working directory<input type="text" value="{{dir}}" onChange="{{typeDir}}" style="font:400 12.5px 'JetBrains Mono',monospace"></label><label style="display:flex;flex-direction:column;gap:3px;font-weight:600">Session name<input type="text" value="{{sname}}" onChange="{{typeName}}" placeholder="From the task if empty"></label></div>
+<label style="display:flex;flex-direction:column;gap:3px;font-weight:600;margin-top:10px">Initial task<textarea rows="2" value="{{task}}" onChange="{{typeTask}}"></textarea></label>
+<h2 style="font-size:13px;margin:14px 0 6px">Permission profile</h2>
+<div role="radiogroup" aria-label="Permission profile" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><sc-for list="{{profiles}}" as="p" hint-placeholder-count="4"><button role="radio" aria-checked="{{p.on}}" onClick="{{p.go}}" style="{{p.style}}"><span style="display:block;font-weight:700">{{p.name}}</span><span style="display:block;font-size:11.5px;opacity:.85">{{p.text}}</span></button></sc-for></div>
+<sc-if value="{{custom}}" hint-placeholder-val="{{false}}"><div style="margin-top:8px;padding:6px 12px;background:var(--win2)"><sc-for list="{{cats}}" as="c" hint-placeholder-count="3"><div style="display:flex;align-items:center;gap:10px;padding:4px 0"><span style="flex:1">{{c.name}}</span><sc-for list="{{c.opts}}" as="o" hint-placeholder-count="2"><button onClick="{{o.go}}" aria-pressed="{{o.on}}" aria-label="{{o.aria}}" style="{{o.style}}">{{o.label}}</button></sc-for></div></sc-for></div></sc-if>
+<div style="display:flex;align-items:center;gap:6px;margin-top:12px"><span style="flex:1"><strong>Network access preference</strong><br><span style="font-size:11.5px;color:var(--mu)">Beyond the provider’s own service.</span></span><sc-for list="{{nets}}" as="o" hint-placeholder-count="3"><button onClick="{{o.go}}" aria-pressed="{{o.on}}" aria-label="{{o.aria}}" style="{{o.style}}">{{o.label}}</button></sc-for></div>
+<h2 style="font-size:13px;margin:16px 0 4px">Additional project context</h2>
+<div style="font-size:11.5px;color:var(--mu);margin-bottom:6px">{{ctxNote}}</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{context}}" as="c" hint-placeholder-count="3"><button onClick="{{c.go}}" aria-pressed="{{c.on}}" aria-label="{{c.aria}}" style="{{c.style}}">{{c.mark}} {{c.name}}</button></sc-for><button onClick="{{memory}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap;background:transparent;color:var(--mintx)">Open Memory</button></div>
+<label style="display:flex;flex-direction:column;gap:3px;margin-top:8px">Note for the agent (optional)<input type="text" value="{{note}}" onChange="{{typeNote}}"></label>
+</div>
+<div style="width:300px;flex:none;background:var(--win2);display:flex;flex-direction:column;padding:18px">
+<div style="flex:1;min-height:0;overflow:auto"><h2 style="font-size:17px">This session will be able to</h2>
+<div style="border-top:2px solid var(--tx);margin-top:8px"><sc-for list="{{can}}" as="c" hint-placeholder-count="5"><div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)"><span style="flex:1">{{c.k}}</span><span style="{{c.s}}">{{c.v}}</span></div></sc-for></div>
+<sc-if value="{{capped}}" hint-placeholder-val="{{false}}"><div role="status" style="font-size:12px;margin-top:8px;color:var(--ambx);font-weight:600">{{cappedText}} <button onClick="{{limits}}" style="border:0;background:transparent;padding:0;color:inherit;font:inherit;text-decoration:underline">Change</button></div></sc-if><div style="font-size:12px;margin-top:8px">Folder<div style="font:400 11.5px 'JetBrains Mono',monospace;overflow-wrap:anywhere">{{dir}}</div></div>
+<sc-if value="{{needShare}}" hint-placeholder-val="{{false}}"><button onClick="{{share}}" aria-pressed="{{shareOn}}" style="{{shareStyle}}">{{shareMark}} Send prompts, code it reads and command output to {{provider}}</button></sc-if>
+<div style="font-size:11.5px;color:var(--mu);margin-top:10px">{{sharing}} Other external data sharing stays off.</div></div>
+<sc-if value="{{hasErr}}" hint-placeholder-val="{{false}}"><div role="alert" style="color:var(--ambx);font-weight:700;margin:8px 0">{{err}}</div></sc-if>
+<button onClick="{{begin}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%);height:46px;font-size:15px;margin-top:8px">Start Session</button>
+<button onClick="{{cancel}}" style="height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap;margin-top:6px">Cancel</button>
+<div style="font-size:11px;color:var(--mu);margin-top:8px">Simulated: no process or command starts.</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":984,"height":786}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct(t, x);
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.round(n * .34) + 'px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+if (!v) return { has: false, none: true };
+const f = v.form;
+if (!f) return { has: false, none: true };
+const a = v.agents.find((x) => x.id === f.agent), set = (x) => act('form', x);
+const share = (v.perms[f.agent] || {}).share === 'allow';
+const pick = (on) => 'border:0;text-align:left;color:' + (on ? 'var(--hit)' : 'var(--tx)') + ';background:' + (on ? 'var(--hi)' : 'var(--win2)');
+const O = (cat, k, val, label, isNet) => { const on = (isNet ? f.net : f.perms[k]) === val; return { label, on, aria: cat + ' ' + label, go: () => set(isNet ? { net: val } : { perm: { k, v: val } }), style: seg(on) + ';min-width:58px' }; };
+const word = { allow: 'Allow', ask: 'Ask', off: 'Off' };
+const rank = { off: 0, ask: 1, allow: 2 }, lim = v.limits[f.agent] || {}, want = { ...f.perms, net: f.net }, eff = { ...want };
+Object.keys(lim).forEach((k) => { if (rank[lim[k]] < rank[eff[k]]) eff[k] = lim[k]; });
+const names = { read: 'Read files', edit: 'Edit files', run: 'Terminal commands', net: 'Internet access' };
+const narrowed = Object.keys(names).filter((k) => eff[k] !== want[k]).map((k) => names[k]);
+const can = [['Read files', eff.read === 'allow' ? 'Allow' : 'Deny', eff.read], ['Edit files', eff.edit === 'allow' ? 'Allow' : 'Deny', eff.edit], ['Terminal commands', word[eff.run], eff.run], ['Internet access', word[eff.net], eff.net]];
+return { has: true, none: false, why: f.why,
+agents: v.agents.filter((x) => x.id !== 'agy').map((x) => { const on = x.id === f.agent, ok = x.st === 'ready'; return { short: x.short, name: x.name, state: ok ? 'Connected' : x.st === 'missing' ? 'Not installed' : x.conn, on, aria: 'Use ' + x.name, go: () => set({ agent: x.id }), tile: tile(x.color, 30), sub: 'display:block;font-size:11px;opacity:' + (ok ? '.75' : '1'), style: 'display:flex;gap:10px;align-items:center;padding:7px 14px 7px 8px;' + pick(on) + ';box-shadow:' + (on ? 'inset 0 -4px 0 ' + x.color : 'none') }; }),
+notReady: a.st !== 'ready', notReadyText: a.st === 'missing' ? a.name + ' is not installed.' : a.name + ' needs authentication before it can start.', connect: () => act('detail', f.agent), connectLabel: a.st === 'missing' ? 'Set up' : 'Connect',
+projects: v.projects.map((p) => { const on = p.id === f.project; return { name: p.name, note: p.note, on, go: () => set({ project: p.id }), style: 'flex:1;padding:9px 12px;' + pick(on) }; }),
+dir: f.dir, typeDir: (e) => set({ dir: e.target.value }), sname: f.name, typeName: (e) => set({ name: e.target.value }), task: f.task, typeTask: (e) => set({ task: e.target.value }),
+profiles: v.profiles.map((p) => { const on = p.id === f.profile; return { name: p.name, text: p.text, on, go: () => set({ profile: p.id }), style: 'padding:8px 12px;' + pick(on) }; }),
+custom: f.profile === 'custom', cats: [['Read files', 'read', ['allow', 'off']], ['Edit files', 'edit', ['allow', 'off']], ['Terminal commands', 'run', ['allow', 'ask', 'off']]].map(([name, k, vals]) => ({ name, opts: vals.map((x) => O(name, k, x, k === 'run' ? word[x] : x === 'allow' ? 'Allow' : 'Deny')) })),
+nets: ['allow', 'ask', 'off'].map((x) => O('Network', 'net', x, word[x], true)),
+ctxNote: v.context.length ? 'Items from your DevPulse collection in Personal Memory. Nothing is included unless you tick it.' : 'No approved memory items for this project. Add a note below, or build a collection in Memory.',
+context: v.context.map((c) => { const on = f.context.includes(c.id); return { name: c.name, on, mark: on ? '✓' : '+', aria: 'Include ' + c.name, go: () => act('ctx', c.id), style: seg(on) }; }), memory: () => act('memory'), note: f.note, typeNote: (e) => set({ note: e.target.value }),
+can: can.map(([k, val, raw]) => ({ k, v: val, s: 'font-weight:700;color:' + (raw === 'allow' ? 'var(--mintx)' : raw === 'ask' ? 'var(--ambx)' : 'var(--mu)') })),
+capped: narrowed.length > 0, cappedText: 'Narrowed by ' + a.name + '’s access settings: ' + narrowed.join(', ') + '.', limits: () => act('detail', f.agent),
+needShare: !share, shareOn: !!f.share, share: () => set({ share: !f.share }), shareMark: f.share ? '☑' : '☐', provider: a.by, shareStyle: 'display:block;width:100%;text-align:left;margin-top:10px;padding:9px 10px;border:0;font-weight:600;color:var(--tx);background:var(--ambbg);box-shadow:inset 5px 0 0 ' + (f.share ? '#70D6C2' : '#E9AD69'),
+sharing: share || f.share ? 'Prompts, code it reads and command output go to ' + a.by + '.' : 'Nothing is sent to ' + a.by + ' unless you allow it.',
+hasErr: !!v.formError, err: v.formError, begin: () => act('begin'), cancel: () => act('view', 'home') };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--code:#161C23;--kw:#70D6C2;--str:#E9AD69;--fn:#9CC3D4}button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--code);color:var(--tx);font-family:Geist,sans-serif;font-size:12px;overflow:hidden">
+<div style="flex:1;min-height:0;display:flex">
+<div style="width:40px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:8px;background:var(--win2)">
+<button aria-label="Toggle file tree" onClick="{{toggleTree}}" style="width:40px;height:34px;border:0;background:transparent;color:var(--tx);box-shadow:inset 3px 0 0 var(--mintx);padding:0"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H11V7H21V21H3Z" fill="currentColor"/></svg></button>
+<button aria-label="Show problems" onClick="{{toggleProblems}}" style="width:40px;height:34px;border:0;background:transparent;color:var(--ambx);padding:0"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L23 21H1ZM11 9V15H13V9ZM11 17V19H13V17Z" fill="currentColor" fill-rule="evenodd"/></svg></button>
+</div>
+<sc-if value="{{tree}}" hint-placeholder-val="{{true}}">
+<div style="width:178px;flex:none;background:var(--win);padding:10px 0;overflow:hidden">
+<div style="padding:0 12px 8px;font-weight:600">devpulse</div>
+<sc-for list="{{files}}" as="f" hint-placeholder-count="9"><button onClick="{{f.open}}" style="{{f.style}}"><span style="white-space:nowrap">{{f.label}}</span><span style="color:var(--ambx);font-weight:600">{{f.badge}}</span></button></sc-for>
+</div>
+</sc-if>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<div role="tablist" style="height:34px;flex:none;display:flex;background:var(--win);gap:1px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button role="tab" aria-selected="{{t.on}}" onClick="{{t.open}}" style="{{t.style}}">{{t.name}}</button></sc-for>
+</div>
+<div style="height:24px;flex:none;display:flex;align-items:center;padding:0 14px;color:var(--mu);font:400 11px 'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden">{{crumb}}</div>
+<div style="flex:1;min-height:0;overflow:auto;font:400 12.5px/22px 'JetBrains Mono',monospace;padding-bottom:12px;user-select:text">
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="18"><div style="{{l.style}}"><span style="width:48px;flex:none;text-align:right;padding-right:16px;color:var(--mu);opacity:.75">{{l.n}}</span><span style="white-space:pre"><sc-for list="{{l.parts}}" as="p" hint-placeholder-count="3"><span style="{{p.s}}">{{p.t}}</span></sc-for></span></div></sc-for>
+</div>
+<sc-if value="{{problems}}" hint-placeholder-val="{{true}}">
+<div style="flex:none;background:var(--ambbg);padding:9px 14px;display:flex;gap:12px;align-items:center"><span style="width:6px;height:28px;background:#E9AD69;flex:none"></span><div style="flex:1;line-height:1.45"><strong>pulse.test.ts:18 still requests /v1</strong><br><span style="color:var(--mu)">pulse.ts moved to /v2 on 19 Nov. 2 tests fail.</span></div><button onClick="{{jump}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx)">Go to line</button></div>
+</sc-if>
+</div>
+</div>
+<div style="height:24px;flex:none;display:flex;align-items:center;gap:16px;padding:0 12px 0 0;background:var(--win2);font:400 11px 'JetBrains Mono',monospace;color:var(--mu);white-space:nowrap;overflow:hidden"><span style="align-self:stretch;display:flex;align-items:center;padding:0 10px;background:#70D6C2;color:#0E1A18;font-weight:700">feat/api-v2</span><span>3 changed</span><span style="color:var(--ambx)">2 failing</span><span style="flex:1"></span><span>TypeScript</span><span>UTF-8</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":756,"height":570}}'>
+class Component extends DCLogic {
+state = { file: 'pulse.ts', tree: true, problems: true };
+renderVals() {
+const s = this.state;
+const K = 'color:var(--kw)', S = 'color:var(--str)', F = 'color:var(--fn)', C = 'color:var(--mu);font-style:italic', N = '';
+const src = {
+'pulse.ts': [
+[['import', K], [' { client } ', N], ['from', K], [" './http'", S], [';', N]],
+[['import type', K], [' { Pulse, Window } ', N], ['from', K], [" './types'", S], [';', N]],
+[],
+[['const', K], [' DEFAULT_WINDOW: Window = ', N], ["'7d'", S], [';', N]],
+[],
+[['/** Health summary for one repository. */', C]],
+[['export async function', K], [' getPulse', F], ['(', N]],
+[['  repoId: ', N], ['string', F], [',', N]],
+[['  window: Window = DEFAULT_WINDOW,', N]],
+[['): ', N], ['Promise', F], ['<Pulse> {', N]],
+[['  const', K], [' res = ', N], ['await', K], [' client.', N], ['get', F], ['<Pulse>(', N]],
+[['    `/v2/repos/${repoId}/pulse`', S], [',', N]],
+[['    { query: { window } },', N]],
+[['  );', N]],
+[],
+[['  if', K], [' (!res.ok) {', N]],
+[['    throw new', K], [' PulseError', F], ['(res.status, repoId);', N]],
+[['  }', N]],
+[['  return', K], [' {', N]],
+[['    ...res.data,', N]],
+[['    score: ', N], ['clamp', F], ['(res.data.score, 0, 100),', N]],
+[['  };', N]],
+[['}', N]],
+[],
+[['export class', K], [' PulseError ', F], ['extends', K], [' Error {}', N]]
+],
+'pulse.test.ts': [
+[['import', K], [' { getPulse } ', N], ['from', K], [" '../src/api/pulse'", S], [';', N]],
+[['import', K], [' { server } ', N], ['from', K], [" './server'", S], [';', N]],
+[],
+[['describe', F], ['(', N], ["'getPulse'", S], [', () => {', N]],
+[['  it', F], ['(', N], ["'returns a clamped score'", S], [', ', N], ['async', K], [' () => {', N]],
+[['    server.', N], ['reply', F], ['({ score: 140 });', N]],
+[['    const', K], [' pulse = ', N], ['await', K], [' getPulse', F], ['(', N], ["'r1'", S], [');', N]],
+[['    expect', F], ['(pulse.score).', N], ['toBe', F], ['(100);', N]],
+[['  });', N]],
+[],
+[['  it', F], ['(', N], ["'requests the repo endpoint'", S], [', ', N], ['async', K], [' () => {', N]],
+[['    const', K], [' seen = server.', N], ['capture', F], ['();', N]],
+[['    await', K], [' getPulse', F], ['(', N], ["'r1'", S], [');', N]],
+[],
+[['    // updated before the v2 migration', C]],
+[['    expect', F], ['(seen.method).', N], ['toBe', F], ['(', N], ["'GET'", S], [');', N]],
+[['    expect', F], ['(seen.path).', N], ['toBe', F], ['(', N]],
+[["      '/v1/repos/r1/pulse'", S], [',', N]],
+[['    );', N]],
+[['  });', N]],
+[['});', N]]
+]
+};
+const hot = s.file === 'pulse.ts' ? 12 : 18;
+const lines = src[s.file].map((parts, i) => ({ n: i + 1, parts: parts.map(([t, st]) => ({ t, s: st })), style: 'display:flex;min-width:max-content;' + (i + 1 === hot ? (s.file === 'pulse.ts' ? 'background:var(--win2);box-shadow:inset 3px 0 0 var(--mintx)' : 'background:var(--ambbg);box-shadow:inset 3px 0 0 #E9AD69') : '') }));
+const tree = [['src', 0], ['api', 1], ['http.ts', 2], ['pulse.ts', 2, 'M'], ['types.ts', 2], ['tests', 0], ['pulse.test.ts', 1, '2'], ['server.ts', 1], ['package.json', 0]];
+const open = (name) => () => { if (src[name]) this.setState({ file: name }); };
+return {
+tree: s.tree, problems: s.problems, lines,
+toggleTree: () => this.setState({ tree: !s.tree }), toggleProblems: () => this.setState({ problems: !s.problems }), jump: () => this.setState({ file: 'pulse.test.ts' }),
+crumb: s.file === 'pulse.ts' ? 'src / api / pulse.ts / getPulse' : "tests / pulse.test.ts / requests the repo endpoint",
+files: tree.map(([name, depth, badge]) => ({ label: name, badge: badge || '', open: open(name), style: 'width:100%;height:24px;display:flex;justify-content:space-between;align-items:center;border:0;padding:0 12px 0 ' + (12 + depth * 14) + 'px;font-size:12px;' + (s.file === name ? 'background:var(--win3);color:var(--tx);' : 'background:transparent;color:' + (src[name] ? 'var(--tx)' : 'var(--mu)') + ';') })),
+tabs: Object.keys(src).map((name) => { const on = s.file === name; return { name, on, open: open(name), style: 'border:0;padding:0 18px;font:400 12px JetBrains Mono,monospace;' + (on ? 'background:var(--code);color:var(--tx);box-shadow:inset 0 2px 0 var(--mintx)' : 'background:var(--win2);color:var(--mu)') }; })
+};
+}
+}
+</script>
+</body>
+</html>

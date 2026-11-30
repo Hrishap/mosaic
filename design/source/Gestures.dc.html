@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Touchpad gestures</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:1440px;height:1120px;box-sizing:border-box;padding:56px 64px;background:#12171D;color:#F1F4F2;font-family:Geist,system-ui,sans-serif;font-size:13px;line-height:20px;display:flex;flex-direction:column;gap:32px">
+
+<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:32px;border-bottom:4px solid #F1F4F2;padding-bottom:20px">
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font:500 11px 'JetBrains Mono',monospace;color:#9FB1BB">18 · INPUT · DESIGN PROPOSAL</span><h1 style="margin:0;font-size:52px;line-height:1;font-weight:700;letter-spacing:-.05em">Touchpad gestures</h1><p style="margin:0;max-width:780px;color:#9FB1BB;font-size:15px;line-height:24px">Five gestures cover moving around the desktop. Each one follows your fingers, so you can stop halfway and go back, and each has a keyboard twin so nothing depends on a touchpad.</p></div>
+<span style="padding:6px 12px;background:#E9AD69;color:#231605;font-weight:700;flex:none">Not interactive · libinput and KWin to validate</span>
+</header>
+
+<section style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+<sc-for list="{{gestures}}" as="g" hint-placeholder-count="5"><div style="background:#1C242D;display:flex;flex-direction:column;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)">
+<div style="position:relative;height:170px;background:#252F39;overflow:hidden" role="img" aria-label="{{g.aria}}">
+<div style="position:absolute;left:24px;right:24px;top:22px;bottom:22px;background:#151A20;box-shadow:inset 0 0 0 2px #33414D"></div>
+<sc-for list="{{g.dots}}" as="d" hint-placeholder-count="3"><span style="{{d}}"></span></sc-for>
+<span style="{{g.arrow}}"></span>
+<span style="{{g.head}}"></span>
+</div>
+<div style="padding:16px 16px 18px;display:flex;flex-direction:column;gap:6px">
+<span style="font:700 11px 'JetBrains Mono',monospace;color:#70D6C2">{{g.fingers}}</span>
+<strong style="font-size:16px;line-height:21px">{{g.t}}</strong>
+<span style="color:#C9D5DA;line-height:1.5">{{g.d}}</span>
+<span style="margin-top:6px;font:500 11.5px 'JetBrains Mono',monospace;color:#9FB1BB">Keys · {{g.k}}</span>
+</div>
+</div></sc-for>
+</section>
+
+<section style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="6"><div style="background:#1C242D;padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 4px 0 0 #70D6C2"><strong style="font-size:15px;line-height:21px">{{r.t}}</strong><span style="color:#9FB1BB;line-height:1.5">{{r.d}}</span></div></sc-for>
+</section>
+
+<section style="display:flex;gap:12px">
+<div style="flex:1;background:#1C242D;padding:16px 18px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 4px 0 0 #E9AD69"><strong>What gestures never do</strong><span style="color:#9FB1BB;line-height:1.5">No gesture approves an AI plan, closes a window, or moves a file. Anything below the amber line needs a deliberate click or key, so an accidental swipe can only move you around.</span></div>
+<div style="flex:1;background:#1C242D;padding:16px 18px;display:flex;flex-direction:column;gap:6px;box-shadow:inset 4px 0 0 #9FB1BB"><strong>Test with people</strong><span style="color:#9FB1BB;line-height:1.5">Watch whether three-finger down for Show desktop is found without being told, and whether people expect it to reverse with three fingers up while the desktop is showing.</span></div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+renderVals() {
+const dot = (x, y) => 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:18px;height:18px;border-radius:50%;background:#F1F4F2;box-shadow:0 0 0 4px rgba(241,244,242,.15)';
+const row = (n, x, y, gap) => Array.from({ length: n }, (_, i) => dot(x + i * gap, y));
+const col = (n, x, y, gap) => Array.from({ length: n }, (_, i) => dot(x, y + i * gap));
+const arrowH = (x, y, w, left) => ({ arrow: 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:4px;background:#70D6C2', head: 'position:absolute;top:' + (y - 7) + 'px;left:' + (left ? x - 12 : x + w) + 'px;width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;' + (left ? 'border-right:14px solid #70D6C2' : 'border-left:14px solid #70D6C2') });
+const arrowV = (x, y, h, up) => ({ arrow: 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:4px;height:' + h + 'px;background:#70D6C2', head: 'position:absolute;left:' + (x - 7) + 'px;top:' + (up ? y - 12 : y + h) + 'px;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;' + (up ? 'border-bottom:14px solid #70D6C2' : 'border-top:14px solid #70D6C2') });
+return {
+gestures: [
+{ fingers: '3 FINGERS ← →', t: 'Switch workspace', d: 'The next workspace slides in under your fingers. Let go past a third of the way to switch; otherwise it springs back.', k: 'Ctrl Super ← →', aria: 'Three fingers swiping left or right', dots: row(3, 64, 60, 30), ...arrowH(70, 112, 110, false) },
+{ fingers: '3 FINGERS ↑', t: 'Open Spaces', d: 'Every workspace and its windows, laid out as tiles. Swipe up again for the app launcher; down to go back.', k: 'Super', aria: 'Three fingers swiping up', dots: row(3, 64, 104, 30), ...arrowV(115, 48, 46, true) },
+{ fingers: '3 FINGERS ↓', t: 'Show desktop', d: 'Windows slide toward the Spine. The same gesture up, or any click on a window, brings them back.', k: 'Super D', aria: 'Three fingers swiping down', dots: row(3, 64, 48, 30), ...arrowV(115, 78, 46, false) },
+{ fingers: '4 FINGERS · PINCH', t: 'Window switcher', d: 'Windows of this workspace shrink into a row. Move a finger to choose; lift to open it.', k: 'Alt `', aria: 'Four fingers pinching inward', dots: [dot(48, 52), dot(168, 52), dot(48, 112), dot(168, 112)], arrow: 'position:absolute;left:88px;top:76px;width:56px;height:24px;border-left:4px solid #70D6C2;border-right:4px solid #70D6C2;box-sizing:border-box', head: 'display:none' },
+{ fingers: '2 FINGERS · FROM RIGHT EDGE', t: 'Notifications', d: 'Starting on the touchpad’s right edge pulls the notification panel in from the side.', k: 'Ctrl Alt N', aria: 'Two fingers swiping in from the right edge', dots: col(2, 190, 66, 34), ...arrowH(118, 84, 60, true) }
+],
+rules: [
+{ t: 'Follow the fingers', d: 'Every gesture moves things 1:1 as the fingers move, and commits only when they lift. Reversing direction cancels.' },
+{ t: 'A keyboard twin for each', d: 'The keys under every card do the same thing, so the gestures are a shortcut, not the only way.' },
+{ t: 'Reduced motion', d: 'With reduced motion on, gestures still work but the result appears with a short fade instead of sliding.' },
+{ t: 'Turn off or remap', d: 'Settings › Input lists each gesture with a switch and a choice of action, like any keyboard shortcut.' },
+{ t: 'Two fingers stay with the app', d: 'Two-finger scrolling and pinch-to-zoom always go to the app under the pointer, except the right-edge swipe.' },
+{ t: 'Touchscreens', d: 'On a touchscreen the same gestures start from the screen edges: from the bottom for Spaces, from the left for the Spine labels.' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

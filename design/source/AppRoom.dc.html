@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Rooms</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<sc-if value="{{isList}}" hint-placeholder-val="{{true}}"><dc-import name="RoomList" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isSetup}}" hint-placeholder-val="{{false}}"><dc-import name="RoomSetup" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if>
+<sc-if value="{{isRoom}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:0;display:flex;flex-direction:column">
+<header style="flex:none;display:flex;gap:14px;align-items:center;padding:10px 16px 8px;flex-wrap:wrap"><button onClick="{{rooms}}" style="border:0;background:transparent;color:var(--mintx);padding:0;font-weight:600">← Rooms</button><div style="flex:1;min-width:260px"><h1 style="font-size:24px;font-weight:600;letter-spacing:-.04em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:var(--mu)">{{project}} /</span> {{name}}</h1><div style="font-size:12px;color:var(--mu)"><span style="font-family:'JetBrains Mono',monospace">{{branch}}</span> · {{meta}}</div></div><span role="status" style="{{chip}}">{{status}}</span><sc-for list="{{headActions}}" as="h" hint-placeholder-count="3"><button onClick="{{h.go}}" aria-pressed="{{h.on}}" style="{{h.style}}">{{h.label}}</button></sc-for></header>
+<sc-if value="{{settings}}" hint-placeholder-val="{{false}}"><div role="group" aria-label="Room settings" style="flex:none;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;padding:10px 16px;background:var(--win2)"><label style="display:flex;flex-direction:column;gap:2px;font-weight:600;font-size:12px;width:320px">Room name<input type="text" value="{{rname}}" onChange="{{rename}}"></label><button onClick="{{arrange}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Arrange room, review, editor and terminal</button><button onClick="{{saveRoom}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">{{saveLabel}}</button><button onClick="{{closeRoom}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Close room</button><button onClick="{{remove}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Remove from demo</button><span style="font-size:12px;color:var(--mu)">{{objective}}</span></div></sc-if>
+<nav aria-label="Room views" style="flex:none;display:flex;gap:2px;align-items:center;padding:0 16px;border-bottom:2px solid var(--win3)"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="7"><button onClick="{{t.go}}" aria-current="{{t.cur}}" style="{{t.style}}">{{t.label}}<sc-if value="{{t.hasBadge}}" hint-placeholder-val="{{false}}"><span style="{{t.badgeStyle}}">{{t.badge}}</span></sc-if></button></sc-for><sc-if value="{{isOverview}}" hint-placeholder-val="{{false}}"><span style="flex:1"></span><div role="group" aria-label="Overview detail" style="display:flex;gap:2px"><button onClick="{{toSimple}}" aria-pressed="{{simple}}" style="{{simpleBtn}}">Simple</button><button onClick="{{toDetail}}" aria-pressed="{{detailed}}" style="{{detailBtn}}">Detailed</button></div></sc-if></nav>
+<sc-if value="{{hasAlert}}" hint-placeholder-val="{{false}}"><div role="status" style="flex:none;display:flex;gap:12px;align-items:center;background:var(--ambbg);padding:6px 16px 6px 0"><span aria-hidden="true" style="width:12px;align-self:stretch;margin:-6px 0;background:repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)"></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><strong>{{alertTitle}}</strong> <span style="font:400 12px 'JetBrains Mono',monospace">{{alertText}}</span></span><button onClick="{{alertGo}}" style="height:32px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700;white-space:nowrap;height:28px">{{alertLabel}}</button></div></sc-if>
+<div style="flex:1;min-height:0;overflow:auto"><div style="{{stage}}"><sc-if value="{{isSimple}}" hint-placeholder-val="{{false}}"><div style="padding:18px 20px 24px;display:flex;flex-direction:column;gap:16px;max-width:1180px">
+<div style="font-size:15px;color:var(--mu)">{{summary}}</div>
+<sc-for list="{{needs}}" as="n" hint-placeholder-count="1"><div role="status" style="display:flex;align-items:stretch;background:var(--ambbg)"><span aria-hidden="true" style="width:14px;flex:none;background:repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)"></span><div style="flex:1;min-width:0;padding:14px 18px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:700;color:var(--ambx);letter-spacing:.03em">NEEDS YOU</span><strong style="font-size:17px;line-height:1.3">{{n.title}}</strong><span style="font:400 12.5px 'JetBrains Mono',monospace;color:var(--mu);overflow-wrap:anywhere">{{n.target}}</span></div><div style="display:flex;align-items:center;padding-right:16px"><button onClick="{{n.go}}" style="height:40px;padding:0 18px;border:0;background:#E9AD69;color:#231605;font-weight:700">Review request</button></div></div></sc-for>
+<sc-if value="{{allClear}}" hint-placeholder-val="{{false}}"><div role="status" style="display:flex;gap:12px;align-items:center;padding:12px 16px;background:var(--mintbg);box-shadow:inset 4px 0 0 #70D6C2"><strong>Nothing needs you right now.</strong><span style="color:var(--mu)">Agents ask here before reading outside their copy, running code or going online.</span></div></sc-if>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="3"><div style="{{c.card}}">
+<div style="display:flex;align-items:center;gap:10px"><span aria-hidden="true" style="{{c.tile}}">{{c.short}}</span><strong style="flex:1;min-width:0;font-size:14px">{{c.agent}}</strong><span style="{{c.chip}}">{{c.state}}</span></div>
+<div style="font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.01em">{{c.title}}</div>
+<div aria-hidden="true" style="display:flex;gap:3px"><sc-for list="{{c.steps}}" as="x" hint-placeholder-count="4"><span style="{{x.style}}"></span></sc-for></div>
+<div style="font-size:12.5px;color:var(--mu)">{{c.stepText}}</div>
+<div style="font-size:14px;line-height:1.45">{{c.latest}}</div>
+<div style="font:400 12px 'JetBrains Mono',monospace;color:var(--mu)">{{c.files}}</div>
+<div style="display:flex;gap:8px;margin-top:auto;padding-top:4px"><button onClick="{{c.open}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Open session</button><sc-if value="{{c.waiting}}" hint-placeholder-val="{{false}}"><button onClick="{{c.review}}" style="height:34px;padding:0 14px;border:0;background:#E9AD69;color:#231605;font-weight:700">Review request</button></sc-if></div>
+</div></sc-for>
+</div>
+<button onClick="{{toDetail}}" style="align-self:flex-start;border:0;background:transparent;color:var(--mintx);padding:0;font-weight:600">Show tracks, activity and the shared instruction</button>
+</div></sc-if><sc-if value="{{isTracks}}" hint-placeholder-val="{{false}}"><dc-import name="RoomTracks" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{isLive}}" hint-placeholder-val="{{false}}"><dc-import name="RoomLive" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{isTasks}}" hint-placeholder-val="{{false}}"><dc-import name="RoomTasks" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{isCopies}}" hint-placeholder-val="{{false}}"><dc-import name="RoomCopies" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{isReview}}" hint-placeholder-val="{{false}}"><dc-import name="RoomReview" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{isTests}}" hint-placeholder-val="{{false}}"><dc-import name="RoomTests" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{isMerge}}" hint-placeholder-val="{{false}}"><dc-import name="RoomMerge" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{isSummary}}" hint-placeholder-val="{{false}}"><dc-import name="RoomSummary" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{isSession}}" hint-placeholder-val="{{false}}"><dc-import name="RoomSession" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if></div></div>
+</div></sc-if>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1344,"height":834}}'>
+class Component extends DCLogic {
+state = { detail: false };
+simpleView(r, act, tile, chip) {
+const tasks = r.tasks || [], waiting = tasks.filter((t) => t.st === 'waiting'), working = tasks.filter((t) => t.st === 'working' || t.st === 'queued').length, done = tasks.filter((t) => t.st === 'done' || t.st === 'completed').length, failed = tasks.filter((t) => t.st === 'failed').length;
+const parts = [working ? working + (working === 1 ? ' agent working' : ' agents working') : '', waiting.length ? waiting.length + ' waiting for you' : '', done ? done + ' done' : '', failed ? failed + ' failed' : ''].filter(Boolean);
+return {
+summary: (parts.join(' · ') || 'No tasks yet') + ' · ' + r.objective,
+needs: waiting.map((t) => ({ title: t.agentName + ' asks to ' + (t.need ? t.need.title : 'continue'), target: t.need ? t.need.target : '', go: () => act('review', t.id) })),
+allClear: !waiting.length && tasks.length > 0,
+cards: tasks.map((t) => {
+const stages = Array.isArray(t.stages) ? t.stages : [], found = stages.findIndex((x) => x.name === t.stage), idx = found >= 0 ? found : Math.max(0, Math.min(stages.length - 1, stages.findIndex((x) => (t.i || 0) >= x.from && (t.i || 0) < x.to)));
+const files = Array.isArray(t.files) ? t.files.length : 0, wait = t.st === 'waiting';
+const tone = wait ? '#E9AD69' : t.st === 'failed' ? '#F28B82' : t.st === 'done' || t.st === 'completed' ? '#70D6C2' : t.tone || '#70D6C2';
+return { agent: t.agentName, short: t.short, tile: tile(t.color || '#9FB1BB', 30), title: t.title, state: t.state || t.st, chip: chip(tone), latest: t.op || '', waiting: wait,
+stepText: !stages.length ? (t.stage || '') : found >= 0 ? 'Step ' + (idx + 1) + ' of ' + stages.length + ' · ' + t.stage : 'Paused in step ' + (idx + 1) + ' of ' + stages.length + ' (' + stages[idx].name + ') · ' + (t.stage || 'waiting'),
+steps: stages.map((x, i) => ({ style: 'flex:1;height:6px;background:' + (i < idx ? '#70D6C2' : i === idx ? tone : 'var(--win3)') })),
+files: files ? files + (files === 1 ? ' file changed' : ' files changed') + (t.add || t.del ? ' · +' + (t.add || 0) + ' −' + (t.del || 0) : '') : 'No files changed yet',
+open: () => act('session', { task: t.id }), review: () => act('review', t.id),
+card: 'display:flex;flex-direction:column;gap:9px;padding:16px;background:var(--win2);min-height:230px;box-sizing:border-box;' + (wait ? 'box-shadow:inset 0 4px 0 #E9AD69' : 'box-shadow:inset 0 4px 0 ' + tone) };
+})
+};
+}
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const view = v.view, r = v.room;
+const base = { has: true, none: false, v, pass: (t, x) => this.props.onAct && this.props.onAct(t, x), isList: view === 'list', isSetup: view === 'setup' && !!v.draft, isRoom: view === 'room' && !!r };
+if (view === 'setup' && !v.draft) base.isList = true;
+if (view !== 'room' || !r) return base;
+const ses = !!v.ui.task && r.tasks.some((t) => t.id === v.ui.task);
+const done = r.phase === 'merged' || r.phase === 'closed';
+const tab = v.tab;
+const sum = tab === 'merge' && done;
+const waiting = r.tasks.filter((t) => t.st === 'waiting');
+const T = [['overview', 'Overview'], ['tracks', 'Agent tracks'], ['tasks', 'Tasks', r.tasks.length], ['copies', 'Working copies'], ['review', 'Review', r.unresolved || r.unreviewed, r.unresolved ? '#E9AD69' : null], ['tests', 'Tests', r.files.length ? r.tests.failed : 0, '#F28B82'], ['merge', done ? 'Summary' : 'Integration']];
+const h = [];
+if (r.phase === 'running' && r.sample && !r.live && r.tasks.some((t) => t.st === 'working' || t.st === 'queued')) h.push({ label: 'Play sample', go: () => act('play'), style: 'height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap' });
+h.push({ label: 'Room settings', on: !!v.ui.settings, go: () => act('ui', { settings: !v.ui.settings }), style: 'height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap' });
+if (r.phase === 'running' && r.tasks.some((t) => ['queued', 'working', 'waiting', 'paused'].includes(t.st))) h.push({ label: 'Stop room', go: () => act('stopRoom'), style: 'height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap' });
+if (r.phase === 'stopped') h.push({ label: 'Reopen room', go: () => act('resumeRoom'), style: 'height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap' });
+const showSum = sum || tab === 'summary';
+const minW = ses ? 760 : ({ tracks: 900, tasks: 900, copies: 1180, review: 860, tests: 860, merge: done ? 860 : 1120, summary: 860 })[tab] || 0;
+return { ...base, stage: 'position:relative;height:100%;min-width:' + minW + 'px', rooms: () => act('list'), project: r.projectName, name: r.name, branch: r.branch, status: r.status, chip: 'flex:none;padding:5px 12px;font-weight:700;font-size:12px;color:#12171D;background:' + r.tone,
+meta: [r.agents + (r.agents === 1 ? ' agent' : ' agents'), r.tasks.length + (r.tasks.length === 1 ? ' task' : ' tasks'), r.counts.working + ' working', ...(r.counts.waiting ? [r.counts.waiting + ' awaiting approval'] : []), r.counts.done + ' completed', ...(r.counts.failed ? [r.counts.failed + ' failed'] : []), ...(r.status === 'Review required' ? ['review required'] : []), 'started ' + r.started].join(' · '),
+headActions: h, settings: !!v.ui.settings, rname: r.name, rename: (e) => act('rename', e.target.value), arrange: () => act('arrange'), saveRoom: () => act('saveSummary'), saveLabel: r.saved ? 'Saved ✓' : 'Save room', closeRoom: () => act('closeRoom'), remove: () => act('remove'), objective: r.objective,
+tabs: T.map(([id, label, badge, color]) => { const on = !ses && (tab === id || (id === 'merge' && tab === 'summary')); return { label, cur: on ? 'page' : 'false', go: () => act('tab', id), hasBadge: !!badge, badge, badgeStyle: 'margin-left:7px;padding:0 6px;font:700 11px ' + MONO + ';color:#12171D;background:' + (color || '#9FB1BB'), style: 'height:34px;padding:0 14px;border:0;font-weight:600;background:' + (on ? 'var(--hi)' : 'transparent') + ';color:' + (on ? 'var(--hit)' : 'var(--tx)') }; }),
+hasAlert: waiting.length > 0 && !ses && tab !== 'overview', alertTitle: waiting.length ? waiting[0].agentName + ' is waiting: ' + waiting[0].need.title + (waiting.length > 1 ? ' (+' + (waiting.length - 1) + ' more)' : '') : '', alertText: waiting.length ? waiting[0].need.target : '', alertLabel: 'Review request', alertGo: () => act('review', waiting[0].id),
+isSession: ses, isTracks: !ses && tab === 'overview' && this.state.detail, isSimple: !ses && tab === 'overview' && !this.state.detail,
+isOverview: !ses && tab === 'overview', simple: !this.state.detail, detailed: !!this.state.detail, toSimple: () => this.setState({ detail: false }), toDetail: () => this.setState({ detail: true }), simpleBtn: seg(!this.state.detail), detailBtn: seg(!!this.state.detail),
+...this.simpleView(r, act, tile, chip), isLive: !ses && tab === 'tracks', isTasks: !ses && tab === 'tasks', isCopies: !ses && tab === 'copies', isReview: !ses && tab === 'review', isTests: !ses && tab === 'tests', isMerge: !ses && tab === 'merge' && !done, isSummary: !ses && showSum };
+}
+}
+</script>
+</body>
+</html>

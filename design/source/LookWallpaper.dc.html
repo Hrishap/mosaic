@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look v3 · Living wallpapers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}button{font:inherit;cursor:pointer}button:hover{filter:brightness(1.1)}
+button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}
+@keyframes v3Breathe{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes v3Scan{from{left:-40%}to{left:100%}}
+@keyframes v3Flow{from{top:-45%}to{top:100%}}
+@keyframes v3Sweep{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+@keyframes v3Stamp{from{opacity:0;transform:scale(1.5)}to{opacity:1;transform:none}}
+@keyframes v3Fade{from{opacity:0}to{opacity:1}}
+@keyframes v3DriftA{from{transform:translate(0,0) scale(1)}to{transform:translate(120px,60px) scale(1.12)}}
+@keyframes v3DriftB{from{transform:translate(0,0) scale(1.1)}to{transform:translate(-140px,-50px) scale(.94)}}
+@keyframes v3TopA{from{transform:rotateX(0)}to{transform:rotateX(-90deg)}}
+@keyframes v3TopB{from{transform:rotateX(0)}to{transform:rotateX(-90deg)}}
+@keyframes v3BotA{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
+@keyframes v3BotB{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
+[data-motion="off"] *{animation:none!important;transition:opacity .15s linear!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:opacity .15s linear!important}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:var(--solid)!important}}</style>
+</helmet>
+<div data-motion="{{motion}}" style="position:relative;width:1440px;height:900px;overflow:hidden;background:#0D1116;color:#F1F4F2;font-family:Geist,system-ui,sans-serif;font-size:13px">
+<main style="position:absolute;left:0;top:0;width:1440px;height:828px;overflow:hidden;background:#12171D">
+
+<sc-for list="{{scenes}}" as="S" hint-placeholder-count="1">
+<div style="{{S.slot}}">
+<div onPointerMove="{{S.move}}" onPointerUp="{{S.up}}" onPointerLeave="{{S.leave}}" style="{{S.root}}">
+<div style="{{S.world}}">
+<sc-for list="{{S.walls}}" as="L" hint-placeholder-count="3">
+<div aria-hidden="true" style="{{L.style}}">
+<sc-if value="{{L.fields}}" hint-placeholder-val="{{false}}"><span style="{{L.f1}}"></span><span style="{{L.f2}}"></span></sc-if>
+<svg width="1372" height="828" viewBox="0 0 1372 900" preserveAspectRatio="none" style="position:absolute;left:68px;top:0">
+<path d="M868 0H1372V612L1244 740H868Z" fill="{{L.c1}}" opacity="{{L.o}}"/>
+<path d="M868 0H1060V196A192 192 0 0 1 868 388Z" fill="{{L.c2}}"/>
+<path d="M1060 388A184 184 0 0 1 1244 204H1372V388Z" fill="{{L.c3}}"/>
+<path d="M1060 392H1244V576H1060Z" fill="{{L.c2}}"/>
+<path d="M1248 392H1372V612L1248 736Z" fill="{{L.wa}}" opacity=".5"/>
+<path d="M868 392H1056V740H868Z" fill="{{L.c3}}" opacity=".7"/>
+<path d="M868 740A188 188 0 0 1 1056 552V740Z" fill="{{L.wa}}"/>
+<path d="M1248 744H1372V900H1092Z" fill="{{L.c2}}"/>
+<path d="M1060 580H1150V670H1060Z" fill="{{L.wb}}"/>
+<path d="M700 0H864V120H700ZM780 124H864V208H780Z" fill="{{L.c1}}" opacity=".75"/>
+<path d="M740 744H864V868H740Z" fill="{{L.c1}}"/>
+<path d="M1154 674h22v22h-22zM1180 700h14v14h-14zM1198 718h9v9h-9zM836 212h24v24h-24zM814 238h16v16h-16z" fill="{{L.wa}}"/>
+</svg>
+<sc-if value="{{L.fields}}" hint-placeholder-val="{{false}}"><svg width="68" height="828" viewBox="0 0 68 828" style="position:absolute;left:0;top:0"><path d="M0 120H44V190H0ZM0 194H24V218H0Z" fill="{{L.c3}}"/><path d="M0 560A68 68 0 0 1 68 492V560Z" fill="{{L.wa}}" opacity=".8"/></svg></sc-if>
+</div>
+</sc-for>
+
+<div style="position:absolute;left:104px;top:668px;display:flex;align-items:flex-end;gap:18px">
+<div role="img" aria-label="Workspace {{S.no}}" style="display:flex;gap:2px;font-size:92px;font-weight:700;letter-spacing:-.06em;color:{{S.noColor}}">
+<sc-for list="{{S.digits}}" as="d" hint-placeholder-count="2"><span aria-hidden="true" style="position:relative;display:block;width:54px;height:80px;perspective:300px">
+<sc-if value="{{d.rest}}" hint-placeholder-val="{{true}}"><span style="position:absolute;left:0;top:0;width:54px;height:80px;line-height:80px;text-align:center">{{d.now}}</span></sc-if>
+<sc-if value="{{d.flip}}" hint-placeholder-val="{{false}}"><span style="position:absolute;left:0;top:0;width:54px;height:40px;overflow:hidden;background:var(--ink);transform-origin:bottom;backface-visibility:hidden;"><span style="position:absolute;left:0;top:0;width:54px;height:80px;line-height:80px;text-align:center">{{d.now}}</span></span><span style="position:absolute;left:0;top:40px;width:54px;height:40px;overflow:hidden;background:var(--ink);transform-origin:top;backface-visibility:hidden;"><span style="position:absolute;left:0;top:-40px;width:54px;height:80px;line-height:80px;text-align:center">{{d.prev}}</span></span><span style="position:absolute;left:0;top:0;width:54px;height:40px;overflow:hidden;background:var(--ink);transform-origin:bottom;backface-visibility:hidden;{{d.a1}}"><span style="position:absolute;left:0;top:0;width:54px;height:80px;line-height:80px;text-align:center">{{d.prev}}</span></span><span style="position:absolute;left:0;top:40px;width:54px;height:40px;overflow:hidden;background:var(--ink);transform-origin:top;backface-visibility:hidden;{{d.a2}}"><span style="position:absolute;left:0;top:-40px;width:54px;height:80px;line-height:80px;text-align:center">{{d.now}}</span></span>
+<span style="position:absolute;left:0;right:0;top:39px;height:2px;background:var(--ink)"></span></sc-if></span></sc-for>
+</div>
+<div style="padding-bottom:4px"><div style="font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1">{{S.name}}</div><div style="margin-top:6px;color:var(--mu);font-size:13px">{{S.meta}}</div></div>
+</div>
+<div role="group" aria-label="Workspaces" style="position:absolute;left:104px;top:760px;display:flex;gap:10px">
+<sc-for list="{{S.tabs}}" as="t" hint-placeholder-count="3"><button onClick="{{t.go}}" aria-pressed="{{t.on}}" style="{{t.style}}"><span style="{{t.chip}}"></span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px"><span style="font-weight:600">{{t.name}}</span><span style="font:500 10px 'JetBrains Mono',monospace;color:var(--mu)">{{t.no}}</span></span></button></sc-for>
+</div>
+<div style="position:absolute;left:628px;top:766px;height:42px;display:flex;align-items:center;gap:12px;padding-right:14px;background:var(--win);clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)"><span style="width:6px;height:42px;background:#70D6C2"></span><span style="display:flex;flex-direction:column"><span style="font-weight:600">Continue DevPulse</span><span style="font-size:11px;color:var(--mu)">Ask MOSAIC · Ctrl Space</span></span></div>
+
+<sc-for list="{{S.wins}}" as="w" hint-placeholder-count="3">
+<div style="{{w.frame}}">
+<div onPointerDown="{{w.drag}}" style="{{w.tab}}"><svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true" style="flex:none"><path d="M0 0H23L32 9V32H0Z" fill="{{w.color}}"/><path d="{{w.glyph}}" fill="#151A20"/></svg><span style="font-weight:600;white-space:nowrap">{{w.title}}</span><span style="flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:400 12px 'JetBrains Mono',monospace;opacity:.8">{{w.sub}}</span></div>
+<div style="{{w.body}}"><div style="position:absolute;inset:0"><sc-if value="{{w.isCode}}" hint-placeholder-val="{{false}}"><dc-import name="AppCode" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{w.isWeb}}" hint-placeholder-val="{{false}}"><dc-import name="AppWeb" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{w.isFiles}}" hint-placeholder-val="{{false}}"><dc-import name="AppFiles" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{w.isNotes}}" hint-placeholder-val="{{false}}"><dc-import name="AppNotes" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{w.isPdf}}" hint-placeholder-val="{{false}}"><dc-import name="AppPdf" hint-size="100%,100%"></dc-import></sc-if><sc-if value="{{w.isTerm}}" hint-placeholder-val="{{false}}"><dc-import name="AppTerm" ran="{{yes}}" hint-size="100%,100%"></dc-import></sc-if></div></div>
+</div>
+</sc-for>
+<sc-for list="{{S.ghosts}}" as="g" hint-placeholder-count="0"><div role="status" style="{{g.style}}"><span style="{{g.label}}">{{g.text}}</span></div></sc-for>
+</div>
+
+<div aria-hidden="true" style="{{S.veil}}"></div>
+
+<sc-if value="{{S.ai.show}}" hint-placeholder-val="{{false}}">
+<div style="{{S.ai.box}}">
+<sc-if value="{{S.ai.aura}}" hint-placeholder-val="{{false}}"><div aria-hidden="true" data-glow="ai" style="{{S.ai.auraStyle}}"></div></sc-if>
+<div style="{{S.ai.shadow}}">
+<div role="dialog" aria-label="Ask MOSAIC" style="{{S.ai.panel}}">
+<div style="display:flex;align-items:flex-end;gap:16px;border-bottom:4px solid #70D6C2;padding-bottom:10px"><span style="flex:1;font-size:34px;font-weight:500;letter-spacing:-.035em;line-height:1.1">Fix the failing pulse test</span><span style="font-size:12px;color:var(--mu)">Local model · nothing leaves this device</span></div>
+<div role="group" aria-label="MOSAIC sees" style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;font-weight:600;color:var(--mu);margin-right:4px">MOSAIC sees</span>
+<sc-for list="{{S.ai.chips}}" as="c" hint-placeholder-count="3"><span style="{{c.style}}"><span style="{{c.dot}}"></span><strong>{{c.name}}</strong><span style="font-size:11px;color:var(--mu)">{{c.state}}</span><sc-if value="{{c.scan}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden"><span style="{{c.line}}"></span></span></sc-if></span></sc-for></div>
+<div><div style="font-size:19px;font-weight:600;letter-spacing:-.02em">{{S.ai.title}}</div><div role="status" aria-live="polite" style="color:var(--mu);margin-top:3px">{{S.ai.note}}</div></div>
+<div style="display:flex;flex-direction:column;gap:4px">
+<sc-for list="{{S.ai.reads}}" as="p" hint-placeholder-count="1"><div style="{{p.style}}"><sc-if value="{{p.flow}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:absolute;left:0;top:0;bottom:0;width:46px;overflow:hidden;pointer-events:none"><span style="position:absolute;left:0;width:100%;height:45%;background:linear-gradient(rgba(241,244,242,0),rgba(241,244,242,.75),rgba(241,244,242,0));animation:v3Flow 1s linear infinite"></span></span><span aria-hidden="true" style="position:absolute;left:46px;right:0;top:0;bottom:0;overflow:hidden;pointer-events:none"><span style="position:absolute;top:0;bottom:0;width:38%;background:linear-gradient(90deg,transparent,rgba(112,214,194,.22),transparent);animation:v3Sweep 1.3s linear infinite"></span></span></sc-if><span style="{{p.num}}">{{p.n}}</span><div style="flex:1;min-width:0;position:relative"><div style="font-weight:600;font-size:14px">{{p.title}}</div><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.detail}}</div></div><span style="{{p.badge}}">{{p.state}}</span></div></sc-for>
+<div style="display:flex;align-items:center;gap:14px;margin:9px 0 5px"><span style="{{S.ai.gate}}">{{S.ai.gateText}}</span><span style="{{S.ai.rule}}"></span><span style="color:var(--ambx);font-size:12px;white-space:nowrap">Changes below this line</span></div>
+<sc-for list="{{S.ai.changes}}" as="p" hint-placeholder-count="2"><div style="{{p.style}}"><sc-if value="{{p.flow}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="position:absolute;left:0;top:0;bottom:0;width:46px;overflow:hidden;pointer-events:none"><span style="position:absolute;left:0;width:100%;height:45%;background:linear-gradient(rgba(241,244,242,0),rgba(241,244,242,.75),rgba(241,244,242,0));animation:v3Flow 1s linear infinite"></span></span><span aria-hidden="true" style="position:absolute;left:46px;right:0;top:0;bottom:0;overflow:hidden;pointer-events:none"><span style="position:absolute;top:0;bottom:0;width:38%;background:linear-gradient(90deg,transparent,rgba(112,214,194,.22),transparent);animation:v3Sweep 1.3s linear infinite"></span></span></sc-if><span style="{{p.num}}">{{p.n}}</span><div style="flex:1;min-width:0;position:relative"><div style="font-weight:600;font-size:14px">{{p.title}}</div><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.detail}}</div></div><span style="{{p.badge}}">{{p.state}}</span></div></sc-for>
+</div>
+<div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">From pulse.ts, pulse.test.ts · Terminal output</div>
+<div style="height:62px;display:flex;align-items:center;gap:10px">
+<sc-if value="{{S.ai.isReading}}" hint-placeholder-val="{{false}}"><span style="color:var(--mu);flex:1">Reading only. Nothing has changed.</span><button onClick="{{S.ai.skip}}" style="height:40px;padding:0 18px;border:0;background:var(--win3);color:var(--tx)">Finish reading</button></sc-if>
+<sc-if value="{{S.ai.isWaiting}}" hint-placeholder-val="{{true}}"><button onClick="{{S.ai.approve}}" style="height:46px;padding:0 22px;border:0;background:#E9AD69;color:#231605;font-weight:700;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)">Approve 2 steps</button><button onClick="{{S.ai.cancel}}" style="height:46px;padding:0 18px;border:0;background:var(--win3);color:var(--tx)">Cancel</button><span style="color:var(--mu);font-size:12px">The edit can be undone. The test run cannot.</span></sc-if>
+<sc-if value="{{S.ai.isRunning}}" hint-placeholder-val="{{false}}"><div style="flex:1;height:10px;background:var(--win3)"><div style="{{S.ai.bar}}"></div></div><button onClick="{{S.ai.cancel}}" style="height:40px;padding:0 18px;border:0;background:var(--win3);color:var(--tx)">Stop</button></sc-if>
+<sc-if value="{{S.ai.isDone}}" hint-placeholder-val="{{false}}"><div data-glow="{{S.ai.doneGlow}}" style="{{S.ai.result}}"><div style="flex:1"><div style="font-weight:700;font-size:15px">pulse.test.ts updated · 48 of 48 tests pass</div><div style="font-size:12px;color:var(--mu);margin-top:2px">Sample result. The edit can be undone; the test run cannot.</div></div><button onClick="{{S.ai.undo}}" style="height:36px;padding:0 16px;border:0;background:var(--hi);color:var(--hit);font-weight:700">Undo the edit</button></div></sc-if>
+</div>
+</div></div></div>
+</sc-if>
+
+<sc-if value="{{S.search.show}}" hint-placeholder-val="{{false}}">
+<div style="{{S.search.box}}"><div style="{{S.search.shadow}}"><div role="dialog" aria-label="Search" style="{{S.search.panel}}">
+<div style="display:flex;align-items:center;gap:16px;border-bottom:4px solid var(--tx);padding-bottom:10px"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H16V16H3ZM6 6V13H13V6ZM15 17L17 15L22 20L20 22Z" fill="#70D6C2" fill-rule="evenodd"/></svg><span style="font-size:34px;font-weight:500;letter-spacing:-.035em">pulse</span></div>
+<div style="color:var(--mu)">4 results · searches granted folders only</div>
+<sc-for list="{{S.search.results}}" as="r" hint-placeholder-count="4"><div style="{{r.style}}"><svg width="26" height="30" viewBox="0 0 48 56" aria-hidden="true"><path d="M0 0H34L48 14V56H0Z" fill="{{r.color}}"/></svg><span style="flex:1;min-width:0"><span style="display:block;font-weight:600;font-size:15px">{{r.name}}</span><span style="display:block;font:400 11px 'JetBrains Mono',monospace;opacity:.8;margin-top:2px">{{r.path}}</span></span><span style="font-size:12px;opacity:.8">{{r.why}}</span></div></sc-for>
+</div></div></div>
+</sc-if>
+
+<sc-if value="{{S.notif.show}}" hint-placeholder-val="{{false}}">
+<div style="{{S.notif.box}}"><div class="glass" role="dialog" aria-label="Notifications" style="{{S.notif.panel}}">
+<div style="display:flex;align-items:baseline;gap:10px;padding:2px 28px 4px 2px"><strong style="font-size:19px;letter-spacing:-.02em">Notifications</strong><span style="color:var(--gmu);font-size:12px">3 new · today</span></div>
+<sc-for list="{{S.notif.items}}" as="n" hint-placeholder-count="3"><div style="display:flex;background:var(--card)"><span style="{{n.bar}}"></span><div style="flex:1;padding:10px 12px"><div style="display:flex;font:500 11px 'JetBrains Mono',monospace;color:var(--mu)"><span style="flex:1">{{n.app}}</span><span>{{n.time}}</span></div><div style="font-weight:600;margin-top:3px">{{n.title}}</div><div style="color:var(--mu);margin-top:2px">{{n.body}}</div></div></div></sc-for>
+</div></div>
+</sc-if>
+<sc-if value="{{S.quick.show}}" hint-placeholder-val="{{false}}">
+<div style="{{S.quick.box}}"><div class="glass" role="dialog" aria-label="Quick settings" style="{{S.quick.panel}}">
+<div style="display:flex;align-items:center;gap:10px;padding:2px 40px 4px 2px"><strong style="font-size:19px;letter-spacing:-.02em">Quick settings</strong><span style="color:var(--gmu);font-size:12px">Developer mode</span></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><sc-for list="{{S.quick.tiles}}" as="q" hint-placeholder-count="6"><button aria-pressed="{{q.on}}" style="{{q.style}}"><span style="font-weight:600">{{q.name}}</span><span style="font-size:11px;opacity:.85">{{q.sub}}</span></button></sc-for></div>
+<sc-for list="{{S.quick.sliders}}" as="v" hint-placeholder-count="2"><div style="background:var(--card);padding:10px 12px"><div style="display:flex;justify-content:space-between"><span>{{v.name}}</span><span style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{v.v}}</span></div><div style="height:10px;background:var(--win3);margin-top:8px"><div style="{{v.bar}}"></div></div></div></sc-for>
+</div></div>
+</sc-if>
+
+<sc-if value="{{S.menu.show}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;left:300px;top:170px;width:272px;filter:drop-shadow(12px 12px 0 rgba(6,9,12,.45))">
+<div role="menu" aria-label="Code window options" onPointerMove="{{S.menu.move}}" style="position:relative;background:var(--win2);padding:6px 0;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);overflow:hidden">
+<div style="padding:6px 14px 8px;border-bottom:1px solid var(--line);margin-bottom:4px"><div style="font-weight:600">Code</div><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">Window · DevPulse</div></div>
+<sc-for list="{{S.menu.items}}" as="m" hint-placeholder-count="5"><button role="menuitem" style="{{m.style}}"><span>{{m.name}}</span><span style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{m.key}}</span></button></sc-for>
+<span aria-hidden="true" style="{{S.menu.light}}"></span></div></div>
+<div onPointerMove="{{S.btns.move}}" role="group" aria-label="Buttons" style="position:absolute;left:640px;top:170px;width:620px;background:var(--win);padding:22px;box-shadow:12px 12px 0 rgba(6,9,12,.45);overflow:hidden">
+<div style="font-weight:600;margin-bottom:4px">Move the pointer over the Spine, the menu and these buttons</div><div style="color:var(--mu);margin-bottom:16px">One light at a time, on whichever surface the pointer is on.</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><sc-for list="{{S.btns.items}}" as="b" hint-placeholder-count="4"><button onPointerMove="{{b.move}}" style="{{b.style}}"><span style="position:relative;z-index:1">{{b.name}}</span><span aria-hidden="true" style="{{b.light}}"></span></button></sc-for></div></div>
+</sc-if>
+
+<nav class="glass" aria-label="Spine" onPointerMove="{{S.spine.move}}" style="{{S.spine.style}}">
+<span style="width:68px;height:68px;flex:none;display:flex;align-items:center;justify-content:center"><svg width="36" height="36" viewBox="0 0 32 32" aria-label="MOSAIC" role="img"><path d="M0 0H19V13H0Z" fill="#70D6C2"/><path d="M22 0H32V22H22Z" fill="var(--tx)"/><path d="M0 16H10V32H0Z" fill="var(--tx)"/><path d="M13 16H19V25H32V32H13Z" fill="var(--mu)"/><path d="M13 13H19L13 19Z" fill="#E9AD69"/></svg></span>
+<sc-for list="{{S.spine.dest}}" as="d" hint-placeholder-count="9"><button aria-label="{{d.label}}" title="{{d.label}}" aria-pressed="{{d.on}}" onClick="{{d.go}}" style="{{d.style}}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="{{d.d}}" fill="currentColor" fill-rule="evenodd"/></svg></button></sc-for>
+<span aria-hidden="true" style="width:28px;height:2px;background:var(--line);margin:8px 0;flex:none"></span>
+<sc-for list="{{S.spine.running}}" as="r" hint-placeholder-count="3"><button aria-label="{{r.title}}" style="width:68px;height:40px;flex:none;border:0;padding:0;background:transparent;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M0 0H23L32 9V32H0Z" fill="{{r.color}}"/><path d="{{r.glyph}}" fill="#151A20"/></svg></button></sc-for>
+<span style="flex:1"></span>
+<svg width="48" height="12" viewBox="0 0 48 12" aria-label="Network, battery, volume" role="img" style="flex:none;margin-bottom:10px;color:var(--tx)"><path d="M0 12L12 0V12ZM16 0H32V12H16ZM18 2V10H30V2ZM19 3H27V9H19ZM38 4H41L46 0V12L41 8H38Z" fill="currentColor" fill-rule="evenodd"/></svg>
+<span style="font-size:24px;font-weight:600;letter-spacing:-.04em;line-height:.95;text-align:center;color:var(--tx)">14<br><span style="color:var(--mintx)">20</span></span>
+<span style="font:500 10px 'JetBrains Mono',monospace;color:var(--mu);margin:6px 0 12px">FRI 27</span>
+<span aria-hidden="true" style="{{S.spine.light}}"></span>
+</nav>
+</div>
+<sc-if value="{{S.hasCap}}" hint-placeholder-val="{{false}}"><div style="{{S.capStyle}}"><div style="font-size:17px;font-weight:600">{{S.cap}}</div><sc-for list="{{S.points}}" as="k" hint-placeholder-count="4"><div style="display:grid;grid-template-columns:92px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid rgba(241,244,242,.09)"><span style="color:#9FB1BB">{{k.k}}</span><span>{{k.v}}</span></div></sc-for></div></sc-if>
+</div>
+</sc-for>
+
+<sc-if value="{{card.show}}" hint-placeholder-val="{{false}}"><div role="status" style="{{card.style}}"><div style="font-weight:600;margin-bottom:6px">{{card.title}}</div><sc-for list="{{card.rows}}" as="r" hint-placeholder-count="4"><div style="display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-top:1px solid rgba(241,244,242,.09)"><span style="color:#9FB1BB">{{r.k}}</span><span style="{{r.style}}">{{r.v}}</span></div></sc-for></div></sc-if>
+</main>
+
+<footer style="position:absolute;left:0;right:0;top:828px;height:72px;display:flex;align-items:center;gap:20px;padding:0 20px;box-sizing:border-box;background:#0D1116;border-top:3px solid #F1F4F2;color:#F1F4F2;z-index:900">
+<div style="flex:1;min-width:0"><div style="font-weight:700;white-space:nowrap">{{boardTitle}}</div><div style="font-size:11px;line-height:15px;color:#9FB1BB;margin-top:2px">{{perf}}</div></div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2"><div role="group" aria-label="{{g.label}}" style="display:flex;gap:2px;flex:none"><sc-for list="{{g.items}}" as="b" hint-placeholder-count="2"><button aria-pressed="{{b.on}}" onClick="{{b.go}}" style="{{b.style}}">{{b.name}}</button></sc-for></div></sc-for>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+
+const MONO = "'JetBrains Mono',monospace";
+const SPACES = { dev: { no: '01', name: 'DevPulse', meta: 'Development · saved 14:12 · 2 tests failing', c: '#70D6C2' }, study: { no: '02', name: 'Thesis', meta: 'Study · saved Wed 21:10 · 3 documents', c: '#E9AD69' }, reel: { no: '03', name: 'Demo reel', meta: 'Creator · saved Sun 17:40 · asset drive missing', c: '#E0A090' } };
+const WALLS = { dark: { dev: ['#1B2830', '#243841', '#2D4A52', '#377F74', '#CF9A5E'], study: ['#272522', '#363027', '#483D2E', '#A67C4C', '#5AAFA0'], reel: ['#292128', '#372B32', '#48363E', '#A1655C', '#CF9A5E'] }, light: { dev: ['#D2DBD6', '#C3D1CB', '#B3C8C0', '#7FC9B8', '#E9AD69'], study: ['#DED8CD', '#D4CBBB', '#C9BDA8', '#DDAE73', '#70D6C2'], reel: ['#DFD4D2', '#D3C3C0', '#C7B0AC', '#D99486', '#E9AD69'] } };
+/* frost: 75% tint. gmu is the high-contrast secondary text used directly on glass. */
+const THEME = {
+dark: 'color-scheme:dark;--ink:#12171D;--spine:#0D1116;--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--gmu:#DCE5E8;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14);--tab:#303D48;--code:#161C23;--kw:#70D6C2;--str:#E9AD69;--fn:#9CC3D4;--card:#1C242D;',
+light: 'color-scheme:light;--ink:#DCE2DE;--spine:#F6F8F5;--win:#FBFCFA;--win2:#EDF1EE;--win3:#DDE4E0;--line:rgba(21,26,32,.12);--tx:#151A20;--mu:#46565F;--gmu:#1F2C33;--hi:#151A20;--hit:#F1F4F2;--mintx:#0B5E51;--ambx:#7A490B;--red:#A8231C;--ambbg:rgba(200,130,50,.18);--mintbg:rgba(31,150,130,.14);--tab:#C3CEC8;--code:#FBFCFA;--kw:#0B6B5C;--str:#8A4F0C;--fn:#235F8A;--card:#FBFCFA;' };
+const TINT = { dark: { spine: 'rgba(13,17,22,.75)', panel: 'rgba(37,47,57,.75)' }, light: { spine: 'rgba(246,248,245,.75)', panel: 'rgba(237,241,238,.75)' } };
+const APP = { code: ['Code', '#70D6C2', 'M14 20H24V23H14ZM7 12L12 17L7 22V18L8.500 17L7 16Z', 'devpulse — pulse.test.ts'], web: ['Browser', '#9CC3D4', 'M6 10H26V14H6ZM6 17H15V25H6ZM18 17H26V25H18Z', 'localhost:5173'], term: ['Terminal', '#C5D0D6', 'M7 11L13 16L7 21V18L9.500 16L7 14ZM15 20H24V23H15Z', '~/Projects/devpulse'], files: ['Files', '#D9C39A', 'M6 9H13L15 12H26V24H6Z', 'Projects'], notes: ['Notes', '#EFE9DC', 'M8 8H24V11H8ZM8 14H24V17H8ZM8 20H19V23H8Z', 'Standup'], pdf: ['Reader', '#E0A090', 'M9 8H20L25 13V26H9Z', 'pulse-v2-design.pdf'] };
+const SETS = { dev: [['web', 566, 32, 760, 468, 1], ['term', 818, 468, 524, 320, 2], ['code', 36, 100, 756, 544, 3]], study: [['web', 700, 340, 620, 432, 1], ['pdf', 36, 24, 640, 620, 2], ['notes', 720, 42, 560, 396, 3]], reel: [['notes', 760, 70, 500, 470, 1], ['files', 40, 50, 780, 470, 2]] };
+const DEST = [['Show desktop', 'M3 11L12 3L21 11V21H14V15H10V21H3Z', 'home'], ['Spaces', 'M2 3H14V12H2ZM16 3H22V17H16ZM2 14H8V21H2ZM10 14H14V19H22V21H10Z', 'spaces'], ['Agent Hub', 'M3 3H21V21H3ZM6 8V10.500L7.500 12L6 13.500V16L10 12ZM12 14V17H18V14Z', 'agents'], ['Search', 'M3 3H16V16H3ZM6 6V13H13V6ZM15 17L17 15L22 20L20 22Z', 'search'], ['MOSAIC AI', 'M3 3H21V9H9V21H3ZM12 12H21V21H12Z', 'command'], ['Memory', 'M3 4H21V8H3ZM5 10H19V14H5ZM7 16H17V20H7Z', 'memory'], ['Modes', 'M2 2H13V13H2ZM15 2H22V9H15ZM15 11H22V22H15ZM2 15H13V22H2Z', 'modes'], ['Action History', 'M4 3H8V21H4ZM11 5H21V9H11ZM11 15H18V19H11Z', 'ledger'], ['Safe Space', 'M3 3H9V6H6V9H3ZM15 3H21V9H18V6H15ZM3 15H6V18H9V21H3ZM18 15H21V21H15V18H18ZM9 9H15V15H9Z', 'safe']];
+const rgba = (hex, a) => 'rgba(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',') + ',' + a + ')';
+const point = (e) => { const el = e.currentTarget, r = el.getBoundingClientRect(), k = r.width / (el.offsetWidth || r.width) || 1; return [Math.round((e.clientX - r.left) / k), Math.round((e.clientY - r.top) / k)]; };
+const pill = (on) => 'height:34px;padding:0 12px;border:0;white-space:nowrap;font-size:12px;font-weight:600;' + (on ? 'background:#F1F4F2;color:#151A20' : 'background:#252F39;color:#F1F4F2');
+/* fx: {theme, flat, rt, rm}. solid = no blur and no glow (either switch), flat = the current design. */
+function scene(o) {
+const theme = o.theme || 'dark', flat = !!o.flat, rm = !!o.rm, rt = !!o.rt, solid = flat || rt || rm, light = theme === 'light';
+const space = o.space || 'dev', sp = SPACES[space], layer = o.layer || null;
+const fade = rm ? 'transition:opacity .15s linear' : '';
+const walls = Object.keys(SPACES).map((k) => { const w = WALLS[theme][k], on = k === space, fields = !flat && !!o.wall && !rt;
+const f = (x, y, d, a, anim) => 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + d + 'px;height:' + d + 'px;background:radial-gradient(closest-side,' + rgba(SPACES[k].c, a) + ',' + rgba(SPACES[k].c, 0) + ');' + (rm ? '' : 'animation:' + anim + ' ease-in-out infinite alternate');
+return { style: 'position:absolute;inset:0;background:var(--ink);opacity:' + (on ? 1 : 0) + ';transition:opacity ' + (rm ? '.15s linear' : '.6s ease'), fields, f1: f(-380, -120, 980, light ? .5 : .26, 'v3DriftA 22s'), f2: f(420, 330, 900, light ? .4 : .2, 'v3DriftB 28s'), c1: w[0], c2: w[1], c3: w[2], wa: w[3], wb: w[4], o: 1 }; });
+const flipping = !rm && !flat && o.from && o.from !== space, odd = (o.tick || 0) % 2;
+const prevNo = flipping ? SPACES[o.from].no : sp.no;
+const digits = sp.no.split('').map((now, i) => { const prev = prevNo[i], flip = flipping && prev !== now, d = i * 70;
+return { now, prev: flip ? prev : now, flip, rest: !flip, a1: flip ? 'animation:v3Top' + (odd ? 'A' : 'B') + ' .3s ' + d + 'ms ease-in forwards' : '', a2: flip ? 'transform:rotateX(90deg);animation:v3Bot' + (odd ? 'A' : 'B') + ' .3s ' + (d + 300) + 'ms ease-out forwards' : '' }; });
+const raw = o.wins || SETS[space].map(([app, x, y, w, h, z]) => ({ app, x, y, w, h, z }));
+const topZ = Math.max(0, ...raw.map((w) => w.z));
+const ambient = o.ambient === undefined ? !solid : o.ambient && !flat;
+const wins = (o.noWins ? [] : raw).map((w) => { const a = APP[w.app], on = w.z === topZ, tabW = Math.max(300, Math.round(w.w * .62));
+const hard = on ? '16px 16px 0 rgba(6,9,12,.45)' : '6px 6px 0 rgba(6,9,12,.18)';
+const soft = ambient ? (on ? ',0 24px 48px rgba(0,0,0,.25)' : ',0 12px 28px rgba(0,0,0,.16)') : '';
+const o2 = { title: a[0], color: a[1], glyph: a[2], sub: a[3], drag: o.onDrag ? (e) => o.onDrag(w.app, e) : null,
+frame: 'position:absolute;left:' + (68 + w.x) + 'px;top:' + w.y + 'px;width:' + w.w + 'px;height:' + w.h + 'px;z-index:' + (10 + w.z) + ';' + (w.moving || rm ? '' : 'transition:left .32s cubic-bezier(.2,.8,.2,1),top .32s cubic-bezier(.2,.8,.2,1),width .32s cubic-bezier(.2,.8,.2,1),height .32s cubic-bezier(.2,.8,.2,1)'),
+tab: 'position:relative;height:34px;width:' + tabW + 'px;box-sizing:border-box;display:flex;align-items:center;gap:9px;padding:0 24px 0 10px;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 100%,0 100%);' + (o.onDrag ? 'cursor:grab;touch-action:none;' : '') + (on ? 'background:var(--hi);color:var(--hit);' : 'background:var(--tab);color:var(--mu);'),
+body: 'position:relative;height:' + (w.h - 34) + 'px;overflow:hidden;background:var(--win);border-top:3px solid ' + (on ? 'var(--hi)' : 'var(--tab)') + ';box-sizing:border-box;box-shadow:' + hard + soft + ',0 0 0 1px var(--line);' + (on ? '' : 'filter:saturate(.72) brightness(' + (light ? .96 : .86) + ')') };
+['Code', 'Web', 'Term', 'Files', 'Notes', 'Pdf'].forEach((n) => { o2['is' + n] = w.app === n.toLowerCase(); }); return o2; });
+const tabs = Object.keys(SPACES).map((k) => { const on = k === space; return { name: SPACES[k].name, no: SPACES[k].no, on, go: () => o.onSpace && o.onSpace(k), chip: 'width:26px;height:26px;background:' + SPACES[k].c + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)', style: 'height:52px;width:158px;display:flex;align-items:center;gap:10px;padding:0 10px;border:0;color:var(--tx);text-align:left;' + (on ? 'background:var(--win2);box-shadow:inset 0 -4px 0 ' + SPACES[k].c : 'background:var(--win)') }; });
+const open = !!layer;
+const veil = 'position:absolute;left:68px;top:0;right:0;bottom:0;z-index:200;pointer-events:none;background:' + (light ? 'rgba(21,26,32,.35)' : 'rgba(0,0,0,.35)') + ';opacity:' + (open && !flat ? 1 : 0) + ';transition:opacity ' + (rm ? '.15s linear' : '.18s ease');
+const world = 'position:absolute;inset:0;overflow:hidden;' + (open && !solid ? 'filter:blur(' + (o.blur === undefined ? 24 : o.blur) + 'px);' : '') + (rm ? '' : 'transition:filter .18s ease');
+const lightAt = (surf, size) => { const l = o.light; if (!l || solid || l.surf !== surf || !l.k) return 'display:none'; return 'position:absolute;left:' + (l.x - size) + 'px;top:' + (l.y - size) + 'px;width:' + size * 2 + 'px;height:' + size * 2 + 'px;pointer-events:none;background:radial-gradient(closest-side,rgba(' + (light ? '21,26,32,' : '241,244,242,') + l.k + '),rgba(' + (light ? '21,26,32' : '241,244,242') + ',0))'; };
+/* AI */
+const ai = o.ai || { phase: 'waiting', step: 0 }, ph = ai.phase;
+const tone = ph === 'waiting' ? '#E9AD69' : '#70D6C2';
+const aura = !solid && (ph === 'reading' || ph === 'waiting') && !o.noGlow;
+const lay = (st) => 'position:absolute;left:' + (flat ? 68 : 330) + 'px;top:' + (flat ? 0 : 44) + 'px;width:' + (flat ? 1372 : 880) + 'px;' + (flat ? 'height:828px;' : '') + 'z-index:300;' + (rm ? 'animation:v3Fade .15s linear' : 'animation:v3Fade .18s ease-out') + st;
+const edge = !flat && (rt || rm) ? 'box-shadow:inset 0 0 0 2px ' + tone + ';' : '';
+const badge = (s) => 'width:112px;flex:none;position:relative;text-align:right;font-size:12px;font-weight:600;color:' + (s === 'Done' || s === 'Running' || s === 'Reading' || s === 'Read' ? 'var(--mintx)' : s === 'Needs approval' ? 'var(--ambx)' : 'var(--mu)') + ';' + (s === 'Done' && !rm && !flat ? 'animation:v3Stamp .24s ease-out' : '');
+const row = (n, title, detail, state, change) => ({ n, title, detail, state, flow: state === 'Running' && !solid, badge: badge(state), style: 'position:relative;display:flex;align-items:center;gap:16px;background:var(--win2);padding:11px 16px 11px 0;' + (change ? 'margin-left:32px;' : '') + (state === 'Not started' ? 'opacity:.8;' : '') + (state === 'Running' && solid ? 'box-shadow:inset 0 0 0 2px #70D6C2;' : ''), num: 'align-self:stretch;width:46px;margin:-11px 0;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;' + (state === 'Done' ? 'background:#70D6C2;color:#0E1A18' : change ? 'background:var(--ambbg);color:var(--ambx)' : 'background:var(--win3);color:var(--tx)') });
+const st = (i) => ph === 'done' ? 'Done' : ph === 'running' ? (ai.step > i ? 'Done' : ai.step === i ? 'Running' : 'Not started') : ph === 'waiting' ? 'Needs approval' : 'Not started';
+const chips = [['Code', '#70D6C2', true], ['Terminal', '#C5D0D6', true], ['Notes', '#EFE9DC', false]].map(([name, col, inc], i) => { const scan = inc && ph === 'reading' && !solid; return { name, scan, state: !inc ? 'Hidden' : ph === 'reading' ? 'Reading' : 'Included', dot: 'width:12px;height:12px;flex:none;background:' + col, style: 'position:relative;display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;' + (inc ? 'background:var(--win2);box-shadow:inset 0 -' + (scan ? 0 : 3) + 'px 0 #70D6C2' : 'outline:1px dashed var(--mu);outline-offset:-1px'), line: 'position:absolute;top:0;width:40%;height:2px;background:var(--mintx);' + (rm ? 'left:0' : 'animation:v3Scan 1.2s ' + i * .3 + 's linear infinite') }; });
+const aiView = { show: layer === 'ai',
+box: lay(''), aura, auraStyle: 'position:absolute;inset:0;pointer-events:none;box-shadow:0 0 ' + (light ? '64px 16px ' + rgba(tone, 1) : '68px 14px ' + rgba(tone, .8)) + ';' + (ph === 'reading' ? 'animation:v3Breathe 2.4s ease-in-out infinite' : 'opacity:.8'),
+shadow: 'position:relative;' + (flat ? 'height:100%' : 'filter:drop-shadow(16px 16px 0 rgba(6,9,12,.45))'),
+panel: 'position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:13px;background:var(--win);color:var(--tx);' + (flat ? 'height:100%;padding:48px 196px;background:var(--spine);' : 'padding:24px 28px 14px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);') + edge,
+chips, title: ph === 'done' ? 'The test now matches the v2 path' : 'Update the test to the v2 path',
+note: { reading: 'Reading two files and the terminal output…', waiting: ai.undone ? 'The edit was undone. The earlier test run cannot be undone.' : 'Waiting for you. Nothing changes until you approve.', running: 'Running the approved steps…', done: 'Finished. Both approved steps ran.' }[ph],
+reads: [row(1, 'Read pulse.test.ts and pulse.ts', '~/Projects/devpulse · tests/pulse.test.ts · src/api/pulse.ts', ph === 'reading' ? 'Reading' : 'Read', false)],
+changes: [row(2, 'Edit line 18 of pulse.test.ts', "'/v1/repos/r1/pulse' → '/v2/repos/r1/pulse' · reversible", st(0), true), row(3, 'Run the project tests', 'npm test · runs project code. Cannot be undone.', st(1), true)],
+gateText: ph === 'running' || ph === 'done' ? 'Approved' : 'Your approval',
+gate: 'background:#E9AD69;color:#231605;font-weight:700;padding:5px 14px 5px 10px;white-space:nowrap;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)',
+rule: 'flex:1;height:' + (ph === 'waiting' && !solid ? 5 : 3) + 'px;background:repeating-linear-gradient(90deg,#E9AD69 0 14px,transparent 14px 20px);' + (ph === 'waiting' && !solid ? 'filter:drop-shadow(0 0 4px rgba(233,173,105,.7))' : ''),
+isReading: ph === 'reading', isWaiting: ph === 'waiting', isRunning: ph === 'running', isDone: ph === 'done',
+bar: 'height:10px;background:#70D6C2;width:' + (ai.step ? 75 : 30) + '%;transition:width .4s', doneGlow: solid ? 'none' : 'ai',
+result: 'flex:1;display:flex;align-items:center;gap:16px;padding:11px 16px 11px 20px;background:var(--win2);color:var(--tx);' + (solid ? 'box-shadow:inset ' + (flat ? '6px 0 0 #70D6C2' : '0 0 0 2px #70D6C2') : 'box-shadow:inset 4px 0 0 #70D6C2,0 0 18px rgba(112,214,194,.4)'),
+skip: o.onSkip, approve: o.onApprove, cancel: o.onCancel, undo: o.onUndo };
+const search = { show: layer === 'search', box: lay(''), shadow: aiView.shadow, panel: 'box-sizing:border-box;display:flex;flex-direction:column;gap:10px;background:var(--win);color:var(--tx);' + (flat ? 'height:100%;padding:48px 196px;background:var(--spine);' : 'padding:24px 28px 28px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);'),
+results: [['pulse.ts', '~/Projects/devpulse/src/api/pulse.ts', 'Name matches', '#70D6C2'], ['pulse.test.ts', '~/Projects/devpulse/tests/pulse.test.ts', 'Name matches', '#70D6C2'], ['pulse-v2-design.pdf', '~/Downloads/pulse-v2-design.pdf', 'Title matches', '#E0A090'], ['pulse-api-notes.md', '~/Downloads/pulse-api-notes.md', 'Name matches', '#EFE9DC']].map(([name, path, why, color], i) => ({ name, path, why, color, style: 'display:flex;align-items:center;gap:16px;padding:12px 14px;' + (i === 0 ? 'background:var(--hi);color:var(--hit)' : 'border-bottom:1px solid var(--line)') })) };
+const frost = (tint, solidVar) => '--solid:var(' + solidVar + ');' + (solid ? 'background:var(' + solidVar + ');' : 'background:' + tint + ';-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);');
+const pbox = (x, w) => 'position:absolute;left:' + x + 'px;bottom:' + 84 + 'px;width:' + w + 'px;z-index:600;filter:' + (flat ? 'drop-shadow(12px 12px 0 rgba(6,9,12,.45))' : 'drop-shadow(12px 12px 0 rgba(6,9,12,.35))') + ';' + (rm ? 'animation:v3Fade .15s linear' : 'animation:v3Fade .18s ease-out');
+/* a filtered ancestor would cut the backdrop off, so the frosted panel carries its own hard shadow */
+const gbox = (x, w) => 'position:absolute;left:' + x + 'px;bottom:84px;width:' + w + 'px;z-index:600;' + (rm ? 'animation:v3Fade .15s linear' : '');
+const panel = frost(TINT[theme].panel, '--win2') + 'display:flex;flex-direction:column;gap:6px;padding:14px;color:var(--tx);box-shadow:12px 12px 0 rgba(6,9,12,.35);clip-path:polygon(0 0,calc(100% - 28px) 0,100% 28px,100% 100%,0 100%)';
+const notif = { show: !!o.notif, box: gbox(84, 400), panel, items: [['MOSAIC AI', '14:19', 'Approval needed', 'Edit line 18 of pulse.test.ts', '#E9AD69'], ['Terminal', '14:12', '2 tests failed', 'pulse.test.ts still requests /v1', 'var(--red)'], ['Software Center', '13:40', 'Updates ready', 'Sample: 3 applications', '#70D6C2']].map(([app, time, title, body, c]) => ({ app, time, title, body, bar: 'width:6px;flex:none;background:' + c })) };
+const quick = { show: !!o.quick, box: gbox(o.notif ? 500 : 84, 360), panel,
+tiles: [['Wi-Fi', 'Studio network', 1], ['Bluetooth', 'Off', 0], ['Focus', 'Off', 0], ['Dark theme', light ? 'Off' : 'On', light ? 0 : 1], ['Local AI', 'On this device', 1], ['Reduce transparency', rt ? 'On' : 'Off', rt ? 1 : 0]].map(([name, sub, on]) => ({ name, sub, on: !!on, style: 'display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border:0;text-align:left;' + (on ? 'background:#70D6C2;color:#0E1A18' : 'background:var(--card);color:var(--tx)') })),
+sliders: [['Brightness', 80], ['Volume', 40]].map(([name, v]) => ({ name, v: v + '%', bar: 'height:10px;width:' + v + '%;background:#70D6C2' })) };
+const spine = { move: o.onLight ? (e) => { const [x, y] = point(e); o.onLight('spine', x, y); } : null, light: lightAt('spine', 70),
+style: 'position:absolute;left:0;top:0;width:68px;height:828px;z-index:700;overflow:hidden;display:flex;flex-direction:column;align-items:center;' + frost(TINT[theme].spine, '--spine'),
+dest: DEST.map(([label, d, id]) => { const on = (layer === 'ai' && id === 'command') || (layer === 'search' && id === 'search'); const go = () => { if (o.onOpen && (id === 'command' || id === 'search')) o.onOpen(id === 'command' ? 'ai' : 'search'); }; return { label, d, on, go, style: 'width:68px;height:38px;flex:none;border:0;padding:0;display:flex;align-items:center;justify-content:center;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:transparent;color:' + (id === 'command' ? 'var(--mintx)' : id === 'safe' ? 'var(--ambx)' : 'var(--mu)')) }; }),
+running: SETS[space].slice().reverse().map(([a]) => ({ title: APP[a][0], color: APP[a][1], glyph: APP[a][2] })) };
+const menu = { show: !!o.menu, light: lightAt('menu', 80), move: (e) => { const [x, y] = point(e); o.onLight && o.onLight('menu', x, y); }, items: [['Minimize', ''], ['Maximize', 'Double-click'], ['Move to Thesis', '02'], ['Include in MOSAIC AI', ''], ['Close window', '']].map(([name, key]) => ({ name, key, style: 'width:100%;height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border:0;background:transparent;text-align:left;color:' + (name === 'Close window' ? 'var(--red)' : 'var(--tx)') })) };
+const btns = { move: null, items: [['Primary', '#70D6C2', '#0E1A18'], ['Approve 2 steps', '#E9AD69', '#231605'], ['Secondary', 'var(--win3)', 'var(--tx)'], ['Quiet', 'var(--win2)', 'var(--mu)'], ['Close window', 'var(--win2)', 'var(--red)']].map(([name, bg, c], i) => { const id = 'b' + i, l = o.light, on = l && !solid && l.surf === id && l.k; const filled = i < 2;
+return { name, move: (e) => { const [x, y] = point(e); o.onLight && o.onLight(id, x, y); }, style: 'position:relative;overflow:hidden;height:46px;padding:0 22px;border:0;font-weight:700;background:' + bg + ';color:' + c, light: on ? 'position:absolute;left:' + (l.x - 56) + 'px;top:' + (l.y - 56) + 'px;width:112px;height:112px;pointer-events:none;background:radial-gradient(closest-side,rgba(' + (filled || !light ? '255,255,255,' : '21,26,32,') + (filled ? l.k * 2 : l.k) + '),rgba(' + (filled || !light ? '255,255,255' : '21,26,32') + ',0))' : 'display:none' }; }) };
+const k = o.scale || 1;
+return { slot: o.slot || 'position:absolute;left:0;top:0;width:1440px;height:828px;overflow:hidden',
+root: THEME[theme] + 'position:absolute;left:' + (o.dx || 0) + 'px;top:' + (o.dy || 0) + 'px;width:1440px;height:828px;overflow:hidden;background:var(--ink);color:var(--tx);font-family:Geist,system-ui,sans-serif;font-size:13px;line-height:normal;transform-origin:0 0;transform:scale(' + k + ')',
+move: o.onMove || null, up: o.onUp || null, leave: o.onLeave || null, world, walls, digits, no: sp.no, noColor: WALLS[theme][space][3], name: sp.name, meta: sp.meta, tabs, wins, ghosts: o.ghosts || [], veil, ai: aiView, search, notif, quick, menu, btns, spine, hasCap: !!o.cap, cap: o.cap || '', capStyle: o.capStyle || '', points: o.points || [] };
+}
+
+class Component extends DCLogic {
+state = { theme: 'dark', rt: false, rm: false, yes: true, space: 'dev', from: 'dev', tick: 0, auto: false, show: false };
+
+componentWillUnmount() { clearTimeout(this.t); clearInterval(this.i); }
+fx() { return { theme: this.state.theme, rt: this.state.rt, rm: this.state.rm }; }
+toggle(name, key) { const on = !!this.state[key]; return { name, on, go: () => this.setState({ [key]: !on }), style: pill(on) }; }
+pick(label, key, options) { return { label, items: options.map(([v, name]) => ({ name, on: this.state[key] === v, go: () => this.setState({ [key]: v }), style: pill(this.state[key] === v) })) }; }
+access() { return { label: 'Accessibility', items: [this.toggle('Reduce transparency', 'rt'), this.toggle('Reduce motion', 'rm')] }; }
+themes() { return this.pick('Theme', 'theme', [['dark', 'Dark'], ['light', 'Light']]); }
+phase(p) { clearTimeout(this.t); this.setState({ phase: p, step: 0, undone: false }); if (p === 'running') this.run(); }
+run() { clearTimeout(this.t); this.setState({ phase: 'running', step: 0, undone: false }); this.t = setTimeout(() => { this.setState({ step: 1 }); this.t = setTimeout(() => this.setState({ phase: 'done' }), 1800); }, 1800); }
+aiProps() { const s = this.state; return { ai: { phase: s.phase, step: s.step, undone: s.undone }, onSkip: () => this.phase('waiting'), onApprove: () => this.run(), onCancel: () => this.phase('waiting'), onUndo: () => { clearTimeout(this.t); this.setState({ phase: 'waiting', step: 0, undone: true }); } }; }
+
+
+go(k) { if (k === this.state.space) return; clearTimeout(this.t); this.setState({ from: this.state.space, space: k, tick: this.state.tick + 1 }); this.t = setTimeout(() => this.setState({ from: k }), 760); }
+auto() { clearInterval(this.i); const on = !this.state.auto; this.setState({ auto: on }); if (on) { const next = () => { const o = ['dev', 'study', 'reel']; this.go(o[(o.indexOf(this.state.space) + 1) % 3]); }; next(); this.i = setInterval(next, 2600); } }
+
+renderVals() {
+const s = this.state;
+
+const boardTitle = '5 · Living wallpapers';
+const perf = 'KWin: two gradient sprites drifting with transforms, 600 ms cross-fade on switch; pause on battery or when covered. Older GPUs: the still tile wallpaper.';
+const scenes = [scene({ ...this.fx(), space: s.space, from: s.from, tick: s.tick, wall: true, noWins: !s.show, onSpace: (k) => this.go(k) })];
+const card = null;
+const groups = [{ label: 'Workspace', items: [['dev', '01 DevPulse'], ['study', '02 Thesis'], ['reel', '03 Demo reel']].map(([v, name]) => ({ name, on: s.space === v, go: () => this.go(v), style: pill(s.space === v) })) }, { label: 'Playback', items: [{ name: 'Auto switch', on: s.auto, go: () => this.auto(), style: pill(s.auto) }, this.toggle('Windows', 'show')] }, this.themes(), this.access()];
+return { motion: s.rm ? 'off' : 'on', yes: true, card: card || { show: false, style: '', title: '', rows: [] }, scenes, groups, boardTitle, perf };
+}
+}
+</script>
+</body>
+</html>

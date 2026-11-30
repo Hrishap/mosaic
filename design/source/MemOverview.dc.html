@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Memory overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:30px;padding:0 6px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;overflow:auto;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;padding:22px 26px 26px">
+<div style="display:flex;gap:10px"><input type="text" aria-label="Search memory" placeholder="Ask for a file: Find the API endpoint I changed last week" value="{{q}}" onChange="{{type}}" onKeyDown="{{key}}" style="flex:1;height:46px;font-size:16px"><button onClick="{{search}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);height:46px">Search memory</button></div>
+<div style="display:grid;grid-template-columns:1.35fr 1fr;gap:34px;margin-top:24px">
+<div>
+<div style="display:flex;align-items:flex-end;gap:16px"><div data-total="" style="font-size:96px;font-weight:700;letter-spacing:-.065em;line-height:.82">{{total}}</div><div style="padding-bottom:2px"><div style="font-size:17px;font-weight:600">items from {{folders}}</div><div style="color:var(--mu)">{{single}}</div></div></div>
+<div role="img" aria-label="{{barLabel}}" style="display:flex;gap:3px;height:26px;margin:20px 0 10px;background:var(--win2)"><sc-for list="{{bars}}" as="b" hint-placeholder-count="3"><span style="{{b.style}}"></span></sc-for></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><button onClick="{{r.go}}" aria-label="{{r.aria}}" style="width:100%;display:grid;grid-template-columns:14px 1fr 70px 150px;gap:12px;align-items:center;height:34px;border:0;border-bottom:1px solid var(--line);padding:0;background:transparent;color:var(--tx);text-align:left"><span style="{{r.key}}"></span><span style="font:400 11px 'JetBrains Mono',monospace;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{r.path}}</span><span style="text-align:right;font-weight:600">{{r.count}}</span><span style="{{r.statusStyle}}">{{r.status}}</span></button></sc-for>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px">
+<div><div style="color:var(--mu)">Last successful scan</div><div style="font-size:19px;font-weight:600">{{last}}</div></div>
+<div><div style="color:var(--mu)">Index storage</div><div style="font-size:19px;font-weight:600">{{used}}</div><div style="height:5px;background:var(--win3);margin-top:4px"><div style="{{usedBar}}"></div></div></div>
+<div><div style="color:var(--mu)">Indexed folders</div><div style="font-size:19px;font-weight:600">{{folderCount}}</div></div>
+</div>
+<div role="group" aria-label="Quick actions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:22px"><button onClick="{{addFolder}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Add folder</button><button onClick="{{pause}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{pauseLabel}}</button><button onClick="{{review}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Review exclusions</button><button onClick="{{rebuild}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Rebuild index</button></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:20px">
+<div style="border:2px solid #70D6C2;padding:14px 16px"><h3>Inside memory</h3><div style="color:var(--mu);margin-top:4px">{{inside}}</div><div style="margin:10px -16px;border-top:2px dashed var(--mu)"></div><h3>Never indexed</h3><div style="color:var(--mu);margin-top:4px">{{outside}}</div></div>
+<sc-if value="{{hasScan}}" hint-placeholder-val="{{true}}"><div><div style="display:flex;justify-content:space-between"><h3>Indexing now</h3><span style="font:400 11px 'JetBrains Mono',monospace">{{percent}}</span></div><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);margin:4px 0">{{scanText}}</div><div style="height:8px;background:var(--win3)"><div style="{{scanBar}}"></div></div></div></sc-if>
+<sc-if value="{{hasPaused}}" hint-placeholder-val="{{true}}"><div><h3>Paused</h3><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);margin-top:4px">{{pausedText}}</div></div></sc-if>
+<sc-if value="{{hasAttention}}" hint-placeholder-val="{{true}}"><div><h3 style="color:var(--ambx)">Needs attention</h3><sc-for list="{{attention}}" as="a" hint-placeholder-count="2"><button onClick="{{a.go}}" style="width:100%;display:block;text-align:left;border:0;border-left:4px solid #E9AD69;background:var(--win2);color:var(--tx);padding:7px 12px;margin-top:6px"><span style="font:400 11px 'JetBrains Mono',monospace;font-size:12px">{{a.path}}</span> · <strong>{{a.status}}</strong><span style="display:block;color:var(--mu)">{{a.next}}</span></button></sc-for></div></sc-if>
+<div><h3>Recent discoveries</h3><sc-for list="{{recent}}" as="r" hint-placeholder-count="4"><button onClick="{{r.go}}" style="width:100%;display:flex;justify-content:space-between;gap:12px;align-items:center;height:36px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--tx);text-align:left;padding:0"><span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{r.name}}</span><span style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);flex:none">{{r.when}}</span></button></sc-for><sc-if value="{{noRecent}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu);margin-top:6px">Nothing yet. New files from allowed folders appear here.</div></sc-if></div>
+</div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:22px;color:var(--mu);font-size:12px"><span style="font-weight:600;color:var(--tx)">Status key</span><sc-for list="{{legend}}" as="l" hint-placeholder-count="6"><span style="display:flex;align-items:center;gap:6px"><span style="{{l.dot}}"></span>{{l.name}}</span></sc-for></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1040,"height":794}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props, m = p.m || {}, ui = m.ui || {}, act = (t, v) => p.onAct && p.onAct(t, v);
+const pal = ['#70D6C2', '#9CC3D4', '#E9AD69', '#B7D8CF', '#D9C39A', '#C7BDE2', '#E0A090'], list = m.sources || [], sum = list.reduce((a, x) => a + x.count, 0) || 1;
+const recent = (m.recent || []).map((r) => ({ name: r.name, when: r.when, go: () => act('preview', r.id) }));
+const q = this.state && this.state.q !== undefined ? this.state.q : '', run = () => act('query', q);
+const inside = list.filter((x) => x.searchable).map((x) => x.path);
+const dot = (c) => 'width:10px;height:10px;display:inline-block;flex:none;background:' + c;
+return { q, type: (e) => this.setState({ q: e.target.value }), key: (e) => { if (e.key === 'Enter') run(); }, search: run,
+total: m.totalText || '0', folders: (m.folderCount || 0) + (m.folderCount === 1 ? ' folder' : ' folders'), single: m.single ? 'plus ' + m.single + ' files you approved one by one' : 'Sample values for this demo',
+barLabel: 'Share of indexed items by folder', bars: list.filter((x) => x.count > 3).map((x) => ({ style: 'display:block;flex:' + Math.max(x.count / sum, .03) + ' 1 0;background:' + pal[list.indexOf(x) % 7] })),
+rows: list.map((x, i) => ({ path: x.path, count: x.countText, status: x.status, aria: x.path + ', ' + x.countText + ' items, ' + x.status, go: () => act('inspect', x.id), key: dot(x.count ? pal[i % 7] : 'var(--win3)'), statusStyle: 'color:' + (['Permission required', 'File unavailable', 'Indexing failed'].includes(x.status) ? 'var(--ambx)' : 'var(--mu)') })),
+last: m.last, used: m.usedText + ' of 2 GB', usedBar: 'height:5px;width:' + Math.min(100, Math.max(m.used ? 3 : 0, (m.used || 0) / 20.48)) + '%;background:' + (m.demo === 'storage' ? '#E9AD69' : '#70D6C2'), folderCount: m.folderCount,
+addFolder: () => act('ui', { section: 'sources', adding: true }), pause: () => act(m.indexing ? 'pauseAll' : 'resumeAll'), pauseLabel: m.indexing ? 'Pause indexing' : 'Resume indexing', review: () => act('nav', 'privacy'), rebuild: () => act('rebuild'),
+inside: inside.length ? inside.join(' · ') : 'No folder yet. Nothing is remembered.', outside: '.env files, SSH keys, credentials, password databases, node_modules, .git, virtual environments, system folders' + ((m.excl || []).length ? ', and ' + m.excl.length + ' of your own' : ''),
+hasScan: !!(m.scanning || []).length, percent: m.percent + '%', scanText: (m.scanning || []).join(' · '), scanBar: 'height:8px;width:' + m.percent + '%;background:#70D6C2',
+hasPaused: !!(m.paused || []).length, pausedText: (m.paused || []).join(' · '),
+hasAttention: !!(m.attention || []).length, attention: (m.attention || []).map((a) => ({ ...a, go: () => act('inspect', a.id) })), recent, noRecent: !recent.length,
+legend: [['Up to date', '#70D6C2'], ['Scanning files', '#9CC3D4'], ['Index paused', '#8EA1AD'], ['Permission required', '#E9AD69'], ['File unavailable', '#E9AD69'], ['Indexing failed', '#F28B82']].map(([name, c]) => ({ name, dot: dot(c) })) };
+}
+}
+</script>
+</body>
+</html>

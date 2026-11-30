@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC prototype map and handoff</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#70D6C2}a:hover{color:#A8ECDF}a:focus-visible{outline:2px dashed currentColor;outline-offset:2px}</style>
+</helmet>
+<div style="width:1440px;height:2000px;box-sizing:border-box;padding:48px;display:flex;flex-direction:column;gap:32px;overflow:hidden;background:#151A20;color:#F1F4F2;font-family:'IBM Plex Sans',sans-serif;font-size:13px;line-height:1.6">
+<div><h1 style="margin:0;font-size:32px">MOSAIC OS · prototype map and handoff</h1><div style="color:#A9B7BF">Working name. Name and trademark clearance not checked.</div></div>
+
+<section><h2 style="margin:0 0 12px;font-size:18px">Why it reads as MOSAIC</h2><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px"><div style="background:#252F39;padding:16px"><strong>Command rail</strong><br>Square, labelled navigation with a cut-corner selected tile. It navigates places; it does not hold running apps.</div><div style="background:#252F39;padding:16px"><strong>Tessellated canvas</strong><br>Panels share 4 px seams and align as one surface. Focus is a mint edge. No floating rounded windows, no dock.</div><div style="background:#252F39;padding:16px"><strong>Cut-corner geometry</strong><br>One recurring notch and offset rectangles mark primary actions, selection and empty states.</div><div style="background:#252F39;padding:16px"><strong>Permission-aware AI</strong><br>An attached side surface showing intent, typed tools, permission badges, progress, result and the exact limit of undo.</div></div></section>
+
+<section><h2 style="margin:0 0 12px;font-size:18px">Five journeys · select a start</h2><div style="display:flex;flex-direction:column;gap:4px">
+<div style="background:#1C232B;border:1px solid #34434F;padding:12px 16px"><strong>1 Restore a workspace</strong> · <a href="Main.dc.html">Home</a> → <a href="Workspaces.dc.html">Workspaces</a> → <a href="Developer.dc.html">DevPulse</a> → pick snapshot → Restore workspace → Restore 6 items → progress → confirmation</div>
+<div style="background:#1C232B;border:1px solid #34434F;padding:12px 16px"><strong>2 AI prepares a workspace</strong> · <a href="Main.dc.html">Home</a> → <a href="Command.dc.html">Command layer</a> → Make plan → Review plan → Approve → progress → result and undo</div>
+<div style="background:#1C232B;border:1px solid #34434F;padding:12px 16px"><strong>3 Search personal context</strong> · <a href="Search.dc.html">Search</a> → query → filters → select result → read why it matched → Open or Reveal</div>
+<div style="background:#1C232B;border:1px solid #34434F;padding:12px 16px"><strong>4 Safe file organization</strong> · <a href="Command.dc.html">Command layer</a> → Organize my Downloads folder → preview 4 moves → Approve → record → <a href="Activity.dc.html">Action History</a> → Undo move</div>
+<div style="background:#1C232B;border:1px solid #34434F;padding:12px 16px"><strong>5 Safe Space</strong> · <a href="SafeSpace.dc.html">Safe Space</a> → Create → review permissions (network warns) → Launch → Discard → confirm</div>
+</div></section>
+
+<section><h2 style="margin:0 0 12px;font-size:18px">Navigation map</h2><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px"><div style="border:1px solid #34434F;padding:14px"><strong>Rail</strong><br><a href="Main.dc.html">Home</a><br><a href="Workspaces.dc.html">Workspaces</a><br><a href="Search.dc.html">Search</a><br><a href="Apps.dc.html">Apps</a><br><a href="Memory.dc.html">Memory</a><br><a href="Activity.dc.html">Activity</a><br><a href="SafeSpace.dc.html">Safe Space</a><br><a href="Settings.dc.html">Settings</a></div><div style="border:1px solid #34434F;padding:14px"><strong>Command strip</strong><br>Workspace name → Workspaces<br>Mode → <a href="Modes.dc.html">Adaptive Modes</a><br>Command field → <a href="Command.dc.html">AI layer</a><br>Layout icon → <a href="Layouts.dc.html">Spatial canvas</a><br>Status → <a href="Settings.dc.html">Control Center</a><br>Notifications → Activity</div><div style="border:1px solid #34434F;padding:14px"><strong>Within screens</strong><br>Workspaces → <a href="Developer.dc.html">DevPulse</a><br>Settings → <a href="Onboarding.dc.html">Privacy setup</a><br>Apps → Safe Space<br>Search → Memory</div><div style="border:1px solid #34434F;padding:14px"><strong>Adaptations</strong><br><a href="Laptop.dc.html">1280 × 800 laptop</a><br><a href="Large.dc.html">1920 × 1080</a><br><br>Laptop: same three columns, tighter heights; lists clip into scroll.<br>Large: fourth column for recent actions; schedule widens.</div></div></section>
+
+<section><h2 style="margin:0 0 12px;font-size:18px">Responsive rules for the other screens</h2><div style="background:#1C232B;border:1px solid #34434F;padding:14px 16px">Below 1366 px: snapshot history and detail panes become toggled drawers; the file tree collapses to 48 px; the command layer narrows from 680 to 560 px. At 1920 px: cap text columns at 820 px, give extra width to the editor and canvas first, and allow a second docs panel. Rail and strip sizes stay fixed; scale type with the system setting, not the window.</div></section>
+
+<section><h2 style="margin:0 0 12px;font-size:18px">Components and states</h2><div style="display:grid;grid-template-columns:200px 1fr 1fr;gap:1px;background:#34434F;border:1px solid #34434F">
+<strong style="background:#252F39;padding:8px 12px">Component</strong><strong style="background:#252F39;padding:8px 12px">States</strong><strong style="background:#252F39;padding:8px 12px">Linux mapping to validate</strong>
+<span style="background:#1C232B;padding:8px 12px">Rail, strip</span><span style="background:#1C232B;padding:8px 12px">default, hover, focus, selected, unread</span><span style="background:#1C232B;padding:8px 12px">Plasma panels in Qt Quick / QML</span>
+<span style="background:#1C232B;padding:8px 12px">Canvas panels</span><span style="background:#1C232B;padding:8px 12px">focused, pinned, detached, resized, saved</span><span style="background:#1C232B;padding:8px 12px">KWin scripting; real windows, not embedded copies</span>
+<span style="background:#1C232B;padding:8px 12px">Workspace snapshot</span><span style="background:#1C232B;padding:8px 12px">selected, confirm, restoring, restored, item unavailable</span><span style="background:#1C232B;padding:8px 12px">Workspace engine, SQLite metadata, per-app adapters</span>
+<span style="background:#1C232B;padding:8px 12px">AI plan</span><span style="background:#1C232B;padding:8px 12px">empty, awaiting approval, editing, running, stopped, done, undone, disabled approve</span><span style="background:#1C232B;padding:8px 12px">Planner separate from permission broker; typed tools only</span>
+<span style="background:#1C232B;padding:8px 12px">Search result</span><span style="background:#1C232B;padding:8px 12px">strong, possible, selected, empty, opened</span><span style="background:#1C232B;padding:8px 12px">SQLite FTS5 first; semantic search and OCR later</span>
+<span style="background:#1C232B;padding:8px 12px">History entry</span><span style="background:#1C232B;padding:8px 12px">can undo, undone, cannot undo, blocked</span><span style="background:#1C232B;padding:8px 12px">Activity ledger with before and after metadata</span>
+<span style="background:#1C232B;padding:8px 12px">Safe Space</span><span style="background:#1C232B;padding:8px 12px">empty, review, warning, running, kept, destructive confirm</span><span style="background:#1C232B;padding:8px 12px">Container or VM chosen by threat model</span>
+<span style="background:#1C232B;padding:8px 12px">Dialogs, toasts</span><span style="background:#1C232B;padding:8px 12px">caution (amber), destructive (red), success (mint)</span><span style="background:#1C232B;padding:8px 12px">Trap focus, Esc cancels, announce via accessibility tree</span>
+</div></section>
+
+<section style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px"><div><h2 style="margin:0 0 8px;font-size:18px">Shortcuts (wired in the desktop prototype)</h2><div style="font:400 12px/24px 'IBM Plex Mono',monospace">Ctrl Space · MOSAIC AI<br>Ctrl K · search<br>Ctrl Alt M · modes<br>Ctrl Alt N / Q · notifications / quick settings<br>Ctrl Alt L · lock<br>Alt ` · window switcher<br>Alt Shift V · clipboard history<br>Menu, Shift F10 · options for the active window<br>F2, Delete, Ctrl Shift N · rename, Trash, new folder in Files<br>Esc · close the top layer</div>Check each against KDE defaults: Plasma uses Meta V for clipboard history, and Ctrl Space is often taken by editors and input methods. Everything must be rebindable. In Play mode the Design viewer owns Esc and exits the prototype.</div>
+<div><h2 style="margin:0 0 8px;font-size:18px">Permission rules</h2>Read-only: inside granted folders, sources shown.<br>Open: only when requested; report what is missing.<br>Modify: preview, approve, record before and after.<br>Destructive: explicit confirm; prefer Trash.<br>External: per request, with destination and data.<br>Privileged: OS elevation; the model never authorizes itself.<br>Undo covers only MOSAIC-tracked, reversible actions.</div>
+<div><h2 style="margin:0 0 8px;font-size:18px">Assumptions and prototype limits</h2>Shortcuts work in the desktop prototype once it has focus; the older single screens still need on-screen controls.<br>Each screen keeps its own state, so an action on one screen does not change another.<br>MOSAIC AI answers only from the windows and files you include and follows a few scripted plans.<br>Files actions are simulated, logged in Action History and kept while the prototype runs.<br>Data, times and results are sample content; the date is Fri 27 Nov 2026.<br>Hover and focus use brightness and a dashed outline.<br>Device Bridge is deferred and has no screen.<br>Group, drag-resize and multi-monitor need compositor work.</div></section>
+
+<section><h2 style="margin:0 0 8px;font-size:18px">Suggested build order</h2>Shell spike (rail, strip, one KWin layout) → workspace data and restore → permissioned tool layer → selected-folder index and Action History → Safe Space proof of concept. Test the resume flow with real users before expanding.</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Living Workspaces atlas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}button{font:inherit;cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div role="dialog" aria-label="Spaces" style="position:absolute;inset:0;background:rgba(13,17,22,.96);color:#F1F4F2;font-family:Geist,sans-serif;font-size:13px;overflow:hidden">
+<div style="position:absolute;left:32px;top:26px;font-size:44px;font-weight:600;letter-spacing:-.045em;line-height:1">Spaces</div>
+<button onClick="{{close}}" style="position:absolute;right:32px;top:32px;height:32px;padding:0 14px;border:0;background:#252F39;color:#F1F4F2">Close · Esc</button>
+<div style="position:absolute;left:32px;top:100px;width:250px;display:flex;flex-direction:column;gap:14px">
+<sc-for list="{{list}}" as="s" hint-placeholder-count="3"><button aria-pressed="{{s.on}}" onClick="{{s.pick}}" style="{{s.style}}"><span style="display:block;position:relative;width:226px;height:148px;overflow:hidden;{{s.bg}}"><sc-for list="{{s.wins}}" as="w" hint-placeholder-count="3"><span style="{{w.s}}"><span style="{{w.tab}}"></span></span></sc-for></span><span style="display:flex;align-items:baseline;gap:10px;margin-top:9px"><span style="{{s.noStyle}}">{{s.no}}</span><span style="font-weight:600;font-size:16px">{{s.name}}</span><span style="margin-left:auto;font-size:11px;opacity:.75">{{s.tag}}</span></span></button></sc-for>
+</div>
+
+<div style="position:absolute;left:314px;top:100px;width:700px;height:482px;overflow:hidden;{{stageBg}}">
+<span aria-hidden="true" style="position:absolute;left:0;top:0;bottom:0;width:34px;background:#0D1116"></span>
+<sc-for list="{{big}}" as="w" hint-placeholder-count="3"><div style="{{w.s}}"><div style="{{w.tab}}"><span style="width:9px;height:9px;flex:none;background:{{w.color}}"></span><span style="white-space:nowrap">{{w.title}}</span></div><div style="{{w.body}}"><sc-for list="{{w.bars}}" as="b" hint-placeholder-count="5"><span style="{{b.s}}"></span></sc-for></div></div></sc-for>
+</div>
+<div style="position:absolute;left:314px;top:600px;width:700px">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong>Saved layouts</strong><button onClick="{{save}}" style="height:32px;padding:0 14px;border:0;background:#252F39;color:#F1F4F2">Save current state</button></div>
+<div style="display:flex;gap:10px;overflow:auto;padding-bottom:6px">
+<sc-for list="{{snaps}}" as="n" hint-placeholder-count="3"><button aria-pressed="{{n.on}}" onClick="{{n.pick}}" style="{{n.style}}"><span style="display:block;position:relative;width:150px;height:98px;overflow:hidden;background:#1C242D"><sc-for list="{{n.wins}}" as="w" hint-placeholder-count="3"><span style="{{w.s}}"></span></sc-for></span><span style="display:block;font-weight:600;margin-top:8px;white-space:nowrap">{{n.name}}</span><span style="display:block;font:400 10.5px 'JetBrains Mono',monospace;opacity:.75;white-space:nowrap">{{n.when}}</span></button></sc-for>
+</div>
+</div>
+
+<div style="position:absolute;left:1046px;top:100px;right:32px;bottom:32px;display:flex;flex-direction:column;gap:14px">
+<div><div style="font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.15">{{snapName}}</div><div style="color:#9FB1BB;margin-top:4px">{{snapMeta}}</div></div>
+<div style="display:flex;flex-direction:column;overflow:auto;min-height:0">
+<sc-for list="{{items}}" as="i" hint-placeholder-count="5"><div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #26313B"><span aria-hidden="true" style="{{i.mark}}"></span><span style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{i.name}}</span><span style="display:block;font-size:11px;color:#9FB1BB">{{i.sub}}</span></span><span style="{{i.tag}}">{{i.state}}</span></div></sc-for>
+</div>
+<sc-if value="{{hasSessions}}" hint-placeholder-val="{{false}}"><div style="flex:none"><div style="font-weight:600;margin-bottom:6px">Agent sessions · {{sessionScope}}</div><sc-for list="{{sessions}}" as="q" hint-placeholder-count="2"><button onClick="{{q.go}}" aria-label="{{q.aria}}" style="display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;margin-bottom:3px;border:0;background:#252F39;color:#F1F4F2;text-align:left"><span style="{{q.tile}}">{{q.short}}</span><span style="flex:1;min-width:0"><span style="display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{q.name}}</span><span style="display:block;font-size:11px;color:#9FB1BB">{{q.sub}}</span></span><span style="{{q.st}}">{{q.state}}</span></button></sc-for></div></sc-if>
+<sc-if value="{{hasMissing}}" hint-placeholder-val="{{true}}"><div style="background:rgba(233,173,105,.15);border-left:6px solid #E9AD69;padding:12px 14px;line-height:1.5"><strong>{{missingTitle}}</strong><br>The rest will restore. Reconnect or restart these afterwards.</div></sc-if>
+<div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">
+<button onClick="{{restore}}" style="height:46px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;font-size:14px">{{restoreLabel}}</button>
+<button onClick="{{switchTo}}" style="height:40px;border:0;background:#252F39;color:#F1F4F2">{{switchLabel}}</button>
+<div style="font-size:11px;color:#9FB1BB;line-height:1.5">Restoring replaces this space’s window layout. It does not change files, and unsaved text inside apps is not captured.</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"spaces":{"editor":null},"current":{"editor":null},"onClose":{"editor":null},"onSwitch":{"editor":null},"onRestore":{"editor":null},"onSave":{"editor":null},"onSession":{"editor":null},"$preview":{"width":1372,"height":900}}'>
+class Component extends DCLogic {
+state = { space: null, snap: null };
+renderVals() {
+const s = this.state;
+const W = (app, x, y, w, h, z) => ({ app, x, y, w, h, z });
+const sample = { info: { dev: ['01', 'DevPulse', '', '#70D6C2'] }, sets: { dev: [W('web', 566, 36, 760, 520, 1), W('term', 818, 520, 520, 350, 2), W('code', 36, 112, 756, 604, 3)] }, snaps: { dev: [{ name: 'Current', when: 'Today 14:12', missing: ['Dev server process'], wins: [W('web', 566, 36, 760, 520, 1), W('code', 36, 112, 756, 604, 3)] }] } };
+const data = this.props.spaces || sample;
+const current = this.props.current || 'dev';
+const id = s.space || current;
+const list = data.snaps[id];
+const idx = s.snap === null || s.snap >= list.length ? 0 : s.snap;
+const snap = list[idx];
+const mineS = (data.sessions || []).filter((q) => q.space === id || (id === 'dev' && !q.space)).slice(0, 3);
+const A = { code: ['Code', '#70D6C2', '#161C23', 'pulse.ts · pulse.test.ts'], web: ['Browser', '#9CC3D4', '#F6F5F0', '2 tabs: dashboard, API docs'], term: ['Terminal', '#C5D0D6', '#0E1318', '~/Projects/devpulse'], files: ['Files', '#D9C39A', '#252F39', 'Folder view'], notes: ['Notes', '#EFE9DC', '#F4EFE2', 'One note'], pdf: ['Reader', '#E0A090', '#E8E4DA', 'pulse-v2-design.pdf'], ledger: ['History', '#B4C4CD', '#252F39', 'Action History'], settings: ['Settings', '#8EA1AD', '#252F39', 'System preferences'], safe: ['Safe Space', '#E9AD69', '#2E2923', 'Temporary'] };
+Object.keys(data.apps || {}).forEach((k) => { if (!A[k]) A[k] = [data.apps[k][0], data.apps[k][1], '#252F39', data.apps[k][3]]; });
+const bg = { dev: 'background:#1E2C34', study: 'background:#2D2923', reel: 'background:#2E252B' };
+const vis = (wins) => wins.filter((w) => !w.min).sort((a, b) => a.z - b.z);
+const mini = (wins, k, ox) => vis(wins).map((w) => ({ s: 'position:absolute;display:block;left:' + Math.round(ox + w.x * k) + 'px;top:' + Math.round(w.y * k) + 'px;width:' + Math.round(w.w * k) + 'px;height:' + Math.round(w.h * k) + 'px;background:' + A[w.app][2] + ';box-shadow:3px 3px 0 rgba(0,0,0,.35)', tab: 'display:block;width:55%;height:5px;background:' + A[w.app][1] }));
+const k = 666 / 1372;
+const top = vis(snap.wins).slice(-1)[0];
+const big = vis(snap.wins).map((w) => { const on = top && w.app === top.app, light = ['web', 'notes', 'pdf'].includes(w.app), ww = Math.round(w.w * k), hh = Math.round(w.h * k);
+const n = Math.max(3, Math.floor((hh - 36) / 15));
+return { title: A[w.app][0], color: A[w.app][1],
+s: 'position:absolute;left:' + Math.round(34 + w.x * k) + 'px;top:' + Math.round(w.y * k) + 'px;width:' + ww + 'px;height:' + hh + 'px;transition:left .3s,top .3s,width .3s,height .3s',
+tab: 'height:18px;width:' + Math.max(110, Math.round(ww * .6)) + 'px;max-width:100%;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 6px;font-size:10px;font-weight:600;clip-path:polygon(0 0,calc(100% - 11px) 0,100% 100%,0 100%);' + (on ? 'background:#F1F4F2;color:#151A20' : 'background:#3D4F5D;color:#F1F4F2'),
+body: 'height:' + (hh - 18) + 'px;box-sizing:border-box;overflow:hidden;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:' + A[w.app][2] + ';box-shadow:' + (on ? '8px 8px 0 rgba(0,0,0,.4)' : '0 0 0 1px rgba(241,244,242,.1)'),
+bars: Array.from({ length: n }, (_, i) => ({ s: 'display:block;flex:none;height:' + (i === 0 && light ? 12 : 5) + 'px;width:' + (28 + (i * 37 + w.app.length * 11) % 60) + '%;margin-left:' + (w.app === 'code' ? ((i * 3) % 4) * 10 : 0) + 'px;background:' + (i % 5 === 1 ? A[w.app][1] : light ? '#8C969C' : '#4E626F') })) }; });
+const items = [...vis(snap.wins).reverse(), ...snap.wins.filter((w) => w.min)].map((w) => ({ name: A[w.app][0], sub: A[w.app][3] + (w.min ? ' · minimized' : ''), state: 'Available', mark: 'width:12px;height:12px;flex:none;background:' + A[w.app][1], tag: 'font-size:11px;color:#70D6C2;font-weight:600' }))
+.concat(snap.missing.map((m) => ({ name: m, sub: 'Cannot be restored right now', state: 'Missing', mark: 'width:12px;height:12px;flex:none;background:#E9AD69;clip-path:polygon(50% 0,100% 100%,0 100%)', tag: 'font-size:11px;color:#E9AD69;font-weight:600' })));
+return {
+hasSessions: mineS.length > 0, sessionScope: id === 'dev' ? 'development projects' : 'this space', sessions: mineS.map((q) => ({ ...q, sub: q.agent + ' · ' + q.project, aria: 'Open session ' + q.name, go: () => this.props.onSession && this.props.onSession(q.id), tile: 'width:28px;height:28px;flex:none;display:flex;align-items:center;justify-content:center;background:' + q.color + ';color:#151A20;font:700 10px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)', st: 'flex:none;font-size:11px;font-weight:600;color:' + q.tone })),
+close: () => this.props.onClose && this.props.onClose(),
+list: Object.keys(data.info).map((key) => { const on = key === id; return { no: data.info[key][0], name: data.info[key][1], tag: key === current ? 'You are here' : '', on, bg: bg[key], wins: mini(data.sets[key], 226 / 1372, 0), pick: () => this.setState({ space: key, snap: null }), noStyle: 'font-weight:700;color:' + data.info[key][3], style: 'border:0;padding:8px;text-align:left;color:#F1F4F2;background:' + (on ? '#252F39' : 'transparent') + ';box-shadow:' + (on ? 'inset 5px 0 0 ' + data.info[key][3] : 'none') }; }),
+stageBg: bg[id], big,
+snaps: list.map((n, i) => { const on = i === idx; return { name: n.name, when: n.when, on, wins: mini(n.wins, 150 / 1372, 0), pick: () => this.setState({ space: id, snap: i }), style: 'flex:none;border:0;padding:7px;text-align:left;' + (on ? 'background:#F1F4F2;color:#151A20' : 'background:transparent;color:#F1F4F2') }; }),
+save: () => { if (this.props.onSave) this.props.onSave(id); this.setState({ space: id, snap: list.length }); },
+snapName: data.info[id][1] + ' · ' + snap.name, snapMeta: snap.when + ' · ' + snap.wins.length + ' windows', items,
+hasMissing: snap.missing.length > 0, missingTitle: snap.missing.length + ' item' + (snap.missing.length > 1 ? 's are' : ' is') + ' unavailable',
+restore: () => this.props.onRestore && this.props.onRestore(id, idx), restoreLabel: snap.missing.length ? 'Restore ' + snap.wins.length + ' available windows' : 'Restore this layout',
+switchTo: () => (id === current ? this.props.onClose && this.props.onClose() : this.props.onSwitch && this.props.onSwitch(id)), switchLabel: id === current ? 'Keep working as is' : 'Switch to ' + data.info[id][1] + ' as it is'
+};
+}
+}
+</script>
+</body>
+</html>

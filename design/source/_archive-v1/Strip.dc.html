@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>System command strip</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover{filter:brightness(1.2)}a:focus-visible{outline:2px dashed currentColor;outline-offset:-3px}</style>
+</helmet>
+<header style="height:48px;width:100%;flex:none;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--s1,#1C232B);border-bottom:1px solid var(--ln,#34434F);color:var(--tx,#F1F4F2);font-family:'IBM Plex Sans',sans-serif;font-size:12px;white-space:nowrap">
+<a href="Workspaces.dc.html" aria-label="Switch workspace" style="height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--s2,#252F39);border-left:3px solid var(--mf,#70D6C2)">
+<span style="font-weight:600;font-size:13px">{{workspace}}</span>
+<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
+</a>
+<a href="Modes.dc.html" style="height:32px;display:flex;align-items:center;padding:0 10px;border:1px solid var(--ln,#34434F);color:var(--mu,#A9B7BF)">Mode: Developer</a>
+<div style="flex:1;display:flex;justify-content:center;min-width:0">
+<a href="Command.dc.html" style="height:32px;width:100%;max-width:440px;display:flex;align-items:center;gap:10px;padding:0 8px 0 12px;box-sizing:border-box;background:var(--bg,#151A20);border:1px solid var(--sl,#3D4F5D);color:var(--mu,#A9B7BF);clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)">
+<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--mint,#70D6C2)" stroke-width="1.6" aria-hidden="true"><path d="M1 1h7v5H1zM10 1h3v8h-3zM1 8h4v5H1zM7 11h6v2H7z"/></svg>
+<span style="flex:1;overflow:hidden;text-overflow:ellipsis">Ask MOSAIC or run a command</span>
+<span style="font:500 11px 'IBM Plex Mono',monospace;border:1px solid var(--ln,#34434F);padding:2px 6px;margin-right:6px">Ctrl Space</span>
+</a>
+</div>
+<a href="Layouts.dc.html" aria-label="Layouts" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid var(--ln,#34434F)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1.5 1.5h13v13h-13zM9 1.5v13M9 8h5.5"/></svg></a>
+<a href="Settings.dc.html" aria-label="Control Center: Wi-Fi on, sound 40 percent, battery 82 percent" style="height:32px;display:flex;align-items:center;gap:10px;padding:0 10px;border:1px solid var(--ln,#34434F)">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 6c4-4 10-4 14 0M3.5 9c2.6-2.4 6.4-2.4 9 0M6.5 12h3v2h-3z"/></svg>
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2zM11.5 5.5v5M14 4v8"/></svg>
+<span style="display:flex;align-items:center;gap:5px"><svg width="20" height="12" viewBox="0 0 20 12" aria-hidden="true"><path d="M1 1h15v10H1z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 3h9v6H3zM17 4h2v4h-2z" fill="currentColor"/></svg><span style="font-family:'IBM Plex Mono',monospace">82%</span></span>
+</a>
+<a href="Activity.dc.html" aria-label="Notifications: 2 unread" style="height:32px;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid var(--ln,#34434F)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 12V6l3-3h4l3 3v6zM1.5 12h13M6.5 14.5h3"/></svg><span style="background:var(--amb,#E9AD69);color:#151A20;font:600 10px 'IBM Plex Mono',monospace;padding:1px 4px">2</span></a>
+<div style="display:flex;flex-direction:column;align-items:flex-end;padding-left:4px;line-height:1.25"><span style="font:600 13px 'IBM Plex Mono',monospace">14:20</span><span style="font-size:10px;color:var(--mu,#A9B7BF)">Fri 27 Nov</span></div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"workspace":{"editor":"text","default":"DevPulse — Development"},"$preview":{"width":1368,"height":48}}'>
+class Component extends DCLogic {
+renderVals() {
+return { workspace: this.props.workspace ?? 'DevPulse — Development' };
+}
+}
+</script>
+</body>
+</html>

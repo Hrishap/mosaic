@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC design system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:1440px;height:2000px;box-sizing:border-box;padding:48px;display:flex;flex-direction:column;gap:32px;overflow:hidden;background:#151A20;color:#F1F4F2;font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<div><h1 style="margin:0;font-size:32px">Adaptive Spatial UI</h1><div style="color:#A9B7BF;margin-top:6px">Tokens, type, geometry and components</div></div>
+
+<section><h2 style="margin:0 0 12px;font-size:18px">Color tokens · dark / light</h2>
+<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px"><sc-for list="{{colors}}" as="c" hint-placeholder-count="14"><div style="border:1px solid #34434F"><div style="display:flex;height:48px"><div style="{{c.d}}"></div><div style="{{c.l}}"></div></div><div style="padding:8px;line-height:1.6"><div style="font:600 12px 'IBM Plex Mono',monospace">{{c.token}}</div><div style="font:400 11px 'IBM Plex Mono',monospace;color:#A9B7BF">{{c.hex}}</div><div style="font-size:11px">{{c.role}}</div></div></div></sc-for></div></section>
+
+<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:24px">
+<section><h2 style="margin:0 0 12px;font-size:18px">Type · IBM Plex</h2><div style="display:flex;flex-direction:column;gap:10px"><div style="font-size:32px;font-weight:600">Display 32 / 600</div><div style="font-size:24px;font-weight:600">Title 24 / 600</div><div style="font-size:18px;font-weight:600">Heading 18 / 600</div><div style="font-size:15px;font-weight:600">Subheading 15 / 600</div><div style="font-size:13px">Body 13 / 400, line height 1.5</div><div style="font-size:11px;font-weight:600">Label 11 / 600</div><div style="font:500 12px 'IBM Plex Mono',monospace">Mono 12 · 14:20 · 1,591 · ~/Projects</div></div></section>
+<section><h2 style="margin:0 0 12px;font-size:18px">Spacing and grid</h2><div style="display:flex;flex-direction:column;gap:7px;font:500 12px 'IBM Plex Mono',monospace"><div style="display:flex;gap:12px"><span style="width:40px">4</span><span style="width:4px;height:14px;background:#70D6C2"></span><span style="color:#A9B7BF">tile seam</span></div><div style="display:flex;gap:12px"><span style="width:40px">8</span><span style="width:8px;height:14px;background:#70D6C2"></span></div><div style="display:flex;gap:12px"><span style="width:40px">12</span><span style="width:12px;height:14px;background:#70D6C2"></span></div><div style="display:flex;gap:12px"><span style="width:40px">16</span><span style="width:16px;height:14px;background:#70D6C2"></span><span style="color:#A9B7BF">canvas safe area</span></div><div style="display:flex;gap:12px"><span style="width:40px">24</span><span style="width:24px;height:14px;background:#70D6C2"></span></div><div style="display:flex;gap:12px"><span style="width:40px">32</span><span style="width:32px;height:14px;background:#70D6C2"></span></div><div style="display:flex;gap:12px"><span style="width:40px">48</span><span style="width:48px;height:14px;background:#70D6C2"></span></div></div><p style="line-height:1.6">12-column canvas, 4 px seams, 16 px safe area. Rail 72, strip 48, panel header 34–38. Controls 28 / 34 / 40; minimum pointer target 28.</p></section>
+<section><h2 style="margin:0 0 12px;font-size:18px">Surface, border, radius, depth</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px"><div style="background:#151A20;border:1px solid #34434F;padding:14px">L0 canvas</div><div style="background:#1C232B;border:1px solid #34434F;padding:14px">L1 panel</div><div style="background:#252F39;border:1px solid #34434F;padding:14px">L2 raised</div><div style="background:#252F39;border:1px solid #70D6C2;padding:14px;box-shadow:0 12px 32px rgba(0,0,0,.45)">L3 overlay</div></div><p style="line-height:1.6">Radius 0. Identity comes from the corner cut: 9 px on primary actions, 22 px on the active workspace tile. Shadow only on overlays.</p></section>
+</div>
+
+<section><h2 style="margin:0 0 12px;font-size:18px">Icons and mosaic geometry</h2><div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap"><svg width="360" height="40" viewBox="0 0 216 24" fill="none" stroke="#F1F4F2" stroke-width="1.6" role="img" aria-label="Rail icon set"><path d="M3 11l9-7 9 7M6 10v10h5v-6h2v6h5V10M27 3h11v8H27zM40 3h5v12h-5zM27 13h6v8h-6zM35 17h10v4H35zM52 4h12v12H52zM64 16l5 5M76 4h6v6h-6zM86 4h6v6h-6zM76 14h6v6h-6zM89 13l4 4-4 4-4-4zM100 8l8-4 8 4-8 4zM100 12l8 4 8-4M126 3v18M124 6h4v4h-4zM124 15h4v4h-4zM131 8h10M131 17h7M148 8V4h4M154 4h4M160 4h4v4M164 10v4M164 16v4h-4M158 20h-4M152 20h-4v-4M148 14v-4M153 9h6v6h-6zM172 7h10M186 7h4M182 4h4v6h-4zM172 17h4M180 17h10M176 14h4v6h-4z"/></svg><span style="max-width:420px;line-height:1.6">24 px grid, 1.6 stroke, square joins, rectangles first. No emoji. Status uses shape as well as color: ■ on, □ off, ◌ running, ▲ caution, ✓ done, ✕ blocked.</span><svg width="150" height="56" viewBox="0 0 150 56" aria-hidden="true"><path d="M0 0h58v26H0zM0 30h30v26H0zM62 0h40v40H62z" fill="#252F39"/><path d="M106 10h44v30h-44zM34 30h24v26H34z" fill="#3D4F5D"/><path d="M62 44h18v12H62z" fill="#70D6C2"/></svg></div></section>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<section aria-label="{{t.name}}" style="{{t.style}}">
+<h2 style="margin:0;font-size:18px">Components · {{t.name}}</h2>
+<div style="font-size:11px;font-weight:600;color:var(--mu)">Buttons: primary, hover, focus, secondary, destructive, disabled, loading</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><span style="padding:9px 14px;background:var(--mf);color:#0E1A18;font-weight:600;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)">Approve</span><span style="padding:9px 14px;background:#93E6D6;color:#0E1A18;font-weight:600">Hover</span><span style="padding:9px 14px;background:var(--mf);color:#0E1A18;font-weight:600;outline:2px dashed #0E1A18;outline-offset:-4px">Focus</span><span style="padding:8px 14px;border:1px solid var(--sl)">Cancel</span><span style="padding:8px 14px;border:1px solid var(--red);background:var(--rbg);color:var(--red);font-weight:600">Discard</span><span style="padding:9px 14px;background:var(--mf);color:#0E1A18;opacity:.45">Disabled</span><span style="padding:8px 14px;border:1px solid var(--mint)">◌ Running</span></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span aria-label="Icon button" style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid var(--ln)">+</span><span style="display:flex;border:1px solid var(--ln)"><span style="padding:7px 12px;background:var(--mf);color:#0E1A18;font-weight:600">Segment</span><span style="padding:7px 12px">Segment</span><span style="padding:7px 12px">Segment</span></span><span style="flex:1;min-width:180px;padding:8px 12px;border:1px solid var(--mint);background:var(--bg);color:var(--mu)">Search or command field</span></div>
+<div style="font-size:11px;font-weight:600;color:var(--mu)">Permission badges and status</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;font-size:11px;font-weight:600"><span style="padding:4px 8px;background:var(--s2)">Read-only</span><span style="padding:4px 8px;background:var(--abg);color:var(--amb)">▲ Modifies</span><span style="padding:4px 8px;border:1px dashed var(--amb);color:var(--amb)">External</span><span style="padding:4px 8px;border:1px solid var(--red);color:var(--red)">✕ Destructive</span><span style="padding:4px 8px;background:var(--mbg);color:var(--mint)">✓ Done</span><span style="padding:4px 8px">? Possible match</span></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+<div style="background:var(--s1);border:1px solid var(--mint);border-top:3px solid var(--mf);padding:12px"><div style="font-weight:600">Workspace card</div><div style="font-size:11px;color:var(--mu)">Selected · saved 14:12</div></div>
+<div style="background:var(--s1);border:1px solid var(--ln);padding:12px;display:flex;gap:10px"><span style="width:34px;height:34px;background:var(--bg);color:var(--mint);display:flex;align-items:center;justify-content:center;font:600 12px 'IBM Plex Mono',monospace">Cd</span><span><span style="display:block;font-weight:600">App tile</span><span style="font-size:11px;color:var(--mu)">Flatpak</span></span></div>
+<div style="border:1px solid var(--ln);background:var(--s1)"><div style="padding:7px 10px;background:var(--s2);display:flex;justify-content:space-between"><strong>Panel header</strong><span>Pin · Detach</span></div><div style="padding:10px;color:var(--mu)">Body</div></div>
+<div style="background:var(--mbg);box-shadow:inset 3px 0 0 var(--mf);padding:12px"><div style="font-weight:600">Command item</div><div style="font:400 11px 'IBM Plex Mono',monospace">Open Safe Space · Super Shift S</div></div>
+<div style="background:var(--s1);border:1px solid var(--ln);padding:12px;display:flex;gap:10px;align-items:center"><span style="width:10px;height:10px;background:var(--mf)"></span><span style="flex:1"><strong>Timeline item</strong><br><span style="font-size:11px;color:var(--mu)">13:48 · Can undo</span></span></div>
+<div style="background:var(--s1);border:1px solid var(--ln);padding:12px"><strong>File result</strong><div style="font:400 11px 'IBM Plex Mono',monospace;color:var(--mu)">~/Projects/devpulse/src/api</div></div>
+<div style="background:var(--s2);border:1px solid var(--ln);padding:12px;display:flex;gap:10px"><span style="width:16px;height:16px;background:var(--mf)"></span><span style="flex:1"><strong>AI plan step</strong><br><span style="font-size:11px;color:var(--mu)">layout.apply</span></span><span style="font-size:11px;color:var(--amb)">▲ Modifies</span></div>
+<div style="border:1px dashed var(--sl);padding:12px;color:var(--mu)">Empty state: say what is missing and the next step.</div>
+</div>
+<div style="background:var(--s2);border:1px solid var(--amb);padding:14px"><strong>Approval dialog / modal</strong><div style="color:var(--mu);margin:6px 0 10px">Move 4 files? Nothing is overwritten.</div><div style="display:flex;justify-content:flex-end;gap:8px"><span style="padding:7px 12px;border:1px solid var(--sl)">Cancel</span><span style="padding:7px 12px;background:var(--mf);color:#0E1A18;font-weight:600">Approve 4 file moves</span></div></div>
+<div style="display:flex;gap:10px;align-items:center"><span style="flex:1;background:var(--s2);border-left:4px solid var(--mf);padding:10px 12px">✓ Toast: Workspace restored</span><span style="background:var(--tx);color:var(--bg);padding:6px 10px;font-size:12px">Tooltip · Ctrl Space</span></div>
+</section>
+</sc-for>
+</div>
+
+<section style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;line-height:1.7"><div><h2 style="margin:0 0 8px;font-size:18px">Keyboard and focus</h2>Every action is a button, link or input. Focus is a 2 px dashed inset outline in the text color, so it stays visible on mint fills and cut corners. Order: rail, strip, canvas, overlay. Overlays trap focus and close with Esc.</div><div><h2 style="margin:0 0 8px;font-size:18px">Accessibility</h2>Text pairs target 4.5:1 or better. Mint is a fill in light theme; light text accents use #0D6658. State never depends on color alone. Icon buttons carry labels. Text scales to 130%: panels scroll, rows grow.</div><div><h2 style="margin:0 0 8px;font-size:18px">Motion</h2>Panel rearrange 180 ms. Workspace switch 240 ms, tiles settle in reading order. Command layer slides from the right in 160 ms. Confirmation: mint edge fills once. Reduced motion replaces all with a cut.</div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+renderVals() {
+const C = [['--bg','#151A20','#F2F4F2','Canvas (Obsidian)'],['--s1','#1C232B','#FFFFFF','Panel'],['--s2','#252F39','#E7ECEA','Raised (Graphite)'],['--ln','#34434F','#C7D1CF','Divider'],['--sl','#3D4F5D','#7C8E99','Structure (Slate)'],['--tx','#F1F4F2','#151A20','Primary text'],['--mu','#A9B7BF','#45545E','Muted text'],['--mint','#70D6C2','#0D6658','Active text'],['--mf','#70D6C2','#70D6C2','Active fill'],['--amb','#E9AD69','#855010','Caution, pending'],['--red','#F28B82','#A8231C','Destructive, error'],['--mbg','#1D3A38','#D5F0EA','Selected surface'],['--abg','#3A3027','#F8E8D4','Caution surface'],['--rbg','#3D2A2C','#F8DEDB','Danger surface']];
+const base = 'display:flex;flex-direction:column;gap:10px;padding:20px;background:var(--bg);color:var(--tx);border:1px solid var(--sl);';
+const vars = (i) => C.map((c) => c[0] + ':' + c[i]).join(';') + ';';
+return {
+colors: C.map(([token, d, l, role]) => ({ token, role, hex: d + ' / ' + l, d: 'flex:1;background:' + d, l: 'flex:1;background:' + l })),
+themes: [{ name: 'Dark', style: vars(1) + base }, { name: 'Light', style: vars(2) + base }]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collections</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:30px;padding:0 6px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;overflow:auto;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;display:flex;overflow:hidden">
+<div style="width:250px;flex:none;overflow:auto;padding:14px 14px 18px 22px">
+<sc-for list="{{colls}}" as="c" hint-placeholder-count="5"><button aria-pressed="{{c.on}}" onClick="{{c.go}}" style="{{c.style}}"><span style="font-weight:600">{{c.name}}</span><span style="font:400 11px 'JetBrains Mono',monospace;opacity:.75">{{c.n}}</span></button></sc-for>
+<div style="margin-top:14px"><input type="text" aria-label="New collection name" placeholder="New collection name" value="{{draft}}" onChange="{{typeDraft}}" onKeyDown="{{draftKey}}" style="width:100%"><button onClick="{{create}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600;height:34px;width:100%;margin-top:6px">Create collection</button></div>
+<sc-if value="{{hasMsg}}" hint-placeholder-val="{{false}}"><div role="alert" style="color:var(--ambx);margin-top:8px">{{msg}}</div></sc-if>
+</div>
+<div style="flex:1;min-width:0;overflow:auto;padding:14px 22px 22px 10px">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="font-size:19px;font-weight:600">No collections yet. Name one to begin.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;gap:10px;align-items:center"><sc-if value="{{viewing}}" hint-placeholder-val="{{true}}"><h2 style="flex:1">{{name}}</h2><button onClick="{{startRename}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Rename</button><button onClick="{{askDel}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Delete collection</button></sc-if><sc-if value="{{renaming}}" hint-placeholder-val="{{false}}"><input type="text" aria-label="Collection name" value="{{newName}}" onChange="{{typeName}}" onKeyDown="{{nameKey}}" style="flex:1;font-size:20px;height:40px"><button onClick="{{saveName}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Save name</button><button onClick="{{stopRename}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Cancel</button></sc-if></div>
+<sc-if value="{{confirmDel}}" hint-placeholder-val="{{false}}"><div role="alertdialog" aria-label="Delete collection" style="background:var(--ambbg);padding:10px 12px;margin-top:8px"><strong>Delete the collection “{{name}}”?</strong><div>Only the list is deleted. The files stay on your computer and in the index.</div><div style="display:flex;gap:8px;margin-top:8px"><button onClick="{{doDel}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;background:#E9AD69;color:#151A20">Delete list</button><button onClick="{{noDel}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Keep it</button></div></div></sc-if>
+<div style="color:var(--mu);margin:6px 0">Your collection · you chose these items. MOSAIC does not treat it as verified knowledge.</div>
+<input type="text" aria-label="Collection description" placeholder="Add a description" value="{{desc}}" onChange="{{typeDesc}}" style="width:100%">
+<sc-if value="{{hasUse}}" hint-placeholder-val="{{false}}"><div style="margin-top:10px;padding:9px 12px;background:var(--win2);box-shadow:inset 5px 0 0 #70D6C2"><div style="font-weight:600">Approved project context for agent sessions</div><sc-for list="{{use}}" as="u" hint-placeholder-count="1"><div style="font-size:12px;color:var(--mu)">{{u.who}}: <span style="color:var(--tx)">{{u.files}}</span></div></sc-for><div style="font-size:11px;color:var(--mu)">Only files you tick when starting a session are included. Sample record.</div></div></sc-if>
+<div style="display:flex;gap:8px;margin-top:10px"><input type="text" aria-label="Search within this collection" placeholder="Search within this collection" value="{{cq}}" onChange="{{typeCq}}" style="flex:1"><button aria-expanded="{{picking}}" onClick="{{togglePick}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);height:36px">Add items</button></div>
+<sc-if value="{{picking}}" hint-placeholder-val="{{false}}"><div style="background:var(--win2);padding:10px 12px;margin-top:8px"><div style="display:flex;flex-wrap:wrap;gap:5px;max-height:132px;overflow:auto"><sc-for list="{{choices}}" as="c" hint-placeholder-count="4"><button onClick="{{c.go}}" aria-label="{{c.aria}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-weight:500">+ {{c.name}}</button></sc-for></div><div style="display:flex;gap:8px;margin-top:8px"><input type="text" aria-label="Link to save" placeholder="https://… a link you want to keep" value="{{url}}" onChange="{{typeUrl}}" style="flex:1;background:var(--win)"><button onClick="{{addUrl}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;height:36px">Save link</button></div></div></sc-if>
+<div style="margin-top:8px"><sc-for list="{{items}}" as="i" hint-placeholder-count="4"><div data-item="{{i.name}}" style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)"><span style="width:96px;flex:none;font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{i.kind}}</span><span style="flex:1;min-width:0"><span style="display:block;font-weight:600;overflow-wrap:anywhere">{{i.name}}</span><span style="display:block;font:400 11px 'JetBrains Mono',monospace;color:var(--mu);overflow-wrap:anywhere">{{i.sub}}</span></span><sc-if value="{{i.canOpen}}" hint-placeholder-val="{{true}}"><button onClick="{{i.open}}" aria-label="{{i.openAria}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{i.openLabel}}</button></sc-if><button onClick="{{i.remove}}" aria-label="{{i.removeAria}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Remove</button></div></sc-for></div>
+<sc-if value="{{noItems}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu);padding:14px 0">{{noText}}</div></sc-if>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1040,"height":740}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props, m = p.m || {}, ui = m.ui || {}, act = (t, v) => p.onAct && p.onAct(t, v);
+const c = m.coll, id = c ? c.id : '', renaming = !!c && ui.rename !== null && ui.rename !== undefined, create = () => act('collNew');
+const save = () => act('collRename', { id, name: ui.rename });
+return { hasUse: !!(c && c.agentUse && c.agentUse.length), use: (c && c.agentUse) || [], draft: ui.draft || '', typeDraft: (e) => act('ui', { draft: e.target.value, msg: '' }), draftKey: (e) => { if (e.key === 'Enter') create(); }, create, msg: ui.msg, hasMsg: !!ui.msg,
+colls: (m.colls || []).map((x) => ({ name: x.name, n: x.n + (x.n === 1 ? ' item' : ' items') + (x.hot ? ' · highlighted by ' + x.hot : ''), on: x.id === id, go: () => act('ui', { coll: x.id, rename: null, cq: '', picker: false, confirm: null, msg: '' }), style: 'display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:8px 12px;margin-bottom:4px;border:0;text-align:left;' + (x.id === id ? 'background:var(--hi);color:var(--hit);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)' : 'background:var(--win2);color:var(--tx)') })),
+none: !c, has: !!c, name: c ? c.name : '', viewing: !renaming, renaming, startRename: () => act('ui', { rename: c.name }), newName: ui.rename || '', typeName: (e) => act('ui', { rename: e.target.value, msg: '' }), nameKey: (e) => { if (e.key === 'Enter') save(); }, saveName: save, stopRename: () => act('ui', { rename: null }),
+askDel: () => act('ui', { confirm: { kind: 'coll', id } }), confirmDel: !!(ui.confirm && ui.confirm.kind === 'coll' && ui.confirm.id === id), doDel: () => act('collDelete', id), noDel: () => act('cancel'),
+desc: c ? c.desc : '', typeDesc: (e) => act('collDesc', { id, desc: e.target.value }), cq: ui.cq || '', typeCq: (e) => act('ui', { cq: e.target.value }), picking: !!ui.picker, togglePick: () => act('ui', { picker: !ui.picker }),
+choices: c ? [...(m.files || []).filter((f) => !c.has.includes(f.id)).map((f) => ({ name: f.name, item: { k: 'file', id: f.id } })), ...['Development', 'Study', 'Creator'].filter((w) => !c.has.includes(w)).map((w) => ({ name: w + ' workspace', item: { k: 'ws', id: w } }))].map((x) => ({ name: x.name, aria: 'Add ' + x.name, go: () => act('collAdd', { c: id, item: x.item }) })) : [],
+url: ui.path || '', typeUrl: (e) => act('ui', { path: e.target.value, msg: '' }), addUrl: () => act('collLink', { c: id, url: ui.path }),
+items: c ? c.items.map((i) => ({ ...i, canOpen: !!(i.file || i.ws || i.link), openLabel: i.link ? 'Copy link' : 'Open', openAria: (i.link ? 'Copy ' : 'Open ') + i.name, open: () => (i.link ? act('copy', i.id) : i.ws ? act('space', i.ws) : act('open', i.id)), removeAria: 'Remove ' + i.name + ' from collection', remove: () => act('collRemove', { c: id, id: i.id }) })) : [],
+noItems: !!c && !c.items.length, noText: c && c.total ? 'Nothing in this collection matches your search.' : 'This collection is empty. Choose “Add items”.' };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent preferences</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:32px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex;flex-direction:column">
+<div style="flex:1;min-height:0;overflow:auto;padding:18px 28px">
+<h1 style="font-size:28px;font-weight:600;letter-spacing:-.04em">Agent preferences</h1>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 40px;margin-top:6px;align-items:start">
+<div>
+<h2 style="font-size:14px;margin:14px 0 6px;border-top:2px solid var(--tx);padding-top:8px">Default agent</h2>
+<select aria-label="Default agent" value="{{def}}" onChange="{{setDef}}" style="width:100%"><sc-for list="{{agentOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.l}}</option></sc-for></select>
+<h2 style="font-size:14px;margin:18px 0 2px">Preferred per workspace</h2>
+<sc-for list="{{spaces}}" as="r" hint-placeholder-count="3"><label style="display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">{{r.name}}</span><select aria-label="{{r.aria}}" value="{{r.value}}" onChange="{{r.set}}" style="width:190px"><sc-for list="{{anyOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></label></sc-for>
+<h2 style="font-size:14px;margin:18px 0 2px">Preferred per Adaptive Mode</h2>
+<div style="font-size:11.5px;color:var(--mu)">An active mode’s preference comes before the workspace one.</div>
+<sc-for list="{{modes}}" as="r" hint-placeholder-count="4"><label style="display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">{{r.name}}</span><select aria-label="{{r.aria}}" value="{{r.value}}" onChange="{{r.set}}" style="width:190px"><sc-for list="{{anyOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></label></sc-for>
+</div>
+<div>
+<h2 style="font-size:14px;margin:14px 0 6px;border-top:2px solid var(--tx);padding-top:8px">Default permission profile</h2>
+<div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{profiles}}" as="p" hint-placeholder-count="4"><button onClick="{{p.go}}" aria-pressed="{{p.on}}" style="{{p.style}}">{{p.name}}</button></sc-for></div>
+<div style="font-size:12px;color:var(--mu);margin-top:6px;min-height:36px">{{profileText}}</div>
+<h2 style="font-size:14px;margin:14px 0 2px">Session notifications</h2>
+<sc-for list="{{notes}}" as="t" hint-placeholder-count="3"><div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">{{t.name}}</span><button onClick="{{t.go}}" aria-pressed="{{t.on}}" aria-label="{{t.name}}" style="{{t.style}}">{{t.value}}</button></div></sc-for>
+<h2 style="font-size:14px;margin:18px 0 6px">Recent agent history</h2>
+<div style="display:flex;gap:4px;align-items:center"><span style="flex:1">Sessions kept</span><sc-for list="{{keeps}}" as="k" hint-placeholder-count="3"><button onClick="{{k.go}}" aria-pressed="{{k.on}}" aria-label="{{k.aria}}" style="{{k.style}}">{{k.n}}</button></sc-for><button onClick="{{clear}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Clear finished</button></div>
+<h2 style="font-size:14px;margin:18px 0 2px">Display</h2>
+<div style="display:flex;gap:4px;align-items:center;padding:5px 0"><span style="flex:1">Terminal text size</span><sc-for list="{{sizes}}" as="k" hint-placeholder-count="3"><button onClick="{{k.go}}" aria-pressed="{{k.on}}" aria-label="{{k.aria}}" style="{{k.style}}">{{k.n}}</button></sc-for></div>
+<sc-for list="{{display}}" as="t" hint-placeholder-count="2"><div style="display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="flex:1">{{t.name}}</span><button onClick="{{t.go}}" aria-pressed="{{t.on}}" aria-label="{{t.name}}" style="{{t.style}}">{{t.value}}</button></div></sc-for>
+</div>
+</div>
+</div>
+<div style="flex:none;display:flex;gap:10px;align-items:center;padding:12px 28px;background:var(--win2)"><button onClick="{{reset}}" style="height:36px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Reset agent demo data</button><span role="status" style="flex:1;text-align:right;font-weight:600;color:var(--mintx)">{{status}}</span><button onClick="{{save}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">Save preferences</button></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":984,"height":786}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct(t, x);
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.round(n * .34) + 'px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+if (!v) return { has: false, none: true };
+const d = v.draft, set = (x) => act('draft', x);
+const ready = v.agents.filter((a) => a.id !== 'agy');
+const opt = (a) => ({ v: a.id, l: a.name + (a.st === 'ready' ? '' : ' (not connected)') });
+const chip = (n, on, go, aria) => ({ n, on, go, aria, style: seg(on) });
+const tg = (name, k) => ({ name, on: !!d[k], value: d[k] ? 'On' : 'Off', go: () => set({ [k]: !d[k] }), style: seg(!!d[k]) + ';width:56px' });
+const prof = v.profiles.find((p) => p.id === d.profile) || v.profiles[1];
+return { has: true, none: false, def: d.def, setDef: (e) => set({ def: e.target.value }), agentOpts: ready.map(opt), anyOpts: [{ v: '', l: 'Use the default' }, ...ready.map(opt)],
+spaces: v.spaces.map(([id, name]) => ({ name, aria: 'Preferred agent for ' + name, value: d.bySpace[id] || '', set: (e) => set({ bySpace: { ...d.bySpace, [id]: e.target.value } }) })),
+modes: v.modes.map((m) => ({ name: m.name, aria: 'Preferred agent for ' + m.name + ' mode', value: d.byMode[m.id] || '', set: (e) => set({ byMode: { ...d.byMode, [m.id]: e.target.value } }) })),
+profiles: v.profiles.map((p) => ({ name: p.name, on: p.id === d.profile, go: () => set({ profile: p.id }), style: seg(p.id === d.profile) })), profileText: prof.id === 'custom' ? 'Starts from Developer, and you adjust each category when launching.' : prof.text,
+notes: [tg('Tell me when a session completes', 'done'), tg('Tell me when approval is needed', 'ask'), tg('Tell me when I stop a session', 'stop')],
+keeps: [5, 10, 25].map((n) => chip(n, d.keep === n, () => set({ keep: n }), 'Keep ' + n + ' sessions')), clear: () => act('clearRecent'),
+sizes: [11, 12, 14].map((n) => chip(n, d.text === n, () => set({ text: n }), 'Text size ' + n)),
+display: [tg('Arrange the workspace when a session opens', 'layout'), tg('Show running agents on the Spine', 'spine')],
+status: v.dirtyPrefs ? 'Unsaved changes' : v.saved ? 'Preferences saved' : '', save: () => act('savePrefs'), reset: () => act('resetDemo') };
+}
+}
+</script>
+</body>
+</html>

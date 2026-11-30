@@ -1,0 +1,2397 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Activity.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "E · Action History",
+      "w": 1440,
+      "x": 3040,
+      "y": 1200
+    },
+    "AgentChanges.dc.html": {
+      "h": 226,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "AgentChanges · part, data comes from the desktop",
+      "w": 660,
+      "x": 4232,
+      "y": 10996
+    },
+    "AgentExplorer.dc.html": {
+      "h": 834,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "AgentExplorer · part, data comes from the desktop",
+      "w": 220,
+      "x": 3932,
+      "y": 10996
+    },
+    "AgentFile.dc.html": {
+      "h": 218,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "AgentFile · part, data comes from the desktop",
+      "w": 436,
+      "x": 516,
+      "y": 11956
+    },
+    "AgentOverview.dc.html": {
+      "h": 358,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "AgentOverview · part, data comes from the desktop",
+      "w": 436,
+      "x": 0,
+      "y": 11956
+    },
+    "AgentTerm.dc.html": {
+      "h": 562,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "AgentTerm · part, data comes from the desktop",
+      "w": 660,
+      "x": 3192,
+      "y": 10996
+    },
+    "AppAgent.dc.html": {
+      "h": 502,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "Window · Agent terminal",
+      "w": 728,
+      "x": 0,
+      "y": 4500
+    },
+    "AppCode.dc.html": {
+      "h": 570,
+      "page": "parts",
+      "title": "Code",
+      "w": 756,
+      "x": 0,
+      "y": 0
+    },
+    "AppFiles.dc.html": {
+      "h": 466,
+      "page": "parts",
+      "title": "Files",
+      "w": 760,
+      "x": 2280,
+      "y": 0
+    },
+    "AppGit.dc.html": {
+      "h": 402,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "Window · Changes",
+      "w": 600,
+      "x": 808,
+      "y": 4500
+    },
+    "AppHub.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "Window · Agent Hub",
+      "w": 1160,
+      "x": 0,
+      "y": 3520
+    },
+    "AppLedger.dc.html": {
+      "h": 666,
+      "page": "parts",
+      "title": "Action History",
+      "w": 1040,
+      "x": 1420,
+      "y": 800
+    },
+    "AppMemory.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "AppMemory · part, data comes from the desktop",
+      "w": 1260,
+      "x": 0,
+      "y": 5242
+    },
+    "AppModes.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "AppModes · part, data comes from the desktop",
+      "w": 1240,
+      "x": 0,
+      "y": 7996
+    },
+    "AppNotes.dc.html": {
+      "h": 486,
+      "page": "parts",
+      "title": "Notes",
+      "w": 560,
+      "x": 0,
+      "y": 800
+    },
+    "AppPdf.dc.html": {
+      "h": 726,
+      "page": "parts",
+      "title": "Reader",
+      "w": 700,
+      "x": 640,
+      "y": 800
+    },
+    "AppProject.dc.html": {
+      "h": 402,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "Window · Project",
+      "w": 260,
+      "x": 1488,
+      "y": 4500
+    },
+    "AppRoom.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "Window · Agent Rooms",
+      "w": 1260,
+      "x": 1240,
+      "y": 3520
+    },
+    "AppSafe.dc.html": {
+      "h": 706,
+      "page": "parts",
+      "title": "Safe Space",
+      "w": 1080,
+      "x": 0,
+      "y": 1660
+    },
+    "AppSettings.dc.html": {
+      "h": 646,
+      "page": "parts",
+      "title": "Settings",
+      "w": 940,
+      "x": 2540,
+      "y": 800
+    },
+    "AppStore.dc.html": {
+      "h": 786,
+      "page": "parts",
+      "title": "Part · Software Center window",
+      "w": 1260,
+      "x": 0,
+      "y": 16540
+    },
+    "AppTerm.dc.html": {
+      "h": 316,
+      "page": "parts",
+      "title": "Terminal",
+      "w": 520,
+      "x": 840,
+      "y": 0
+    },
+    "AppWeb.dc.html": {
+      "h": 486,
+      "page": "parts",
+      "title": "Browser",
+      "w": 760,
+      "x": 1440,
+      "y": 0
+    },
+    "Apps.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Apps",
+      "w": 1440,
+      "x": 3040,
+      "y": 3600
+    },
+    "Command.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "C · AI command layer (Flows 2 and 4)",
+      "w": 1440,
+      "x": 0,
+      "y": 1200
+    },
+    "Desktop.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "01 · Desktop (play me: full prototype)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Developer.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "B · DevPulse workspace (Flow 1)",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Displays.dc.html": {
+      "h": 1180,
+      "page": "v2",
+      "title": "17 · Two displays (proposal)",
+      "w": 1440,
+      "x": 6080,
+      "y": 0
+    },
+    "Gestures.dc.html": {
+      "h": 1120,
+      "page": "v2",
+      "title": "18 · Touchpad gestures (proposal)",
+      "w": 1440,
+      "x": 7600,
+      "y": 0
+    },
+    "Handoff.dc.html": {
+      "h": 2000,
+      "is_interactive": true,
+      "page": "system",
+      "title": "Rationale, navigation map, handoff",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "HubAdd.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "HubAdd · part, data comes from the desktop",
+      "w": 984,
+      "x": 2128,
+      "y": 10036
+    },
+    "HubDetail.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "HubDetail · part, data comes from the desktop",
+      "w": 984,
+      "x": 1064,
+      "y": 10036
+    },
+    "HubHome.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "HubHome · part, data comes from the desktop",
+      "w": 984,
+      "x": 0,
+      "y": 10036
+    },
+    "HubLaunch.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "HubLaunch · part, data comes from the desktop",
+      "w": 984,
+      "x": 3192,
+      "y": 10036
+    },
+    "HubPrefs.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "HubPrefs · part, data comes from the desktop",
+      "w": 984,
+      "x": 1064,
+      "y": 10996
+    },
+    "HubRooms.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "HubRooms · part, data comes from the desktop",
+      "w": 984,
+      "x": 2128,
+      "y": 10996
+    },
+    "HubSessions.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "HubSessions · part, data comes from the desktop",
+      "w": 984,
+      "x": 0,
+      "y": 10996
+    },
+    "Laptop.dc.html": {
+      "h": 800,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "16:10 laptop · 1280×800",
+      "w": 1280,
+      "x": 1520,
+      "y": 4800
+    },
+    "Large.dc.html": {
+      "h": 1080,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Large · 1920×1080",
+      "w": 1920,
+      "x": 2880,
+      "y": 4800
+    },
+    "LayerApproval.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "Layer · System approval",
+      "w": 1372,
+      "x": 2580,
+      "y": 3520
+    },
+    "LayerCommand.dc.html": {
+      "h": 900,
+      "page": "parts",
+      "title": "Command layer",
+      "w": 1372,
+      "x": 0,
+      "y": 2500
+    },
+    "LayerSearch.dc.html": {
+      "h": 900,
+      "page": "parts",
+      "title": "Search layer",
+      "w": 1372,
+      "x": 1460,
+      "y": 2500
+    },
+    "LayerSpaces.dc.html": {
+      "h": 900,
+      "page": "parts",
+      "title": "Space atlas",
+      "w": 1372,
+      "x": 2920,
+      "y": 2500
+    },
+    "Layouts.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "F · Spatial canvas",
+      "w": 1440,
+      "x": 0,
+      "y": 2400
+    },
+    "LookBlur.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "look3",
+      "title": "1 · Backdrop blur (interactive)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "LookCompare.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "look3",
+      "title": "7 · Comparison: current, v3, Reduce transparency",
+      "w": 1440,
+      "x": 0,
+      "y": 3720
+    },
+    "LookDepth.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "look3",
+      "title": "6 · Window depth and snapping (interactive)",
+      "w": 1440,
+      "x": 1520,
+      "y": 2480
+    },
+    "LookFrost.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "look3",
+      "title": "3 · Frosted Spine and panels (interactive)",
+      "w": 1440,
+      "x": 0,
+      "y": 1240
+    },
+    "LookGlow.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "look3",
+      "title": "2 · AI signature glow (interactive)",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "LookPointer.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "look3",
+      "title": "4 · Pointer light (interactive)",
+      "w": 1440,
+      "x": 1520,
+      "y": 1240
+    },
+    "LookWallpaper.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "look3",
+      "title": "5 · Living wallpapers (interactive)",
+      "w": 1440,
+      "x": 0,
+      "y": 2480
+    },
+    "Main.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "A · Home",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "MemActivity.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemActivity · part, data comes from the desktop",
+      "w": 1040,
+      "x": 3960,
+      "y": 6162
+    },
+    "MemAsk.dc.html": {
+      "h": 700,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemAsk · part, data comes from the desktop",
+      "w": 1040,
+      "x": 600,
+      "y": 6162
+    },
+    "MemColl.dc.html": {
+      "h": 740,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemColl · part, data comes from the desktop",
+      "w": 1040,
+      "x": 2840,
+      "y": 6162
+    },
+    "MemContext.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemContext · part, data comes from the desktop",
+      "w": 1040,
+      "x": 1720,
+      "y": 6162
+    },
+    "MemOverview.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemOverview · part, data comes from the desktop",
+      "w": 1040,
+      "x": 1340,
+      "y": 5242
+    },
+    "MemPreview.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemPreview · part, data comes from the desktop",
+      "w": 460,
+      "x": 4700,
+      "y": 5242
+    },
+    "MemPrivacy.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemPrivacy · part, data comes from the desktop",
+      "w": 1040,
+      "x": 0,
+      "y": 7082
+    },
+    "MemSearch.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemSearch · part, data comes from the desktop",
+      "w": 1040,
+      "x": 3580,
+      "y": 5242
+    },
+    "MemShot.dc.html": {
+      "h": 320,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemShot",
+      "w": 520,
+      "x": 0,
+      "y": 6162
+    },
+    "MemSources.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "MemSources · part, data comes from the desktop",
+      "w": 1040,
+      "x": 2460,
+      "y": 5242
+    },
+    "Memory.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Memory · part, data comes from the desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 4800
+    },
+    "ModeEditor.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "ModeEditor · part, data comes from the desktop",
+      "w": 990,
+      "x": 2390,
+      "y": 7996
+    },
+    "ModeHome.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "ModeHome · part, data comes from the desktop",
+      "w": 990,
+      "x": 1320,
+      "y": 7996
+    },
+    "ModePreview.dc.html": {
+      "h": 420,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "ModePreview · part, data comes from the desktop",
+      "w": 640,
+      "x": 3040,
+      "y": 9016
+    },
+    "ModeReview.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "ModeReview · part, data comes from the desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 9016
+    },
+    "ModeSuggest.dc.html": {
+      "h": 794,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "ModeSuggest · part, data comes from the desktop",
+      "w": 990,
+      "x": 3460,
+      "y": 7996
+    },
+    "ModeSwitch.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "ModeSwitch · part, data comes from the desktop",
+      "w": 1440,
+      "x": 1520,
+      "y": 9016
+    },
+    "Modes.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "H · Adaptive Modes",
+      "w": 1440,
+      "x": 3040,
+      "y": 2400
+    },
+    "Onboarding.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "J · Privacy setup",
+      "w": 1440,
+      "x": 1520,
+      "y": 3600
+    },
+    "Rail.dc.html": {
+      "h": 900,
+      "page": "system",
+      "title": "Command rail",
+      "w": 72,
+      "x": 3040,
+      "y": 0
+    },
+    "RoomConflict.dc.html": {
+      "h": 654,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomConflict · part, data comes from the desktop",
+      "w": 1044,
+      "x": 2848,
+      "y": 14320
+    },
+    "RoomCopies.dc.html": {
+      "h": 704,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomCopies · part, data comes from the desktop",
+      "w": 1344,
+      "x": 0,
+      "y": 14320
+    },
+    "RoomDiff.dc.html": {
+      "h": 420,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomDiff · part, data comes from the desktop",
+      "w": 900,
+      "x": 4272,
+      "y": 15280
+    },
+    "RoomList.dc.html": {
+      "h": 766,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomList · part, data comes from the desktop",
+      "w": 984,
+      "x": 0,
+      "y": 12400
+    },
+    "RoomLive.dc.html": {
+      "h": 704,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomLive · part, data comes from the desktop",
+      "w": 1344,
+      "x": 0,
+      "y": 13360
+    },
+    "RoomMerge.dc.html": {
+      "h": 704,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomMerge · part, data comes from the desktop",
+      "w": 1344,
+      "x": 1424,
+      "y": 15280
+    },
+    "RoomReview.dc.html": {
+      "h": 704,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomReview · part, data comes from the desktop",
+      "w": 1344,
+      "x": 1424,
+      "y": 14320
+    },
+    "RoomSession.dc.html": {
+      "h": 704,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomSession · part, data comes from the desktop",
+      "w": 1344,
+      "x": 1424,
+      "y": 13360
+    },
+    "RoomSetup.dc.html": {
+      "h": 838,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomSetup · part, data comes from the desktop",
+      "w": 1344,
+      "x": 1064,
+      "y": 12400
+    },
+    "RoomSummary.dc.html": {
+      "h": 704,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomSummary · part, data comes from the desktop",
+      "w": 1344,
+      "x": 2848,
+      "y": 15280
+    },
+    "RoomTasks.dc.html": {
+      "h": 704,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomTasks · part, data comes from the desktop",
+      "w": 1344,
+      "x": 2848,
+      "y": 13360
+    },
+    "RoomTests.dc.html": {
+      "h": 704,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomTests · part, data comes from the desktop",
+      "w": 1344,
+      "x": 0,
+      "y": 15280
+    },
+    "RoomTracks.dc.html": {
+      "h": 704,
+      "is_interactive": true,
+      "page": "parts",
+      "title": "RoomTracks · part, data comes from the desktop",
+      "w": 1344,
+      "x": 2488,
+      "y": 12400
+    },
+    "SafeSpace.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "G · Safe Space (Flow 5)",
+      "w": 1440,
+      "x": 1520,
+      "y": 2400
+    },
+    "SceneAI.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S5 · AI and privacy",
+      "w": 1440,
+      "x": 3040,
+      "y": 1200
+    },
+    "SceneAgentAdd.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "agents",
+      "title": "H4 · Add an agent",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "SceneAgentApproval.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "agents",
+      "title": "H2 · Approval request",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "SceneAgentConnect.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "agents",
+      "title": "H5 · Connect Codex",
+      "w": 1440,
+      "x": 0,
+      "y": 1140
+    },
+    "SceneAgentHub.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "agents",
+      "title": "H3 · Agent Hub",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "SceneAgentLaunch.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "agents",
+      "title": "H6 · New session",
+      "w": 1440,
+      "x": 1520,
+      "y": 1140
+    },
+    "SceneAgentPrefs.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "agents",
+      "title": "H8 · Agent preferences",
+      "w": 1440,
+      "x": 4560,
+      "y": 1140
+    },
+    "SceneAgentRooms.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "agents",
+      "title": "H9 · Agent Rooms in Agent Hub",
+      "w": 1440,
+      "x": 0,
+      "y": 2280
+    },
+    "SceneAgentSessions.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "agents",
+      "title": "H7 · Session manager",
+      "w": 1440,
+      "x": 3040,
+      "y": 1140
+    },
+    "SceneAgentWork.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "agents",
+      "title": "H1 · Agent Workspace (play)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "SceneApproval.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "13 · Agent Rooms · permission request",
+      "w": 1440,
+      "x": 3040,
+      "y": 4800
+    },
+    "SceneArrange.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "03 · Spatial canvas",
+      "w": 1440,
+      "x": 1520,
+      "y": 1200
+    },
+    "SceneBanner.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ2 · Banners",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "SceneBench.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "12 · Agent workspace",
+      "w": 1440,
+      "x": 1520,
+      "y": 4800
+    },
+    "SceneBluetooth.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ11 · Bluetooth",
+      "w": 1440,
+      "x": 0,
+      "y": 3520
+    },
+    "SceneBoot.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S1 · Startup",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "SceneCommand.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "04 · MOSAIC AI",
+      "w": 1440,
+      "x": 3040,
+      "y": 1200
+    },
+    "SceneDisplay.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ13 · Display",
+      "w": 1440,
+      "x": 3040,
+      "y": 3520
+    },
+    "SceneFocus.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ6 · Focus",
+      "w": 1440,
+      "x": 3040,
+      "y": 1200
+    },
+    "SceneHistory.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "07 · Action History",
+      "w": 1440,
+      "x": 3040,
+      "y": 2400
+    },
+    "SceneHub.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "11 · Agent Hub",
+      "w": 1440,
+      "x": 0,
+      "y": 4800
+    },
+    "SceneLaptop.dc.html": {
+      "h": 800,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S11 · Setup at 1280 × 800",
+      "w": 1280,
+      "x": 0,
+      "y": 4800
+    },
+    "SceneLauncher.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "02 · Application launcher",
+      "w": 1440,
+      "x": 0,
+      "y": 1200
+    },
+    "SceneLight.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "10 · Light theme",
+      "w": 1440,
+      "x": 3040,
+      "y": 3600
+    },
+    "SceneLock.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S9 · Lock screen",
+      "w": 1440,
+      "x": 1520,
+      "y": 3600
+    },
+    "SceneLockNotes.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ10 · Locked, previews on",
+      "w": 1440,
+      "x": 3040,
+      "y": 2400
+    },
+    "SceneLogin.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S8 · Sign in",
+      "w": 1440,
+      "x": 0,
+      "y": 3600
+    },
+    "SceneLook.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S4 · Personalize",
+      "w": 1440,
+      "x": 1520,
+      "y": 1200
+    },
+    "SceneMemory.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M1 · Memory overview (play)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "SceneMemoryActivity.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M7 · Indexing activity",
+      "w": 1440,
+      "x": 3040,
+      "y": 1140
+    },
+    "SceneMemoryAsk.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M4 · Ask memory",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "SceneMemoryCollections.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M6 · Collections",
+      "w": 1440,
+      "x": 1520,
+      "y": 1140
+    },
+    "SceneMemoryContext.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M5 · Related context",
+      "w": 1440,
+      "x": 0,
+      "y": 1140
+    },
+    "SceneMemoryDelete.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M9 · Delete index confirmation",
+      "w": 1440,
+      "x": 0,
+      "y": 2280
+    },
+    "SceneMemoryEmpty.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M10 · Empty memory",
+      "w": 1440,
+      "x": 1520,
+      "y": 2280
+    },
+    "SceneMemoryPrivacy.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M8 · Exclusions and privacy",
+      "w": 1440,
+      "x": 4560,
+      "y": 1140
+    },
+    "SceneMemorySearch.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M3 · Search and preview",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "SceneMemorySources.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "memory",
+      "title": "M2 · Indexed sources",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "SceneModeBuilder.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "modes",
+      "title": "D3 · Custom mode builder",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "SceneModeMeeting.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "modes",
+      "title": "D7 · Meeting mode on",
+      "w": 1440,
+      "x": 3040,
+      "y": 1140
+    },
+    "SceneModeOffer.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ7 · Adaptive Mode offer",
+      "w": 1440,
+      "x": 4560,
+      "y": 1200
+    },
+    "SceneModeReview.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "modes",
+      "title": "D2 · Preview before switching",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "SceneModeSuggest.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "modes",
+      "title": "D5 · A suggestion",
+      "w": 1440,
+      "x": 0,
+      "y": 1140
+    },
+    "SceneModeSuggestions.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "modes",
+      "title": "D6 · Suggestion settings",
+      "w": 1440,
+      "x": 1520,
+      "y": 1140
+    },
+    "SceneModeSwitcher.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "modes",
+      "title": "D4 · Mode switcher",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "SceneModes.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "modes",
+      "title": "D1 · Adaptive Modes (play)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "SceneNoteEmpty.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ8 · Empty",
+      "w": 1440,
+      "x": 0,
+      "y": 2400
+    },
+    "SceneNoteExpanded.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ9 · Expanded",
+      "w": 1440,
+      "x": 1520,
+      "y": 2400
+    },
+    "SceneNotePrefs.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ3 · Notification settings",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "SceneNotify.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ1 · Notification Center (play)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "ScenePerms.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S6 · Permissions",
+      "w": 1440,
+      "x": 0,
+      "y": 2400
+    },
+    "SceneProfile.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S3 · User profile",
+      "w": 1440,
+      "x": 0,
+      "y": 1200
+    },
+    "SceneQuick.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ4 · Quick Settings (play)",
+      "w": 1440,
+      "x": 0,
+      "y": 1200
+    },
+    "SceneRecovery.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S10 · Recovery",
+      "w": 1440,
+      "x": 3040,
+      "y": 3600
+    },
+    "SceneReview.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "15 · Agent Rooms · unified review",
+      "w": 1440,
+      "x": 1520,
+      "y": 6000
+    },
+    "SceneRoom.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "14 · Agent Rooms · overview",
+      "w": 1440,
+      "x": 0,
+      "y": 6000
+    },
+    "SceneRoomApproval.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R8 · Approval for one agent",
+      "w": 1440,
+      "x": 3040,
+      "y": 2480
+    },
+    "SceneRoomConflict.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R4 · Conflict resolution",
+      "w": 1440,
+      "x": 0,
+      "y": 1140
+    },
+    "SceneRoomCopies.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R10 · Working copies",
+      "w": 1440,
+      "x": 1520,
+      "y": 3620
+    },
+    "SceneRoomDesk.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R14 · Room on the desktop canvas",
+      "w": 1440,
+      "x": 3040,
+      "y": 4760
+    },
+    "SceneRoomEmpty.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R13 · Empty room",
+      "w": 1440,
+      "x": 1520,
+      "y": 4760
+    },
+    "SceneRoomList.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R6 · All rooms",
+      "w": 1440,
+      "x": 0,
+      "y": 2480
+    },
+    "SceneRoomMerge.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R5 · Final integration",
+      "w": 1440,
+      "x": 1520,
+      "y": 1140
+    },
+    "SceneRoomOverview.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R1 · Room overview (play)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "SceneRoomReview.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R3 · Unified review",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "SceneRoomSetup.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R7 · Create a room",
+      "w": 1440,
+      "x": 1520,
+      "y": 2480
+    },
+    "SceneRoomSummary.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R12 · Completed room",
+      "w": 1440,
+      "x": 0,
+      "y": 4760
+    },
+    "SceneRoomTasks.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R9 · Tasks and dependencies",
+      "w": 1440,
+      "x": 0,
+      "y": 3620
+    },
+    "SceneRoomTests.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R11 · Test results",
+      "w": 1440,
+      "x": 3040,
+      "y": 3620
+    },
+    "SceneRoomTracks.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "rooms",
+      "title": "R2 · Agent tracks",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "SceneSafe.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "08 · Safe Space",
+      "w": 1440,
+      "x": 0,
+      "y": 3600
+    },
+    "SceneSearch.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "06 · Universal Search",
+      "w": 1440,
+      "x": 1520,
+      "y": 2400
+    },
+    "SceneSettings.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "09 · Control Center and Settings",
+      "w": 1440,
+      "x": 1520,
+      "y": 3600
+    },
+    "SceneSetupReview.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S7 · Setup review",
+      "w": 1440,
+      "x": 1520,
+      "y": 2400
+    },
+    "SceneSound.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ12 · Sound",
+      "w": 1440,
+      "x": 1520,
+      "y": 3520
+    },
+    "SceneSpaces.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "v2",
+      "title": "05 · Living Workspaces",
+      "w": 1440,
+      "x": 0,
+      "y": 2400
+    },
+    "SceneStore.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "software",
+      "title": "SC1 · Discover (play)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "SceneStoreDetail.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "software",
+      "title": "SC2 · Application details",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "SceneStoreInstall.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "software",
+      "title": "SC3 · Review before install",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "SceneStoreInstalled.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "software",
+      "title": "SC4 · Installed",
+      "w": 1440,
+      "x": 0,
+      "y": 1200
+    },
+    "SceneStorePerms.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "software",
+      "title": "SC6 · Permissions",
+      "w": 1440,
+      "x": 3040,
+      "y": 1200
+    },
+    "SceneStoreSources.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "software",
+      "title": "SC7 · Software sources",
+      "w": 1440,
+      "x": 0,
+      "y": 2400
+    },
+    "SceneStoreUpdates.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "software",
+      "title": "SC5 · Updates",
+      "w": 1440,
+      "x": 1520,
+      "y": 1200
+    },
+    "SceneWelcome.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S2 · Welcome",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "SceneWifi.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "notify",
+      "title": "NQ5 · Wi-Fi flyout",
+      "w": 1440,
+      "x": 1520,
+      "y": 1200
+    },
+    "Search.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "D · Search and memory (Flow 3)",
+      "w": 1440,
+      "x": 1520,
+      "y": 1200
+    },
+    "Settings.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "I · Control Center and Settings",
+      "w": 1440,
+      "x": 0,
+      "y": 3600
+    },
+    "SoftApp.dc.html": {
+      "h": 520,
+      "page": "parts",
+      "title": "Part · Software · app tile",
+      "w": 760,
+      "x": 1340,
+      "y": 16540
+    },
+    "SoftArt.dc.html": {
+      "h": 300,
+      "page": "parts",
+      "title": "Part · Software · app artwork",
+      "w": 480,
+      "x": 2180,
+      "y": 16540
+    },
+    "SoftDetail.dc.html": {
+      "h": 900,
+      "page": "parts",
+      "title": "Part · Software · app details",
+      "w": 1240,
+      "x": 2740,
+      "y": 16540
+    },
+    "SoftLibrary.dc.html": {
+      "h": 800,
+      "page": "parts",
+      "title": "Part · Software · library",
+      "w": 1240,
+      "x": 4060,
+      "y": 16540
+    },
+    "SoftPerms.dc.html": {
+      "h": 420,
+      "page": "parts",
+      "title": "Part · Software · permissions",
+      "w": 520,
+      "x": 0,
+      "y": 17560
+    },
+    "SoftSources.dc.html": {
+      "h": 800,
+      "page": "parts",
+      "title": "Part · Software · sources",
+      "w": 1240,
+      "x": 600,
+      "y": 17560
+    },
+    "SoftUpdates.dc.html": {
+      "h": 800,
+      "page": "parts",
+      "title": "Part · Software · updates",
+      "w": 1240,
+      "x": 1920,
+      "y": 17560
+    },
+    "Spec.dc.html": {
+      "h": 900,
+      "page": "v2",
+      "title": "00 · Creative direction and specifications",
+      "w": 2960,
+      "x": 1520,
+      "y": 0
+    },
+    "SpecAgents.dc.html": {
+      "h": 900,
+      "page": "v2",
+      "title": "16 · Agent specification",
+      "w": 1440,
+      "x": 3040,
+      "y": 6000
+    },
+    "Startup.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "session",
+      "title": "S0 · Start here: first boot (play me)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Strip.dc.html": {
+      "h": 48,
+      "page": "system",
+      "title": "Command strip",
+      "w": 1368,
+      "x": 3200,
+      "y": 0
+    },
+    "SysAccess.dc.html": {
+      "h": 300,
+      "page": "parts",
+      "title": "Part · System · accessibility options",
+      "w": 360,
+      "x": 6080,
+      "y": 18760
+    },
+    "SysBoot.dc.html": {
+      "h": 900,
+      "page": "parts",
+      "title": "Part · System · startup",
+      "w": 1440,
+      "x": 0,
+      "y": 18760
+    },
+    "SysLogin.dc.html": {
+      "h": 900,
+      "page": "parts",
+      "title": "Part · System · sign in and lock",
+      "w": 1440,
+      "x": 1520,
+      "y": 18760
+    },
+    "SysNotePrefs.dc.html": {
+      "h": 800,
+      "w": 420,
+      "x": 9120,
+      "y": 0
+    },
+    "SysNotify.dc.html": {
+      "h": 900,
+      "w": 470,
+      "x": 9620,
+      "y": 0
+    },
+    "SysQuick.dc.html": {
+      "h": 760,
+      "w": 420,
+      "x": 10170,
+      "y": 0
+    },
+    "SysQuickDetail.dc.html": {
+      "h": 760,
+      "w": 420,
+      "x": 10670,
+      "y": 0
+    },
+    "SysRecovery.dc.html": {
+      "h": 900,
+      "page": "parts",
+      "title": "Part · System · recovery",
+      "w": 1440,
+      "x": 3040,
+      "y": 18760
+    },
+    "SysRows.dc.html": {
+      "h": 300,
+      "w": 420,
+      "x": 11170,
+      "y": 0
+    },
+    "SysSetup.dc.html": {
+      "h": 900,
+      "page": "parts",
+      "title": "Part · System · first-time setup",
+      "w": 1440,
+      "x": 4560,
+      "y": 18760
+    },
+    "System.dc.html": {
+      "h": 2000,
+      "page": "system",
+      "title": "Design system v1 (superseded)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "SystemV2.dc.html": {
+      "h": 2940,
+      "page": "v2",
+      "title": "00b · Design system v2 (current)",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "Workspaces.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Workspaces",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-27T08:50:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "file": "Startup.dc.html",
+    "view": "focused"
+  },
+  "noteOrder": [
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "s1",
+    "s2",
+    "s3",
+    "s4",
+    "s5",
+    "sw1",
+    "sw2",
+    "sw3",
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+    "t5",
+    "nq1",
+    "nq2",
+    "nq3",
+    "nq4",
+    "memory-title",
+    "memory-parts",
+    "modes-title",
+    "agents-title",
+    "rooms-key",
+    "rooms-more",
+    "rooms-parts",
+    "sw-parts",
+    "sys-parts",
+    "v1-archive",
+    "look-title",
+    "look-about",
+    "look-1",
+    "look-2",
+    "look-3",
+    "look-4",
+    "look-5",
+    "look-6",
+    "look-7"
+  ],
+  "notes": {
+    "agents-title": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "agents",
+      "text": "Agent Hub and sessions (all connections and runs are simulated)",
+      "w": 240,
+      "x": 0,
+      "y": -230
+    },
+    "look-1": {
+      "page": "look3",
+      "size": 24,
+      "text": "TESTS: does blurring (24 px) and dimming (35%) the desktop make a layer feel in front?\nLOOK FOR: the layer stays solid and readable; you can still tell which workspace is behind. Try Search, Both themes, and Reduce transparency.",
+      "w": 760,
+      "x": 0,
+      "y": -200
+    },
+    "look-2": {
+      "page": "look3",
+      "size": 24,
+      "text": "TESTS: can one glow say what the AI is doing?\nLOOK FOR: Reading breathes mint (2.4 s) with scan lines on the chips; Waiting is steady amber with a lit approval line; Running flows down the steps and stamps them; Done leaves a quiet mint edge. Press Approve to play it through.",
+      "w": 760,
+      "x": 1520,
+      "y": -200
+    },
+    "look-3": {
+      "page": "look3",
+      "size": 24,
+      "text": "TESTS: does 30 px blur at a 75% tint add place without losing legibility?\nLOOK FOR: wallpaper colour through the Spine, windows softened behind the panels, and every ratio in the contrast table at 4.5:1 or better. Rows inside panels stay on solid cards.",
+      "w": 760,
+      "x": 0,
+      "y": 1040
+    },
+    "look-4": {
+      "page": "look3",
+      "size": 24,
+      "text": "TESTS: is a 5–8% highlight under the pointer useful or only decoration?\nLOOK FOR: move over the Spine, the menu and the buttons; compare Off, 5%, 7% and 8%. Only one surface is lit at a time.",
+      "w": 760,
+      "x": 1520,
+      "y": 1040
+    },
+    "look-5": {
+      "page": "look3",
+      "size": 24,
+      "text": "TESTS: does workspace colour make a switch easier to notice?\nLOOK FOR: slow gradient drift under the tiles, a 600 ms colour blend, and the split-flap number. Press a workspace or Auto switch.",
+      "w": 760,
+      "x": 0,
+      "y": 2280
+    },
+    "look-6": {
+      "page": "look3",
+      "size": 24,
+      "text": "TESTS: do windows feel physical with a soft shadow under the hard one?\nLOOK FOR: toggle Ambient shadow; drag a window to the left, right or top edge. Note: the snap glow is requested here but is not the AI, so it competes with the AI-only meaning of glow.",
+      "w": 760,
+      "x": 1520,
+      "y": 2280
+    },
+    "look-7": {
+      "page": "look3",
+      "size": 24,
+      "text": "TESTS: what is gained, and does the fallback stay clear?\nLOOK FOR: switch AI state, then open each version at full size. Glow appears only in the middle version. The current look is re-drawn here for comparison; the real boards are unchanged.",
+      "w": 760,
+      "x": 0,
+      "y": 3520
+    },
+    "look-about": {
+      "fill": "orange",
+      "page": "look3",
+      "size": 24,
+      "text": "Exploration for side-by-side comparison. Nothing on other pages was changed. It departs from 00b on purpose (“no glass, glow or gradient”), so adopting any effect means updating that rule. Sample content; performance fallbacks are proposals and have not been measured on KWin.",
+      "w": 900,
+      "x": 0,
+      "y": -390
+    },
+    "look-title": {
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "look3",
+      "text": "Look v3 · Light and depth: work surfaces stay solid, system layers get light",
+      "w": 240,
+      "x": 0,
+      "y": -520
+    },
+    "memory-parts": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "parts",
+      "text": "Memory components",
+      "w": 240,
+      "x": 0,
+      "y": 5012
+    },
+    "memory-title": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "memory",
+      "text": "Personal Memory Manager (simulated index)",
+      "w": 240,
+      "x": 0,
+      "y": -230
+    },
+    "modes-title": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "modes",
+      "text": "Adaptive Modes (switching is simulated)",
+      "w": 240,
+      "x": 0,
+      "y": -230
+    },
+    "n1": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "v2",
+      "text": "Direction and desktop",
+      "w": 240,
+      "x": 0,
+      "y": -280
+    },
+    "n2": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "v2",
+      "text": "Core interactions",
+      "w": 240,
+      "x": 0,
+      "y": 920
+    },
+    "n3": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "v2",
+      "text": "Core OS screens",
+      "w": 240,
+      "x": 0,
+      "y": 2120
+    },
+    "n4": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "v2",
+      "text": "Isolation, settings and light",
+      "w": 240,
+      "x": 0,
+      "y": 3320
+    },
+    "n5": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "v2",
+      "text": "Agent Hub and Agent Rooms: third-party agents working inside the OS",
+      "w": 240,
+      "x": 0,
+      "y": 4520
+    },
+    "nq1": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "notify",
+      "text": "What happened, and what needs an answer (sample notifications)",
+      "w": 240,
+      "x": 0,
+      "y": -280
+    },
+    "nq2": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "notify",
+      "text": "Quick controls and Focus (simulated, no hardware changes)",
+      "w": 240,
+      "x": 0,
+      "y": 920
+    },
+    "nq3": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "notify",
+      "text": "Empty, expanded and locked",
+      "w": 240,
+      "x": 0,
+      "y": 2120
+    },
+    "nq4": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "notify",
+      "text": "Device flyouts (sample devices)",
+      "w": 240,
+      "x": 0,
+      "y": 3240
+    },
+    "rooms-key": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "rooms",
+      "text": "The five key screens (all agents, files, tests and merges are simulated)",
+      "w": 240,
+      "x": 0,
+      "y": -240
+    },
+    "rooms-more": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "rooms",
+      "text": "Setting up, running and finishing a room",
+      "w": 240,
+      "x": 0,
+      "y": 2200
+    },
+    "rooms-parts": {
+      "kind": "title1",
+      "maxW": 3000,
+      "page": "parts",
+      "text": "Agent Room components",
+      "w": 240,
+      "x": 0,
+      "y": 12120
+    },
+    "s1": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "session",
+      "text": "First boot and welcome",
+      "w": 240,
+      "x": 0,
+      "y": -280
+    },
+    "s2": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "session",
+      "text": "Setup: profile, display and AI",
+      "w": 240,
+      "x": 0,
+      "y": 920
+    },
+    "s3": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "session",
+      "text": "Setup: permissions and review",
+      "w": 240,
+      "x": 0,
+      "y": 2120
+    },
+    "s4": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "session",
+      "text": "Returning: sign in, lock and recovery",
+      "w": 240,
+      "x": 0,
+      "y": 3320
+    },
+    "s5": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "session",
+      "text": "Laptop size",
+      "w": 240,
+      "x": 0,
+      "y": 4520
+    },
+    "sw-parts": {
+      "kind": "title1",
+      "maxW": 5300,
+      "page": "parts",
+      "text": "Software Center components",
+      "w": 240,
+      "x": 0,
+      "y": 16260
+    },
+    "sw1": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "software",
+      "text": "Find, inspect and install (simulated packages)",
+      "w": 240,
+      "x": 0,
+      "y": -280
+    },
+    "sw2": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "software",
+      "text": "Manage what is installed",
+      "w": 240,
+      "x": 0,
+      "y": 920
+    },
+    "sw3": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "software",
+      "text": "Where software comes from",
+      "w": 240,
+      "x": 0,
+      "y": 2120
+    },
+    "sys-parts": {
+      "kind": "title1",
+      "maxW": 6400,
+      "page": "parts",
+      "text": "System components: startup, sign in, setup",
+      "w": 240,
+      "x": 0,
+      "y": 18480
+    },
+    "t1": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "Home and workspaces",
+      "w": 240,
+      "x": 0,
+      "y": -280
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "AI, search and history",
+      "w": 240,
+      "x": 0,
+      "y": 920
+    },
+    "t3": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "Layouts, isolation and modes",
+      "w": 240,
+      "x": 0,
+      "y": 2120
+    },
+    "t4": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "Settings, setup and apps",
+      "w": 240,
+      "x": 0,
+      "y": 3320
+    },
+    "t5": {
+      "kind": "title1",
+      "maxW": 4800,
+      "page": "screens",
+      "text": "Memory and screen adaptations",
+      "w": 240,
+      "x": 0,
+      "y": 4520
+    },
+    "v1-archive": {
+      "fill": "orange",
+      "page": "system",
+      "size": 24,
+      "text": "Archived. These boards are the first direction (IBM Plex, rail plus top strip, home dashboard). The current rules are on “Redesign · Desktop” in “00b · Design system v2”.",
+      "w": 520,
+      "x": 0,
+      "y": -780
+    }
+  },
+  "order": [
+    "Desktop.dc.html",
+    "Spec.dc.html",
+    "SceneLauncher.dc.html",
+    "SceneArrange.dc.html",
+    "SceneCommand.dc.html",
+    "SceneSpaces.dc.html",
+    "SceneSearch.dc.html",
+    "SceneHistory.dc.html",
+    "SceneSafe.dc.html",
+    "SceneSettings.dc.html",
+    "SceneLight.dc.html",
+    "AppCode.dc.html",
+    "AppTerm.dc.html",
+    "AppWeb.dc.html",
+    "AppFiles.dc.html",
+    "AppNotes.dc.html",
+    "AppPdf.dc.html",
+    "AppLedger.dc.html",
+    "AppSettings.dc.html",
+    "AppSafe.dc.html",
+    "LayerCommand.dc.html",
+    "LayerSearch.dc.html",
+    "LayerSpaces.dc.html",
+    "Main.dc.html",
+    "Workspaces.dc.html",
+    "Developer.dc.html",
+    "Command.dc.html",
+    "Search.dc.html",
+    "Activity.dc.html",
+    "Layouts.dc.html",
+    "SafeSpace.dc.html",
+    "Modes.dc.html",
+    "Settings.dc.html",
+    "Onboarding.dc.html",
+    "Apps.dc.html",
+    "Memory.dc.html",
+    "Laptop.dc.html",
+    "Large.dc.html",
+    "System.dc.html",
+    "Handoff.dc.html",
+    "Rail.dc.html",
+    "Strip.dc.html",
+    "SceneHub.dc.html",
+    "SceneBench.dc.html",
+    "SceneApproval.dc.html",
+    "SceneRoom.dc.html",
+    "SceneReview.dc.html",
+    "AppHub.dc.html",
+    "AppRoom.dc.html",
+    "LayerApproval.dc.html",
+    "AppAgent.dc.html",
+    "AppGit.dc.html",
+    "AppProject.dc.html",
+    "SpecAgents.dc.html",
+    "Startup.dc.html",
+    "SceneBoot.dc.html",
+    "SceneWelcome.dc.html",
+    "SceneProfile.dc.html",
+    "SceneLook.dc.html",
+    "SceneAI.dc.html",
+    "ScenePerms.dc.html",
+    "SceneSetupReview.dc.html",
+    "SceneLogin.dc.html",
+    "SceneLock.dc.html",
+    "SceneRecovery.dc.html",
+    "SceneLaptop.dc.html",
+    "SceneStore.dc.html",
+    "SceneStoreDetail.dc.html",
+    "SceneStoreInstall.dc.html",
+    "SceneStoreInstalled.dc.html",
+    "SceneStoreUpdates.dc.html",
+    "SceneStorePerms.dc.html",
+    "SceneStoreSources.dc.html",
+    "AppStore.dc.html",
+    "SoftApp.dc.html",
+    "SoftArt.dc.html",
+    "SoftDetail.dc.html",
+    "SoftLibrary.dc.html",
+    "SoftPerms.dc.html",
+    "SoftSources.dc.html",
+    "SoftUpdates.dc.html",
+    "SysAccess.dc.html",
+    "SysBoot.dc.html",
+    "SysLogin.dc.html",
+    "SysRecovery.dc.html",
+    "SysSetup.dc.html",
+    "SceneNotify.dc.html",
+    "SceneBanner.dc.html",
+    "SceneNotePrefs.dc.html",
+    "SceneQuick.dc.html",
+    "SceneWifi.dc.html",
+    "SceneFocus.dc.html",
+    "SceneModeOffer.dc.html",
+    "SceneNoteEmpty.dc.html",
+    "SceneNoteExpanded.dc.html",
+    "SceneLockNotes.dc.html",
+    "SceneBluetooth.dc.html",
+    "SceneSound.dc.html",
+    "SceneDisplay.dc.html",
+    "SceneMemory.dc.html",
+    "SceneMemorySources.dc.html",
+    "SceneMemorySearch.dc.html",
+    "SceneMemoryAsk.dc.html",
+    "SceneMemoryContext.dc.html",
+    "SceneMemoryCollections.dc.html",
+    "SceneMemoryActivity.dc.html",
+    "SceneMemoryPrivacy.dc.html",
+    "SceneMemoryDelete.dc.html",
+    "SceneMemoryEmpty.dc.html",
+    "AppMemory.dc.html",
+    "MemOverview.dc.html",
+    "MemSources.dc.html",
+    "MemSearch.dc.html",
+    "MemPreview.dc.html",
+    "MemShot.dc.html",
+    "MemAsk.dc.html",
+    "MemContext.dc.html",
+    "MemColl.dc.html",
+    "MemActivity.dc.html",
+    "MemPrivacy.dc.html",
+    "SceneModes.dc.html",
+    "SceneModeReview.dc.html",
+    "SceneModeBuilder.dc.html",
+    "SceneModeSwitcher.dc.html",
+    "SceneModeSuggest.dc.html",
+    "SceneModeSuggestions.dc.html",
+    "SceneModeMeeting.dc.html",
+    "AppModes.dc.html",
+    "ModeHome.dc.html",
+    "ModeEditor.dc.html",
+    "ModeSuggest.dc.html",
+    "ModeReview.dc.html",
+    "ModeSwitch.dc.html",
+    "ModePreview.dc.html",
+    "SceneAgentWork.dc.html",
+    "SceneAgentApproval.dc.html",
+    "SceneAgentHub.dc.html",
+    "SceneAgentAdd.dc.html",
+    "SceneAgentConnect.dc.html",
+    "SceneAgentLaunch.dc.html",
+    "SceneAgentSessions.dc.html",
+    "SceneAgentPrefs.dc.html",
+    "SceneAgentRooms.dc.html",
+    "HubHome.dc.html",
+    "HubDetail.dc.html",
+    "HubAdd.dc.html",
+    "HubLaunch.dc.html",
+    "HubSessions.dc.html",
+    "HubPrefs.dc.html",
+    "HubRooms.dc.html",
+    "AgentTerm.dc.html",
+    "AgentExplorer.dc.html",
+    "AgentChanges.dc.html",
+    "AgentOverview.dc.html",
+    "AgentFile.dc.html",
+    "SceneRoomOverview.dc.html",
+    "SceneRoomTracks.dc.html",
+    "SceneRoomReview.dc.html",
+    "SceneRoomConflict.dc.html",
+    "SceneRoomMerge.dc.html",
+    "SceneRoomList.dc.html",
+    "SceneRoomSetup.dc.html",
+    "SceneRoomApproval.dc.html",
+    "SceneRoomTasks.dc.html",
+    "SceneRoomCopies.dc.html",
+    "SceneRoomTests.dc.html",
+    "SceneRoomSummary.dc.html",
+    "SceneRoomEmpty.dc.html",
+    "SceneRoomDesk.dc.html",
+    "RoomList.dc.html",
+    "RoomSetup.dc.html",
+    "RoomTracks.dc.html",
+    "RoomLive.dc.html",
+    "RoomSession.dc.html",
+    "RoomTasks.dc.html",
+    "RoomCopies.dc.html",
+    "RoomReview.dc.html",
+    "RoomConflict.dc.html",
+    "RoomTests.dc.html",
+    "RoomMerge.dc.html",
+    "RoomSummary.dc.html",
+    "RoomDiff.dc.html",
+    "SystemV2.dc.html",
+    "Displays.dc.html",
+    "Gestures.dc.html",
+    "LookBlur.dc.html",
+    "LookGlow.dc.html",
+    "LookFrost.dc.html",
+    "LookPointer.dc.html",
+    "LookWallpaper.dc.html",
+    "LookDepth.dc.html",
+    "LookCompare.dc.html",
+    "SysNotePrefs.dc.html",
+    "SysNotify.dc.html",
+    "SysQuick.dc.html",
+    "SysQuickDetail.dc.html",
+    "SysRows.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "v2",
+      "name": "Redesign · Desktop"
+    },
+    {
+      "id": "look3",
+      "name": "Look v3 · Light and depth"
+    },
+    {
+      "id": "session",
+      "name": "Startup and sign-in"
+    },
+    {
+      "id": "software",
+      "name": "Software Center"
+    },
+    {
+      "id": "notify",
+      "name": "Notifications and Quick Settings"
+    },
+    {
+      "id": "memory",
+      "name": "Personal Memory"
+    },
+    {
+      "id": "modes",
+      "name": "Adaptive Modes"
+    },
+    {
+      "id": "agents",
+      "name": "Agent Hub and sessions"
+    },
+    {
+      "id": "rooms",
+      "name": "Agent Rooms"
+    },
+    {
+      "id": "parts",
+      "name": "Redesign · Parts"
+    },
+    {
+      "id": "screens",
+      "name": "Archive · v1 screens"
+    },
+    {
+      "id": "system",
+      "name": "Archive · v1 system"
+    }
+  ],
+  "title": "MOSAIC OS Prototype"
+}

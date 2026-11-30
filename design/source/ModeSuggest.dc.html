@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mode suggestions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:32px;padding:0 8px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;overflow:auto;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;padding:20px 26px">
+<h2>Suggestions</h2><div style="color:var(--mu);margin-top:6px;max-width:560px">MOSAIC can offer a mode. It never switches on its own, and every offer says why it appeared.</div>
+<button role="switch" aria-checked="{{on}}" onClick="{{toggle}}" style="display:flex;align-items:center;gap:16px;margin-top:18px;padding:14px 18px;border:0;background:var(--win2);color:var(--tx);text-align:left;width:560px;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)"><span style="{{track}}"><span style="{{knob}}"></span></span><span><span style="display:block;font-weight:600;font-size:15px">Offer mode suggestions</span><span style="color:var(--mu)">{{state}}</span></span></button>
+<div style="display:grid;grid-template-columns:1.3fr 1fr;gap:34px;margin-top:24px">
+<div><h3>What can prompt an offer</h3><sc-for list="{{triggers}}" as="t" hint-placeholder-count="4"><div style="display:grid;grid-template-columns:1fr 100px;padding:10px 0;border-bottom:1px solid var(--line)"><span>{{t.a}}</span><span style="font-weight:600;text-align:right">{{t.b}}</span></div></sc-for><div style="margin-top:10px;color:var(--mu)">Only these four events are used. Offers wait quietly while Focus is on.</div>
+<button onClick="{{meeting}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600;margin-top:14px">Simulate a meeting starting soon</button></div>
+<div><h3>Waiting now</h3><sc-if value="{{hasNow}}" hint-placeholder-val="{{false}}"><div style="margin-top:8px;background:var(--ambbg);padding:12px 14px"><div style="font-weight:600">{{nowTitle}}</div><div style="color:var(--mu);margin:3px 0 10px">{{nowWhy}}</div><button onClick="{{nowPreview}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{nowLabel}}</button></div></sc-if><sc-if value="{{noNow}}" hint-placeholder-val="{{true}}"><div style="color:var(--mu);margin-top:8px">Nothing is waiting.</div></sc-if>
+<h3 style="margin-top:22px">You asked not to be offered</h3><sc-for list="{{never}}" as="n" hint-placeholder-count="0"><div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1">{{n.text}}</span><button aria-label="{{n.aria}}" onClick="{{n.go}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;flex:none">Allow again</button></div></sc-for><sc-if value="{{noNever}}" hint-placeholder-val="{{true}}"><div style="color:var(--mu);margin-top:8px">Nothing is blocked.</div></sc-if></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":990,"height":794}}'>
+class Component extends DCLogic {
+renderVals() {
+const m = this.props.m || { on: true, never: [], triggers: [] }, act = (t, v) => this.props.onAct && this.props.onAct(t, v);
+return { on: m.on, toggle: () => act('suggestOn'), state: m.on ? 'On. Offers appear as a small card you can ignore.' : 'Off. No mode will be offered.', track: 'width:46px;height:24px;flex:none;display:flex;padding:3px;justify-content:' + (m.on ? 'flex-end' : 'flex-start') + ';background:' + (m.on ? '#70D6C2' : 'var(--win3)'), knob: 'width:18px;height:18px;display:block;background:' + (m.on ? '#0E1A18' : 'var(--tx)'),
+triggers: m.triggers, meeting: () => act('simMeeting'), hasNow: !!m.now, noNow: !m.now, nowTitle: m.now ? m.now.title : '', nowWhy: m.now ? m.now.why : '', nowLabel: m.now ? 'Preview ' + m.now.mode : '', nowPreview: () => act('hintPreview'),
+never: m.never.map((n) => ({ text: n.text, aria: 'Allow again: ' + n.text, go: () => act('restoreHint', n.k) })), noNever: !m.never.length };
+}
+}
+</script>
+</body>
+</html>

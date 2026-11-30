@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add an agent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:32px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;overflow:auto;padding:22px 28px 26px">
+<h1 style="font-size:32px;font-weight:600;letter-spacing:-.045em">Add an agent</h1>
+<div style="color:var(--mu);max-width:640px;margin-top:4px">Pick a provider. You connect through the provider’s own supported sign-in. MOSAIC never asks for a password, API key or token.</div>
+<div style="display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-top:18px">
+<sc-for list="{{items}}" as="a" hint-placeholder-count="4"><button onClick="{{a.go}}" aria-label="{{a.aria}}" style="{{a.box}}"><span style="display:flex;gap:14px;align-items:center"><span style="{{a.tile}}">{{a.short}}</span><span><span style="display:block;font-size:20px;font-weight:600;letter-spacing:-.025em">{{a.name}}</span><span style="display:block;color:var(--mu);font-size:12px">by {{a.by}}</span></span></span><span style="display:block;margin-top:10px">{{a.how}}</span><span style="display:flex;justify-content:space-between;gap:10px;margin-top:auto;padding-top:10px"><span style="{{a.st}}">{{a.state}}</span><span style="font-weight:700">{{a.cta}} →</span></span></button></sc-for>
+</div>
+<button onClick="{{other}}" style="margin-top:14px;border:0;background:transparent;color:var(--mintx);padding:0;font-weight:600">Also on this system list: Antigravity CLI by Google →</button>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":984,"height":786}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct(t, x);
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.round(n * .34) + 'px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:30px;padding:0 12px;border:0;font-weight:600;font-size:12px;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+if (!v) return { has: false, none: true };
+const how = { claude: 'The command-line tool opens your browser. You sign in on Anthropic’s own page.', codex: 'Codex offers “Sign in with ChatGPT” or another method of its own. You choose inside Codex.', gemini: 'Gemini CLI asks how to authenticate. You complete it in the CLI with Google.', custom: 'Name a command-line program you already trust. It handles its own sign-in.' };
+return { has: true, none: false, other: () => act('detail', 'agy'), items: ['claude', 'codex', 'gemini', 'custom'].map((id, i) => { const a = v.agents.find((x) => x.id === id); return { short: a.short, name: id === 'custom' ? a.name : a.name, by: id === 'custom' ? 'you · for future extensions' : a.by, how: how[id], state: a.st === 'missing' ? 'Not installed' : a.conn, cta: a.st === 'ready' ? 'Manage' : a.st === 'missing' ? 'Set up' : 'Connect', aria: 'Choose ' + a.name, go: () => act('detail', id), tile: tile(a.color, i === 0 ? 56 : 46), st: 'font-weight:700;color:' + (a.st === 'ready' ? 'var(--mintx)' : a.st === 'missing' ? 'var(--mu)' : 'var(--ambx)'),
+box: 'display:flex;flex-direction:column;text-align:left;min-height:' + (i < 2 ? 196 : 160) + 'px;padding:16px 18px;color:var(--tx);border:' + (id === 'custom' ? '1px dashed #5A6D79' : '0') + ';background:' + (id === 'custom' ? 'transparent' : i === 0 ? 'var(--win3)' : 'var(--win2)') + ';box-shadow:inset 0 5px 0 ' + a.color + ';clip-path:' + (i === 0 || i === 3 ? 'polygon(0 0,calc(100% - 26px) 0,100% 26px,100% 100%,0 100%)' : 'none') }; }) };
+}
+}
+</script>
+</body>
+</html>

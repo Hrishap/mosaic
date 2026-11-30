@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mode editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:32px;padding:0 8px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;overflow:auto;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;display:flex;flex-direction:column">
+<div style="flex:none;padding:14px 24px 0"><div style="display:flex;align-items:center;gap:12px"><h2 style="font-size:22px;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{title}}</h2><button onClick="{{discard}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Discard</button><button onClick="{{save}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);height:34px">{{saveLabel}}</button></div>
+<nav aria-label="Configuration steps" style="display:flex;gap:2px;margin-top:12px"><sc-for list="{{steps}}" as="s" hint-placeholder-count="6"><button aria-current="{{s.current}}" onClick="{{s.go}}" style="{{s.style}}"><span style="font:400 11px 'JetBrains Mono',monospace;margin-right:6px;opacity:.7">{{s.no}}</span>{{s.n}}</button></sc-for></nav></div>
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);border-top:1px solid var(--line)">
+<div style="overflow:auto;padding:16px 22px 24px 24px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2"><section style="margin-bottom:22px"><h3>{{g.title}}</h3><sc-if value="{{g.hasHint}}" hint-placeholder-val="{{true}}"><div style="color:var(--mu);margin-top:2px">{{g.hint}}</div></sc-if>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3"><div style="padding:8px 0;border-bottom:1px solid var(--line)">
+<sc-if value="{{r.isText}}" hint-placeholder-val="{{false}}"><label style="display:flex;flex-direction:column;gap:4px"><span style="font-weight:600">{{r.label}}</span><input type="text" value="{{r.value}}" placeholder="{{r.ph}}" onChange="{{r.change}}"></label></sc-if>
+<sc-if value="{{r.isSelect}}" hint-placeholder-val="{{false}}"><label style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center"><span style="font-weight:600">{{r.label}}</span><select value="{{r.value}}" onChange="{{r.change}}"><sc-for list="{{r.options}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></label></sc-if>
+<sc-if value="{{r.isCheck}}" hint-placeholder-val="{{false}}"><button role="checkbox" aria-checked="{{r.on}}" disabled="{{r.disabled}}" onClick="{{r.flip}}" style="display:flex;gap:12px;align-items:center;width:100%;border:0;padding:0;background:transparent;color:var(--tx);text-align:left"><span aria-hidden="true" style="{{r.box}}">{{r.mark}}</span><span style="min-width:0"><span style="display:block">{{r.label}}</span><span style="display:block;font-size:11px;color:var(--mu);overflow-wrap:anywhere">{{r.sub}}</span></span></button></sc-if>
+<sc-if value="{{r.isSeg}}" hint-placeholder-val="{{false}}"><div style="font-weight:600;margin-bottom:6px">{{r.label}}</div><div role="radiogroup" aria-label="{{r.label}}" style="display:flex;flex-wrap:wrap;gap:2px"><sc-for list="{{r.options}}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.l}}</button></sc-for></div></sc-if>
+<sc-if value="{{r.isLayouts}}" hint-placeholder-val="{{false}}"><div role="radiogroup" aria-label="{{r.label}}" style="display:flex;flex-wrap:wrap;gap:4px"><sc-for list="{{r.options}}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.l}}</button></sc-for></div></sc-if>
+<sc-if value="{{r.isInfo}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:12px;align-items:center"><div style="flex:1;min-width:0"><div style="font-weight:600">{{r.label}}</div><div style="font-size:11px;color:var(--mu)">{{r.sub}}</div></div><sc-if value="{{r.hasBtn}}" hint-placeholder-val="{{false}}"><button onClick="{{r.go}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;flex:none">{{r.btn}}</button></sc-if></div></sc-if>
+<sc-if value="{{r.hasNote}}" hint-placeholder-val="{{false}}"><div style="font-size:11px;color:var(--mu);margin-top:5px">{{r.note}}</div></sc-if>
+<sc-if value="{{r.hasLink}}" hint-placeholder-val="{{false}}"><button onClick="{{r.linkGo}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;margin-top:6px">{{r.linkLabel}}</button></sc-if>
+</div></sc-for></section></sc-for>
+<sc-if value="{{isReview}}" hint-placeholder-val="{{false}}"><h3>Review</h3><div style="color:var(--mu)">Saving stores the configuration. Your desktop does not change until you preview and apply it.</div><dl style="margin:10px 0 0"><sc-for list="{{review}}" as="r" hint-placeholder-count="8"><div style="display:grid;grid-template-columns:150px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)"><dt style="color:var(--mu)">{{r.k}}</dt><dd style="margin:0">{{r.v}}</dd></div></sc-for></dl></sc-if>
+<sc-if value="{{hasError}}" hint-placeholder-val="{{false}}"><div role="alert" style="margin-top:10px;color:var(--ambx);font-weight:600">{{error}}</div></sc-if>
+<div style="display:flex;gap:8px;margin-top:18px"><sc-if value="{{hasBack}}" hint-placeholder-val="{{true}}"><button onClick="{{back}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Back</button></sc-if><sc-if value="{{hasNext}}" hint-placeholder-val="{{true}}"><button onClick="{{next}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{nextLabel}}</button></sc-if></div>
+</div>
+<div style="background:var(--win2);padding:16px 22px;overflow:auto"><div style="display:flex;justify-content:space-between"><h3>Live preview</h3><span style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{name}}</span></div>
+<div style="position:relative;aspect-ratio:1440/900;margin-top:10px;box-shadow:12px 12px 0 rgba(6,9,12,.3)"><dc-import name="ModePreview" pv="{{pv}}" hint-size="100%,100%"></dc-import></div>
+<dl style="margin:24px 0 0"><sc-for list="{{lines}}" as="r" hint-placeholder-count="6"><div style="padding:6px 0;border-bottom:1px solid var(--line)"><dt style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{r.k}}</dt><dd style="margin:1px 0 0">{{r.v}}</dd></div></sc-for></dl></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":990,"height":794}}'>
+class Component extends DCLogic {
+renderVals() {
+const m = this.props.m || { steps: [], groups: [], lines: [], step: 0 }, act = (t, v) => this.props.onAct && this.props.onAct(t, v);
+const set = (k, v) => act('field', { k, v }), seg = (on) => 'min-height:32px;padding:0 12px;border:0;font-weight:600;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const row = (r) => ({ isText: r.t === 'text', isSelect: r.t === 'select', isCheck: r.t === 'check', isSeg: r.t === 'seg', isLayouts: r.t === 'layouts', isInfo: r.t === 'info', label: r.label, value: r.value, ph: r.ph, sub: r.sub, on: !!r.on, disabled: !!r.disabled,
+change: (e) => set(r.k, e.target.value), flip: () => set(r.k, null), mark: r.on ? '✓' : '', box: 'width:20px;height:20px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;' + (r.on ? 'background:#70D6C2;color:#0E1A18' : 'box-shadow:inset 0 0 0 2px var(--mu)'),
+options: (r.options || []).map((o) => ({ v: o.v, l: o.l, on: !!o.on, go: () => set(r.k, o.v), style: seg(o.on) })),
+btn: r.btn, hasBtn: !!r.btn, go: () => act(r.act, r.v), hasNote: (r.t === 'select' || r.t === 'seg' || r.t === 'layouts') && !!r.sub, note: r.sub, hasLink: !!r.link, linkLabel: r.link ? r.link.btn : '', linkGo: () => r.link && act(r.link.act, r.link.v) });
+const n = m.step;
+return { title: m.title, name: m.name, saveLabel: m.saveLabel, save: () => act('save'), discard: () => act('discard'),
+steps: m.steps.map((s) => ({ n: s.n, no: s.i + 1, current: s.on ? 'step' : 'false', go: () => act('step', s.i), style: 'flex:auto;height:36px;padding:0 8px;border:0;font-weight:600;white-space:nowrap;' + (s.on ? 'background:var(--win2);color:var(--tx);box-shadow:inset 0 -4px 0 #70D6C2' : 'background:transparent;color:var(--mu)') })),
+groups: (m.groups || []).map((g) => ({ title: g.title, hint: g.hint, hasHint: !!g.hint, rows: g.rows.map(row) })), isReview: !!m.review, review: m.review || [], hasError: !!m.error, error: m.error,
+hasBack: n > 0, back: () => act('step', n - 1), hasNext: n < 5, next: () => act('step', n + 1), nextLabel: n < 5 && m.steps[n + 1] ? 'Next: ' + m.steps[n + 1].n : '', pv: m.pv, lines: m.lines };
+}
+}
+</script>
+</body>
+</html>

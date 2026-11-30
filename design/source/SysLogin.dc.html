@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC sign-in and lock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--ink:#12171D;--spine:#0D1116;--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14);--w1:#1B2830;--w2:#243841;--w3:#2D4A52;--wa:#377F74;--wb:#CF9A5E}button,input,select{font:inherit}button{cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #70D6C2;outline-offset:2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;color:var(--tx);font-family:Geist,sans-serif;font-size:14px;overflow:hidden;background:var(--ink)">
+<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%">
+<path d="M0 0H1440V900H0Z" fill="var(--ink)"/><path d="M520 0H1440V640L1300 780H520Z" fill="var(--w1)"/><path d="M520 0H800V240A280 280 0 0 1 520 520Z" fill="var(--w2)"/><path d="M804 524A280 280 0 0 1 1084 244V524Z" fill="var(--w3)"/><path d="M1088 0H1300V240H1088Z" fill="var(--wa)" opacity=".55"/><path d="M804 528H1084V780H804Z" fill="var(--w2)"/><path d="M1088 528A252 252 0 0 1 1340 780H1088Z" fill="var(--wa)"/><path d="M1304 244H1440V524H1304Z" fill="var(--w3)" opacity=".7"/><path d="M700 784H800V884H700Z" fill="{{accent}}"/><path d="M1344 784H1400V840H1344zM1406 846H1436V876H1406zM520 524H576V580H520z" fill="var(--wb)"/>
+</svg>
+<sc-if value="{{isLogin}}" hint-placeholder-val="{{true}}">
+<nav aria-label="Users on this computer" style="position:absolute;left:0;top:0;bottom:0;width:272px;background:var(--spine);display:flex;flex-direction:column;padding:28px 0">
+<div style="display:flex;align-items:center;gap:12px;padding:0 28px 36px"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M0 0H19V13H0Z" fill="#70D6C2"/><path d="M22 0H32V22H22ZM0 16H10V32H0Z" fill="var(--tx)"/><path d="M13 16H19V25H32V32H13Z" fill="var(--mu)"/><path d="M13 13H19L13 19Z" fill="#E9AD69"/></svg><span style="font-weight:600;letter-spacing:.2em">MOSAIC</span></div>
+<div style="padding:0 28px 8px;font-size:12px;color:var(--mu)">Who is working?</div>
+<sc-for list="{{users}}" as="u" hint-placeholder-count="3"><button aria-pressed="{{u.on}}" onClick="{{u.go}}" style="{{u.style}}"><span style="{{u.tile}}">{{u.initial}}</span><span style="text-align:left;min-width:0"><span style="display:block;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{u.name}}</span><span style="display:block;font-size:12px;color:var(--mu)">{{u.hint}}</span></span></button></sc-for>
+</nav>
+<div style="position:absolute;left:320px;top:clamp(28px,6vh,64px)"><div style="font-size:clamp(96px,17vh,156px);font-weight:600;letter-spacing:-.065em;line-height:.86">14:20</div><div style="margin-top:16px;font-size:22px;color:var(--mu)">Friday, 27 November</div></div>
+<div style="position:absolute;left:320px;bottom:clamp(88px,14vh,150px);width:480px;background:var(--win);box-shadow:20px 20px 0 rgba(6,9,12,.35);padding:28px 30px;box-sizing:border-box;clip-path:polygon(0 0,100% 0,100% calc(100% - 28px),calc(100% - 28px) 100%,0 100%);{{zoom}}">
+<div style="display:flex;gap:18px;align-items:center"><span style="{{bigTile}}">{{initial}}</span><div style="min-width:0"><div style="font-size:28px;font-weight:600;letter-spacing:-.035em;overflow-wrap:anywhere">{{name}}</div><div style="font:400 12px 'JetBrains Mono',monospace;color:var(--mu)">{{sub}}</div></div></div>
+<sc-if value="{{needsSecret}}" hint-placeholder-val="{{true}}"><div onKeyDown="{{submit}}" style="margin-top:22px"><label style="display:block;font-weight:600;margin-bottom:6px" for="mz-secret">{{secretLabel}}</label><div style="display:flex;gap:6px"><input id="mz-secret" ref="{{secretRef}}" type="{{secretType}}" value="{{secret}}" onChange="{{type}}" aria-invalid="{{bad}}" autocomplete="off" style="{{input}}"><button type="button" aria-pressed="{{shown}}" onClick="{{reveal}}" style="width:64px;border:0;background:var(--win3);color:var(--tx)">{{revealLabel}}</button><button type="button" onClick="{{submit}}" disabled="{{locked}}" style="height:48px;padding:0 20px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700">Unlock</button></div><div role="alert" style="min-height:20px;margin-top:8px;color:var(--red);font-size:13px">{{error}}</div></div></sc-if>
+<sc-if value="{{isGuest}}" hint-placeholder-val="{{false}}"><div style="margin-top:22px;line-height:1.5">A temporary session. Files and settings are discarded at sign-out.<br><button onClick="{{guest}}" style="margin-top:14px;height:48px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700">Start guest session</button></div></sc-if>
+<sc-if value="{{isBroken}}" hint-placeholder-val="{{false}}"><div style="margin-top:22px;line-height:1.5;background:var(--ambbg);box-shadow:inset 5px 0 0 #E9AD69;padding:12px 16px">This profile cannot be loaded: its home folder is on a drive that is not connected.<br><button onClick="{{broken}}" style="margin-top:12px;height:42px;padding:0 18px;border:0;background:#E9AD69;color:#231605;font-weight:700">See recovery options</button></div></sc-if>
+<div style="margin-top:10px;font-size:12px;color:var(--mu);line-height:1.5">{{demo}}</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isLock}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;left:0;top:0;height:14px;width:42%;background:{{accent}}"></div>
+<div style="position:absolute;left:clamp(32px,5vw,72px);top:clamp(40px,8vh,88px)"><div style="font-size:clamp(140px,27vh,244px);font-weight:700;letter-spacing:-.07em;line-height:.8">14<br><span style="color:var(--mintx)">20</span></div><div style="margin-top:22px;font-size:24px">Friday, 27 November</div></div>
+<div style="position:absolute;left:clamp(32px,5vw,72px);bottom:28px;display:flex;flex-direction:column;gap:12px;{{zoom}}">
+<div style="display:flex;gap:16px;align-items:center;background:var(--win);padding:14px 20px 14px 14px;box-shadow:14px 14px 0 rgba(6,9,12,.35)"><span style="{{bigTile}}">{{initial}}</span><div><div style="font-size:22px;font-weight:600;letter-spacing:-.025em">{{name}}</div><div style="font-size:12px;color:var(--mu)">Locked · your windows are kept</div></div>
+<sc-if value="{{showUnlockButton}}" hint-placeholder-val="{{true}}"><button ref="{{unlockRef}}" onClick="{{begin}}" style="margin-left:20px;height:48px;padding:0 24px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700">Unlock</button></sc-if>
+<sc-if value="{{entering}}" hint-placeholder-val="{{false}}"><div onKeyDown="{{submit}}" style="margin-left:20px;display:flex;gap:6px"><input aria-label="{{secretLabel}}" ref="{{secretRef}}" type="{{secretType}}" value="{{secret}}" onChange="{{type}}" aria-invalid="{{bad}}" placeholder="{{secretLabel}}" autocomplete="off" style="{{input}}"><button type="button" onClick="{{submit}}" disabled="{{locked}}" style="height:48px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700">Unlock</button></div></sc-if></div>
+<div role="alert" style="min-height:18px;color:var(--red);font-size:13px">{{error}}</div>
+<div style="display:flex;gap:16px;align-items:center;font-size:12px"><button onClick="{{switchUser}}" style="height:32px;padding:0 12px;border:0;background:var(--win);color:var(--tx)">Switch user</button><span style="color:var(--mu);background:var(--ink,#12161D);padding:8px 12px;line-height:1.4">{{demo}}</span></div>
+</div>
+<aside aria-label="Notifications" style="position:absolute;right:28px;top:40px;width:400px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center"><strong>{{noteCount}}</strong><sc-if value="{{canHide}}" hint-placeholder-val="{{true}}"><button aria-pressed="{{hiddenNow}}" onClick="{{hide}}" style="height:30px;padding:0 12px;border:0;background:var(--win);color:var(--tx)">{{hideLabel}}</button></sc-if></div>
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="2"><div style="display:flex;background:var(--win);box-shadow:8px 8px 0 rgba(6,9,12,.28)"><span style="{{n.bar}}"></span><div style="padding:12px 14px;min-width:0"><div style="font-weight:600">{{n.title}}</div><div style="color:var(--mu);margin-top:2px;line-height:1.45">{{n.body}}</div></div></div></sc-for>
+<div style="font-size:12px;color:var(--mu);line-height:1.5;background:var(--win);padding:8px 12px">{{privacy}} Previews can only be changed after unlocking. Approvals are never answered from the lock screen.</div>
+</aside>
+</sc-if>
+<div style="position:absolute;right:28px;bottom:24px;display:flex;gap:6px;z-index:3"><button aria-expanded="{{a11y}}" onClick="{{toggleA11y}}" style="height:42px;padding:0 16px;border:0;background:var(--win);color:var(--tx)">Accessibility</button><button aria-expanded="{{power}}" onClick="{{togglePower}}" style="height:42px;padding:0 16px;border:0;background:var(--win);color:var(--tx)">Power</button></div>
+<sc-if value="{{a11y}}" hint-placeholder-val="{{false}}"><div style="position:absolute;right:28px;bottom:80px;z-index:6"><dc-import name="SysAccess" prefs="{{prefs}}" on-pref="{{onPref}}" on-close="{{toggleA11y}}" hint-size="360px,300px"></dc-import></div></sc-if>
+<sc-if value="{{power}}" hint-placeholder-val="{{false}}"><div role="dialog" aria-label="Power options" style="position:absolute;right:28px;bottom:80px;z-index:6;width:320px;background:var(--win);box-shadow:14px 14px 0 rgba(6,9,12,.35);border-top:6px solid var(--tx);padding:8px">
+<sc-if value="{{noConfirm}}" hint-placeholder-val="{{true}}"><div style="display:flex;flex-direction:column;gap:3px"><sc-for list="{{powerItems}}" as="i" hint-placeholder-count="4"><button onClick="{{i.go}}" style="text-align:left;padding:11px 12px;border:0;background:var(--win2);color:var(--tx)"><span style="display:block;font-weight:600">{{i.name}}</span><span style="display:block;font-size:12px;color:var(--mu)">{{i.desc}}</span></button></sc-for></div></sc-if>
+<sc-if value="{{confirming}}" hint-placeholder-val="{{false}}"><div style="padding:8px 8px 6px"><strong>{{confirmTitle}}</strong><div style="margin:6px 0 14px;line-height:1.5">{{confirmBody}}</div><div style="display:flex;gap:8px"><button onClick="{{confirmGo}}" style="height:38px;padding:0 16px;border:0;background:#E9AD69;color:#231605;font-weight:700">{{confirmLabel}}</button><button onClick="{{confirmNo}}" style="height:38px;padding:0 14px;border:0;background:var(--win3);color:var(--tx)">Cancel</button></div></div></sc-if>
+</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["login","lock"],"default":"login"},"user":{"editor":null},"prefs":{"editor":null},"requests":{"editor":null},"running":{"editor":null},"onUnlock":{"editor":null},"onSwitch":{"editor":null},"onGuest":{"editor":null},"onPower":{"editor":null},"onPref":{"editor":null},"onRecovery":{"editor":null},"notes":{"editor":null},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { pick: null, secret: '', error: '', shown: false, tries: 0, locked: false, entering: false, hidden: false, a11y: false, power: false, confirm: null };
+secretRef = (el) => { this.input = el; if (el && this.wantFocus) { this.wantFocus = false; el.focus({ preventScroll: true }); } };
+unlockRef = (el) => { this.btn = el; };
+componentDidMount() { const t = this.input || this.btn; if (t) t.focus({ preventScroll: true }); }
+componentWillUnmount() { clearTimeout(this.t); }
+renderVals() {
+const s = this.state;
+const mode = this.props.mode || 'login';
+const u = { name: 'Hrishap', username: 'hrishap', shape: 'cut', accent: '#9CC3D4', method: 'password', ...(this.props.user || {}) };
+const p = { scale: 100, lockPreview: 'names', ...(this.props.prefs || {}) };
+const CLIP = { cut: 'polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)', step: 'polygon(0 0,100% 0,100% 66%,66% 66%,66% 100%,0 100%)', slant: 'polygon(18% 0,100% 0,82% 100%,0 100%)' };
+const list = [
+{ id: 'me', name: u.name || 'Your profile', hint: 'Local account', accent: u.accent, shape: u.shape, sub: u.username + ' · local account' },
+{ id: 'studio', name: 'Studio', hint: 'Needs attention', accent: '#D3C7A5', shape: 'step', sub: 'studio · home on USB drive “ASSETS”' },
+{ id: 'guest', name: 'Guest', hint: 'Temporary session', accent: '#8EA1AD', shape: 'slant', sub: 'nothing is kept' }];
+const cur = list.find((x) => x.id === s.pick) || list[0];
+const pin = u.method === 'pin';
+const tile = (x, n) => 'width:' + n + 'px;height:' + n + 'px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:' + Math.round(n * .44) + 'px;color:#151A20;background:' + x.accent + ';clip-path:' + CLIP[x.shape];
+const submit = (e) => {
+if (e && e.key !== undefined && (e.key !== 'Enter' || e.target.tagName !== 'INPUT')) return; 
+e.preventDefault();
+if (s.locked) return;
+const v = s.secret, short = pin ? !/^\d{6}$/.test(v) : v.length < 4;
+if (!v) return this.setState({ error: 'Enter your ' + (pin ? 'PIN' : 'password') + '.' });
+if (short || v === 'wrong') {
+const tries = s.tries + 1;
+if (tries >= 3) { this.setState({ tries: 0, locked: true, secret: '', error: 'Too many attempts. Wait 8 seconds.' }); this.t = setTimeout(() => this.setState({ locked: false, error: '' }), 8000); return; }
+return this.setState({ tries, secret: '', error: 'That did not match. ' + (3 - tries) + ' attempt' + (3 - tries === 1 ? '' : 's') + ' before a short pause.' });
+}
+this.setState({ secret: '', error: '' }); this.props.onUnlock && this.props.onUnlock();
+};
+const raw = this.props.notes || [{ app: 'Calendar', count: 1, body: 'API review with Ananya at 15:00', tone: '#E9AD69' }, { app: 'Terminal', count: 1, body: 'DevPulse tests completed — 46 passed, 2 failed', tone: '#70D6C2' }];
+const level = p.lockPreview === 'hidden' || s.hidden ? 'hidden' : p.lockPreview;
+const notes = level === 'hidden' ? [] : raw.map((n) => ({ title: n.app, body: level === 'full' ? n.body : n.count + ' new notification' + (n.count === 1 ? '' : 's') + (n.ask ? ' · unlock to review' : ''), bar: 'width:6px;flex:none;background:' + n.tone }));
+const total = raw.reduce((m, n) => m + n.count, 0);
+const act = (a) => () => { this.setState({ power: false, confirm: null }); this.props.onPower && this.props.onPower(a); };
+const running = this.props.running || 0;
+const ask = (a) => () => { if (running) this.setState({ confirm: a }); else act(a)(); };
+const demo = 'Demonstration sign-in, not real security. ' + (pin ? 'Any 6 digits unlock.' : 'Any 4 or more characters unlock.') + ' Type “wrong” to see the error.';
+return {
+isLogin: mode === 'login', isLock: mode === 'lock', accent: mode === 'lock' ? u.accent : cur.accent,
+users: list.map((x) => { const on = x.id === cur.id; return { name: x.name, hint: x.hint, on, initial: x.name[0].toUpperCase(), tile: tile(x, 40), go: () => this.setState({ pick: x.id, secret: '', error: '' }), style: 'display:flex;gap:14px;align-items:center;padding:12px 28px;border:0;color:var(--tx);background:' + (on ? 'var(--win2)' : 'transparent') + ';box-shadow:' + (on ? 'inset 6px 0 0 ' + x.accent : 'none') }; }),
+name: mode === 'lock' ? list[0].name : cur.name, sub: cur.sub, initial: (mode === 'lock' ? list[0] : cur).name[0].toUpperCase(), bigTile: tile(mode === 'lock' ? list[0] : cur, 64),
+needsSecret: cur.id === 'me', isGuest: cur.id === 'guest', isBroken: cur.id === 'studio',
+secretLabel: pin ? 'PIN' : 'Password', secretType: s.shown ? 'text' : 'password', secret: s.secret, type: (e) => this.setState({ secret: e.target.value, error: s.locked ? s.error : '' }), submit, secretRef: this.secretRef, unlockRef: this.unlockRef,
+input: 'flex:1;min-width:0;width:190px;height:48px;box-sizing:border-box;background:var(--ink);color:var(--tx);border:0;border-bottom:3px solid ' + (s.error ? 'var(--red)' : 'var(--mu)') + ';padding:0 12px;font-size:18px', bad: !!s.error, error: s.error, locked: s.locked,
+shown: s.shown, reveal: () => this.setState({ shown: !s.shown }), revealLabel: s.shown ? 'Hide' : 'Show',
+guest: () => this.props.onGuest && this.props.onGuest(), broken: () => this.props.onRecovery && this.props.onRecovery('profile'),
+demo: mode === 'login' && cur.id !== 'me' ? '' : demo, zoom: 'zoom:' + (p.scale / 100),
+showUnlockButton: !s.entering, entering: s.entering, begin: () => { this.wantFocus = true; this.setState({ entering: true }); },
+switchUser: () => this.props.onSwitch && this.props.onSwitch(),
+noteCount: p.lockPreview === 'hidden' ? 'Notifications hidden' : total ? total + ' notification' + (total === 1 ? '' : 's') : 'No new notifications', notes, canHide: p.lockPreview !== 'hidden', hiddenNow: s.hidden, hide: () => this.setState({ hidden: !s.hidden }), hideLabel: s.hidden ? 'Show again' : 'Hide for now',
+privacy: level === 'hidden' ? 'Contents hidden.' : level === 'names' ? 'Showing app names only.' : 'Showing full previews.',
+prefs: p, onPref: (k, v) => this.props.onPref && this.props.onPref(k, v),
+a11y: s.a11y, toggleA11y: () => this.setState({ a11y: !s.a11y, power: false }),
+power: s.power, togglePower: () => this.setState({ power: !s.power, a11y: false, confirm: null }),
+noConfirm: !s.confirm, confirming: !!s.confirm,
+powerItems: [{ name: 'Sleep', desc: 'Keeps your session', go: act('sleep') }, { name: 'Restart', desc: 'Closes the session', go: ask('restart') }, { name: 'Shut down', desc: 'Turns the computer off', go: ask('off') }, { name: 'Recovery options', desc: 'If something is not starting', go: act('recovery') }],
+confirmTitle: s.confirm === 'off' ? 'Shut down now?' : 'Restart now?', confirmBody: running + ' agent session' + (running === 1 ? '' : 's') + ' will stop. Files already written stay in their worktrees.', confirmLabel: s.confirm === 'off' ? 'Shut down' : 'Restart', confirmGo: act(s.confirm || 'restart'), confirmNo: () => this.setState({ confirm: null })
+};
+}
+}
+</script>
+</body>
+</html>

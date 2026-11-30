@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>System approval sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--ambbg:rgba(233,173,105,.15)}button{font:inherit;cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible{outline:2px solid #70D6C2;outline-offset:2px}@keyframes mzSheet{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+</helmet>
+<div style="position:absolute;inset:0;background:rgba(6,9,12,.66);font-family:Geist,sans-serif;font-size:13px;color:var(--tx)">
+<div role="alertdialog" aria-label="{{title}}" style="position:absolute;left:0;top:40px;width:760px;max-height:820px;display:flex;flex-direction:column;background:var(--win);box-shadow:24px 24px 0 rgba(6,9,12,.45);animation:mzSheet .22s ease-out">
+<div style="height:14px;flex:none;background:repeating-linear-gradient(135deg,#E9AD69 0 14px,#151A20 14px 28px)"></div>
+<div style="display:flex;gap:18px;padding:22px 32px 16px;align-items:flex-start"><span style="{{tile}}">{{short}}</span><div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--ambx);font-weight:700">MOSAIC system request · {{kindLabel}}</div><div style="font-size:30px;font-weight:600;letter-spacing:-.035em;line-height:1.1;margin-top:5px">{{title}}</div><div style="color:var(--mu);margin-top:7px;line-height:1.45">{{sub}}</div></div></div>
+<div style="overflow:auto;min-height:0;padding:0 32px">
+<div style="color-scheme:dark;background:#0E1318;color:#D6DEE1;font:500 14px/1.6 'JetBrains Mono',monospace;padding:14px 16px;overflow-wrap:anywhere;user-select:text">{{command}}<div style="font-size:11px;font-weight:400;color:#8A9BA5;margin-top:4px">{{cwd}}</div></div>
+<div style="margin-top:16px;border-top:2px solid var(--tx)">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><div style="{{r.row}}"><span style="width:168px;flex:none;font-weight:600">{{r.k}}</span><span style="flex:1;min-width:0;line-height:1.45">{{r.v}}</span><span style="{{r.badgeStyle}}">{{r.badge}}</span></div></sc-for>
+</div>
+<div style="margin:14px 0 4px;color:var(--mu);line-height:1.5">{{warning}}</div>
+</div>
+<div style="display:flex;gap:10px;align-items:center;padding:18px 32px 22px">
+<button onClick="{{deny}}" style="height:44px;padding:0 24px;border:0;background:var(--hi);color:var(--hit);font-weight:700">{{denyLabel}}</button>
+<button onClick="{{later}}" style="height:44px;padding:0 14px;border:0;background:transparent;color:var(--mu)">Decide later</button>
+<span style="flex:1"></span>
+<sc-if value="{{hasAlways}}" hint-placeholder-val="{{true}}"><button onClick="{{always}}" style="height:44px;padding:0 18px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{alwaysLabel}}</button></sc-if>
+<button onClick="{{once}}" style="height:44px;padding:0 24px;border:0;background:#E9AD69;color:#231605;font-weight:700">{{onceLabel}}</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"ag":{"editor":null},"req":{"editor":null},"onDecide":{"editor":null},"$preview":{"width":1372,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const M = { claude: ['CC', 'Claude Code', 'Anthropic', '#E0A090', 'claude-trend'], codex: ['CX', 'Codex', 'OpenAI', '#9CC3D4', 'codex-review'], gemini: ['GM', 'Gemini CLI', 'Google', '#B8AFD0', 'gemini-coverage'], agy: ['AG', 'Antigravity CLI', 'Google', '#C9D39A', 'agy'], custom: ['CA', 'Custom Agent', 'your program', '#A9CF9E', 'custom'] };
+const req = this.props.req || { agent: 'gemini', kind: 'net' };
+const ag = this.props.ag || { perms: {} };
+const sq = req.kind === 'sess' ? ((this.props.v && this.props.v.sessions) || []).find((q) => q.id === req.sid) : null;
+const rq = req.kind === 'room' ? req.info : null;
+const id = sq ? sq.agent : M[req.agent] ? req.agent : 'claude', m = rq ? [rq.short, rq.agentName, rq.by, rq.color, ''] : sq ? [sq.short, sq.agentName, sq.by, sq.color, ''] : M[id], kind = req.kind;
+const pm = (ag.perms && ag.perms[id]) || { read: 'allow', edit: 'allow', run: 'ask', net: 'ask', share: 'allow' };
+const decide = (v) => () => this.props.onDecide && this.props.onDecide(v);
+const word = { allow: 'Allowed', ask: 'Asks', off: 'Blocked' };
+const R = (k, v, badge, hot) => ({ k, v, badge, row: 'display:flex;gap:14px;align-items:center;padding:11px ' + (hot ? '10px' : '0') + ';border-bottom:1px solid var(--line);' + (hot ? 'background:var(--ambbg);box-shadow:inset 5px 0 0 #E9AD69' : ''), badgeStyle: (badge ? '' : 'visibility:hidden;') + 'flex:none;min-width:76px;text-align:center;box-sizing:border-box;padding:4px 8px;font-size:11px;font-weight:700;' + (badge === 'Allowed' ? 'background:#70D6C2;color:#0E1A18' : badge === 'Blocked' ? 'background:var(--win3);color:var(--tx)' : 'background:#E9AD69;color:#231605') });
+const tree = '~/Projects/devpulse.worktrees/' + m[4];
+const folders = '~/Projects/devpulse (read) and ' + tree;
+const base = (hot) => [
+R('Project folders', folders + '. Nothing else on this computer.', word[pm.read]),
+R('Read and edit files', pm.edit === 'allow' ? 'Reads the project. Edits only its own worktree.' : 'Reads only. Editing is blocked.', pm.edit === 'allow' ? 'Allowed' : 'Blocked'),
+R('Terminal commands', hot === 'run' ? 'This command is waiting for you.' : 'Each command asks, unless you allow it for this room.', hot === 'run' ? 'Asking now' : word[pm.run], hot === 'run'),
+R('Internet access', hot === 'net' ? 'Reach the npm registry to download a package. The provider connection is listed below.' : 'Anything beyond the provider’s own service.', hot === 'net' ? 'Asking now' : word[pm.net], hot === 'net'),
+R('External data sharing', 'Prompts, code it reads and command output are sent to ' + m[2] + ' under ' + m[2] + '’s terms.', hot === 'share' ? 'Asking now' : word[pm.share], hot === 'share')
+];
+let v;
+if (kind === 'room') {
+const CAT = { run: 'Terminal commands', net: 'Internet access', edit: 'Edit files', folder: 'Read a folder outside the project' };
+v = rq ? { kindLabel: 'Agent Room · ' + CAT[rq.cat].toLowerCase(), title: rq.agentName + ' wants to ' + rq.title, sub: 'Its lane is paused. Other agents keep working. Nothing happens until you answer.', command: (rq.cat === 'run' ? '$ ' : '') + rq.target, cwd: 'Working copy ' + rq.dir + ' · sample request, nothing will really run',
+rows: [R('Requesting agent', rq.agentName + ' by ' + rq.by, ''), R('Task', rq.task + ' · room “' + rq.room + '”', ''), R('Target', rq.target + ' · ' + rq.project, ''), R('Permission required', CAT[rq.cat], 'Asking now', true), R('Reason', rq.reason, ''), R('Possible consequences', rq.impact, '')],
+warning: 'This answer applies to ' + rq.agentName + ' only. No other agent receives the permission. Allow in this room covers this agent’s later ' + CAT[rq.cat].toLowerCase() + ' requests here.', once: 'Allow once', always: 'Allow in this room', deny: 'Deny' }
+: { kindLabel: 'request closed', title: 'Nothing is waiting', sub: 'This request has already been answered.', command: 'No pending request', cwd: '', rows: [], warning: '', once: 'Close', always: '', deny: 'Close' };
+}
+else if (kind === 'sess') {
+const n = sq && sq.need;
+const CAT = { run: ['Terminal commands', 'terminal command'], net: ['Internet access', 'internet access'], edit: ['Edit files', 'protected file change'], folder: ['Project folders', 'folder access'] };
+const c = n ? CAT[n.cat] : ['', 'request'];
+v = n ? { kindLabel: c[1], title: m[1] + ' wants to ' + n.title, sub: 'It is waiting. Nothing happens until you answer. Reason given: ' + n.reason, command: (n.cat === 'run' || n.cat === 'net' ? '$ ' : '') + n.cmd, cwd: 'Working directory ' + sq.dir + ' · sample request, nothing will really run',
+rows: [R('Requesting agent', m[1] + ' by ' + m[2] + ' · session “' + sq.name + '”', ''), R('Action', n.title.charAt(0).toUpperCase() + n.title.slice(1), ''), R('Target project', sq.projectName + ' · ' + sq.root, ''), R('Permission category', c[0], 'Asking now', true), R('Current access', sq.req.setting, ''), R('Potential impact', n.impact, '')],
+warning: 'Allow once covers only this action. Allow in this session covers later ' + c[0].toLowerCase() + ' requests from this session until it ends.', once: 'Allow once', always: 'Allow in this session', deny: 'Deny' }
+: { kindLabel: 'request closed', title: 'Nothing is waiting', sub: 'This request has already been answered.', command: 'No pending request', cwd: '', rows: [], warning: '', once: 'Close', always: '', deny: 'Close' };
+}
+else if (kind === 'run') v = { kindLabel: 'terminal command', title: m[1] + ' wants to run a command', sub: 'It paused after editing 3 files. Package scripts can run any code in your project.', command: '$ npm test', cwd: 'in ' + tree, rows: base('run'), warning: 'Undo cannot reverse what a command has already done. Allow once covers this command only.', once: 'Allow once', always: 'Allow commands in this room', deny: 'Deny' };
+else if (kind === 'net') v = { kindLabel: 'internet access', title: m[1] + ' wants to download a package', sub: 'Needed to measure test coverage. Without it the task finishes with coverage not measured.', command: '$ npm install -D @vitest/coverage-v8', cwd: 'in ' + tree, rows: base('net'), warning: 'Downloaded packages can run install scripts. MOSAIC has not reviewed this package.', once: 'Allow once', always: 'Allow internet in this room', deny: 'Deny' };
+else if (kind === 'grant') v = { kindLabel: 'workspace access', title: 'Let ' + m[1] + ' work in DevPulse?', sub: 'A third-party agent by ' + m[2] + '. Check what it can reach before its first session.', command: 'Workspace: DevPulse', cwd: 'You can change any of this later in Agent Hub.', rows: base('share'), warning: 'Data that has been sent to ' + m[2] + ' cannot be recalled by MOSAIC.', once: 'Allow access', always: '', deny: 'Don’t allow' };
+else if (kind === 'install') v = { kindLabel: 'install software', title: 'Install ' + m[1] + '?', sub: 'This is ' + m[2] + '’s published installer. MOSAIC does not make or modify it.', command: '$ ' + (id === 'gemini' ? 'npm install -g @google/gemini-cli' : id === 'codex' ? 'curl -fsSL https://chatgpt.com/codex/install.sh | sh' : 'curl -fsSL https://claude.ai/install.sh | bash'), cwd: 'runs as your user, no administrator rights requested', rows: [R('Source', m[2] + (id === 'gemini' ? ' package on the npm registry' : ' install script over HTTPS'), 'Asking now', true), R('Writes to', 'Your home folder', 'Asking now'), R('Internet access', 'Needed to download', 'Asking now'), R('Project folders', 'None. Access is a separate decision.', 'Blocked'), ...(id === 'gemini' ? [R('Account needed', 'Code Assist Standard or Enterprise, or a paid API key. Personal Google AI plans are no longer served.', 'Asks')] : [])], warning: 'Check the command against the provider’s documentation if you are unsure.', once: 'Run installer', always: '', deny: 'Cancel' };
+else v = { kindLabel: 'locate a program', title: 'Use this ' + m[1] + ' install?', sub: 'Sample result of choosing a file. MOSAIC will start it only when you launch the agent.', command: id === 'gemini' ? '/usr/local/bin/gemini' : id === 'agy' ? '~/.local/bin/agy' : '~/.local/bin/' + id, cwd: 'selected by you', rows: [R('Publisher', 'Not verified by MOSAIC in this prototype', 'Asks', true), R('Project folders', 'None until you grant them', 'Blocked')], warning: 'Only choose a program you installed from the provider.', once: 'Use this file', always: '', deny: 'Cancel' };
+return { ...v, short: m[0], tile: 'width:60px;height:60px;flex:none;display:flex;align-items:center;justify-content:center;background:' + m[3] + ';color:#151A20;font:700 21px JetBrains Mono,monospace;clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)', once: decide('once'), always: decide('always'), deny: decide('deny'), later: decide('later'), onceLabel: v.once, alwaysLabel: v.always, denyLabel: v.deny, hasAlways: !!v.always };
+}
+}
+</script>
+</body>
+</html>

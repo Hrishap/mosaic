@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Indexed sources</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:30px;padding:0 6px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;overflow:auto;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;display:flex;flex-direction:column">
+<div style="display:flex;align-items:flex-end;gap:16px;padding:20px 26px 12px"><div style="flex:1"><h2>Indexed sources</h2><div style="color:var(--mu)">Only these folders are read. Removing one deletes its index entries, never your files.</div></div><button onClick="{{toggleAdd}}" aria-expanded="{{adding}}" style="height:40px;padding:0 22px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)">Add folder</button></div>
+<sc-if value="{{adding}}" hint-placeholder-val="{{false}}"><div style="margin:0 26px 12px;background:var(--win2);padding:12px 14px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span style="color:var(--mu)">Sample folders:</span><sc-for list="{{samples}}" as="s" hint-placeholder-count="3"><button onClick="{{s.go}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font:400 11px 'JetBrains Mono',monospace">{{s.path}}</button></sc-for></div><div style="display:flex;gap:8px;margin-top:10px"><input type="text" aria-label="Folder path to add" placeholder="~/Projects/another-folder" value="{{path}}" onChange="{{typePath}}" onKeyDown="{{pathKey}}" style="flex:1"><button onClick="{{addPath}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600;height:36px">Allow and scan</button></div><div style="color:var(--mu);margin-top:8px">Choosing a folder here grants read access in this demo only. No real files are opened.</div></div></sc-if>
+<sc-if value="{{hasMsg}}" hint-placeholder-val="{{false}}"><div role="alert" style="margin:0 26px 10px;color:var(--ambx)">{{msg}}</div></sc-if>
+<div style="flex:1;min-height:0;display:flex;gap:0">
+<div style="flex:1;min-width:0;overflow:auto;padding:0 26px 24px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><div data-source="{{r.path}}" style="{{r.style}}">
+<div style="position:relative;width:62px;height:48px;flex:none"><svg width="62" height="48" viewBox="0 0 62 48" aria-hidden="true"><path d="M0 4H24L30 10H62V48H0Z" fill="var(--win3)"/><path d="{{r.fill}}" fill="{{r.color}}"/></svg></div>
+<div style="flex:1;min-width:0"><div style="display:flex;gap:10px;align-items:baseline"><strong style="font:500 14px 'JetBrains Mono',monospace;overflow-wrap:anywhere">{{r.path}}</strong><span style="{{r.badge}}">{{r.status}}</span></div>
+<div style="color:var(--mu);margin-top:2px">{{r.facts}}</div><div style="color:var(--mu)">{{r.facts2}}</div>
+<sc-if value="{{r.scanning}}" hint-placeholder-val="{{false}}"><div role="progressbar" aria-label="{{r.progress}}" aria-valuenow="{{r.scan}}" aria-valuemin="0" aria-valuemax="100" style="height:6px;background:var(--win3);margin-top:6px"><div style="{{r.bar}}"></div></div><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu);margin-top:3px">{{r.progress}}</div></sc-if>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><sc-for list="{{r.buttons}}" as="b" hint-placeholder-count="5"><button onClick="{{b.go}}" aria-label="{{b.aria}}" style="{{b.style}}">{{b.label}}</button></sc-for></div>
+<sc-if value="{{r.confirm}}" hint-placeholder-val="{{false}}"><div role="alertdialog" aria-label="Remove folder from Memory" style="background:var(--ambbg);padding:10px 12px;margin-top:8px"><strong>Remove {{r.path}} from Memory?</strong><div>{{r.confirmText}} Your original files are not deleted or changed.</div><div style="display:flex;gap:8px;margin-top:8px"><button onClick="{{r.remove}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;background:#E9AD69;color:#151A20">Remove from index</button><button onClick="{{r.cancel}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Keep it</button></div></div></sc-if>
+</div></div></sc-for>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:40px 0;max-width:460px"><div style="font-size:22px;font-weight:600">No folders selected</div><div style="color:var(--mu);margin-top:6px">Search has nothing to look through. Choose “Add folder” and pick a sample folder to start.</div></div></sc-if>
+</div>
+<sc-if value="{{inspecting}}" hint-placeholder-val="{{false}}"><aside aria-label="Indexed items and exclusions" style="width:360px;flex:none;overflow:auto;background:var(--win2);padding:16px 18px">
+<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3 style="font:400 11px 'JetBrains Mono',monospace;font-size:13px">{{insPath}}</h3><button onClick="{{closeIns}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Close</button></div>
+<div style="color:var(--mu);margin:8px 0">{{insCount}}</div>
+<sc-for list="{{insItems}}" as="i" hint-placeholder-count="4"><button onClick="{{i.go}}" style="width:100%;display:block;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--tx);padding:6px 0"><span style="display:block;font-weight:600">{{i.name}}</span><span style="display:block;font:400 11px 'JetBrains Mono',monospace;color:var(--mu);overflow-wrap:anywhere">{{i.path}}</span></button></sc-for>
+<h3 style="margin-top:18px">Excluded here</h3>
+<sc-for list="{{insExcl}}" as="e" hint-placeholder-count="3"><div style="font:400 11px 'JetBrains Mono',monospace;padding:4px 0 4px 10px;border-left:3px solid #E9AD69;margin-top:5px">{{e}}</div></sc-for>
+<sc-if value="{{noExcl}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu)">No exclusions in this folder.</div></sc-if>
+<button onClick="{{privacy}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600;margin-top:12px">Manage exclusions</button>
+</aside></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1040,"height":794}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props, m = p.m || {}, ui = m.ui || {}, act = (t, v) => p.onAct && p.onAct(t, v);
+const list = m.sources || [], have = list.filter((x) => x.perm).map((x) => x.path);
+const rows = list.map((x) => {
+const B = (label, go, primary) => ({ label, go, aria: label + ' ' + x.path, style: 'height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600' + (primary ? ';background:#70D6C2;color:#0E1A18' : '') });
+const buttons = [];
+if (!x.perm) buttons.push(B('Allow access', () => act('grant', x.id), true));
+else if (x.gone) buttons.push(B('Check drive', () => act('reconnect', x.id), true));
+else { if (!m.deleted) buttons.push(x.paused ? B('Resume', () => act(x.allPaused ? 'resumeAll' : 'resume', x.id), true) : B('Pause', () => act('pause', x.id))); if (!m.deleted) buttons.push(B('Scan again', () => act('scan', x.id))); }
+buttons.push(B('Inspect items', () => act('ui', { inspect: x.id })), B('Exclusions · ' + x.exclusions, () => act('ui', { inspect: x.id })));
+if (x.perm) buttons.push(B('Revoke permission', () => act('revoke', x.id)));
+buttons.push(B('Remove from indexing', () => act('askRemove', x.id)));
+const h = Math.round(38 * (x.status === 'Scanning files' ? x.scan : x.count ? 100 : 0) / 100);
+return { path: x.path, status: x.status, color: x.color, fill: 'M0 ' + (48 - h) + 'H62V48H0Z', badge: 'font-size:12px;font-weight:600;padding:1px 8px;white-space:nowrap;border-left:8px solid ' + x.color + ';background:var(--win2)',
+facts: x.countText + ' items indexed · last scan ' + x.last + ' · ' + x.exclusions + ' exclusions', facts2: x.types + ' · ' + x.ws + ' workspace' + (x.gone ? ' · drive not connected; its entries are hidden' : !x.perm ? ' · not read until you allow it' : ''),
+scanning: x.status === 'Scanning files', scan: x.scan, progress: x.progress, bar: 'height:6px;width:' + x.scan + '%;background:#9CC3D4', buttons,
+confirm: !!(ui.confirm && ui.confirm.kind === 'remove' && ui.confirm.id === x.id), confirmText: x.countText + ' entries will leave the index.', remove: () => act('remove', x.id), cancel: () => act('cancel'),
+style: 'display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)' };
+});
+const ins = list.find((x) => x.id === ui.inspect), items = ins ? (m.files || []).filter((f) => f.path.startsWith(ins.path + '/')) : [];
+const addPath = () => act('add', { path: ui.path });
+return { rows, none: !list.length, adding: !!ui.adding || !list.length, toggleAdd: () => act('ui', { adding: !ui.adding, msg: '' }),
+samples: ['~/Research', '~/Design/References', '~/Documents', '~/Projects', '~/Notes', '~/Pictures/Screenshots', '~/Downloads'].filter((x) => !have.includes(x)).slice(0, 5).map((path) => ({ path, go: () => act('add', { path }) })),
+path: ui.path || '', typePath: (e) => act('ui', { path: e.target.value, msg: '' }), pathKey: (e) => { if (e.key === 'Enter') addPath(); }, addPath, msg: ui.msg, hasMsg: !!ui.msg,
+inspecting: !!ins, insPath: ins ? ins.path : '', insCount: ins ? ins.countText + ' items indexed. This demo lists ' + items.length + ' sample entries.' : '', insItems: items.map((f) => ({ name: f.name, path: f.path, go: () => act('preview', f.id) })), insExcl: ins ? ins.excl : [], noExcl: !!ins && !ins.excl.length, closeIns: () => act('ui', { inspect: null }), privacy: () => act('nav', 'privacy') };
+}
+}
+</script>
+</body>
+</html>

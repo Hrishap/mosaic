@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room tasks and dependencies</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex">
+<div style="width:520px;flex:none;display:flex;flex-direction:column;background:var(--win2)">
+<div style="flex:none;display:flex;align-items:center;gap:10px;padding:10px 16px"><h2 style="flex:1;font-size:14px">Tasks <span style="color:var(--mu);font-weight:400">{{count}}</span></h2><button onClick="{{openAdd}}" disabled="{{locked}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">+ Add a task</button></div>
+<div style="flex:1;min-height:0;overflow:auto"><sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:10px 16px;color:var(--mu)">No tasks yet.</div></sc-if><sc-for list="{{rows}}" as="t" hint-placeholder-count="3"><div><sc-if value="{{t.dep}}" hint-placeholder-val="{{false}}"><div style="padding:2px 16px 2px 40px;font-size:11.5px;color:var(--mu)"><span aria-hidden="true" style="{{t.link}}"></span>{{t.depText}}</div></sc-if><button onClick="{{t.go}}" aria-pressed="{{t.on}}" style="{{t.style}}"><span style="{{t.num}}">{{t.n}}</span><span style="flex:1;min-width:0;text-align:left"><span style="display:block;font-weight:600;font-size:14px">{{t.title}}</span><span style="display:block;font-size:12px;opacity:.8">{{t.meta}}</span></span><span style="{{t.chip}}">{{t.state}}</span></button></div></sc-for></div>
+<div style="flex:none;padding:8px 16px;font-size:11.5px;color:var(--mu)">A task with a prerequisite stays queued until that task is completed.</div>
+</div>
+<div style="flex:1;min-width:0;overflow:auto;padding:14px 22px 20px">
+<sc-if value="{{hasMsg}}" hint-placeholder-val="{{false}}"><div role="status" style="padding:8px 12px;margin-bottom:10px;background:var(--mintbg);box-shadow:inset 5px 0 0 #70D6C2">{{msg}}</div></sc-if>
+<sc-if value="{{hasErr}}" hint-placeholder-val="{{false}}"><div role="alert" style="padding:8px 12px;margin-bottom:10px;background:var(--ambbg);box-shadow:inset 5px 0 0 #E9AD69">{{err}}</div></sc-if>
+<sc-if value="{{adding}}" hint-placeholder-val="{{false}}"><h2 style="font-size:22px;letter-spacing:-.03em">Add a task</h2><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;max-width:640px"><div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{newAgents}}" as="a" hint-placeholder-count="3"><button onClick="{{a.go}}" aria-pressed="{{a.on}}" aria-label="{{a.aria}}" style="{{a.style}}">{{a.name}}</button></sc-for></div><label style="display:flex;flex-direction:column;gap:3px;font-weight:600">New task title<input type="text" value="{{nTitle}}" onChange="{{nTypeTitle}}"></label><label style="display:flex;flex-direction:column;gap:3px;font-weight:600">New task instructions<textarea rows="4" value="{{nText}}" onChange="{{nTypeText}}"></textarea></label><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="color:var(--mu);font-size:12px">Starts after</span><sc-for list="{{newDeps}}" as="c" hint-placeholder-count="2"><button onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for></div><div style="display:flex;gap:8px"><button onClick="{{add}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">Add task</button><button onClick="{{closeAdd}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Cancel</button></div></div></sc-if>
+<sc-if value="{{detail}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;gap:12px;align-items:center"><span style="{{tile}}">{{short}}</span><div style="flex:1;min-width:0"><h2 style="font-size:22px;letter-spacing:-.03em;line-height:1.15">{{title}}</h2><div style="color:var(--mu)">Task {{n}} · {{name}} · {{state}}</div></div></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px"><sc-for list="{{actions}}" as="x" hint-placeholder-count="4"><button onClick="{{x.go}}" disabled="{{x.off}}" style="{{x.style}}">{{x.label}}</button></sc-for></div>
+<sc-if value="{{editing}}" hint-placeholder-val="{{false}}"><div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;max-width:660px"><label style="display:flex;flex-direction:column;gap:3px;font-weight:600">Task title<input type="text" value="{{eTitle}}" onChange="{{eTypeTitle}}"></label><label style="display:flex;flex-direction:column;gap:3px;font-weight:600">Instructions<textarea rows="4" value="{{eText}}" onChange="{{eTypeText}}"></textarea></label><label style="display:flex;flex-direction:column;gap:3px;font-weight:600">Expected output<input type="text" value="{{eExpect}}" onChange="{{eTypeExpect}}"></label><div style="display:flex;gap:8px"><button onClick="{{save}}" style="height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)">Save instructions</button><button onClick="{{cancelEdit}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap">Cancel</button></div></div></sc-if>
+<sc-if value="{{viewing}}" hint-placeholder-val="{{true}}"><div style="margin-top:14px;border-top:2px solid var(--tx)"><sc-for list="{{facts}}" as="f" hint-placeholder-count="5"><div style="display:flex;gap:14px;padding:7px 0;border-bottom:1px solid var(--line)"><span style="width:130px;flex:none;color:var(--mu)">{{f.k}}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere">{{f.v}}</span></div></sc-for></div></sc-if>
+<h3 style="font-size:13px;margin:14px 0 6px">Assigned agent</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{assign}}" as="a" hint-placeholder-count="3"><button onClick="{{a.go}}" aria-pressed="{{a.on}}" aria-label="{{a.aria}}" disabled="{{locked}}" style="{{a.style}}">{{a.name}}</button></sc-for></div>
+<h3 style="font-size:13px;margin:14px 0 6px">Depends on</h3><div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{deps}}" as="c" hint-placeholder-count="2"><button onClick="{{c.go}}" aria-pressed="{{c.on}}" aria-label="{{c.aria}}" disabled="{{locked}}" style="{{c.style}}">{{c.label}}</button></sc-for><span style="color:var(--mu);font-size:12px;align-self:center">{{noDeps}}</span></div>
+<h3 style="font-size:13px;margin:14px 0 6px">Changed files</h3><div style="color:var(--mu)">{{noFiles}}</div><sc-for list="{{files}}" as="f" hint-placeholder-count="2"><button onClick="{{f.go}}" aria-label="{{f.aria}}" style="display:flex;gap:10px;width:100%;padding:5px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--tx);text-align:left;font:400 12px 'JetBrains Mono',monospace"><span style="{{f.mark}}">{{f.st}}</span><span style="flex:1">{{f.path}}</span><span style="color:var(--mu)">+{{f.add}} −{{f.del}}</span></button></sc-for>
+<h3 style="font-size:13px;margin:14px 0 4px">Output summary</h3><div style="line-height:1.55">{{summary}}</div><button onClick="{{output}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap;margin-top:8px">Inspect output</button>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1344,"height":704}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const r = v.room;
+if (!r) return { has: false, none: true };
+const s = this.state || {};
+const locked = r.phase === 'merged' || r.phase === 'closed';
+const sel = r.tasks.find((t) => t.id === s.sel) || r.tasks[0], adding = !!v.ui.add && !locked;
+const label = (id) => { const t = r.tasks.find((q) => q.id === id); return t ? 'Task ' + t.n + ': ' + t.title : id; };
+const nw = s.nw || { agent: 'claude', title: '', text: '', deps: [] }, setNw = (p) => this.setState({ nw: { ...nw, ...p } });
+const editing = !!sel && v.ui.edit === sel.id && !adding;
+const ed = s.ed && sel && s.ed.id === sel.id ? s.ed : sel ? { id: sel.id, title: sel.title, text: sel.text, expect: sel.expect, priority: sel.priority } : {};
+const setEd = (p) => this.setState({ ed: { ...ed, ...p } });
+const base = { has: true, none: false, count: r.tasks.length, empty: !r.tasks.length, locked, adding, detail: !adding && !!sel, hasMsg: !!v.ui.msg, msg: v.ui.msg, hasErr: !!v.ui.err, err: v.ui.err,
+openAdd: () => { this.setState({ nw: null }); act('ui', { add: true, edit: null, err: '', msg: '' }); }, closeAdd: () => act('ui', { add: false, err: '' }),
+rows: r.tasks.map((t) => { const on = !!sel && t.id === sel.id && !adding; return { n: t.n, title: t.title, meta: t.agentName + ' · ' + t.priority + ' priority · ' + t.files.length + ' files', state: t.st === 'queued' && t.wait.length ? 'Queued · waiting' : t.state, chip: chip(t.tone), on, go: () => { this.setState({ sel: t.id }); act('ui', { add: false, edit: null, err: '', msg: '' }); }, dep: t.deps.length > 0, depText: 'Depends on ' + t.deps.map(label).join(' and '), link: 'display:inline-block;width:12px;height:10px;margin-right:8px;border-left:2px solid #E9AD69;border-bottom:2px solid #E9AD69', num: 'width:28px;height:28px;flex:none;display:flex;align-items:center;justify-content:center;font:700 13px ' + MONO + ';color:#151A20;background:' + t.color, style: 'display:flex;gap:12px;align-items:center;width:100%;padding:10px 16px;border:0;color:var(--tx);background:' + (on ? 'var(--win)' : 'transparent') + ';box-shadow:inset ' + (on ? 5 : 0) + 'px 0 0 #70D6C2' }; }),
+newAgents: v.agents.filter((a) => a.ready).map((a) => ({ name: a.name, on: nw.agent === a.id, aria: 'Give new task to ' + a.name, go: () => setNw({ agent: a.id }), style: seg(nw.agent === a.id) })), nTitle: nw.title, nText: nw.text, nTypeTitle: (e) => setNw({ title: e.target.value }), nTypeText: (e) => setNw({ text: e.target.value }),
+newDeps: r.tasks.map((t) => { const on = nw.deps.includes(t.id); return { label: (on ? '✓ ' : '+ ') + label(t.id), on, go: () => setNw({ deps: on ? nw.deps.filter((x) => x !== t.id) : [...nw.deps, t.id] }), style: seg(on) }; }), add: () => { act('addTask', nw); this.setState({ sel: null }); } };
+if (!sel) return { ...base, detail: false };
+const t = sel;
+const X = (lab, type, off, style) => ({ label: lab, off: !!off || locked, go: () => act(type, t.id), style: style || 'height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap' });
+return { ...base, tile: tile(t.color, 40), short: t.short, title: t.title, n: t.n, name: t.agentName, state: t.state,
+actions: [{ label: 'Edit instructions', off: locked, go: () => { this.setState({ ed: null }); act('ui', { edit: t.id, err: '', msg: '' }); }, style: 'height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);font-weight:600;white-space:nowrap' }, t.st === 'paused' ? X('Resume', 'resume', false, 'height:36px;padding:0 18px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%)') : X('Pause', 'pause', !['working', 'waiting', 'queued'].includes(t.st)), X('Stop', 'stopTask', !['working', 'waiting', 'queued', 'paused'].includes(t.st)), X('Retry', 'retry', !['failed', 'stopped', 'done'].includes(t.st))],
+editing, viewing: !editing, eTitle: ed.title, eText: ed.text, eExpect: ed.expect, eTypeTitle: (e) => setEd({ title: e.target.value }), eTypeText: (e) => setEd({ text: e.target.value }), eTypeExpect: (e) => setEd({ expect: e.target.value }), save: () => { act('saveTask', ed); this.setState({ ed: null }); }, cancelEdit: () => act('ui', { edit: null, err: '' }),
+facts: [{ k: 'Objective', v: t.text }, { k: 'Expected output', v: t.expect || 'Not stated' }, { k: 'Relevant files', v: t.relevant || 'None named' }, { k: 'Project context', v: t.context.join(', ') || 'None selected' }, { k: 'Status', v: t.stage + ' · ' + t.op }],
+assign: v.agents.filter((a) => a.ready || a.id === t.agent).map((a) => ({ name: a.name, on: a.id === t.agent, aria: 'Assign to ' + a.name, go: () => act('reassign', { id: t.id, agent: a.id }), style: seg(a.id === t.agent) })),
+deps: r.tasks.filter((o) => o.id !== t.id).map((o) => { const on = t.deps.includes(o.id); return { label: (on ? '✓ ' : '+ ') + label(o.id), on, aria: 'Task ' + t.n + ' depends on task ' + o.n, go: () => act('dep', { id: t.id, dep: o.id }), style: seg(on) }; }), noDeps: r.tasks.length < 2 ? 'No other task to depend on.' : '',
+noFiles: t.files.length ? '' : 'None yet.', files: t.files.map((f) => ({ ...f, mark: letter(f.st), aria: 'Inspect ' + f.path, go: () => { act('session', { task: t.id, view: 'changes' }); act('ui', { file: f.path }); } })),
+summary: t.summary || (t.st === 'failed' ? t.error : 'Not finished yet. A summary appears when the task completes.'), output: () => act('session', { task: t.id, view: 'output' }) };
+}
+}
+</script>
+</body>
+</html>

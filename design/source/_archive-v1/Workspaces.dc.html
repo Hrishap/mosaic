@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Living Workspaces</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="workspaces" hint-size="72px,900px"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<main style="flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:16px">
+<div style="display:flex;align-items:flex-end;gap:16px"><div style="flex:1"><h1 style="margin:0;font-size:20px">Workspaces</h1><div style="color:var(--mu);margin-top:4px">Each workspace keeps its apps, layout, folders, destinations and notes. Select one to inspect it.</div></div><a href="Modes.dc.html" style="height:34px;display:flex;align-items:center;padding:0 14px;border:1px solid var(--sl)">Adaptive Modes</a></div>
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:1.35fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:4px">
+
+<a href="Developer.dc.html" style="grid-row:span 2;background:var(--s2);border:1px solid var(--mint);border-top:4px solid var(--mf);padding:20px;display:flex;flex-direction:column;gap:12px;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%)">
+<span style="font-size:11px;font-weight:600;color:var(--mint)">■ Open now · last saved 14:12</span>
+<span style="font-size:22px;font-weight:600">DevPulse — Development</span>
+<span style="color:var(--mu);line-height:1.5">Pulse API v2 migration. 2 tests failing, 3 tasks open.</span>
+<span style="flex:1;min-height:200px;display:grid;grid-template-columns:1fr 2.2fr 1.5fr;grid-template-rows:2fr 1fr;gap:4px;font:500 11px 'IBM Plex Mono',monospace"><span style="grid-row:span 2;background:var(--s1);border:1px solid var(--sl);padding:8px">files</span><span style="background:var(--mbg);border:1px solid var(--mint);padding:8px">editor</span><span style="background:var(--s1);border:1px solid var(--sl);padding:8px">docs</span><span style="background:var(--s1);border:1px solid var(--sl);padding:8px">terminal</span><span style="background:var(--s1);border:1px solid var(--sl);padding:8px">issues</span></span>
+<span style="display:flex;justify-content:space-between;border-top:1px solid var(--ln);padding-top:12px"><span>3 snapshots</span><span style="color:var(--amb)">▲ 2 items unavailable</span></span>
+<span style="align-self:flex-start;height:36px;display:flex;align-items:center;padding:0 18px;background:var(--mf);color:#0E1A18;font-weight:600">Inspect snapshots and restore</span>
+</a>
+
+<section style="grid-column:span 2;background:var(--s1);border:1px solid var(--ln);padding:16px;display:flex;gap:20px">
+<div style="flex:1;display:flex;flex-direction:column;gap:8px"><h2 style="margin:0;font-size:16px">Thesis notes — Study</h2><div style="color:var(--mu)">Saved Wed 25 Nov 21:10 · 2 snapshots</div><div style="line-height:1.8">Notes app, 3 PDFs, library browser pages, reading layout</div><div style="margin-top:auto;color:var(--mint)">■ All 7 items restorable</div></div>
+<div aria-hidden="true" style="width:240px;display:grid;grid-template-columns:2fr 1.4fr;gap:4px"><div style="background:var(--s2);border:1px solid var(--sl)"></div><div style="background:var(--s2);border:1px solid var(--sl)"></div></div>
+</section>
+<section style="background:var(--s1);border:1px solid var(--ln);padding:16px;display:flex;flex-direction:column;gap:8px"><h2 style="margin:0;font-size:16px">Demo reel — Creator</h2><div style="color:var(--mu)">Saved Sun 22 Nov 17:40 · 4 snapshots</div><div style="line-height:1.8">Video editor, asset folder, reference board</div><div style="margin-top:auto;color:var(--amb)">▲ Asset drive not connected</div></section>
+<section style="border:1px dashed var(--sl);padding:16px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px">
+<svg width="48" height="36" viewBox="0 0 48 36" aria-hidden="true"><path d="M0 0h20v16H0zM24 8h24v14H24zM6 20h14v16H6z" fill="var(--s2)"/><path d="M24 26h14v8H24z" fill="var(--mf)"/></svg>
+<h2 style="margin:0;font-size:15px">Save what is open now</h2><div style="color:var(--mu)">Creates a workspace from your current panels. You choose what it remembers.</div>
+<button onClick="{{create}}" style="height:34px;background:transparent;color:var(--tx);border:1px solid var(--sl);padding:0 14px">{{createLabel}}</button>
+</section>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { made: false };
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+create: () => this.setState({ made: true }), createLabel: this.state.made ? '✓ Draft “Untitled workspace” saved' : 'Create workspace'
+};
+}
+}
+</script>
+</body>
+</html>

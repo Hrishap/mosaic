@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>System setting rows</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="display:flex;flex-direction:column;gap:18px;color:var(--tx);font-family:Geist,sans-serif;font-size:13px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2"><section aria-label="{{g.name}}">
+<div style="font-weight:600;padding-bottom:7px;border-bottom:2px solid var(--tx)">{{g.name}}</div>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3"><div style="{{r.wrap}}">
+<div style="flex:1;min-width:120px"><div style="font-weight:{{r.weight}}">{{r.name}}</div><sc-if value="{{r.sub}}" hint-placeholder-val="{{true}}"><div style="{{r.subStyle}}">{{r.sub}}</div></sc-if></div>
+<sc-if value="{{r.isSwitch}}" hint-placeholder-val="{{false}}"><button role="switch" aria-checked="{{r.on}}" aria-label="{{r.label}}" disabled="{{r.disabled}}" onClick="{{r.flip}}" style="{{r.track}}"><span style="{{r.knob}}"></span></button></sc-if>
+<sc-if value="{{r.isChoice}}" hint-placeholder-val="{{false}}"><div role="group" aria-label="{{r.name}}" style="display:flex;gap:2px;flex-wrap:wrap"><sc-for list="{{r.options}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{r.isButtons}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{r.buttons}}" as="b" hint-placeholder-count="2"><button aria-label="{{b.aria}}" disabled="{{b.disabled}}" onClick="{{b.go}}" style="{{b.style}}">{{b.label}}</button></sc-for></div></sc-if>
+<sc-if value="{{r.isSlider}}" hint-placeholder-val="{{false}}"><input type="range" aria-label="{{r.name}}" min="{{r.min}}" max="100" value="{{r.value}}" disabled="{{r.disabled}}" onChange="{{r.set}}" style="width:100%;accent-color:#70D6C2"></sc-if>
+</div></sc-for>
+</section></sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"groups":{"editor":null},"$preview":{"width":420,"height":300}}'>
+class Component extends DCLogic {
+renderVals() {
+const btn = (primary, off) => 'height:28px;padding:0 11px;border:0;font-weight:600;' + (off ? 'background:transparent;color:var(--mu);box-shadow:inset 0 0 0 1px var(--line)' : primary ? 'background:#70D6C2;color:#0E1A18' : 'background:var(--win3);color:var(--tx)');
+const sample = [{ name: 'Sample', rows: [{ name: 'A setting', sub: 'Description', on: true, flip: () => {} }] }];
+return { groups: (this.props.groups || sample).map((g) => ({ name: g.name, rows: (g.rows || []).map((r) => {
+const isSwitch = !!r.flip, isChoice = !!r.options, isButtons = !!r.buttons, isSlider = !!r.set, on = !!r.on;
+const tone = r.tone === 'amb' ? 'var(--ambx)' : r.tone === 'err' ? 'var(--red)' : r.tone === 'ok' ? 'var(--mintx)' : 'var(--mu)';
+return { name: r.name, sub: r.sub || '', label: r.label || r.name, isSwitch, isChoice, isButtons, isSlider, on, flip: r.flip, disabled: !!r.disabled, weight: r.strong ? '600' : '400',
+subStyle: 'font-size:12px;line-height:1.45;margin-top:1px;color:' + tone,
+wrap: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:46px;padding:7px 0;border-bottom:1px solid var(--line);' + (isSlider ? 'flex-direction:column;align-items:stretch;gap:6px;' : '') + (r.disabled ? 'opacity:.6;' : ''),
+track: 'width:44px;height:22px;flex:none;border:0;padding:3px;display:flex;justify-content:' + (on ? 'flex-end' : 'flex-start') + ';background:' + (on ? '#70D6C2' : 'var(--win3)'),
+knob: 'width:16px;height:16px;display:block;background:' + (on ? '#0E1A18' : 'var(--tx)') + ';clip-path:polygon(0 0,70% 0,100% 30%,100% 100%,0 100%)',
+options: (r.options || []).map((o) => ({ name: o.name, on: o.on, go: o.go, style: 'height:28px;padding:0 10px;border:0;' + (o.on ? 'background:var(--hi);color:var(--hit);font-weight:600' : 'background:var(--win3);color:var(--tx)') })),
+buttons: (r.buttons || []).map((b) => ({ label: b.label, aria: b.aria || b.label, go: b.go, disabled: !!b.disabled, style: btn(b.primary, b.disabled) })),
+value: r.value, min: r.min === undefined ? 0 : r.min, set: r.set };
+}) })) };
+}
+}
+</script>
+</body>
+</html>

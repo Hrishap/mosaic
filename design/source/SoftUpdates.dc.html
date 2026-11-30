@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Application updates</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="color:var(--tx);font-family:Geist,sans-serif;font-size:13px;padding:20px 24px 28px">
+<div style="display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap"><div style="font-size:84px;font-weight:700;letter-spacing:-.06em;line-height:.8;color:var(--ambx)">{{count}}</div><div style="flex:1;min-width:220px"><h2 style="margin:0;font-size:28px;letter-spacing:-.035em;font-weight:600">{{title}}</h2><div style="color:var(--mu);margin-top:4px">{{sub}}</div></div><button onClick="{{all}}" disabled="{{allOff}}" style="{{allStyle}}">Update all</button></div>
+<sc-if value="{{restart}}" hint-placeholder-val="{{false}}"><div role="status" style="display:flex;gap:16px;align-items:center;margin-top:18px;padding:14px 18px;background:var(--ambbg);box-shadow:inset 6px 0 0 #E9AD69;flex-wrap:wrap"><div style="flex:1;min-width:240px"><strong>Restart needed to finish</strong><div style="margin-top:3px">The new Linux kernel is in place but not in use until the computer restarts.</div></div><button onClick="{{restartGo}}" style="height:36px;padding:0 18px;border:0;background:#E9AD69;color:#231605;font-weight:700">Restart…</button></div></sc-if>
+<div style="margin-top:18px;border-top:2px solid var(--tx)">
+<sc-for list="{{list}}" as="a" hint-placeholder-count="4">
+<div data-app="{{a.id}}" style="padding:14px 0;border-bottom:1px solid var(--line)">
+<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span aria-hidden="true" style="{{a.tile}}">{{a.mono}}</span><div style="flex:1;min-width:200px"><button onClick="{{a.details}}" style="background:none;border:0;padding:0;color:var(--tx);font-weight:600;font-size:15px">{{a.name}}</button><div style="font:500 12px 'JetBrains Mono',monospace;margin-top:3px">{{a.version}} → <span style="color:var(--mintx)">{{a.next}}</span></div><div style="font-size:11px;color:var(--mu);margin-top:2px">{{a.usize}} · {{a.sourceName}}{{a.restartNote}}</div></div>
+<div style="width:280px"><sc-if value="{{a.busy}}" hint-placeholder-val="{{false}}"><div role="status" style="margin-bottom:6px">{{a.jobLabel}} · {{a.pct}}%</div><div role="progressbar" aria-label="{{a.jobLabel}}" aria-valuenow="{{a.pct}}" aria-valuemin="0" aria-valuemax="100" style="height:8px;background:var(--win3)"><div style="{{a.fill}}"></div></div></sc-if><sc-if value="{{a.failed}}" hint-placeholder-val="{{false}}"><div role="alert" style="color:var(--red);line-height:1.4">Failed. {{a.failed}}</div></sc-if><sc-if value="{{a.idle}}" hint-placeholder-val="{{true}}"><div style="color:var(--mu)">{{a.idleText}}</div></sc-if></div>
+<button onClick="{{a.toggle}}" aria-expanded="{{a.open}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{a.logLabel}}</button>
+<sc-if value="{{a.busy}}" hint-placeholder-val="{{false}}"><button onClick="{{a.cancel}}" style="width:84px;height:30px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Cancel</button></sc-if>
+<sc-if value="{{a.notBusy}}" hint-placeholder-val="{{true}}"><button onClick="{{a.go}}" disabled="{{a.sourceOff}}" style="{{a.btn}}">{{a.btnLabel}}</button></sc-if></div>
+<sc-if value="{{a.open}}" hint-placeholder-val="{{false}}"><div style="margin:10px 0 0 52px;padding:10px 14px;background:var(--win2);line-height:1.6"><div style="font-size:11px;color:var(--mu)">What changes in {{a.next}} · sample changelog</div><sc-for list="{{a.log}}" as="c" hint-placeholder-count="2"><div>· {{c.t}}</div></sc-for></div></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:28px 0;font-size:16px">Everything in this demo is up to date.</div></sc-if>
+</div>
+<sc-if value="{{hasDone}}" hint-placeholder-val="{{false}}"><h3 style="margin:24px 0 4px;font-size:15px">Updated</h3><sc-for list="{{done}}" as="a" hint-placeholder-count="2"><div style="display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)"><span style="padding:2px 8px;background:#70D6C2;color:#0E1A18;font-weight:700;font-size:11px">Done</span><span style="font-weight:600">{{a.name}}</span><span style="flex:1;color:var(--mu)">now {{a.version}}{{a.after}}</span><sc-if value="{{a.needsReopen}}" hint-placeholder-val="{{false}}"><button onClick="{{a.reopen}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Reopen now</button></sc-if></div></sc-for></sc-if>
+<div style="margin-top:14px;font-size:11px;color:var(--mu);line-height:1.5">Simulated: no packages are downloaded. In this demo GIMP’s first attempt fails so you can see recovery. Turning Wi-Fi off also makes downloads fail.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"items":{"editor":null},"restart":{"editor":null},"onSw":{"editor":null},"$preview":{"width":1240,"height":800}}'>
+class Component extends DCLogic {
+state = { open: {} };
+renderVals() {
+const items = this.props.items || [];
+const go = (t, x) => () => this.props.onSw && this.props.onSw(t, x);
+const list = items.filter((a) => a.installed && a.hasUpdate);
+const done = items.filter((a) => a.installed && a.updated);
+const ready = list.filter((a) => !a.busy && !a.sourceOff);
+const mb = list.reduce((n, a) => n + a.umb, 0);
+return {
+count: String(list.length), title: list.length === 1 ? 'update available' : list.length ? 'updates available' : 'Up to date', sub: list.length ? mb + ' MB in total · sample data' : 'Checked against sample sources',
+all: go('updateAll'), allOff: !ready.length, allStyle: 'height:44px;padding:0 24px;border:0;font-weight:700;' + (ready.length ? 'background:#70D6C2;color:#0E1A18' : 'background:var(--win3);color:var(--mu)'),
+restart: !!this.props.restart, restartGo: go('askRestart'),
+list: list.map((a) => { const open = !!this.state.open[a.id]; return { ...a, open, logLabel: open ? 'Hide changes' : 'Changelog', log: a.changes.map((t) => ({ t })), toggle: () => this.setState({ open: { ...this.state.open, [a.id]: !open } }), details: go('detail', a.id), go: go('update', a.id), cancel: go('cancel', a.id), notBusy: !a.busy, idle: !a.busy && !a.failed, idleText: a.sourceOff ? 'Its source is disabled' : 'Waiting for you', restartNote: a.needsRestart ? ' · requires restart' : '', btnLabel: a.failed ? 'Retry' : 'Update', btn: 'width:84px;height:30px;border:0;font-weight:700;' + (a.sourceOff ? 'background:var(--win3);color:var(--mu)' : 'background:#E9AD69;color:#231605') }; }),
+empty: !list.length, hasDone: !!done.length,
+done: done.map((a) => ({ name: a.name, version: a.version, after: a.needsRestart && this.props.restart ? ' · in use after restart' : a.needsReopen ? ' · in use after you reopen it' : '', needsReopen: !!a.needsReopen, reopen: go('reopen', a.id) }))
+};
+}
+}
+</script>
+</body>
+</html>

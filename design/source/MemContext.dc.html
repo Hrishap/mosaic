@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collections and context</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;color:var(--tx);background:var(--win3);border:0;height:30px;padding:0 6px;max-width:100%}input[type=text]{height:36px;box-sizing:border-box;padding:0 12px;border:0;border-bottom:2px solid var(--mu);background:var(--win2);color:var(--tx);min-width:0}input[type=text]:focus{border-bottom-color:#70D6C2}input::placeholder{color:var(--mu)}h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em}h3{margin:0;font-size:15px;font-weight:600}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;overflow:auto;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;display:flex;flex-direction:column;overflow:hidden">
+<div role="tablist" aria-label="Collections and context" style="display:flex;gap:2px;padding:14px 22px 0"><button role="tab" aria-selected="{{isRel}}" onClick="{{rel}}" style="{{relStyle}}">Related context</button><button role="tab" aria-selected="{{isColl}}" onClick="{{coll}}" style="{{collStyle}}">Collections</button></div>
+<sc-if value="{{isColl}}" hint-placeholder-val="{{false}}"><div style="flex:1;min-height:0;position:relative;border-top:3px solid var(--tx)"><dc-import name="MemColl" m="{{m}}" on-act="{{act}}" hint-size="100%,100%"></dc-import></div></sc-if>
+<sc-if value="{{isRel}}" hint-placeholder-val="{{true}}"><div style="flex:1;min-height:0;border-top:3px solid var(--tx);overflow:auto;padding:12px 22px 22px">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:30px 0"><div style="font-size:20px;font-weight:600">No context to show</div><div style="color:var(--mu)">Nothing is indexed. Allow a folder or rebuild the index first.</div></div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;gap:12px;align-items:center"><label style="display:flex;gap:8px;align-items:center">Context for <select aria-label="Context for file" value="{{ctx}}" onChange="{{pick}}" style="min-width:260px"><sc-for list="{{files}}" as="f" hint-placeholder-count="2"><option value="{{f.id}}">{{f.name}}</option></sc-for></select></label><span style="color:var(--mu)">Suggested links. Each shows its reason; keep, correct or remove it.</span></div>
+<div aria-hidden="true" style="position:relative;height:230px;margin-top:10px;background:var(--win2)">
+<svg width="100%" height="230" viewBox="0 0 996 230" preserveAspectRatio="none" style="position:absolute;inset:0"><sc-for list="{{lines}}" as="l" hint-placeholder-count="4"><path d="{{l.d}}" stroke="{{l.c}}" stroke-width="2" stroke-dasharray="{{l.dash}}" fill="none"/></sc-for></svg>
+<sc-for list="{{nodes}}" as="n" hint-placeholder-count="5"><div style="{{n.style}}">{{n.name}}</div></sc-for>
+</div>
+<div style="color:var(--mu);font-size:12px;margin-top:4px">Solid lines: you confirmed them. Dashed: suggested.</div>
+<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:26px;margin-top:12px">
+<div><h3>Related files, notes and screenshots</h3><sc-for list="{{links}}" as="l" hint-placeholder-count="3"><div data-link="{{l.name}}" style="padding:9px 0;border-bottom:1px solid var(--line)"><div style="display:flex;gap:10px;align-items:baseline;justify-content:space-between"><strong>{{l.name}}</strong><span style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{l.tag}}</span></div><div style="color:var(--mu)">Why: {{l.reason}}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><button onClick="{{l.inspect}}" aria-label="{{l.a1}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Inspect</button><button onClick="{{l.keep}}" aria-label="{{l.a2}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{l.keepLabel}}</button><button onClick="{{l.retype}}" aria-label="{{l.a3}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Change type</button><button onClick="{{l.remove}}" aria-label="{{l.a4}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Not related</button></div></div></sc-for><sc-if value="{{noLinks}}" hint-placeholder-val="{{false}}"><div style="color:var(--mu);margin-top:6px">No related files found. MOSAIC does not invent links.</div></sc-if></div>
+<div><h3>Projects, workspaces and snapshots</h3><sc-for list="{{places}}" as="p" hint-placeholder-count="3"><div data-place="{{p.name}}" style="padding:9px 0;border-bottom:1px solid var(--line)"><div style="font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">{{p.type}}</div><strong>{{p.name}}</strong><div style="color:var(--mu)">Why: {{p.reason}}</div><div style="display:flex;gap:6px;margin-top:6px"><button onClick="{{p.keep}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{p.keepLabel}}</button><button onClick="{{p.remove}}" aria-label="{{p.a4}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Not related</button></div></div></sc-for>
+<sc-if value="{{hasGone}}" hint-placeholder-val="{{false}}"><div style="margin-top:16px"><h3>Removed by you</h3><sc-for list="{{gone}}" as="g" hint-placeholder-count="1"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px"><span style="color:var(--mu);text-decoration:line-through">{{g.name}}</span><button onClick="{{g.restore}}" aria-label="{{g.aria}}" style="height:30px;padding:0 12px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Restore</button></div></sc-for></div></sc-if></div>
+</div>
+</sc-if>
+</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"m":{"editor":null},"onAct":{"editor":null},"$preview":{"width":1040,"height":794}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props, m = p.m || {}, ui = m.ui || {}, act = (t, v) => p.onAct && p.onAct(t, v);
+const isColl = ui.tab === 'colls', r = m.rel;
+const tab = (on) => 'height:36px;padding:0 18px;border:0;font-weight:700;' + (on ? 'background:var(--tx);color:var(--hit)' : 'background:var(--win2);color:var(--mu)');
+const out = { m, act, isColl, isRel: !isColl, rel: () => act('ui', { tab: 'context' }), coll: () => act('ui', { tab: 'colls' }), relStyle: tab(!isColl), collStyle: tab(isColl), has: !!r, none: !r };
+if (!r) return out;
+const nodes = [...r.links.map((l) => ({ name: l.file.name, kept: l.kept, tone: '#9CC3D4' })), ...r.places.map((l) => ({ name: l.name, kept: l.kept, tone: '#E9AD69' }))];
+const spot = (i) => { const left = i % 2 === 0, row = Math.floor(i / 2), rows = Math.max(1, Math.ceil(nodes.length / 2)); return { x: left ? 12 : 736, y: Math.round((i % 2 === 0 ? 1 : 1) * (8 + row * (214 / rows))), left }; };
+const box = (extra) => 'position:absolute;box-sizing:border-box;height:30px;display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + extra;
+return { ...out, ctx: r.me.id, files: m.files, pick: (e) => act('ui', { ctx: e.target.value }),
+lines: nodes.map((n, i) => { const s = spot(i); return { d: 'M498 115L' + (s.left ? 260 : 736) + ' ' + (s.y + 15), c: n.tone, dash: n.kept ? '0' : '7 5' }; }),
+nodes: [...nodes.map((n, i) => { const s = spot(i); return { name: n.name, style: box('top:' + s.y + 'px;' + (s.left ? 'left:1.2%;' : 'right:1.2%;') + 'width:25%;background:var(--win);border-left:5px solid ' + n.tone) }; }), { name: r.me.name, style: box('top:96px;left:36%;width:28%;height:38px;justify-content:center;font-weight:700;background:#70D6C2;color:#0E1A18') }],
+links: r.links.map((l) => ({ name: l.file.name, reason: l.reason, tag: l.kind + (l.kept ? ' · confirmed by you' : ' · suggested'), keepLabel: l.kept ? 'Confirmed' : 'Confirm', a1: 'Inspect ' + l.file.name, a2: 'Confirm link to ' + l.file.name, a3: 'Change relationship type for ' + l.file.name, a4: 'Mark ' + l.file.name + ' not related', inspect: () => act('preview', l.file.id), keep: () => act('relKeep', l.id), retype: () => act('relKind', { id: l.id, kind: l.kind }), remove: () => act('relRemove', l.id) })), noLinks: !r.links.length,
+places: r.places.map((l) => ({ ...l, keepLabel: l.kept ? 'Confirmed' : 'Confirm', a4: 'Mark ' + l.name + ' not related', keep: () => act('relKeep', l.id), remove: () => act('relRemove', l.id) })),
+hasGone: !!r.gone.length, gone: r.gone.map((g) => ({ name: g.file.name, aria: 'Restore ' + g.file.name, restore: () => act('relRestore', g.id) })) };
+}
+}
+</script>
+</body>
+</html>

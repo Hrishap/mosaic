@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reader window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2}button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--win2);color:var(--tx);font-family:Geist,sans-serif;font-size:12px;overflow:hidden">
+<div style="height:38px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win)"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 11px 'JetBrains Mono',monospace;color:var(--mu)">pulse-v2-design.pdf</span><span style="white-space:nowrap">Page {{page}} of 3</span><button onClick="{{out}}" aria-label="Zoom out" style="width:28px;height:26px;border:0;background:var(--win3);color:inherit">−</button><span style="width:42px;text-align:center">{{zoom}}%</span><button onClick="{{in}}" aria-label="Zoom in" style="width:28px;height:26px;border:0;background:var(--win3);color:inherit">+</button></div>
+<div style="flex:1;min-height:0;display:flex">
+<div style="width:96px;flex:none;overflow:auto;padding:14px 0;display:flex;flex-direction:column;align-items:center;gap:12px;background:var(--win)">
+<sc-for list="{{thumbs}}" as="t" hint-placeholder-count="3"><button onClick="{{t.go}}" aria-label="{{t.label}}" style="{{t.style}}"><svg width="56" height="74" viewBox="0 0 56 74" aria-hidden="true" style="display:block"><path d="M0 0H56V74H0Z" fill="#FBF9F4"/><path d="{{t.art}}" fill="#3D4F5D"/></svg></button></sc-for>
+</div>
+<div style="flex:1;min-width:0;overflow:auto;padding:24px">
+<article style="{{sheet}}">
+<div style="font:500 10px 'JetBrains Mono',monospace;color:#55656E">DevPulse engineering · 18 November 2026</div>
+<h2 style="margin:18px 0 16px;font-size:2.3em;letter-spacing:-.04em;line-height:1.02">{{head}}</h2>
+<div style="width:64px;height:10px;background:#70D6C2;margin-bottom:18px"></div>
+<p style="margin:0 0 14px">{{p1}}</p>
+<svg width="100%" viewBox="0 0 400 130" role="img" aria-label="Diagram: clients call the gateway, which routes to version two of the pulse service" style="display:block;margin:8px 0 16px"><path d="M0 30H100V100H0Z" fill="#1B2228"/><path d="M150 30H250V80L230 100H150Z" fill="#70D6C2"/><path d="M300 30H400V100H300Z" fill="#E9AD69"/><path d="M104 62H140V55L150 65L140 75V68H104ZM254 62H290V55L300 65L290 75V68H254Z" fill="#1B2228"/><text x="50" y="70" text-anchor="middle" font-family="Geist,sans-serif" font-size="14" fill="#F1F4F2">Clients</text><text x="200" y="70" text-anchor="middle" font-family="Geist,sans-serif" font-size="14" fill="#10201D">Gateway</text><text x="350" y="70" text-anchor="middle" font-family="Geist,sans-serif" font-size="14" fill="#2B1B0A">Pulse v2</text></svg>
+<p style="margin:0">{{p2}}</p>
+</article>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":700,"height":726}}'>
+class Component extends DCLogic {
+state = { page: 0, zoom: 100 };
+renderVals() {
+const s = this.state;
+const P = [
+['Pulse API v2 migration', 'The repository pulse endpoint moves under a versioned prefix so that score semantics can change without breaking current clients.', 'Clients keep the same response shape. The gateway serves both versions until 15 December, then removes the v1 route.', 'M8 10H44V15H8ZM8 20H34V23H8ZM8 36H48V54H8Z'],
+['What changes', 'The path becomes /v2/repos/{repoId}/pulse. The score field may exceed 100 before clients clamp it. Error codes are unchanged.', 'Tests that assert the old path will fail until they are updated. This is intended: it finds callers that were missed.', 'M8 10H30V15H8ZM8 22H48V24H8ZM8 28H48V30H8ZM8 34H40V36H8ZM8 46H48V48H8Z'],
+['Rollout', 'Week one moves internal clients. Week two moves the public dashboard. Week three watches for remaining v1 traffic.', 'Rollback is a gateway rule change. No stored data is migrated.', 'M8 10H36V15H8ZM8 24H16V62H8ZM22 36H30V62H22ZM36 50H44V62H36Z']
+];
+const p = P[s.page];
+return {
+page: s.page + 1, zoom: s.zoom, head: p[0], p1: p[1], p2: p[2],
+out: () => this.setState({ zoom: Math.max(70, s.zoom - 10) }), in: () => this.setState({ zoom: Math.min(150, s.zoom + 10) }),
+sheet: 'background:#FBF9F4;color:#1B2228;box-sizing:border-box;margin:0 auto;padding:44px 48px;min-height:100%;max-width:' + Math.round(520 * s.zoom / 100) + 'px;font-size:' + (13.5 * s.zoom / 100).toFixed(1) + 'px;line-height:1.65;box-shadow:10px 10px 0 rgba(6,9,12,.25);user-select:text',
+thumbs: P.map((q, i) => ({ art: q[3], label: 'Page ' + (i + 1), go: () => this.setState({ page: i }), style: 'border:0;padding:3px;background:' + (i === s.page ? '#70D6C2' : 'transparent') }))
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15)}button{font:inherit;cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;background:var(--win);color:var(--tx);font-family:Geist,sans-serif;font-size:13px;overflow:hidden">
+<nav aria-label="Settings categories" style="width:212px;flex:none;background:var(--win2);padding:14px 0;display:flex;flex-direction:column;overflow:auto">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="6"><button onClick="{{c.go}}" aria-current="{{c.on}}" style="{{c.style}}"><span style="font-weight:600">{{c.name}}</span><span style="font-size:11px;color:var(--mu)">{{c.hint}}</span></button></sc-for>
+</nav>
+<div style="flex:1;min-width:0;overflow:auto;padding:26px 32px">
+<div style="font-size:30px;font-weight:600;letter-spacing:-.04em;line-height:1">{{title}}</div>
+<div style="color:var(--mu);margin:8px 0 22px;line-height:1.5">{{lede}}</div>
+
+<sc-if value="{{hasSwatches}}" hint-placeholder-val="{{true}}">
+<div style="font-weight:600;margin-bottom:10px">Theme</div>
+<div style="display:flex;gap:12px;margin-bottom:24px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><button aria-pressed="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}"><svg width="176" height="108" viewBox="0 0 176 108" aria-hidden="true" style="display:block"><path d="M0 0H176V108H0Z" fill="{{t.bg}}"/><path d="M0 0H12V108H0Z" fill="{{t.rail}}"/><path d="M26 18H92L98 28H128V92H26Z" fill="{{t.win}}"/><path d="M26 18H92L98 28H26Z" fill="{{t.tab}}"/><path d="M134 46H176V108H134Z" fill="#70D6C2"/></svg><span style="display:block;margin-top:8px;text-align:left;font-weight:600">{{t.name}}</span></button></sc-for>
+</div>
+<div style="font-weight:600;margin-bottom:10px">Wallpaper</div>
+<div style="display:flex;gap:12px;margin-bottom:24px;flex-wrap:wrap">
+<sc-for list="{{walls}}" as="w" hint-placeholder-count="4"><button aria-pressed="{{w.on}}" onClick="{{w.go}}" style="{{w.style}}"><svg width="124" height="76" viewBox="0 0 124 76" aria-hidden="true" style="display:block"><path d="M0 0H124V76H0Z" fill="{{w.c1}}"/><path d="M62 0H96V12A32 32 0 0 1 62 44Z" fill="{{w.c2}}"/><path d="M62 76A34 34 0 0 1 96 42V76Z" fill="{{w.c3}}"/><path d="M99 42H124V56L99 76Z" fill="{{w.c2}}"/></svg><span style="display:block;margin-top:7px;text-align:left">{{w.name}}</span></button></sc-for>
+</div>
+</sc-if>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<div style="margin-bottom:22px">
+<div style="font-weight:600;padding-bottom:8px;border-bottom:2px solid var(--tx)">{{g.name}}</div>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:16px;min-height:54px;border-bottom:1px solid var(--line);padding:6px 0">
+<div style="flex:1;min-width:0"><div>{{r.name}}</div><div style="font-size:12px;color:var(--mu);line-height:1.45">{{r.desc}}</div></div>
+<sc-if value="{{r.isSwitch}}" hint-placeholder-val="{{true}}"><button role="switch" aria-checked="{{r.on}}" aria-label="{{r.name}}" onClick="{{r.flip}}" style="{{r.track}}"><span style="{{r.knob}}"></span></button></sc-if>
+<sc-if value="{{r.isChoice}}" hint-placeholder-val="{{false}}"><div role="group" aria-label="{{r.name}}" style="display:flex;gap:2px;flex:none"><sc-for list="{{r.options}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{r.isButton}}" hint-placeholder-val="{{false}}"><button onClick="{{r.act}}" style="{{r.btn}}">{{r.label}}</button></sc-if>
+<sc-if value="{{r.isValue}}" hint-placeholder-val="{{false}}"><span style="font:400 12px 'JetBrains Mono',monospace;color:var(--mu);flex:none">{{r.value}}</span></sc-if>
+</div>
+</sc-for>
+</div>
+</sc-for>
+
+<sc-if value="{{confirmDelete}}" hint-placeholder-val="{{false}}"><div role="alertdialog" aria-label="Delete the memory index" style="background:var(--ambbg);padding:16px 18px;margin-bottom:20px"><strong>Delete the whole memory index?</strong><div style="margin:6px 0 12px;line-height:1.5">Search loses content matches until folders are indexed again. Your files stay where they are. This cannot be undone.</div><div style="display:flex;gap:8px"><button onClick="{{reallyDelete}}" style="height:34px;padding:0 16px;border:0;background:#A8231C;color:#fff;font-weight:600">Delete index</button><button onClick="{{keepIndex}}" style="height:34px;padding:0 14px;border:0;background:var(--win3);color:var(--tx)">Cancel</button></div></div></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"prefs":{"editor":null},"section":{"editor":null},"onPref":{"editor":null},"onSection":{"editor":null},"account":{"editor":null},"onSession":{"editor":null},"memory":{"editor":null},"$preview":{"width":940,"height":646}}'>
+class Component extends DCLogic {
+state = { section: 'appearance', local: {}, confirm: false, deleted: false, reset: false };
+renderVals() {
+const s = this.state;
+const defaults = { theme: 'dark', wallpaper: 'space', ai: 'local', wifi: true, bt: false, focus: false, power: false, indexing: true, mode: 'Developer', confirmRestore: true, snap: true, animate: true, folders: true, shots: false, clip: false, history: true };
+const p = { ...defaults, ...(this.props.prefs || {}), ...(this.props.onPref ? {} : s.local) };
+const x = { ...defaults, ...p, ...(s.extra || {}) };
+const sec = this.props.onSection ? (this.props.section || 'appearance') : s.section;
+const set = (k, v) => { if (this.props.onPref) this.props.onPref(k, v); else this.setState({ local: { ...s.local, [k]: v } }); };
+const C = [['appearance', 'Appearance', 'Theme, wallpaper'], ['windows', 'Windows', 'Snapping, layouts'], ['memory', 'Memory and index', 'What search may read'], ['ai', 'AI and permissions', 'Models, approvals'], ['modes', 'Modes', 'What changes and when'], ['devices', 'Network and devices', 'Wi-Fi, Device Bridge'], ['software', 'Software', 'Sources, permissions'], ['notify', 'Notifications', 'Banners, focus, lock screen'], ['session', 'Users and startup', 'Lock, sign out, reset']];
+const Sw = (name, desc, k) => { const on = !!p[k]; return { name, desc, isSwitch: true, on, flip: () => set(k, !on), track: 'width:46px;height:24px;flex:none;border:0;padding:3px;display:flex;justify-content:' + (on ? 'flex-end' : 'flex-start') + ';background:' + (on ? '#70D6C2' : 'var(--win3)'), knob: 'width:18px;height:18px;display:block;background:' + (on ? '#0E1A18' : 'var(--tx)') + ';clip-path:polygon(0 0,70% 0,100% 30%,100% 100%,0 100%)' }; };
+const Ch = (name, desc, k, opts) => ({ name, desc, isChoice: true, options: opts.map(([v, label]) => ({ name: label, on: p[k] === v, go: () => set(k, v), style: 'height:30px;padding:0 12px;border:0;' + (p[k] === v ? 'background:var(--hi);color:var(--hit);font-weight:600' : 'background:var(--win3);color:var(--tx)') })) });
+const Val = (name, desc, value) => ({ name, desc, isValue: true, value });
+const G = (name, rows) => ({ name, rows });
+const views = {
+appearance: ['Appearance', 'Changes apply to the whole desktop immediately.', [G('Motion', [Sw('Window motion', 'Windows glide to new positions. Follows reduced-motion when off at system level.', 'animate')])]],
+windows: ['Windows', 'How windows move, snap and come back.', [G('Arranging', [Sw('Snap at screen edges', 'Left takes the wide side, right the narrow side, top fills.', 'snap'), Sw('Confirm before restoring a snapshot', 'Shows what is available and what is missing first.', 'confirmRestore')]), G('Keyboard (proposed)', [Val('Ask MOSAIC', 'Rebindable; editors often use it', 'Ctrl Space'), Val('Search', '', 'Ctrl K'), Val('Close a layer', '', 'Esc')])]],
+memory: ['Memory and index', 'MOSAIC reads only what you grant. The index stays on this computer.', [G('Index', [Sw('Index new and changed files', p.indexing ? (this.props.memory ? this.props.memory.total.toLocaleString('en-US') + ' sample items indexed' : 'Sample index') : 'Paused. Existing entries remain searchable.', 'indexing'), { name: 'Personal Memory', desc: 'Sources, search, activity and exclusions', isButton: true, label: 'Open Memory', act: () => this.props.onSession && this.props.onSession('memory:overview'), btn: 'height:30px;padding:0 14px;border:0;background:#70D6C2;color:#0E1A18;font-weight:600' }, { name: 'Delete index', desc: (this.props.memory ? this.props.memory.deleted : s.deleted) ? 'Deleted. Nothing is indexed.' : 'Removes extracted text and thumbnails', isButton: true, label: (this.props.memory ? this.props.memory.deleted : s.deleted) ? 'Deleted' : 'Delete…', act: () => { if (this.props.onSession) return this.props.onSession('memory:delete'); if (!s.deleted) this.setState({ confirm: true }); }, btn: 'height:30px;padding:0 14px;border:0;background:var(--win3);color:var(--red);font-weight:600' }]), G('Sources', [Sw('Projects, Documents and Notes', 'Text, code and PDF content', 'folders'), Sw('Screenshots', 'Reads text inside images', 'shots'), Sw('Clipboard history', 'Off unless you turn it on', 'clip')])]],
+ai: ['AI and permissions', 'The model proposes. Changes happen only after you approve them.', [G('Model', [Ch('Where requests run', p.ai === 'local' ? 'On this computer. Nothing is sent out.' : p.ai === 'cloud' ? 'Asks before each send and shows the data.' : 'The command layer accepts no requests.', 'ai', [['local', 'On device'], ['cloud', 'Ask for cloud'], ['off', 'Disabled']])]), G('Approval rules', [Val('Read inside granted folders', 'Sources are shown with the answer', 'Allowed'), Val('Open apps and files', 'Only when your request asks', 'Allowed'), Val('Move, rename or edit files', 'Preview, approve, record', 'Always ask'), Val('Delete', 'Prefers Trash', 'Always ask'), Val('Administrator actions', 'Handled by the system password prompt', 'Never AI')]), G('Record', [Sw('Keep Action History', 'Needed for undo', 'history')])]],
+modes: ['Modes', 'A mode is a visible list of changes. Nothing else changes.', [G('Current mode', [Ch('Mode', 'Sets the label and offers its notification profile', 'mode', [['Developer', 'Developer'], ['Study', 'Study'], ['Creator', 'Creator'], ['Meeting', 'Meeting'], ['Quiet', 'Quiet']])]), G('Adaptive Modes', [{ name: 'Preview the full ' + p.mode + ' setup', desc: 'Apps, layout, notifications and focus. You choose each change.', isButton: true, label: 'Preview changes', act: () => this.props.onSession && this.props.onSession('modes:preview'), btn: 'height:30px;padding:0 14px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700' }, { name: 'Configure modes', desc: 'Built-in and custom modes', isButton: true, label: 'Open Adaptive Modes', act: () => this.props.onSession && this.props.onSession('modes:open'), btn: 'height:30px;padding:0 14px;border:0;background:var(--win3);color:var(--tx)' }])]],
+devices: ['Network and devices', 'Device Bridge sends only what you choose, one item at a time.', [G('Connections', [Sw('Wi-Fi', p.airplane ? 'Off in airplane mode' : p.wifi ? p.network || 'On, not connected' : 'Off', 'wifi'), Sw('Bluetooth', 'Headphones and keyboard', 'bt'), Sw('Power saver', 'Battery 82 percent', 'power')]), G('Device Bridge', [Val('Pixel 9', 'Paired 3 November, nearby', 'Paired'), Val('Shared automatically', 'Clipboard, files and notifications', 'Nothing')])]]
+};
+const acc = this.props.account || { name: 'Hrishap', username: 'hrishap' };
+const run = (a) => () => this.props.onSession && this.props.onSession(a);
+const Bt = (name, desc, label, a, danger) => ({ name, desc, isButton: true, label, act: a, btn: 'height:30px;padding:0 14px;border:0;font-weight:600;flex:none;background:var(--win3);color:' + (danger ? 'var(--red)' : 'var(--tx)') });
+views.session = ['Users and startup', 'Sign-in here is a demonstration, not operating system security.', [G('This profile', [Val(acc.name, '/home/' + acc.username, 'Local account'), Bt('Lock screen', 'Shortcut: Ctrl Alt L', 'Lock now', run('lock')), Bt('Sign out', 'Stops agent sessions and returns to sign-in', 'Sign out', run('signout'))]), G('Privacy while locked', [Ch('Notification previews', 'What anyone at the screen can see', 'lockPreview', [['hidden', 'Hidden'], ['names', 'App names'], ['full', 'Full']])]), G('Startup', [Bt('Restart', 'Shows the startup screen again', 'Restart', run('restart')), Bt('Recovery', 'Preview startup failure screens', 'Open', run('recovery'))]), G('Prototype testing', [Bt('Reset demo setup', s.reset ? 'This clears the saved profile and choices in this browser.' : 'Start again from first boot', s.reset ? 'Confirm reset' : 'Reset…', () => { if (s.reset) { this.setState({ reset: false }); run('reset')(); } else this.setState({ reset: true }); }, true)])]];
+views.software = ['Software', 'Applications are managed in Software Center. Package operations in this prototype are simulated.', [G('Software Center', [Bt('Software sources', 'Flatpak remotes and distribution repositories', 'Open sources', run('software:sources')), Bt('Application permissions', 'Folders, network, camera, microphone, devices', 'Review', run('software:permissions')), Bt('Updates', 'See what is waiting', 'View updates', run('software:updates')), Bt('Installed applications', 'Open, pin or uninstall', 'Manage', run('software:installed'))])]];
+views.notify = ['Notifications', 'Managed in one place and shared with Notification Center and Quick Settings.', [G('Notifications', [Bt('Delivery and lock screen', 'Banners, sound, previews, grouping', 'Open', run('notify:general')), Bt('Applications', 'Allow or silence each one', 'Open', run('notify:apps'))]), G('Focus', [Bt('Focus rules and quiet hours', 'What gets through, and when', 'Open', run('notify:focus')), Bt('Start or end Focus', 'Presets and duration', 'Open', run('quick:focus'))])]];
+views.devices[2] = [...views.devices[2], G('Quick controls', [Bt('Networks', 'Choose a Wi-Fi network', 'Open', run('quick:wifi')), Bt('Sound', 'Volume, output and input devices', 'Open', run('quick:sound')), Bt('Power', 'Battery and power saver', 'Open', run('quick:power'))])];
+views.appearance[2] = [G('Display', [Ch('Interface scale', 'Window contents and sign-in screens', 'scale', [[90, '90%'], [100, '100%'], [110, '110%'], [125, '125%']]), Sw('Night light', 'Warmer colour', 'night'), Sw('Higher contrast', 'Stronger secondary text and dividers', 'contrast')]), views.appearance[2][0], G('Keyboard', [Ch('Layout', 'Saved choice. This prototype types with your real keyboard layout.', 'keyboard', [['us', 'US'], ['in', 'India'], ['uk', 'UK'], ['dvorak', 'Dvorak']])])];
+if (Array.isArray(p.grant)) views.memory[2][1] = G('Folders search may read', ['~/Projects', '~/Documents', '~/Notes', '~/Downloads', '~/Pictures/Screenshots'].map((f) => { const on = p.grant.includes(f); return { ...Sw(f, on ? 'Selected' : 'Not read', 'grant'), on, flip: () => set('grant', on ? p.grant.filter((g) => g !== f) : [...p.grant, f]), track: 'width:46px;height:24px;flex:none;border:0;padding:3px;display:flex;justify-content:' + (on ? 'flex-end' : 'flex-start') + ';background:' + (on ? '#70D6C2' : 'var(--win3)'), knob: 'width:18px;height:18px;display:block;background:' + (on ? '#0E1A18' : 'var(--tx)') }; }));
+if (Array.isArray(p.grant)) views.memory[2][0].rows[0] = Sw('Index new and changed files', p.grant.length ? 'Covers the folders selected below' : 'No folder is selected, so nothing is indexed', 'indexing');
+const mem = this.props.memory;
+if (mem && this.props.onSession) views.memory[2][1] = G('Folders search may read', [...mem.sources.map((x) => ({ ...Sw(x.path, x.status, 'grant'), on: x.perm, flip: () => this.props.onSession('memtoggle:' + x.id), track: 'width:46px;height:24px;flex:none;border:0;padding:3px;display:flex;justify-content:' + (x.perm ? 'flex-end' : 'flex-start') + ';background:' + (x.perm ? '#70D6C2' : 'var(--win3)'), knob: 'width:18px;height:18px;display:block;background:' + (x.perm ? '#0E1A18' : 'var(--tx)') })), Sw('Clipboard history', 'Off unless you turn it on', 'clip')]);
+const v = views[sec] || views.appearance;
+const dark = p.theme === 'dark';
+const wallDefs = [['space', 'Follow the space', '#18222A', '#2F6A62', '#C48F55'], ['dev', 'Teal blocks', '#18222A', '#2F6A62', '#243842'], ['study', 'Ochre blocks', '#222222', '#8F6B43', '#3A3228'], ['reel', 'Clay blocks', '#231E24', '#8A5750', '#3B2D33']];
+return {
+cats: C.map(([id, name, hint]) => ({ name, hint, on: sec === id, go: () => { this.setState({ section: id, confirm: false }); if (this.props.onSection) this.props.onSection(id); }, style: 'display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 18px;border:0;text-align:left;color:var(--tx);' + (sec === id ? 'background:var(--win);box-shadow:inset 5px 0 0 var(--mintx)' : 'background:transparent') })),
+title: v[0], lede: v[1], groups: v[2], hasSwatches: sec === 'appearance',
+themes: [['dark', 'Dark', '#12171D', '#0D1116', '#252F39', '#F1F4F2'], ['light', 'Light', '#DCE2DE', '#F6F8F5', '#FBFCFA', '#151A20']].map(([id, name, bg, rail, win, tab]) => ({ name, bg, rail, win, tab, on: (dark ? 'dark' : 'light') === id, go: () => set('theme', id), style: 'border:0;padding:6px;color:var(--tx);background:' + ((dark ? 'dark' : 'light') === id ? 'var(--win3)' : 'transparent') })),
+walls: wallDefs.map(([id, name, c1, c2, c3]) => ({ name, c1, c2, c3, on: p.wallpaper === id, go: () => set('wallpaper', id), style: 'border:0;padding:6px;color:var(--tx);background:' + (p.wallpaper === id ? 'var(--win3)' : 'transparent') })),
+confirmDelete: sec === 'memory' && s.confirm, reallyDelete: () => { this.setState({ confirm: false, deleted: true }); set('indexing', false); }, keepIndex: () => this.setState({ confirm: false })
+};
+}
+}
+</script>
+</body>
+</html>

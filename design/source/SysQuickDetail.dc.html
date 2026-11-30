@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick Settings details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;height:100%">
+<div style="flex:none;display:flex;align-items:center;gap:12px;padding:12px 14px 8px"><button onClick="{{back}}" aria-label="Back to quick settings" style="width:32px;height:32px;border:0;background:var(--win3);color:var(--tx);padding:0;display:flex;align-items:center;justify-content:center"><svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M9 0H6L0 6L6 12H9L4 6Z" fill="currentColor"></path></svg></button><span style="flex:1;min-width:0"><span style="display:block;font-size:20px;font-weight:600;letter-spacing:-.03em">{{title}}</span><span role="status" style="{{statusStyle}}">{{status}}</span></span></div>
+<div style="flex:1;min-height:0;overflow:auto;padding:6px 14px 16px;max-height:700px"><dc-import name="SysRows" groups="{{groups}}" hint-size="100%,500px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"qs":{"editor":null},"onQ":{"editor":null},"$preview":{"width":420,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+const qs = this.props.qs || { p: { btOn: {} }, link: {}, view: 'wifi', st: {}, focus: {}, fp: { quiet: {}, allow: {} } };
+const send = (t, v) => this.props.onQ && this.props.onQ(t, v);
+const p = qs.p, st = qs.st, link = qs.link || {}, view = qs.view;
+const sw = (name, id, sub) => { const x = st[id] || {}; return { name, sub: sub || x.text, strong: true, on: x.on === undefined ? x.s === 'on' || x.s === 'connecting' : x.on, disabled: x.s === 'unavailable', tone: x.s === 'error' ? 'amb' : '', flip: () => send('toggle', id) }; };
+const pick = (name, cur, list, k) => ({ name, rows: list.map(([v, sub]) => ({ name: v, sub, buttons: [{ label: cur === v ? 'In use' : 'Use', aria: (cur === v ? 'In use: ' : 'Use ') + v, primary: cur === v, go: () => send('set', { k, v }) }] })) });
+const settings = (label, section) => ({ name: 'Settings', rows: [{ name: label, buttons: [{ label: 'Open', aria: 'Open ' + label.toLowerCase(), go: () => send('settings', section) }] }] });
+let title = '', groups = [], id = view;
+if (view === 'wifi') {
+title = 'Wi-Fi';
+const w = link.wifi || {}, up = st.online, radio = p.wifi && !p.airplane;
+const nets = [['Studio-5G', 'Saved · secured · strong'], ['Home-Fibre', 'Saved · secured · medium'], ['Cafe Guest', 'Open network · sign-in page (this one fails in the demo)'], ['Lab-IoT', 'Secured · weak']];
+groups = [{ name: 'Connection', rows: [sw('Wi-Fi radio', 'wifi'), ...(up ? [{ name: p.network, sub: 'Connected · sample signal and address 192.0.2.24', tone: 'ok', buttons: [{ label: 'Disconnect', go: () => send('disconnect') }] }] : [])] },
+{ name: 'Networks · sample', rows: radio ? nets.filter((n) => !up || n[0] !== p.network).map(([name, sub]) => { const busy = w.state === 'connecting' && w.name === name, bad = w.state === 'error' && w.name === name; return { name, sub: busy ? 'Connecting…' : bad ? w.msg : sub, tone: bad ? 'amb' : '', buttons: [{ label: busy ? 'Connecting' : bad ? 'Retry' : 'Connect', aria: (bad ? 'Retry ' : 'Connect to ') + name, disabled: w.state === 'connecting', go: () => send('join', name) }] }; }) : [{ name: 'No networks listed', sub: p.airplane ? 'Airplane mode is on' : 'Turn Wi-Fi on to scan' }] }, settings('Network settings', 'devices')];
+} else if (view === 'bt') {
+title = 'Bluetooth'; id = 'bt';
+const on = p.bt && !p.airplane, b = link.bt || {};
+const devs = [['headset', 'Studio headphones', 'Audio'], ['mouse', 'Travel mouse', 'Pointer'], ['kbd', 'Old keyboard', 'Keyboard · out of range in this demo'], ...(p.btAdded ? [['speaker', 'Desk speaker', 'Audio · added just now']] : [])];
+groups = [{ name: 'Adapter', rows: [sw('Bluetooth radio', 'bt')] }, { name: 'Paired devices · sample', rows: on ? devs.map(([d, name, kind]) => { const c = !!p.btOn[d], x = b[d]; return { name, sub: x === 'connecting' ? 'Connecting…' : x === 'error' ? 'Could not connect. Check that it is on and nearby.' : c ? 'Connected · ' + kind : 'Not connected · ' + kind, tone: x === 'error' ? 'amb' : c ? 'ok' : '', buttons: [{ label: x === 'connecting' ? 'Connecting' : c ? 'Disconnect' : x === 'error' ? 'Retry' : 'Connect', aria: (c ? 'Disconnect ' : 'Connect ') + name, disabled: x === 'connecting', go: () => send(c ? 'btOff' : 'btOn', d) }] }; }) : [{ name: 'Devices unavailable', sub: p.airplane ? 'Airplane mode is on' : 'Turn Bluetooth on to connect' }] },
+{ name: 'Add', rows: [{ name: 'Add a device', sub: link.scan ? 'Searching… (simulated)' : p.btAdded ? 'Desk speaker was added' : 'Searches for nearby devices (simulated)', buttons: [{ label: link.scan ? 'Searching' : 'Add device', disabled: !on || !!link.scan || !!p.btAdded, go: () => send('btAdd') }] }] }];
+} else if (view === 'vpn') {
+title = 'VPN';
+const v = link.vpn || {};
+groups = [{ name: 'Connection', rows: [sw('VPN tunnel', 'vpn')] }, { name: 'Profiles · sample', rows: [['Studio VPN', 'Connects in this demo'], ['Office VPN', 'Fails in this demo so you can see the error']].map(([name, sub]) => { const cur = p.vpnProfile === name, up = cur && p.vpn && st.online; return { name, sub: cur && v.state === 'connecting' ? 'Connecting…' : cur && v.state === 'error' ? v.msg : up ? 'Connected' : sub, tone: cur && v.state === 'error' ? 'amb' : up ? 'ok' : '', buttons: [{ label: up ? 'Disconnect' : 'Connect', aria: (up ? 'Disconnect ' : 'Connect ') + name, disabled: !st.online || v.state === 'connecting', go: () => send(up ? 'toggle' : 'vpnJoin', up ? 'vpn' : name) }] }; }) }, settings('Network settings', 'devices')];
+} else if (view === 'sound') {
+title = 'Sound'; id = 'sound';
+groups = [{ name: 'Output volume', rows: [{ name: 'Volume', sub: p.muted ? 'Muted' : p.volume + '%', value: p.volume, set: (e) => send('set', { k: 'volume', v: Number(e.target.value) }) }, { name: 'Mute', on: !!p.muted, flip: () => send('toggle', 'muted') }] },
+pick('Output device · sample', st.output, [['Built-in speakers', ''], ...(p.bt && !p.airplane && p.btOn.headset ? [['Studio headphones', 'Bluetooth']] : []), ['HDMI monitor', 'External display']], 'output'), pick('Input device · sample', p.input, [['Built-in microphone', ''], ['USB microphone', '']], 'input'), settings('Sound settings', 'devices')];
+} else if (view === 'display') {
+title = 'Display';
+groups = [{ name: 'Built-in panel', rows: [{ name: 'Brightness', sub: p.bright + '%', value: p.bright, min: 30, set: (e) => send('set', { k: 'bright', v: Number(e.target.value) }) }, { name: 'Night light', sub: p.night ? 'Warm colour on' : 'Off', on: !!p.night, flip: () => send('toggle', 'night') }, { name: 'Scaling', sub: 'Window contents and sign-in screens', options: [90, 100, 110, 125].map((v) => ({ name: v + '%', on: p.scale === v, go: () => send('set', { k: 'scale', v }) })) }] },
+{ name: 'Connected monitors · sample', rows: [{ name: '1 · Built-in', sub: '1920 × 1200 · primary' }, { name: '2 · Studio monitor', sub: '2560 × 1440 · to the right' }, { name: 'External brightness', sub: 'Unavailable: this monitor reports no control', value: 100, set: () => {}, disabled: true }] }, settings('Display settings', 'appearance')];
+} else if (view === 'power') {
+title = 'Power';
+groups = [{ name: 'Battery · sample', rows: [{ name: '82% charged', sub: p.power ? 'About 6 h 10 min left' : 'About 4 h 40 min left' }, { name: 'Health', sub: 'Good · 91% of original capacity (sample; real hardware may not report this)' }, { name: 'Charge cycles', sub: 'Not reported' }] }, { name: 'Saving', rows: [sw('Power saver', 'power')] }, settings('Power settings', 'devices')];
+} else {
+title = 'Focus'; id = 'focus';
+const fp = qs.fp, f = qs.focus;
+const presets = [['deep', 'Deep Work', '90 min · only important system alerts'], ['meeting', 'Meeting', '60 min · Calendar allowed'], ['study', 'Study', '50 min · Calendar allowed'], ['custom', 'Custom', 'Your duration and allowed apps']];
+const allowed = Object.keys(qs.apps || {}).filter((a) => fp.allow[a]).map((a) => qs.apps[a][0]);
+groups = [{ name: 'Do Not Disturb', rows: [sw('Do Not Disturb', 'focus'), ...(p.focus ? [{ name: f.title, sub: f.sub, tone: 'ok', buttons: [{ label: 'Exit Focus', primary: true, go: () => send('endFocus') }, { label: 'Finish timer (demo)', disabled: !p.focusMin, go: () => send('finishFocus') }] }] : [])] },
+{ name: 'Preset', rows: presets.map(([k, name, sub]) => ({ name, sub, buttons: [{ label: p.focusPreset === k ? (p.focus ? 'Running' : 'Selected') : 'Select', aria: 'Preset ' + name, primary: p.focusPreset === k, go: () => send('preset', k) }, { label: p.focus && p.focusPreset === k ? 'Restart' : 'Start', aria: 'Start ' + name, go: () => send('startFocus', k) }] })) },
+{ name: 'Duration', rows: [{ name: 'Length', sub: p.focusMin ? p.focusMin + ' minutes' : 'Until you turn it off', options: [25, 40, 60, 90, 0].map((v) => ({ name: v ? v + ' m' : 'No end', on: p.focusMin === v, go: () => send('duration', v) })) }] },
+{ name: 'What gets through', rows: [{ name: allowed.length ? allowed.join(', ') : 'No applications', sub: fp.important ? 'Plus important system alerts' : 'Important system alerts are held too', buttons: [{ label: 'Change', aria: 'Change allowed notifications', go: () => send('rules') }] }, { name: 'Quiet hours', sub: fp.quiet.on ? fp.quiet.from + ':00 to ' + fp.quiet.to + ':00' + (f.quietNow ? ' · active now' : '') : 'Off', buttons: [{ label: 'Focus settings', go: () => send('rules') }] }, { name: qs.mode + ' mode profile', sub: 'See what it would change before using it', buttons: [{ label: 'Review profile', go: () => send('reviewMode') }] }] }];
+}
+const x = st[id] || {};
+const status = view === 'display' ? 'Two displays · simulated' : view === 'sound' ? (p.muted ? 'Muted' : st.output) + ' · simulated' : (x.text || '') + ' · simulated';
+return { title, status, statusStyle: 'display:block;font-size:12px;color:' + (x.s === 'error' ? 'var(--ambx)' : 'var(--mu)'), back: () => send('view', 'main'), groups };
+}
+}
+</script>
+</body>
+</html>

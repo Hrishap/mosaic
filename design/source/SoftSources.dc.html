@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Software sources</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}</style>
+</helmet>
+<div style="color:var(--tx);font-family:Geist,sans-serif;font-size:13px;padding:20px 24px 28px">
+<h2 style="margin:0;font-size:30px;letter-spacing:-.035em;font-weight:600">Software sources</h2>
+<div style="margin-top:10px;max-width:760px;line-height:1.55;padding:12px 16px;background:var(--win2);box-shadow:inset 6px 0 0 var(--tx)">Software Center is a management screen over the package systems already used by Linux: Flatpak and the distribution’s package manager. It is not a new package format or a separate store.</div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<h3 style="margin:24px 0 0;font-size:15px">{{g.name}}</h3><div style="font-size:12px;color:var(--mu);margin:3px 0 8px">{{g.note}}</div>
+<div style="border-top:2px solid var(--tx)"><sc-for list="{{g.list}}" as="s" hint-placeholder-count="2">
+<div data-source="{{s.id}}" style="display:flex;gap:18px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);flex-wrap:wrap">
+<div style="flex:1.4;min-width:260px"><div style="font-weight:600;font-size:15px">{{s.name}}</div><div style="font:400 12px 'JetBrains Mono',monospace;color:var(--mu);margin-top:3px;overflow-wrap:anywhere;user-select:text">{{s.url}}</div></div>
+<div style="flex:1;min-width:220px;line-height:1.5"><div>{{s.trust}}</div><div style="font-size:11px;color:var(--mu)">{{s.sign}}</div></div>
+<div style="width:110px;font-size:12px;color:var(--mu)">{{s.uses}}</div>
+<button role="switch" aria-checked="{{s.on}}" aria-label="{{s.aria}}" onClick="{{s.flip}}" style="{{s.btn}}">{{s.state}}</button>
+<sc-if value="{{s.warn}}" hint-placeholder-val="{{false}}"><div role="status" style="width:100%;color:var(--ambx);line-height:1.5">{{s.warn}}</div></sc-if>
+</div></sc-for></div>
+</sc-for>
+<div style="margin-top:16px;font-size:12px;color:var(--mu);line-height:1.6;max-width:760px">“Signature checking” describes how a source is configured. It is not MOSAIC vouching for the software in it. Distribution addresses are placeholders on example.org because MOSAIC’s base distribution is not decided.</div>
+<div style="margin-top:22px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button onClick="{{reset}}" style="height:40px;padding:0 16px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Reset demo data…</button><span style="color:var(--mu)">Restores the sample applications, pins, permissions and sources.</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"sources":{"editor":null},"onSw":{"editor":null},"$preview":{"width":1240,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const go = (t, x) => () => this.props.onSw && this.props.onSw(t, x);
+const all = (this.props.sources || []).map((s) => ({ ...s, aria: s.name + ' source', state: s.on ? 'Enabled' : 'Disabled', flip: go('source', s.id), uses: s.count + ' in catalog', warn: !s.on ? s.offText : s.onText || '', btn: 'width:96px;height:32px;border:0;font-weight:700;font-size:12px;' + (s.on ? 'background:#70D6C2;color:#0E1A18' : 'background:var(--win3);color:var(--tx)') }));
+return { reset: go('askReset'), groups: [{ name: 'Flatpak remotes', note: 'Sandboxed desktop applications.', list: all.filter((s) => s.group === 'flatpak') }, { name: 'Distribution package sources', note: 'System components and tools. Changing these needs administrator approval on a real system.', list: all.filter((s) => s.group === 'distro') }] };
+}
+}
+</script>
+</body>
+</html>

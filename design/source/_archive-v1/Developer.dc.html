@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DevPulse Development workspace</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.55}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="workspaces" hint-size="72px,900px"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<div style="height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid var(--ln)">
+<a href="Workspaces.dc.html" style="color:var(--mu)">Workspaces /</a>
+<h1 style="margin:0;font-size:17px">DevPulse — Development</h1>
+<span style="{{statusStyle}}">{{statusText}}</span>
+<div style="flex:1"></div>
+<span style="font-size:12px;color:var(--mu)">Last saved {{lastSaved}} · 6 restorable · 2 unavailable</span>
+<button onClick="{{save}}" disabled="{{busy}}" style="height:34px;padding:0 14px;background:transparent;color:var(--tx);border:1px solid var(--sl)">Save snapshot</button>
+<button onClick="{{ask}}" disabled="{{busy}}" style="height:34px;padding:0 18px;background:var(--mf);color:#0E1A18;border:0;font-weight:600;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)">Restore workspace</button>
+</div>
+
+<div style="position:relative;flex:1;min-height:0;display:grid;grid-template-columns:188px minmax(0,1.5fr) minmax(0,1fr) 236px;grid-template-rows:minmax(0,1fr) 212px;gap:3px;padding:8px">
+
+<section aria-label="Project files" style="grid-row:span 2;background:var(--s1);border:1px solid var(--ln);overflow:hidden;font:400 12px 'IBM Plex Mono',monospace">
+<h2 style="margin:0;height:34px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--ln);font:600 12px 'IBM Plex Sans',sans-serif">Project files</h2>
+<div style="padding:8px 0;line-height:26px;color:var(--mu);white-space:pre">
+<div style="padding:0 12px;color:var(--tx)">devpulse/</div>
+<div style="padding:0 22px">src/</div>
+<div style="padding:0 32px">api/</div>
+<div style="padding:0 42px;background:var(--mbg);color:var(--mint)">pulse.ts  M</div>
+<div style="padding:0 42px">client.ts</div>
+<div style="padding:0 42px">repos.ts</div>
+<div style="padding:0 32px">ui/</div>
+<div style="padding:0 42px">PulseChart.tsx</div>
+<div style="padding:0 22px">tests/api/</div>
+<div style="padding:0 32px;color:var(--red)">pulse.test.ts  2</div>
+<div style="padding:0 22px">docs/</div>
+<div style="padding:0 32px">pulse-api-notes.md</div>
+<div style="padding:0 22px">db/</div>
+<div style="padding:0 32px">pulse_rollup.sql</div>
+<div style="padding:0 22px">package.json</div>
+</div>
+</section>
+
+<section aria-label="Code editor" style="background:var(--s1);border:1px solid var(--mint);display:flex;flex-direction:column;min-height:0">
+<div style="height:34px;flex:none;display:flex;border-bottom:1px solid var(--ln);font:500 12px 'IBM Plex Mono',monospace"><span style="display:flex;align-items:center;padding:0 14px;background:var(--bg);box-shadow:inset 0 2px 0 var(--mf)">pulse.ts ●</span><span style="display:flex;align-items:center;padding:0 14px;color:var(--mu)">pulse.test.ts</span><span style="flex:1"></span><a href="Layouts.dc.html" style="display:flex;align-items:center;padding:0 12px;color:var(--mu)">Layout</a></div>
+<div style="flex:1;min-height:0;overflow:hidden;background:var(--bg);padding:10px 0;font:400 12px/22px 'IBM Plex Mono',monospace;white-space:pre">
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">34</span><span style="color:var(--mint)">import</span> { client } <span style="color:var(--mint)">from</span> './client';</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">35</span><span style="color:var(--mint)">import type</span> { Pulse } <span style="color:var(--mint)">from</span> '../types';</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">36</span></div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">37</span><span style="color:var(--mu)">// Changed 19 Nov: v1 → v2, adds range</span></div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">38</span><span style="color:var(--mint)">export async function</span> getWeeklyPulse(</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">39</span>  repoId: string,</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">40</span>  range = <span style="color:var(--amb)">'7d'</span>,</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">41</span>): Promise&lt;Pulse&gt; {</div>
+<div style="background:var(--s2)"><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--tx)">42</span>  <span style="color:var(--mint)">const</span> url = <span style="color:var(--amb)">`/v2/repos/${repoId}/pulse`</span>;</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">43</span>  <span style="color:var(--mint)">const</span> res = <span style="color:var(--mint)">await</span> client.get(url, {</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">44</span>    params: { range },</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">45</span>  });</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">46</span>  <span style="color:var(--mint)">return</span> res.data;</div>
+<div><span style="display:inline-block;width:44px;text-align:right;margin-right:16px;color:var(--mu)">47</span>}</div>
+</div>
+</section>
+
+<div style="display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:3px;min-height:0">
+<section aria-label="Browser and docs" style="background:var(--s1);border:1px solid var(--ln);overflow:hidden">
+<h2 style="margin:0;height:34px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--ln);font-size:12px">Docs · localhost:5173/docs</h2>
+<div style="padding:14px;display:flex;flex-direction:column;gap:10px"><div style="font-size:15px;font-weight:600">GET weekly pulse</div><div style="font:500 12px 'IBM Plex Mono',monospace;background:var(--bg);padding:8px">GET /v2/repos/:id/pulse?range=7d</div><div style="color:var(--mu);line-height:1.5">Returns commits, reviews and merge time per day. The v1 route returns 404 after 19 November.</div></div>
+</section>
+<section aria-label="Issues" style="background:var(--s1);border:1px solid var(--ln);overflow:hidden">
+<h2 style="margin:0;height:34px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--ln);font-size:12px">Issues · 3 open</h2>
+<div style="display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--ln)"><span style="font:500 11px 'IBM Plex Mono',monospace;color:var(--mu)">DP-142</span><span style="flex:1">Fix 2 failing pulse tests</span><span style="color:var(--red);font-weight:600">High</span></div>
+<div style="display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--ln)"><span style="font:500 11px 'IBM Plex Mono',monospace;color:var(--mu)">DP-143</span><span style="flex:1">Update API docs for /v2</span><span style="color:var(--amb);font-weight:600">Today</span></div>
+<div style="display:flex;gap:10px;padding:10px 12px"><span style="font:500 11px 'IBM Plex Mono',monospace;color:var(--mu)">DP-138</span><span style="flex:1">Rate-limit header in client</span><span style="color:var(--mu)">Mon</span></div>
+</section>
+</div>
+
+<aside aria-label="Snapshots" style="grid-row:span 2;background:var(--s2);border:1px solid var(--ln);display:flex;flex-direction:column;min-height:0">
+<h2 style="margin:0;height:34px;flex:none;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--ln);font-size:12px">Snapshot history</h2>
+<sc-for list="{{snaps}}" as="s" hint-placeholder-count="3">
+<button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="{{s.style}}"><span style="font-weight:600">{{s.name}}</span><span style="font-size:11px;color:var(--mu)">{{s.when}}</span></button>
+</sc-for>
+<div style="padding:12px;display:flex;flex-direction:column;gap:7px;font-size:12px;overflow:auto">
+<div style="font-weight:600;color:var(--mint)">■ Restorable</div>
+<div>Editor: 2 files, cursor line {{line}}</div><div>Terminal folder: ~/Projects/devpulse</div><div>Browser: 2 destinations</div><div>Layout: Build and test</div><div>Project folder and notes</div><div>Task list filter</div>
+<div style="font-weight:600;color:var(--amb);margin-top:8px">▲ Unavailable</div>
+<div>Running dev server<div style="color:var(--mu);font-size:11px">Processes are not saved. Start it again.</div></div>
+<div>USB drive “ASSETS”<div style="color:var(--mu);font-size:11px">Not connected.</div></div>
+</div>
+</aside>
+
+<section aria-label="Terminal" style="grid-column:2 / span 2;background:var(--bg);border:1px solid var(--ln);overflow:hidden;font:400 12px/20px 'IBM Plex Mono',monospace">
+<div style="height:34px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--ln);background:var(--s1);font:600 12px 'IBM Plex Sans',sans-serif">Terminal · ~/Projects/devpulse</div>
+<div style="padding:10px 12px"><div>$ npm test -- tests/api</div><div style="color:var(--red)">✕ returns weekly pulse for repo — expected 200, received 404</div><div style="color:var(--red)">✕ passes range to the pulse route — expected 200, received 404</div><div style="color:var(--mint)">✓ 46 passed</div><div style="color:var(--mu)">Tests still request /v1/repos/:id/pulse (pulse.test.ts:18)</div><div>$ ▌</div></div>
+</section>
+
+<sc-if value="{{confirm}}" hint-placeholder-val="{{false}}">
+<div role="dialog" aria-label="Restore snapshot" style="position:absolute;right:256px;top:8px;width:420px;background:var(--s2);border:1px solid var(--amb);box-shadow:0 12px 32px rgba(0,0,0,.45);padding:18px;display:flex;flex-direction:column;gap:12px">
+<div style="font-size:16px;font-weight:600">Restore “{{snapName}}”?</div>
+<div style="color:var(--mu);line-height:1.5">MOSAIC will rearrange this workspace and reopen 6 saved items. Your files on disk are not changed. The current layout is saved first, so you can switch back.</div>
+<div style="background:var(--abg);padding:10px">▲ 2 items cannot be restored: dev server process, USB drive “ASSETS”.</div>
+<div style="display:flex;justify-content:flex-end;gap:8px"><button onClick="{{cancel}}" style="height:34px;padding:0 14px;background:transparent;color:var(--tx);border:1px solid var(--sl)">Cancel</button><button onClick="{{restore}}" style="height:34px;padding:0 18px;background:var(--mf);color:#0E1A18;border:0;font-weight:600">Restore 6 items</button></div>
+</div>
+</sc-if>
+<sc-if value="{{running}}" hint-placeholder-val="{{false}}">
+<div role="status" style="position:absolute;right:256px;top:8px;width:420px;background:var(--s2);border:1px solid var(--mint);box-shadow:0 12px 32px rgba(0,0,0,.45);padding:18px;display:flex;flex-direction:column;gap:10px">
+<div style="font-size:16px;font-weight:600">Restoring “{{snapName}}”</div>
+<div style="height:6px;background:var(--bg)"><div style="{{bar}}"></div></div>
+<sc-for list="{{steps}}" as="st" hint-placeholder-count="6"><div style="{{st.style}}"><span style="display:inline-block;width:20px">{{st.mark}}</span>{{st.label}}</div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{toast}}" hint-placeholder-val="{{false}}">
+<div role="status" style="position:absolute;right:256px;bottom:20px;width:460px;background:var(--s2);border:1px solid var(--mint);border-left:4px solid var(--mf);box-shadow:0 12px 32px rgba(0,0,0,.45);padding:14px 16px;display:flex;align-items:center;gap:14px">
+<div style="flex:1"><div style="font-weight:600">{{toastTitle}}</div><div style="color:var(--mu);font-size:12px;margin-top:3px">{{toastBody}}</div></div>
+<a href="Activity.dc.html" style="color:var(--mint);font-weight:600">View record</a>
+<button onClick="{{cancel}}" style="background:transparent;color:var(--tx);border:1px solid var(--sl);height:30px">Dismiss</button>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { phase: 'idle', sel: 0, step: 0, saved: false };
+componentWillUnmount() { clearInterval(this.timer); }
+restore() {
+clearInterval(this.timer);
+this.setState({ phase: 'running', step: 0 });
+this.timer = setInterval(() => {
+const next = this.state.step + 1;
+if (next >= 6) { clearInterval(this.timer); this.setState({ phase: 'done', step: 6 }); }
+else this.setState({ step: next });
+}, 600);
+}
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+const { phase, sel, step, saved } = this.state;
+const snaps = [['Current', saved ? 'Today 14:20 · saved just now' : 'Today 14:12 · automatic', 42], ['Before refactor', 'Thu 19 Nov 18:40 · manual', 31], ['Friday standup', 'Fri 20 Nov 09:55 · manual', 12]];
+const names = ['Apply layout “Build and test”', 'Open project folder', 'Reopen 2 editor files', 'Open terminal folder', 'Open 2 browser destinations', 'Restore notes and task filter'];
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+busy: phase === 'running', confirm: phase === 'confirm', running: phase === 'running', toast: phase === 'done' || phase === 'saved',
+toastTitle: phase === 'saved' ? 'Snapshot saved' : 'Workspace restored',
+toastBody: phase === 'saved' ? '“Current” updated at 14:20. Running processes are not included.' : '6 of 8 items restored from “' + snaps[sel][0] + '”. 2 were unavailable.',
+statusText: phase === 'running' ? '◌ Restoring' : phase === 'done' ? '✓ Restored' : '■ Open',
+statusStyle: 'font-size:11px;font-weight:600;padding:3px 8px;' + (phase === 'running' ? 'background:var(--abg);color:var(--amb)' : 'background:var(--mbg);color:var(--mint)'),
+lastSaved: saved ? '14:20' : '14:12', snapName: snaps[sel][0], line: snaps[sel][2],
+ask: () => this.setState({ phase: 'confirm' }), cancel: () => this.setState({ phase: 'idle' }),
+save: () => this.setState({ saved: true, phase: 'saved', sel: 0 }), restore: () => this.restore(),
+bar: 'height:6px;background:var(--mf);transition:width .5s;width:' + Math.round((step / 6) * 100) + '%',
+steps: names.map((label, i) => ({ label, mark: i < step ? '✓' : i === step ? '◌' : '·', style: i < step ? 'color:var(--mint)' : i === step ? 'color:var(--tx);font-weight:600' : 'color:var(--mu)' })),
+snaps: snaps.map(([name, when], i) => ({ name, when, on: i === sel, pick: () => this.setState({ sel: i, phase: 'idle' }),
+style: 'display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--ln);color:var(--tx);' + (i === sel ? 'background:var(--mbg);box-shadow:inset 3px 0 0 var(--mf)' : 'background:transparent') }))
+};
+}
+}
+</script>
+</body>
+</html>

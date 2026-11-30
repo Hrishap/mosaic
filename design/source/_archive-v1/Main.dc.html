@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}</style>
+</helmet>
+<div style="{{theme}};width:{{w}};height:{{h}};display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="home" height="{{h}}" hint-size="72px,100%"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<main style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px">
+<svg width="520" height="260" viewBox="0 0 520 260" aria-hidden="true" style="position:absolute;right:0;top:0;opacity:.35"><g fill="var(--s2)"><path d="M300 0h90v44h-90zM396 0h124v70H396zM440 76h80v52h-80zM396 76h38v38h-38zM250 0h44v22h-44zM480 134h40v90h-40z"/></g><path d="M340 50h50v30h-50z" fill="none" stroke="var(--sl)"/></svg>
+<div style="position:relative;display:flex;align-items:flex-end;gap:16px">
+<div style="flex:1"><h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em">Your day, Hrishap</h1><div style="color:var(--mu);margin-top:4px">Friday 27 November · 1 meeting left · 3 tasks open in DevPulse</div></div>
+<a href="Command.dc.html" style="display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border:1px dashed var(--sl);background:var(--s1)"><span style="width:8px;height:8px;background:var(--mf)"></span><span>MOSAIC can prepare DevPulse and run its tests</span><span style="color:var(--mint);font-weight:600">View plan</span></a>
+</div>
+
+<div style="position:relative;flex:1;min-height:0;display:grid;grid-template-columns:{{cols}};grid-template-rows:176px minmax(0,1fr);gap:4px">
+
+<section aria-label="Continue where you left off" style="grid-column:span 2;background:var(--s2);border:1px solid var(--ln);border-top:3px solid var(--mf);padding:16px 18px;display:flex;gap:20px">
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:11px;font-weight:600;color:var(--mint)">Continue where you left off · saved 14:12</div>
+<div style="font-size:18px;font-weight:600">DevPulse — Development</div>
+<div style="color:var(--mu)">Editing <span style="font-family:'IBM Plex Mono',monospace;color:var(--tx)">src/api/pulse.ts:42</span> · 2 tests failing after the route moved to /v2</div>
+<div style="display:flex;gap:8px;margin-top:auto">
+<a href="Developer.dc.html" style="height:34px;display:flex;align-items:center;padding:0 18px;background:var(--mf);color:#0E1A18;font-weight:600;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%)">Open workspace</a>
+<a href="Workspaces.dc.html" style="height:34px;display:flex;align-items:center;padding:0 14px;border:1px solid var(--sl)">Choose another workspace</a>
+</div>
+</div>
+<div aria-label="Saved layout" style="width:208px;flex:none;display:grid;grid-template-columns:1fr 2.2fr 1.5fr;grid-template-rows:2fr 1fr;gap:3px;font:500 10px 'IBM Plex Mono',monospace">
+<div style="grid-row:span 2;background:var(--s1);border:1px solid var(--sl);padding:4px">files</div><div style="background:var(--mbg);border:1px solid var(--mint);padding:4px">editor</div><div style="background:var(--s1);border:1px solid var(--sl);padding:4px">docs</div><div style="background:var(--s1);border:1px solid var(--sl);padding:4px">terminal</div><div style="background:var(--s1);border:1px solid var(--sl);padding:4px">issues</div>
+</div>
+</section>
+
+<section aria-label="Schedule" style="grid-column:span {{schedSpan}};background:var(--s1);border:1px solid var(--ln);padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font-size:12px;font-weight:600;color:var(--mu)">Today</h2>
+<div style="display:flex;gap:12px;color:var(--mu)"><span style="font-family:'IBM Plex Mono',monospace">10:00</span><span style="flex:1">Standup</span><span>Done</span></div>
+<div style="display:flex;gap:12px;background:var(--abg);padding:8px;margin:0 -8px"><span style="font-family:'IBM Plex Mono',monospace">15:00</span><span style="flex:1;font-weight:600">API review with Ananya</span><span style="color:var(--amb);font-weight:600">in 40 min</span></div>
+<div style="display:flex;gap:12px"><span style="font-family:'IBM Plex Mono',monospace">18:00</span><span style="flex:1">Reminder: push release notes</span></div>
+</section>
+
+<section aria-label="Project tasks" style="background:var(--s1);border:1px solid var(--ln);display:flex;flex-direction:column;min-height:0;overflow:hidden">
+<div style="height:38px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--ln)"><h2 style="margin:0;flex:1;font-size:13px">DevPulse tasks</h2><span style="font:500 11px 'IBM Plex Mono',monospace;color:var(--mu)">{{doneCount}}</span></div>
+<sc-for list="{{tasks}}" as="t" hint-placeholder-count="5">
+<button onClick="{{t.toggle}}" aria-pressed="{{t.done}}" style="display:flex;gap:10px;align-items:flex-start;text-align:left;background:transparent;color:var(--tx);border:0;border-bottom:1px solid var(--ln);padding:10px 14px">
+<span aria-hidden="true" style="{{t.box}}">{{t.mark}}</span>
+<span style="flex:1;min-width:0"><span style="{{t.text}}">{{t.title}}</span><span style="display:block;font-size:11px;color:var(--mu);margin-top:3px">{{t.meta}}</span></span>
+</button>
+</sc-for>
+</section>
+
+<section aria-label="Recent files" style="background:var(--s1);border:1px solid var(--ln);display:flex;flex-direction:column;min-height:0;overflow:hidden">
+<div style="height:38px;flex:none;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid var(--ln)"><h2 style="margin:0;flex:1;font-size:13px">Recent files</h2><a href="Search.dc.html" style="color:var(--mint);font-weight:600;font-size:12px">Search all</a></div>
+<sc-for list="{{files}}" as="f" hint-placeholder-count="6">
+<a href="Search.dc.html" style="display:flex;gap:10px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--ln)">
+<span style="width:34px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--s2);font:600 10px 'IBM Plex Mono',monospace;color:var(--mu)">{{f.ext}}</span>
+<span style="flex:1;min-width:0"><span style="display:block;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{f.name}}</span><span style="display:block;font:400 11px 'IBM Plex Mono',monospace;color:var(--mu);overflow:hidden;white-space:nowrap;text-overflow:ellipsis">{{f.path}}</span></span>
+<span style="font-size:11px;color:var(--mu)">{{f.when}}</span>
+</a>
+</sc-for>
+</section>
+
+<section aria-label="Live preview" style="background:var(--s1);border:1px solid var(--mint);display:flex;flex-direction:column;min-height:0">
+<div style="height:38px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--ln)"><span style="width:8px;height:8px;background:var(--mf)"></span><h2 style="margin:0;flex:1;font-size:13px">Browser · live preview</h2><a href="Layouts.dc.html" style="font-size:12px;color:var(--mu)">Arrange</a></div>
+<div style="padding:8px 14px;font:400 11px 'IBM Plex Mono',monospace;color:var(--mu);border-bottom:1px solid var(--ln)">localhost:5173/repos/devpulse-web</div>
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:14px;background:var(--bg)">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600">Weekly pulse</span><span style="font-size:11px;color:var(--mu)">Commits per day</span></div>
+<div style="flex:1;min-height:60px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end">
+<div style="height:42%;background:var(--sl)"></div><div style="height:66%;background:var(--sl)"></div><div style="height:51%;background:var(--sl)"></div><div style="height:88%;background:var(--sl)"></div><div style="height:73%;background:var(--mf)"></div><div style="height:12%;background:var(--s2)"></div><div style="height:8%;background:var(--s2)"></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;text-align:center;font:400 10px 'IBM Plex Mono',monospace;color:var(--mu)"><span>Sat</span><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span></div>
+</div>
+</section>
+
+<sc-if value="{{large}}" hint-placeholder-val="{{false}}">
+<section aria-label="Recent actions" style="background:var(--s1);border:1px solid var(--ln);display:flex;flex-direction:column">
+<div style="height:38px;display:flex;align-items:center;padding:0 14px;border-bottom:1px solid var(--ln)"><h2 style="margin:0;flex:1;font-size:13px">Recent MOSAIC actions</h2><a href="Activity.dc.html" style="color:var(--mint);font-weight:600;font-size:12px">History</a></div>
+<div style="padding:12px 14px;border-bottom:1px solid var(--ln)">Moved 4 files from Downloads<div style="font-size:11px;color:var(--mu);margin-top:3px">13:48 · Undo available</div></div>
+<div style="padding:12px 14px;border-bottom:1px solid var(--ln)">Saved snapshot “Current”<div style="font-size:11px;color:var(--mu);margin-top:3px">14:12 · Can be removed</div></div>
+<div style="padding:12px 14px;border-bottom:1px solid var(--ln)">Sent selected text to cloud model<div style="font-size:11px;color:var(--amb);margin-top:3px">11:05 · Cannot be undone</div></div>
+</section>
+</sc-if>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"frame":{"editor":null},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { done: { 0: true } };
+renderVals() {
+const light = (this.props.theme ?? 'dark') === 'light';
+const frame = this.props.frame ?? 'base';
+const dims = { base: ['1440px','900px'], laptop: ['1280px','800px'], large: ['1920px','1080px'] }[frame];
+const raw = [
+['Move pulse route to /v2','DP-141 · done yesterday'],
+['Fix 2 failing pulse tests','DP-142 · high priority'],
+['Update API docs for /v2/pulse','DP-143 · due today'],
+['Add rate-limit header to client','DP-138 · due Mon'],
+['Review Ananya’s chart PR','PR #57 · waiting on you']
+];
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+w: dims[0], h: dims[1], large: frame === 'large',
+cols: frame === 'large' ? 'minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,.9fr)' : 'minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.25fr)',
+schedSpan: frame === 'large' ? '2' : '1',
+doneCount: Object.values(this.state.done).filter(Boolean).length + ' of 5 done',
+tasks: raw.map(([title, meta], i) => {
+const done = !!this.state.done[i];
+return { title, meta, done, mark: done ? '✓' : '',
+box: 'width:15px;height:15px;flex:none;margin-top:1px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#0E1A18;border:1.5px solid ' + (done ? 'var(--mf);background:var(--mf)' : 'var(--sl)'),
+text: 'display:block;font-weight:500;' + (done ? 'text-decoration:line-through;color:var(--mu)' : ''),
+toggle: () => this.setState({ done: { ...this.state.done, [i]: !done } }) };
+}),
+files: [
+['TS','pulse.ts','~/Projects/devpulse/src/api','14:09'],
+['TS','pulse.test.ts','~/Projects/devpulse/tests/api','13:51'],
+['MD','pulse-api-notes.md','~/Projects/devpulse/docs','13:48'],
+['PNG','login-flow-v3.png','~/Projects/devpulse/design','13:48'],
+['PDF','invoice-oct-2026.pdf','~/Documents/Finance','13:48'],
+['MD','standup-2026-11-27.md','~/Notes','10:18'],
+['SQL','pulse_rollup.sql','~/Projects/devpulse/db','Thu']
+].map(([ext, name, path, when]) => ({ ext, name, path, when }))
+};
+}
+}
+</script>
+</body>
+</html>

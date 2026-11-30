@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code diff</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;background:#0E1318;color:#D6DEE1;color-scheme:dark">
+<div style="flex:none;display:flex;background:#1A222B;font-size:12px"><sc-for list="{{heads}}" as="h" hint-placeholder-count="2"><div style="{{h.s}}"><span style="font-weight:700;color:#F1F4F2">{{h.t}}</span> <span style="color:#9FB1BB">{{h.sub}}</span></div></sc-for></div>
+<div role="region" aria-label="{{aria}}" tabindex="0" style="flex:1;min-height:0;overflow:auto;padding:6px 0;user-select:text;font:400 12.5px/21px 'JetBrains Mono',monospace">
+<sc-if value="{{unified}}" hint-placeholder-val="{{true}}"><div style="min-width:max-content"><sc-for list="{{rows}}" as="r" hint-placeholder-count="12"><div style="{{r.row}}"><span style="{{r.no}}">{{r.a}}</span><span style="{{r.no}}">{{r.b}}</span><span style="{{r.sign}}">{{r.mark}}</span><span style="white-space:pre;padding-right:16px">{{r.t}}</span></div></sc-for></div></sc-if>
+<sc-if value="{{split}}" hint-placeholder-val="{{false}}"><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><sc-for list="{{panes}}" as="p" hint-placeholder-count="2"><div style="{{p.s}}"><div style="min-width:max-content"><sc-for list="{{p.rows}}" as="r" hint-placeholder-count="12"><div style="{{r.row}}"><span style="{{r.no}}">{{r.a}}</span><span style="{{r.sign}}">{{r.mark}}</span><span style="white-space:pre;padding-right:14px">{{r.t}}</span></div></sc-for></div></div></sc-for></div></sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"d":{"editor":null},"$preview":{"width":900,"height":420}}'>
+class Component extends DCLogic {
+renderVals() {
+const d = this.props.d;
+if (!d) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace';
+const x = d.a || [], y = d.b || [], n = x.length, m = y.length, L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+for (let i = n - 1; i >= 0; i -= 1) for (let j = m - 1; j >= 0; j -= 1) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+const ops = []; let i = 0, j = 0;
+while (i < n || j < m) { if (i < n && j < m && x[i] === y[j]) { ops.push([' ', i, j]); i += 1; j += 1; } else if (i < n && (j >= m || L[i + 1][j] >= L[i][j + 1])) { ops.push(['-', i, null]); i += 1; } else { ops.push(['+', null, j]); j += 1; } }
+const color = d.color || '#70D6C2';
+const BG = { ' ': '', '-': 'background:rgba(242,139,130,.20);', '+': 'background:rgba(112,214,194,.17);', '/': 'background:repeating-linear-gradient(135deg,rgba(241,244,242,.07) 0 3px,transparent 3px 8px);' };
+const row = (kind, a, b, t) => ({ a: a === null ? '' : a + 1, b: b === null ? '' : b + 1, mark: kind === '+' ? '+' : kind === '-' ? '−' : '', t: t || ' ', row: 'display:flex;min-height:21px;' + BG[kind] + (kind === '+' ? 'box-shadow:inset 4px 0 0 ' + color : ''), no: 'flex:none;width:34px;text-align:right;padding-right:8px;color:#8A9BA5;user-select:none', sign: 'flex:none;width:16px;font-weight:700;color:' + (kind === '-' ? '#F28B82' : '#70D6C2') });
+const unified = d.mode !== 'split';
+const rows = ops.map(([k, a, b]) => row(k, a, b, k === '+' ? y[b] : x[a]));
+const left = [], right = [];
+for (let p = 0; p < ops.length;) {
+if (ops[p][0] === ' ') { const [, a, b] = ops[p]; left.push(row(' ', a, null, x[a])); right.push(row(' ', b, null, y[b])); p += 1; continue; }
+const del = [], add = []; while (p < ops.length && ops[p][0] !== ' ') { (ops[p][0] === '-' ? del : add).push(ops[p]); p += 1; }
+for (let q = 0; q < Math.max(del.length, add.length); q += 1) { left.push(del[q] ? row('-', del[q][1], null, x[del[q][1]]) : row('/', null, null, '')); right.push(add[q] ? row('+', add[q][2], null, y[add[q][2]]) : row('/', null, null, '')); }
+}
+const adds = ops.filter((o) => o[0] === '+').length, dels = ops.filter((o) => o[0] === '-').length;
+const H = (t, sub, c) => ({ t, sub, s: 'flex:1;min-width:0;padding:7px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:inset 0 -3px 0 ' + c });
+const heads = unified ? [H((d.left || 'Original') + ' → ' + (d.right || 'Proposed'), '+' + adds + ' −' + dels, color)] : [H(d.left || 'Original', d.a ? n + ' lines' : 'file does not exist', '#5A6D79'), H(d.right || 'Proposed', d.b ? '+' + adds + ' −' + dels : 'file deleted', color)];
+return { has: true, none: false, heads, unified, split: !unified, rows, panes: [{ rows: left, s: 'overflow:auto;border-right:2px solid #26313B' }, { rows: right, s: 'overflow:auto' }], aria: (d.label || 'File') + ' diff, ' + adds + ' lines added and ' + dels + ' removed' };
+}
+}
+</script>
+</body>
+</html>

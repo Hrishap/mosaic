@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Control Center and Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit;text-decoration:none}a:hover,button:hover{filter:brightness(1.15)}a:focus-visible,button:focus-visible{outline:2px dashed currentColor;outline-offset:-4px}button{font:inherit;cursor:pointer}button:disabled{cursor:not-allowed;opacity:.45}</style>
+</helmet>
+<div style="{{theme}};width:1440px;height:900px;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans',sans-serif;font-size:13px">
+<dc-import name="Rail" active="settings" hint-size="72px,900px"></dc-import>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<dc-import name="Strip" hint-size="100%,48px"></dc-import>
+<main style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px">
+<h1 style="margin:0;font-size:20px">Control Center and Settings</h1>
+<div role="group" aria-label="Quick controls" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px">
+<sc-for list="{{quick}}" as="q" hint-placeholder-count="6"><button role="switch" aria-checked="{{q.on}}" onClick="{{q.toggle}}" style="{{q.style}}"><span style="font-weight:600">{{q.name}}</span><span style="font-size:12px">{{q.state}}</span></button></sc-for>
+</div>
+<div style="flex:1;min-height:0;display:grid;grid-template-columns:220px minmax(0,1fr);gap:4px">
+<nav aria-label="Settings sections" style="background:var(--s1);border:1px solid var(--ln);display:flex;flex-direction:column">
+<sc-for list="{{sections}}" as="n" hint-placeholder-count="7"><button onClick="{{n.pick}}" aria-pressed="{{n.on}}" style="{{n.style}}">{{n.label}}</button></sc-for>
+<span style="flex:1"></span><a href="Onboarding.dc.html" style="padding:14px 16px;border-top:1px solid var(--ln);color:var(--mint);font-weight:600">Run privacy setup again</a>
+</nav>
+<section style="background:var(--s1);border:1px solid var(--ln);overflow:auto;padding:4px 20px">
+<h2 style="font-size:16px;margin:14px 0 6px">{{title}}</h2>
+<sc-if value="{{isPrivacy}}" hint-placeholder-val="{{true}}">
+<div role="radiogroup" aria-label="AI privacy" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 0 6px">
+<sc-for list="{{privacy}}" as="p" hint-placeholder-count="3"><button role="radio" aria-checked="{{p.on}}" onClick="{{p.pick}}" style="{{p.style}}"><span style="font-weight:600;font-size:14px">{{p.mark}} {{p.name}}</span><span style="color:var(--mu);line-height:1.5">{{p.desc}}</span></button></sc-for>
+</div>
+</sc-if>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;gap:20px;padding:14px 0;border-bottom:1px solid var(--ln)"><div style="flex:1"><div style="font-weight:600">{{r.name}}</div><div style="color:var(--mu);margin-top:3px">{{r.desc}}</div></div>
+<div role="group" aria-label="{{r.name}}" style="display:flex;border:1px solid var(--ln)"><sc-for list="{{r.opts}}" as="o" hint-placeholder-count="3"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" disabled="{{r.disabled}}" style="{{o.style}}">{{o.label}}</button></sc-for></div></div>
+</sc-for>
+<sc-if value="{{isIndex}}" hint-placeholder-val="{{false}}"><div style="display:flex;gap:8px;padding:14px 0"><a href="Memory.dc.html" style="height:34px;display:flex;align-items:center;padding:0 14px;background:var(--mf);color:#0E1A18;font-weight:600">Manage indexed folders</a></div></sc-if>
+<sc-if value="{{aiOff}}" hint-placeholder-val="{{false}}"><div role="status" style="margin:12px 0;background:var(--abg);padding:10px 12px">▲ AI is disabled. Search by name and text, workspaces, layouts and history keep working.</div></sc-if>
+</section>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { sec: 'privacy', q: { wifi: true, bt: false, sound: true, display: true, focus: false, power: false }, priv: 'local', pick: {}, themeSel: null };
+renderVals() {
+const s = this.state;
+const light = (s.themeSel ?? this.props.theme ?? 'dark') === 'light';
+const Q = [['wifi','Wi-Fi','Studio-5G','Off'],['bt','Bluetooth','On','Off'],['sound','Sound','40%','Muted'],['display','Display','Brightness 70%','Dimmed'],['focus','Focus','On until 15:00','Off'],['power','Power saver','On · 82%','Off · 82%']];
+const aiOff = s.priv === 'off';
+const R = {
+appearance: ['Appearance', [['Theme','Dark is the default. Light keeps the same roles and contrast.',['Dark','Light']],['Text size','Scales all MOSAIC text.',['100%','115%','130%']],['Motion','Panel and workspace transitions.',['Standard','Reduced']]]],
+personal: ['Personalization', [['Accent intensity','How strongly active states are filled.',['Standard','High contrast']],['Mosaic background','Geometric motif on Home.',['Show','Hide']],['Rail labels','Names under rail icons.',['Always','On focus']]]],
+workspace: ['Workspace behavior', [['Automatic snapshots','Saved when you leave a workspace.',['Off','On leave','Every hour']],['Restore confirmation','Show what will reopen before restoring.',['Always','If items missing']],['Terminal commands','Saved commands are never re-run automatically.',['Show only']]]],
+models: ['AI providers and models', [['Planner model','Runs on this device through a local runtime.',['Local small','Local large']],['Cloud provider','Not connected. Keys are kept in the system keyring.',['None','Add provider']],['Fallback when local is slow','Never sends data without asking.',['Wait','Ask me']]]],
+index: ['Indexing permissions', [['Indexing','3 folders selected. Nothing else is read.',['On','Paused']],['Text in screenshots','Reads text from images in selected folders.',['Off','On']],['Email and calendar','Not available in this release.',['Off']]]],
+approvals: ['Action approvals', [['Read selected folders','Search and summarize inside granted scope.',['Ask each time','Allow']],['Open apps and folders','When you request it.',['Ask each time','Allow']],['Modify files and layouts','Always previewed.',['Always ask']],['Delete, send, or change the system','Cannot be pre-approved.',['Always ask']]]],
+privacy: ['AI privacy controls', [['Activity log','Records tool calls and approvals, not file contents.',['On']],['Cloud disclosure','Shows destination and data before every cloud request.',['Always']]]]
+};
+const seg = (on) => 'height:30px;padding:0 12px;font-size:12px;border:0;' + (on ? 'background:var(--mf);color:#0E1A18;font-weight:600' : 'background:var(--bg);color:var(--tx)');
+return {
+theme: light ? '--bg:#F2F4F2;--s1:#FFFFFF;--s2:#E7ECEA;--ln:#C7D1CF;--sl:#7C8E99;--tx:#151A20;--mu:#45545E;--mint:#0D6658;--mf:#70D6C2;--amb:#855010;--red:#A8231C;--mbg:#D5F0EA;--abg:#F8E8D4;--rbg:#F8DEDB'
+: '--bg:#151A20;--s1:#1C232B;--s2:#252F39;--ln:#34434F;--sl:#3D4F5D;--tx:#F1F4F2;--mu:#A9B7BF;--mint:#70D6C2;--mf:#70D6C2;--amb:#E9AD69;--red:#F28B82;--mbg:#1D3A38;--abg:#3A3027;--rbg:#3D2A2C',
+quick: Q.map(([id, name, a, b]) => { const on = s.q[id]; return { name, on, state: (on ? '■ ' : '□ ') + (on ? a : b), toggle: () => this.setState({ q: { ...s.q, [id]: !on } }),
+style: 'height:64px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;padding:0 14px;color:var(--tx);border:1px solid ' + (on ? 'var(--mint);background:var(--mbg)' : 'var(--ln);background:var(--s1)') }; }),
+sections: Object.keys(R).map((id) => ({ label: R[id][0], on: s.sec === id, pick: () => this.setState({ sec: id }), style: 'height:44px;text-align:left;padding:0 16px;border:0;color:var(--tx);' + (s.sec === id ? 'background:var(--mbg);font-weight:600;box-shadow:inset 3px 0 0 var(--mf)' : 'background:transparent') })),
+title: R[s.sec][0], isPrivacy: s.sec === 'privacy', isIndex: s.sec === 'index', aiOff: aiOff && ['privacy','models','approvals'].includes(s.sec),
+privacy: [['local','Local only','AI runs on this device. Nothing is sent to a provider.'],['ask','Ask before cloud','Local first. Each cloud request shows what is sent and waits for you.'],['off','Disabled','No AI planning or summaries. The desktop works normally.']].map(([id, name, desc]) => { const on = s.priv === id; return { name, desc, on, mark: on ? '■' : '□', pick: () => this.setState({ priv: id }), style: 'display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:8px;padding:14px;color:var(--tx);border:' + (on ? '2px solid var(--mint);background:var(--mbg)' : '1px solid var(--ln);background:var(--bg)') }; }),
+rows: R[s.sec][1].map(([name, desc, opts], i) => { const k = s.sec + i; const isTheme = name === 'Theme'; const val = isTheme ? (light ? 'Light' : 'Dark') : (s.pick[k] ?? opts[0]);
+return { name, desc, disabled: aiOff && (s.sec === 'models' || s.sec === 'approvals'),
+opts: opts.map((label) => ({ label, on: val === label, style: seg(val === label), pick: () => isTheme ? this.setState({ themeSel: label.toLowerCase() }) : this.setState({ pick: { ...s.pick, [k]: label } }) })) }; })
+};
+}
+}
+</script>
+</body>
+</html>

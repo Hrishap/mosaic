@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOSAIC first-time setup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--ink:#12171D;--spine:#0D1116;--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14);--w1:#1B2830;--w2:#243841;--w3:#2D4A52;--wa:#377F74;--wb:#CF9A5E}button,input,select{font:inherit}button{cursor:pointer}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #70D6C2;outline-offset:2px}</style>
+</helmet>
+<div style="position:absolute;inset:0;display:flex;background:var(--ink);color:var(--tx);font-family:Geist,sans-serif;font-size:14px;overflow:hidden">
+
+<sc-if value="{{isWelcome}}" hint-placeholder-val="{{true}}">
+<div style="position:relative;flex:1;display:flex">
+<svg viewBox="0 0 600 900" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" style="position:absolute;right:0;top:0;width:42%;height:100%">
+<path d="M60 0H600V780L480 900H60Z" fill="var(--w1)"/><path d="M60 0H300V240A240 240 0 0 1 60 480Z" fill="var(--w2)"/><path d="M304 244H600V480H304Z" fill="var(--w3)"/><path d="M304 484A236 236 0 0 1 540 720H304Z" fill="var(--wa)"/><path d="M60 484H300V900H60Z" fill="var(--w2)" opacity=".7"/><path d="M544 484H600V724H544Z" fill="var(--wb)"/><path d="M200 780H300V880H200Z" fill="{{accent}}"/><path d="M304 724H360V780H304zM366 786H398V818H366z" fill="var(--wa)"/>
+</svg>
+<div style="position:relative;width:58%;min-width:0;box-sizing:border-box;padding:clamp(28px,6vh,64px) 0 32px 72px;display:flex;flex-direction:column;overflow:auto">
+<div style="display:flex;align-items:center;gap:14px"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><path d="M0 0H19V13H0Z" fill="#70D6C2"/><path d="M22 0H32V22H22ZM0 16H10V32H0Z" fill="var(--tx)"/><path d="M13 16H19V25H32V32H13Z" fill="var(--mu)"/><path d="M13 13H19L13 19Z" fill="#E9AD69"/></svg><span style="font-weight:600;letter-spacing:.2em">MOSAIC</span></div>
+<h1 style="margin:clamp(24px,6vh,64px) 0 0;font-size:clamp(44px,7vh,66px);line-height:1.02;letter-spacing:-.05em;font-weight:600">Your computer.<br>Your context.<br><span style="color:var(--mintx)">Your intelligence.</span></h1>
+<div style="margin-top:clamp(22px,4vh,40px);border-top:2px solid var(--tx);max-width:640px">
+<sc-for list="{{ideas}}" as="i" hint-placeholder-count="4"><div style="display:flex;gap:18px;padding:12px 0;border-bottom:1px solid var(--line)"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style="flex:none;margin-top:2px"><path d="{{i.d}}" fill="var(--mintx)" fill-rule="evenodd"/></svg><span><span style="display:block;font-weight:600;font-size:16px">{{i.name}}</span><span style="display:block;color:var(--mu);line-height:1.45">{{i.desc}}</span><sc-if value="{{learn}}" hint-placeholder-val="{{false}}"><span style="display:block;margin-top:5px;font-size:13px;line-height:1.5">{{i.more}}</span></sc-if></span></div></sc-for>
+</div>
+<div style="display:flex;gap:10px;margin-top:auto;padding-top:24px;flex-wrap:wrap"><button ref="{{firstRef}}" onClick="{{start}}" style="height:48px;padding:0 28px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)">Get started</button><button aria-expanded="{{a11y}}" onClick="{{toggleA11y}}" style="height:48px;padding:0 20px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Accessibility options</button><button aria-expanded="{{learn}}" onClick="{{toggleLearn}}" style="height:48px;padding:0 20px;border:0;background:var(--win3);color:var(--tx);font-weight:600">{{learnLabel}}</button></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isStep}}" hint-placeholder-val="{{false}}">
+<nav aria-label="Setup progress" style="width:264px;flex:none;background:var(--spine);display:flex;flex-direction:column;padding:32px 0 24px">
+<div style="display:flex;align-items:center;gap:12px;padding:0 28px 32px"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M0 0H19V13H0Z" fill="#70D6C2"/><path d="M22 0H32V22H22ZM0 16H10V32H0Z" fill="var(--tx)"/><path d="M13 16H19V25H32V32H13Z" fill="var(--mu)"/><path d="M13 13H19L13 19Z" fill="#E9AD69"/></svg><span style="font-weight:600;letter-spacing:.2em">MOSAIC</span></div>
+<sc-for list="{{track}}" as="t" hint-placeholder-count="5"><button onClick="{{t.go}}" disabled="{{t.locked}}" aria-current="{{t.on}}" style="{{t.style}}"><span style="{{t.num}}">{{t.mark}}</span><span style="text-align:left"><span style="display:block;font-weight:600">{{t.name}}</span><span style="display:block;font-size:12px;color:var(--mu)">{{t.hint}}</span></span></button></sc-for>
+<span style="flex:1"></span>
+<button aria-expanded="{{a11y}}" onClick="{{toggleA11y}}" style="margin:0 28px;height:40px;border:0;background:var(--win2);color:var(--tx)">Accessibility options</button>
+</nav>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<div style="flex:1;min-height:0;display:flex">
+<div style="flex:1;min-width:0;overflow:auto;padding:clamp(24px,5vh,48px) 48px 24px">
+<h1 style="margin:0;font-size:40px;line-height:1.05;letter-spacing:-.045em;font-weight:600">{{heading}}</h1>
+<p style="margin:10px 0 24px;color:var(--mu);line-height:1.5;max-width:640px">{{lede}}</p>
+
+<sc-if value="{{isProfile}}" hint-placeholder-val="{{false}}">
+<div onKeyDown="{{next}}" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;max-width:720px">
+<div style="grid-column:span 2"><span style="display:block;font-weight:600;margin-bottom:6px">Sign in with</span><div role="group" aria-label="Sign in with" style="display:flex;gap:4px"><sc-for list="{{methods}}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.name}}</button></sc-for></div></div>
+<sc-for list="{{fields}}" as="f" hint-placeholder-count="4"><label style="{{f.wrap}}"><span style="display:block;font-weight:600;margin-bottom:6px">{{f.label}}</span><input type="{{f.type}}" value="{{f.value}}" onChange="{{f.change}}" onBlur="{{f.blur}}" aria-invalid="{{f.bad}}" autocomplete="off" placeholder="{{f.ph}}" style="{{f.style}}"><span role="{{f.role}}" style="{{f.msgStyle}}">{{f.msg}}</span></label></sc-for>
+<div style="grid-column:span 2;background:var(--ambbg);box-shadow:inset 5px 0 0 #E9AD69;padding:10px 16px;line-height:1.5">Demonstration only. No Linux account is created and the password is never saved. Do not type a password you use anywhere.</div>
+
+</div>
+</sc-if>
+
+<sc-if value="{{isLook}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-direction:column;gap:18px">
+<sc-for list="{{choices}}" as="c" hint-placeholder-count="5"><div><div style="font-weight:600;margin-bottom:8px">{{c.name}}</div><div role="group" aria-label="{{c.name}}" style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{c.options}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}"><span style="{{o.chip}}"></span>{{o.name}}</button></sc-for></div><div style="font-size:12px;color:var(--mu);margin-top:6px">{{c.note}}</div></div></sc-for>
+<label style="display:block"><span style="display:block;font-weight:600;margin-bottom:8px">Try typing</span><input placeholder="Type to check your keys" style="width:100%;max-width:420px;box-sizing:border-box;height:40px;background:var(--win);color:var(--tx);border:0;border-bottom:2px solid var(--mu);padding:0 10px"></label>
+</div>
+</sc-if>
+
+<sc-if value="{{isAi}}" hint-placeholder-val="{{false}}">
+<div role="radiogroup" aria-label="How AI works" style="display:flex;flex-direction:column;gap:6px;max-width:820px">
+<sc-for list="{{aiModes}}" as="m" hint-placeholder-count="3"><button role="radio" aria-checked="{{m.on}}" onClick="{{m.go}}" style="{{m.style}}"><span style="{{m.box}}">{{m.tick}}</span><span style="flex:1;text-align:left"><span style="display:block;font-size:19px;font-weight:600;letter-spacing:-.02em">{{m.name}}</span><span style="display:block;margin-top:3px;line-height:1.45">{{m.desc}}</span><span style="display:block;margin-top:3px;font-size:12px;color:var(--mu)">{{m.leaves}}</span></span></button></sc-for>
+</div>
+<sc-if value="{{hasProviders}}" hint-placeholder-val="{{true}}"><div style="margin-top:22px;max-width:820px"><div style="font-weight:600;margin-bottom:8px">{{providerTitle}}</div><div role="group" aria-label="Preferred provider" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><sc-for list="{{providers}}" as="v" hint-placeholder-count="3"><button aria-pressed="{{v.on}}" onClick="{{v.go}}" style="{{v.style}}"><span style="display:block;font-weight:600">{{v.name}}</span><span style="display:block;font-size:12px;color:var(--mu);margin-top:2px">{{v.by}}</span><span style="display:inline-block;margin-top:8px;font-size:11px;font-weight:700;background:var(--win3);color:var(--tx);padding:3px 8px">{{v.state}}</span></button></sc-for></div><div style="font-size:12px;color:var(--mu);margin-top:8px;line-height:1.5">Nothing is installed or signed in during setup. Connect providers and coding agents later in Agent Hub.</div></div></sc-if>
+<div style="margin-top:22px;max-width:820px;color:var(--mu);font-size:13px;line-height:1.55">Folders for future indexing are chosen on the next step, whichever option you pick.</div>
+</sc-if>
+
+<sc-if value="{{isPerms}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;gap:28px;flex-wrap:wrap">
+<div style="flex:1;min-width:340px"><div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--tx);padding-bottom:8px"><strong>Folders the Memory Engine may read</strong><span style="font-size:12px;color:var(--mu)">{{picked}}</span></div>
+<sc-for list="{{folders}}" as="f" hint-placeholder-count="6"><button role="checkbox" aria-checked="{{f.on}}" disabled="{{f.locked}}" onClick="{{f.flip}}" style="{{f.style}}"><span style="{{f.box}}">{{f.tick}}</span><span style="flex:1;text-align:left"><span style="display:block;font:500 13px 'JetBrains Mono',monospace">{{f.path}}</span><span style="display:block;font-size:12px;color:var(--mu)">{{f.desc}}</span></span></button></sc-for>
+</div>
+<div style="flex:1;min-width:300px"><div style="border-bottom:2px solid var(--tx);padding-bottom:8px"><strong>Permission boundaries</strong></div>
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="3"><div style="display:flex;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><span style="display:block;font-weight:600">{{r.name}}</span><span style="display:block;font-size:12px;color:var(--mu)">{{r.desc}}</span></span><span style="font-size:11px;font-weight:700;background:#E9AD69;color:#231605;padding:4px 8px;white-space:nowrap">{{r.value}}</span></div></sc-for>
+<div style="font-weight:600;margin:16px 0 8px">Lock screen notifications</div><div role="group" aria-label="Lock screen notifications" style="display:flex;gap:4px"><sc-for list="{{previews}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.name}}</button></sc-for></div><div style="font-size:12px;color:var(--mu);margin-top:8px">{{previewNote}}</div>
+<div style="font-size:12px;color:var(--mu);margin-top:16px;line-height:1.5">You can change all of this later in Settings.</div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isReview}}" hint-placeholder-val="{{false}}">
+<div style="max-width:860px;border-top:2px solid var(--tx)">
+<sc-for list="{{summary}}" as="s" hint-placeholder-count="5"><div style="display:flex;gap:24px;padding:14px 0;border-bottom:1px solid var(--line)"><strong style="width:140px;flex:none">{{s.name}}</strong><span style="flex:1;min-width:0"><sc-for list="{{s.lines}}" as="l" hint-placeholder-count="2"><span style="display:block;line-height:1.55;overflow-wrap:anywhere">{{l.t}}</span></sc-for></span><button onClick="{{s.edit}}" aria-label="{{s.aria}}" style="height:32px;padding:0 14px;border:0;background:var(--win3);color:var(--tx);align-self:flex-start">Edit</button></div></sc-for>
+</div>
+<sc-if value="{{blocked}}" hint-placeholder-val="{{false}}"><div role="alert" style="margin-top:14px;color:var(--red)">Your profile is incomplete. Edit the profile before finishing.</div></sc-if>
+</sc-if>
+</div>
+
+<sc-if value="{{showPreview}}" hint-placeholder-val="{{false}}">
+<aside aria-label="Live preview" style="width:clamp(320px,32%,420px);flex:none;background:var(--win);padding:clamp(24px,5vh,48px) 28px;box-sizing:border-box;overflow:auto">
+<div style="font-weight:600;margin-bottom:12px">{{previewTitle}}</div>
+<sc-if value="{{isProfile}}" hint-placeholder-val="{{false}}"><div style="background:var(--ink);padding:28px 24px"><div style="{{avatar}}">{{initial}}</div><div style="font-size:28px;font-weight:600;letter-spacing:-.035em;margin-top:18px;overflow-wrap:anywhere">{{shownName}}</div><div style="font:400 12px 'JetBrains Mono',monospace;color:var(--mu);margin-top:4px;overflow-wrap:anywhere">{{shownUser}}</div></div>
+<div style="font-weight:600;margin:20px 0 8px">Tile shape</div><div style="display:flex;gap:8px"><sc-for list="{{shapes}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" aria-label="{{o.name}}" onClick="{{o.go}}" style="{{o.style}}"><span style="{{o.tile}}"></span></button></sc-for></div>
+<div style="font-weight:600;margin:20px 0 8px">Profile accent</div><div style="display:flex;gap:8px"><sc-for list="{{accents}}" as="o" hint-placeholder-count="5"><button aria-pressed="{{o.on}}" aria-label="{{o.name}}" onClick="{{o.go}}" style="{{o.style}}"></button></sc-for></div><div style="font-size:12px;color:var(--mu);margin-top:8px">Used for your identity. Mint and amber stay reserved for system states.</div></sc-if>
+<sc-if value="{{isLook}}" hint-placeholder-val="{{false}}"><div aria-hidden="true" style="position:relative;height:300px;background:var(--ink);overflow:hidden">
+<svg width="100%" height="100%" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" style="position:absolute;left:0;top:0"><path d="M180 0H360V200L320 240H180Z" fill="var(--w1)"/><path d="M180 0H270V60A90 90 0 0 1 180 150Z" fill="var(--w2)"/><path d="M272 90H360V170H272Z" fill="var(--w3)"/><path d="M180 240A80 80 0 0 1 260 160V240Z" fill="var(--wa)"/><path d="M270 180H310V220H270Z" fill="var(--wb)"/></svg>
+<div style="position:absolute;left:0;top:0;bottom:0;width:26px;background:var(--spine)"></div>
+<div style="{{mini}}"><div style="width:62%;background:var(--hi);color:var(--hit);padding:5px 10px;font-weight:600;font-size:11px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 100%,0 100%)">Notes</div><div style="background:var(--win2);padding:12px;font-size:12px;line-height:1.55;box-shadow:8px 8px 0 rgba(6,9,12,.25)"><strong>Standup, Fri 27 Nov</strong><br><span style="color:var(--mu)">API review with Ananya at 15:00.</span></div></div>
+<div style="{{warm}}"></div></div><div style="font-size:12px;color:var(--mu);margin-top:10px;line-height:1.5">{{previewNoteLook}}</div></sc-if>
+</aside>
+</sc-if>
+</div>
+<div style="flex:none;display:flex;align-items:center;gap:10px;padding:16px 48px;background:var(--win2)"><button onClick="{{back}}" style="height:48px;padding:0 20px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Back</button><span role="status" style="flex:1;color:var(--ambx);padding-left:8px">{{footNote}}</span><sc-if value="{{isAi}}" hint-placeholder-val="{{false}}"><button onClick="{{skipAi}}" style="height:48px;padding:0 20px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Skip AI setup</button></sc-if><sc-if value="{{canReturn}}" hint-placeholder-val="{{false}}"><button onClick="{{toReview}}" style="height:48px;padding:0 20px;border:0;background:var(--win3);color:var(--tx);font-weight:600">Save and return to review</button></sc-if><button onClick="{{next}}" style="height:48px;padding:0 28px;border:0;background:#70D6C2;color:#0E1A18;font-weight:700;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)">{{nextLabel}}</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{a11y}}" hint-placeholder-val="{{false}}"><div style="position:absolute;right:28px;top:28px;z-index:5"><dc-import name="SysAccess" prefs="{{prefs}}" on-pref="{{onPref}}" on-close="{{toggleA11y}}" hint-size="360px,300px"></dc-import></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":null},"user":{"editor":null},"prefs":{"editor":null},"reached":{"editor":null},"editing":{"editor":null},"onGo":{"editor":null},"onUser":{"editor":null},"onPref":{"editor":null},"onEditing":{"editor":null},"onFinish":{"editor":null},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { a11y: false, learn: false, touched: {}, tried: false, pw: '', pw2: '', note: '' };
+firstRef = (el) => { this.first = el; };
+componentDidMount() { if (this.first) this.first.focus({ preventScroll: true }); }
+renderVals() {
+const s = this.state;
+const step = this.props.step || 'welcome';
+const u = { name: '', username: '', userTouched: false, shape: 'cut', accent: '#9CC3D4', method: 'password', secretSet: false, ...(this.props.user || {}) };
+const p = { theme: 'dark', wallpaper: 'space', scale: 100, animate: true, contrast: false, night: false, bright: 100, keyboard: 'us', ai: 'local', provider: null, aiSkipped: false, grant: [], lockPreview: 'names', ...(this.props.prefs || {}) };
+const pref = (k, v) => this.props.onPref && this.props.onPref(k, v);
+const setUser = (patch) => this.props.onUser && this.props.onUser(patch);
+const go = (st) => { this.setState({ note: '', a11y: false }); this.props.onGo && this.props.onGo(st); };
+const ORDER = ['profile', 'look', 'ai', 'perms', 'review'];
+const i = ORDER.indexOf(step);
+// validation
+const pin = u.method === 'pin';
+const E = {};
+const nm = u.name.trim();
+E.name = !nm ? 'Enter the name shown on this computer.' : nm.length < 2 ? 'Use at least 2 characters.' : nm.length > 40 ? 'Use 40 characters or fewer.' : '';
+E.username = !u.username ? 'Choose a username.' : !/^[a-z]/.test(u.username) ? 'Start with a lowercase letter.' : !/^[a-z0-9_-]+$/.test(u.username) ? 'Use lowercase letters, numbers, - or _.' : u.username.length < 3 ? 'Use at least 3 characters.' : u.username.length > 32 ? 'Use 32 characters or fewer.' : ['root', 'admin', 'guest', 'daemon', 'nobody', 'studio'].includes(u.username) ? '“' + u.username + '” is reserved on this computer.' : '';
+const untouched = u.secretSet && !s.pw && !s.pw2;
+E.pw = untouched ? '' : pin ? (!/^\d{6}$/.test(s.pw) ? 'A PIN is exactly 6 digits.' : /^(\d)\1{5}$/.test(s.pw) || s.pw === '123456' ? 'That PIN is too easy to guess.' : '') : (s.pw.length < 8 ? 'Use at least 8 characters.' : /^(.)\1+$/.test(s.pw) || s.pw.toLowerCase() === 'password' ? 'That password is too easy to guess.' : '');
+E.pw2 = untouched ? '' : s.pw2 !== s.pw || !s.pw2 ? 'The two entries do not match.' : '';
+const valid = !E.name && !E.username && !E.pw && !E.pw2;
+const profileDone = !E.name && !E.username && u.secretSet;
+const advance = (to) => {
+if (step === 'profile') { if (!valid) { this.setState({ tried: true, note: 'Fix the highlighted fields to continue.' }); return; } setUser({ name: nm, secretSet: true }); }
+go(to);
+};
+const F = (key, label, type, value, change, ph, help, full) => { const show = (s.tried || s.touched[key]) && E[key]; return { label, type, value, ph, change, blur: () => { if (value) this.setState({ touched: { ...s.touched, [key]: true } }); }, bad: !!show, role: show ? 'alert' : 'note', msg: show ? E[key] : help, wrap: 'display:block;' + (full ? 'grid-column:span 2' : ''), style: 'width:100%;box-sizing:border-box;height:46px;background:var(--win);color:var(--tx);border:0;border-bottom:3px solid ' + (show ? 'var(--red)' : 'var(--mu)') + ';padding:0 12px;font-size:16px', msgStyle: 'display:block;margin-top:5px;font-size:12px;min-height:17px;color:' + (show ? 'var(--red)' : 'var(--mu)') }; };
+const slug = (t) => t.toLowerCase().replace(/[^a-z0-9_-]+/g, '').replace(/^[^a-z]+/, '').slice(0, 32);
+const secretHint = untouched ? 'Already set for this setup. Type to replace it.' : pin ? '6 digits' : 'At least 8 characters';
+const fields = [
+F('name', 'Display name', 'text', u.name, (e) => { const v = e.target.value; setUser(u.userTouched ? { name: v } : { name: v, username: slug(v.trim().split(/\s+/)[0] || '') }); }, 'Your name', 'Shown on sign-in and lock screens', true),
+F('username', 'Username', 'text', u.username, (e) => setUser({ username: e.target.value, userTouched: true }), 'username', u.username ? 'Home folder: /home/' + u.username : 'Used for your home folder', true),
+F('pw', pin ? 'PIN' : 'Password', 'password', s.pw, (e) => { this.setState({ pw: e.target.value }); if (u.secretSet) setUser({ secretSet: false }); }, '', secretHint),
+F('pw2', pin ? 'Repeat PIN' : 'Repeat password', 'password', s.pw2, (e) => this.setState({ pw2: e.target.value }), '', '')
+];
+const Opt = (on, name, goFn, chip) => ({ name, on, go: goFn, style: 'height:40px;padding:0 16px;border:0;display:flex;align-items:center;gap:8px;' + (on ? 'background:var(--hi);color:var(--hit);font-weight:700' : 'background:var(--win2);color:var(--tx)'), chip: chip ? 'width:14px;height:14px;background:' + chip : 'display:none' });
+const P = (k, list) => list.map(([v, name, chip]) => Opt(p[k] === v, name, () => pref(k, v), chip));
+const choices = [
+{ name: 'Appearance', options: P('theme', [['dark', 'Dark'], ['light', 'Light']]), note: '' },
+{ name: 'Wallpaper', options: P('wallpaper', [['space', 'Follow the space', '#377F74'], ['dev', 'Teal blocks', '#2F6A62'], ['study', 'Ochre blocks', '#A67C4C'], ['reel', 'Clay blocks', '#A1655C']]), note: 'Follow the space changes colour with each workspace.' },
+{ name: 'Interface scale', options: P('scale', [[90, '90%'], [100, '100%'], [110, '110%'], [125, '125%']]), note: 'Applies to window contents and sign-in screens.' },
+{ name: 'Animation', options: P('animate', [[true, 'Full motion'], [false, 'Reduced motion']]), note: 'Your computer’s own reduce-motion setting is always respected.' },
+{ name: 'Keyboard layout', options: P('keyboard', [['us', 'English (US)'], ['in', 'English (India)'], ['uk', 'English (UK)'], ['dvorak', 'Dvorak']]), note: 'The choice is saved. In this prototype, typing still follows your real computer.' },
+{ name: 'Display colour', options: [Opt(!p.night, 'Neutral colour', () => pref('night', false)), Opt(p.night, 'Night light', () => pref('night', true))], note: '' },
+{ name: 'Brightness', options: [Opt(p.bright === 100, 'Full brightness', () => pref('bright', 100)), Opt(p.bright === 75, 'Dimmed', () => pref('bright', 75))], note: '' }
+];
+const aiModes = [['local', 'Local-first AI', 'A model on this computer answers. You are asked before anything changes.', 'Leaves this computer: nothing from MOSAIC AI. Needs a local model to be installed later.'], ['cloud', 'Cloud AI with approval', 'A provider you choose answers. MOSAIC shows what will be sent and waits for you, every time.', 'Leaves this computer: only what you approve. Sent data cannot be recalled.'], ['off', 'AI disabled', 'No AI requests. Search, workspaces and applications keep working.', 'Leaves this computer: nothing from MOSAIC AI.']].map(([id, name, desc, leaves]) => { const on = p.ai === id && !p.aiSkipped; return { name, desc, leaves, on, tick: on ? '✓' : '', go: () => { pref('aiSkipped', false); pref('ai', id); pref('provider', null); }, style: 'display:flex;gap:18px;align-items:flex-start;padding:14px 18px;border:0;color:var(--tx);background:' + (on ? 'var(--win2)' : 'var(--win)') + ';box-shadow:' + (on ? 'inset 6px 0 0 #70D6C2' : 'none'), box: 'width:24px;height:24px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;' + (on ? 'background:#70D6C2;color:#0E1A18' : 'box-shadow:inset 0 0 0 2px var(--mu)') }; });
+const provList = p.ai === 'local' ? [['ollama', 'Ollama', 'Runs models on this computer', 'Not installed'], ['llamacpp', 'llama.cpp', 'Runs models on this computer', 'Not installed'], ['later', 'Decide later', 'No runtime chosen', 'Not set up']] : [['anthropic', 'Claude', 'by Anthropic', 'Not connected'], ['openai', 'OpenAI', 'by OpenAI', 'Not connected'], ['google', 'Gemini', 'by Google', 'Not connected']];
+const providers = provList.map(([id, name, by, state]) => { const on = p.provider === id; return { name, by, on, state: on ? 'Preferred · ' + state.toLowerCase() : state, go: () => pref('provider', on ? null : id), style: 'text-align:left;padding:12px 14px;border:0;color:var(--tx);background:var(--win);box-shadow:' + (on ? 'inset 0 -5px 0 #70D6C2' : 'none') }; });
+const FOLD = [['~/Projects', 'Code and project files'], ['~/Documents', 'Documents and PDFs'], ['~/Notes', 'Text notes'], ['~/Downloads', 'Recently downloaded files'], ['~/Pictures/Screenshots', 'Text inside screenshots'], ['~/.ssh', 'Keys. Protected and never indexed']];
+const folders = FOLD.map(([path, desc]) => { const locked = path === '~/.ssh', on = p.grant.includes(path); return { path, desc, locked, on, tick: locked ? '×' : on ? '✓' : '', flip: () => pref('grant', on ? p.grant.filter((x) => x !== path) : [...p.grant, path]), style: 'width:100%;display:flex;gap:14px;align-items:center;padding:10px 8px;border:0;border-bottom:1px solid var(--line);color:var(--tx);background:' + (on ? 'var(--win2)' : 'transparent') + (locked ? ';opacity:.6;cursor:not-allowed' : ''), box: 'width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;' + (on ? 'background:#70D6C2;color:#0E1A18' : 'box-shadow:inset 0 0 0 2px var(--mu)') }; });
+const rules = [{ name: 'Change, move or delete files', desc: 'Preview first, then your approval', value: 'Always asks' }, { name: 'Send data to a cloud service', desc: p.ai === 'cloud' ? 'Shows what and where, each time' : 'No cloud AI is selected', value: p.ai === 'cloud' ? 'Asks each time' : 'Blocked' }, { name: 'Install software or change the system', desc: 'AI cannot approve this for itself', value: 'System approval' }];
+const PV = [['hidden', 'Hidden'], ['names', 'App names only'], ['full', 'Full preview']];
+const previews = PV.map(([v, name]) => Opt(p.lockPreview === v, name, () => pref('lockPreview', v)));
+const AIN = { local: 'Local-first AI', cloud: 'Cloud AI with approval', off: 'AI disabled' };
+const PN = { ollama: 'Ollama', llamacpp: 'llama.cpp', later: 'decide later', anthropic: 'Claude (Anthropic)', openai: 'OpenAI', google: 'Gemini (Google)' };
+const L = (arr) => arr.map((t) => ({ t }));
+const WN = { space: 'follows the space', dev: 'teal blocks', study: 'ochre blocks', reel: 'clay blocks' }, KN = { us: 'English (US)', in: 'English (India)', uk: 'English (UK)', dvorak: 'Dvorak' };
+const summary = [['profile', 'Profile', [u.name || 'No name yet', (u.username ? '/home/' + u.username : 'No username') + ' · ' + (pin ? 'PIN' : 'password') + (u.secretSet ? ' chosen, not stored' : ' not set')]], ['look', 'Appearance', [(p.theme === 'dark' ? 'Dark' : 'Light') + ' · wallpaper ' + WN[p.wallpaper] + ' · scale ' + p.scale + '%', (p.animate ? 'Full motion' : 'Reduced motion') + (p.contrast ? ' · higher contrast' : '') + ' · ' + KN[p.keyboard], (p.night ? 'Night light' : 'Neutral colour') + ' · brightness ' + p.bright + '%']], ['ai', 'AI', [p.aiSkipped ? 'Skipped. AI stays off until you set it up.' : AIN[p.ai], p.ai !== 'off' ? 'Preferred: ' + (PN[p.provider] || 'none chosen') + ' · not connected' : 'Coding agents: connect later in Agent Hub']], ['perms', 'Folders', p.grant.length ? p.grant : ['None. Search covers application names and workspaces only.']], ['perms', 'Permissions', ['File changes always ask · cloud sharing ' + (p.ai === 'cloud' ? 'asks each time' : 'blocked'), 'Lock screen notifications: ' + PV.find((v) => v[0] === p.lockPreview)[1].toLowerCase()]]].map(([to, name, lines]) => ({ name, lines: L(lines), aria: 'Edit ' + name.toLowerCase(), edit: () => { this.props.onEditing && this.props.onEditing(true); go(to); } }));
+const H = { profile: ['Create your profile', 'A local account for this computer. No online account is needed.'], look: ['Make it yours', 'Every change previews immediately.'], ai: ['Choose how AI works', 'You can change this at any time, and the desktop works without it.'], perms: ['Draw the boundaries', 'MOSAIC does not need to read everything. Nothing is selected until you select it.'], review: ['Review your setup', 'Check what will apply, then finish.'] }[step] || ['', ''];
+const reached = this.props.reached || 0;
+const names = [['profile', 'Profile', 'Name and sign-in'], ['look', 'Personalize', 'Display and keyboard'], ['ai', 'AI', 'Where it runs'], ['perms', 'Privacy', 'Folders and approvals'], ['review', 'Review', 'Confirm and finish']];
+const accentDefs = [['#9CC3D4', 'Sky'], ['#C7BDE2', 'Lilac'], ['#E0A090', 'Clay'], ['#D3C7A5', 'Sand'], ['#A9CF9E', 'Moss']];
+const CLIP = { cut: 'polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)', step: 'polygon(0 0,100% 0,100% 66%,66% 66%,66% 100%,0 100%)', slant: 'polygon(18% 0,100% 0,82% 100%,0 100%)' };
+return {
+isWelcome: step === 'welcome', isStep: step !== 'welcome', firstRef: this.firstRef, accent: u.accent,
+ideas: [['Workspaces that remember your tasks', 'Return to a project with its windows and notes in place.', 'Snapshots save layout and context. Anything unavailable is named when you restore.', 'M2 3H14V12H2ZM16 3H22V17H16ZM2 14H8V21H2ZM10 14H14V19H22V21H10Z'], ['AI that helps you operate your computer', 'It shows a plan and waits before changing anything.', 'Plans list what will be read and changed. Models cannot grant themselves permission.', 'M3 3H21V9H9V21H3ZM12 12H21V21H12Z'], ['A desktop you control', 'Arrange windows your way. Undo supported actions.', 'Action History marks clearly what can and cannot be undone.', 'M2 3H13V21H2ZM15 3H22V11H15ZM15 13H22V21H15Z'], ['Local-first privacy', 'Nothing is indexed until you choose it.', 'No screen recording. Cloud sharing needs your consent.', 'M3 3H9V6H6V9H3ZM15 3H21V9H18V6H15ZM3 15H6V18H9V21H3ZM18 15H21V21H15V18H18ZM9 9H15V15H9Z']].map(([name, desc, more, d]) => ({ name, desc, more, d })),
+learn: s.learn, learnLabel: s.learn ? 'Show less' : 'Learn more', toggleLearn: () => this.setState({ learn: !s.learn }),
+a11y: s.a11y, toggleA11y: () => this.setState({ a11y: !s.a11y }), prefs: p, onPref: pref,
+start: () => go('profile'),
+track: names.map(([id, name, hint], n) => { const on = id === step, done = n < reached && !on; const locked = n > reached; return { name, hint, on, locked, mark: done ? '✓' : String(n + 1), go: () => (step === 'profile' && n > 0 ? advance(id) : go(id)), style: 'display:flex;align-items:center;gap:14px;padding:12px 28px;border:0;color:var(--tx);background:' + (on ? 'var(--ink)' : 'transparent') + ';box-shadow:' + (on ? 'inset 6px 0 0 var(--tx)' : 'none') + (locked ? ';opacity:.5;cursor:default' : ''), num: 'width:30px;height:30px;flex:none;display:flex;align-items:center;justify-content:center;font:700 13px JetBrains Mono,monospace;clip-path:' + CLIP.cut + ';' + (on ? 'background:var(--hi);color:var(--hit)' : done ? 'background:#70D6C2;color:#0E1A18' : 'background:var(--win3);color:var(--tx)') }; }),
+heading: H[0], lede: H[1], isProfile: step === 'profile', isLook: step === 'look', isAi: step === 'ai', isPerms: step === 'perms', isReview: step === 'review',
+methods: [['password', 'Password'], ['pin', '6-digit PIN']].map(([v, name]) => Opt(u.method === v, name, () => { if (u.method !== v) { this.setState({ pw: '', pw2: '', tried: false, touched: {} }); setUser({ method: v, secretSet: false }); } })),
+fields, choices, aiModes, hasProviders: p.ai !== 'off' && !p.aiSkipped, providers, providerTitle: p.ai === 'local' ? 'Preferred local runtime' : 'Preferred cloud provider',
+folders, picked: p.grant.length + ' selected', rules, previews, previewNote: p.lockPreview === 'hidden' ? 'Only a count appears while locked.' : p.lockPreview === 'names' ? 'Which app, not what it says.' : 'Anyone at the screen can read them.',
+summary, blocked: step === 'review' && !profileDone,
+showPreview: step === 'profile' || step === 'look', previewTitle: step === 'profile' ? 'How you will appear' : 'Preview',
+initial: (u.name.trim()[0] || '?').toUpperCase(), shownName: u.name.trim() || 'Your name', shownUser: u.username ? u.username + ' · local account' : 'local account',
+avatar: 'width:96px;height:96px;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;color:#151A20;background:' + u.accent + ';clip-path:' + CLIP[u.shape],
+shapes: [['cut', 'Cut corner'], ['step', 'Stepped'], ['slant', 'Slanted']].map(([v, name]) => ({ name, on: u.shape === v, go: () => setUser({ shape: v }), style: 'width:52px;height:52px;border:0;display:flex;align-items:center;justify-content:center;background:' + (u.shape === v ? 'var(--win3)' : 'var(--win2)'), tile: 'width:28px;height:28px;background:var(--tx);clip-path:' + CLIP[v] })),
+accents: accentDefs.map(([v, name]) => ({ name: name + ' accent', on: u.accent === v, go: () => setUser({ accent: v }), style: 'width:40px;height:40px;border:0;background:' + v + ';box-shadow:' + (u.accent === v ? '0 0 0 3px var(--win),0 0 0 6px var(--tx)' : 'none') })),
+mini: 'position:absolute;left:48px;top:48px;width:230px;zoom:' + (p.scale / 100),
+warm: 'position:absolute;inset:0;pointer-events:none;background:' + (p.night ? 'rgba(255,140,40,.16)' : 'transparent') + ';box-shadow:inset 0 0 0 999px rgba(0,0,0,' + ((100 - p.bright) / 140).toFixed(2) + ')',
+previewNoteLook: 'Preview of scale ' + p.scale + '% in ' + p.theme + ' appearance.',
+footNote: step === 'profile' && valid ? '' : s.note,
+canReturn: !!this.props.editing && step !== 'review', toReview: () => advance('review'),
+back: () => go(i <= 0 ? 'welcome' : ORDER[i - 1]),
+skipAi: () => { pref('ai', 'off'); pref('provider', null); pref('aiSkipped', true); go(this.props.editing ? 'review' : 'perms'); },
+nextLabel: step === 'review' ? 'Finish setup' : 'Continue',
+next: (e) => { if (e && e.key !== undefined && (e.key !== 'Enter' || e.target.tagName !== 'INPUT')) return; if (e && e.preventDefault) e.preventDefault(); if (step === 'review') { if (profileDone) this.props.onFinish && this.props.onFinish(); return; } advance(ORDER[i + 1]); }
+};
+}
+}
+</script>
+</body>
+</html>

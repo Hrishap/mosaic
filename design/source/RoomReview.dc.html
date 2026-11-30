@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unified review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>body{margin:0}:root{--win:#1C242D;--win2:#252F39;--win3:#33414D;--line:rgba(241,244,242,.09);--tx:#F1F4F2;--mu:#9FB1BB;--hi:#F1F4F2;--hit:#151A20;--mintx:#70D6C2;--ambx:#E9AD69;--red:#F28B82;--ambbg:rgba(233,173,105,.15);--mintbg:rgba(112,214,194,.14)}button,input{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}select{font:inherit;height:30px;background:var(--win3);color:var(--tx);border:0;padding:0 8px;color-scheme:dark}input[type=text],textarea{font:inherit;box-sizing:border-box;background:#0E1318;color:#F1F4F2;border:0;border-bottom:2px solid var(--win3);padding:7px 10px;color-scheme:dark;min-width:0;font-weight:400}textarea{resize:none}textarea:focus-visible,select:focus-visible{outline:2px solid #70D6C2;outline-offset:-2px}h1,h2,h3{margin:0}</style>
+</helmet>
+<div style="position:absolute;inset:0;box-sizing:border-box;color:var(--tx);font-family:Geist,sans-serif;font-size:13px;line-height:1.45;overflow:hidden;background:var(--win)">
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><div style="padding:20px;color:var(--mu)">This window shows data from the desktop.</div></sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;display:flex">
+<div style="width:{{listW}};flex:none;display:flex;flex-direction:column;background:var(--win2);min-height:0">
+<div style="flex:none;padding:10px 12px 6px"><div style="font-weight:700">{{headline}}</div><div style="font-size:12px;color:var(--mu)">{{totals}}</div><div style="display:flex;gap:2px;margin-top:8px;flex-wrap:wrap"><sc-for list="{{groups}}" as="g" hint-placeholder-count="3"><button onClick="{{g.go}}" aria-pressed="{{g.on}}" style="{{g.style}}">{{g.label}}</button></sc-for></div></div>
+<div style="flex:1;min-height:0;overflow:auto"><sc-for list="{{sections}}" as="s" hint-placeholder-count="2"><div><div style="{{s.head}}">{{s.title}}</div><sc-for list="{{s.files}}" as="f" hint-placeholder-count="3"><button onClick="{{f.go}}" aria-pressed="{{f.on}}" aria-label="{{f.aria}}" style="{{f.style}}"><span style="{{f.mark}}">{{f.letter}}</span><span style="flex:1;min-width:0;text-align:left"><span style="display:block;font:700 12.5px 'JetBrains Mono',monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{f.file}}</span><span style="display:flex;gap:5px;align-items:center;font-size:11px;opacity:.82;white-space:nowrap;overflow:hidden"><sc-for list="{{f.who}}" as="w" hint-placeholder-count="1"><span style="{{w.s}}">{{w.short}}</span></sc-for><span>+{{f.add}} −{{f.del}}</span></span></span><span title="{{f.stateName}}" style="{{f.badge}}">{{f.icon}}</span></button></sc-for></div></sc-for><sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding:12px;color:var(--mu)">No agent has changed a file yet.</div></sc-if></div>
+<div style="flex:none;padding:8px 12px 10px;border-top:2px solid var(--tx)"><div aria-hidden="true" style="display:flex;gap:2px;height:8px"><sc-for list="{{bar}}" as="b" hint-placeholder-count="6"><span style="{{b.s}}"></span></sc-for></div><div role="status" style="font-size:12px;margin:5px 0 7px">{{progress}}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button onClick="{{rest}}" disabled="{{noRest}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Accept files without conflicts</button><button onClick="{{toTests}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Tests</button><button onClick="{{toMerge}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Integration →</button></div></div>
+</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
+<sc-if value="{{noFile}}" hint-placeholder-val="{{false}}"><div style="margin:auto;color:var(--mu);padding:20px">Nothing to review yet.</div></sc-if>
+<sc-if value="{{file}}" hint-placeholder-val="{{true}}">
+<div style="flex:none;display:flex;gap:10px;align-items:center;padding:9px 12px;flex-wrap:wrap"><div style="flex:1;min-width:200px"><div style="font:700 15px 'JetBrains Mono',monospace;overflow-wrap:anywhere">{{path}}</div><div style="display:flex;gap:10px;font-size:12px;color:var(--mu);flex-wrap:wrap"><span>{{kind}}</span><sc-for list="{{authors}}" as="a" hint-placeholder-count="1"><span><span aria-hidden="true" style="{{a.s}}"></span>{{a.t}}</span></sc-for></div></div><sc-if value="{{plain}}" hint-placeholder-val="{{true}}"><div style="display:flex;gap:2px"><sc-for list="{{modes}}" as="m" hint-placeholder-count="2"><button onClick="{{m.go}}" aria-pressed="{{m.on}}" style="{{m.style}}">{{m.label}}</button></sc-for></div></sc-if><button onClick="{{popOut}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">{{popLabel}}</button></div>
+<div style="flex:1;min-height:0;position:relative"><sc-if value="{{plain}}" hint-placeholder-val="{{true}}"><div style="position:absolute;inset:0 12px 8px"><dc-import name="RoomDiff" d="{{diff}}" hint-size="100%,100%"></dc-import></div></sc-if><sc-if value="{{conflict}}" hint-placeholder-val="{{false}}"><dc-import name="RoomConflict" v="{{v}}" on-act="{{pass}}" hint-size="100%,100%"></dc-import></sc-if></div>
+<div role="group" aria-label="Review decision" style="flex:none;display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:9px 12px;background:var(--win2)"><span style="font-weight:700;margin-right:6px">Decision</span><sc-for list="{{verdicts}}" as="d" hint-placeholder-count="4"><button onClick="{{d.go}}" disabled="{{d.off}}" aria-pressed="{{d.on}}" style="{{d.style}}">{{d.label}}</button></sc-for><span style="flex:1"></span><span style="font-size:12px;color:var(--mu)">{{hintText}}</span><button onClick="{{next}}" style="height:28px;padding:0 10px;border:0;background:var(--win3);color:var(--tx);font-weight:600;font-size:12px;white-space:nowrap">Next file →</button></div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null},"onAct":{"editor":null},"compact":{"editor":null},"$preview":{"width":1344,"height":704}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = this.props.v, act = (t, x) => this.props.onAct && this.props.onAct('rm.' + t, x);
+if (!v) return { has: false, none: true };
+const MONO = 'JetBrains Mono,monospace', HATCH = 'repeating-linear-gradient(135deg,#E9AD69 0 6px,#151A20 6px 12px)';
+const tile = (c, n) => 'flex:none;width:' + n + 'px;height:' + n + 'px;display:flex;align-items:center;justify-content:center;background:' + c + ';color:#151A20;font:700 ' + Math.max(9, Math.round(n * .36)) + 'px ' + MONO + ';clip-path:polygon(0 0,72% 0,100% 28%,100% 100%,0 100%)';
+const seg = (on) => 'height:28px;padding:0 11px;border:0;font-weight:600;font-size:12px;white-space:nowrap;' + (on ? 'background:var(--hi);color:var(--hit)' : 'background:var(--win3);color:var(--tx)');
+const chip = (tone) => 'flex:none;display:inline-block;padding:3px 9px;font-weight:700;font-size:11.5px;white-space:nowrap;color:#12171D;background:' + tone;
+const REV = { none: ['Not reviewed', '#9FB1BB', '○'], accepted: ['Accepted', '#70D6C2', '✓'], rejected: ['Rejected', '#F28B82', '✕'], changes: ['Needs changes', '#E9AD69', '↺'], conflict: ['Conflict unresolved', '#E9AD69', '!'] };
+const KIND = { A: ['Added', '#70D6C2'], M: ['Modified', '#9CC3D4'], D: ['Deleted', '#F28B82'], C: ['Conflict', '#E9AD69'] };
+const letter = (st) => 'flex:none;width:18px;text-align:center;font:700 12px ' + MONO + ';color:' + KIND[st][1];
+const r = v.room;
+if (!r) return { has: false, none: true };
+const compact = !!this.props.compact, locked = r.phase === 'merged' || r.phase === 'closed';
+const group = v.ui.group || 'file';
+const cur = r.files.find((f) => f.path === v.ui.file) || r.files.find((f) => f.state === 'conflict') || r.files[0];
+const item = (f) => { const on = !!cur && f.path === cur.path, R = REV[f.state]; return { file: f.path.split('/').pop(), letter: f.conflict ? '!' : f.st, add: f.add, del: f.del, on, aria: f.path + ', ' + (f.conflict ? 'changed by ' : KIND[f.st][0] + ' by ') + f.props.map((p) => p.name).join(' and ') + ', ' + R[0], who: f.props.map((p) => ({ short: p.short, s: 'padding:0 4px;font:700 10px ' + MONO + ';background:' + p.color + ';color:#151A20' })), stateName: R[0], icon: R[2], badge: 'flex:none;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:700;background:' + (f.state === 'none' ? 'var(--win3)' : R[1]) + ';color:' + (f.state === 'none' ? 'var(--tx)' : '#12171D'), mark: letter(f.conflict ? 'C' : f.st), go: () => act('ui', { file: f.path, manual: null, err: '', cmp: 'three' }), style: 'display:flex;gap:8px;align-items:center;width:100%;padding:7px 12px;border:0;color:' + (on ? 'var(--hit)' : 'var(--tx)') + ';background:' + (on ? 'var(--hi)' : f.state === 'conflict' ? 'var(--ambbg)' : 'transparent') }; };
+const folder = (p) => p.split('/').slice(0, -1).join('/') + '/';
+let G;
+if (group === 'agent') G = r.tasks.map((t) => [t.agentName + ' · ' + t.branch.replace('agent/', ''), r.files.filter((f) => f.props.some((p) => p.tid === t.id)), t.color]);
+else if (group === 'type') G = [['Conflicted', r.files.filter((f) => f.conflict), '#E9AD69'], ['Added', r.files.filter((f) => !f.conflict && f.st === 'A'), '#70D6C2'], ['Modified', r.files.filter((f) => !f.conflict && f.st === 'M'), '#9CC3D4'], ['Deleted', r.files.filter((f) => !f.conflict && f.st === 'D'), '#F28B82']];
+else G = [...new Set(r.files.map((f) => folder(f.path)))].map((d) => [d, r.files.filter((f) => folder(f.path) === d), '#7A8A94']);
+const idx = cur ? r.files.indexOf(cur) : 0;
+const busy = r.gate === 'working';
+return { has: true, none: false, v, pass: (t, x) => this.props.onAct && this.props.onAct(t, x), listW: compact ? '210px' : '290px',
+headline: r.files.length + (r.files.length === 1 ? ' file' : ' files') + ' from ' + r.agents + (r.agents === 1 ? ' agent' : ' agents'), totals: '+' + r.files.reduce((x, f) => x + f.add, 0) + ' −' + r.files.reduce((x, f) => x + f.del, 0) + ' · ' + r.conflicts + (r.conflicts === 1 ? ' conflict' : ' conflicts') + (busy ? ' · agents still working' : ''),
+groups: [['file', 'By file'], ['agent', 'By agent'], ['type', 'By change']].map(([k, label]) => ({ label, on: group === k, go: () => act('ui', { group: k }), style: seg(group === k) })),
+sections: G.filter((g) => g[1].length).map((g) => ({ title: g[0], files: g[1].map(item), head: 'padding:8px 12px 3px;font:700 11.5px ' + MONO + ';color:var(--mu);box-shadow:inset 4px 0 0 ' + g[2] })), empty: !r.files.length,
+bar: r.files.map((f) => ({ s: 'flex:1;background:' + (f.state === 'conflict' ? HATCH : f.state === 'none' ? 'var(--win3)' : REV[f.state][1]) })), progress: r.accepted + ' accepted · ' + r.rejected + ' rejected · ' + r.changes + ' need changes · ' + r.unreviewed + ' not reviewed' + (r.unresolved ? ' · ' + r.unresolved + ' unresolved' : ''),
+rest: () => act('acceptRest'), noRest: locked || !r.files.some((f) => f.state === 'none' && !f.conflict), toTests: () => act('tab', 'tests'), toMerge: () => act('tab', 'merge'),
+noFile: !cur, file: !!cur, path: cur ? cur.path : '', kind: cur ? (cur.conflict ? 'Conflicting changes' : KIND[cur.st][0]) + (locked ? ' · review closed' : '') : '', authors: cur ? cur.props.map((p) => ({ t: ({ A: 'added', M: 'modified', D: 'deleted' })[p.st] + ' by ' + p.name, s: 'display:inline-block;width:9px;height:9px;margin-right:5px;background:' + p.color })) : [],
+plain: !!cur && !cur.conflict, conflict: !!cur && cur.conflict, modes: [['split', 'Side by side'], ['unified', 'Unified']].map(([k, label]) => { const on = (v.ui.mode || 'split') === k; return { label, on, go: () => act('ui', { mode: k }), style: seg(on) }; }), popOut: () => (compact ? act('open', { id: r.id, tab: 'review' }) : act('popReview')), popLabel: compact ? 'Open full room' : 'Open in own window',
+diff: cur ? { a: cur.base, b: cur.result !== undefined ? cur.result : cur.props[0].after, mode: v.ui.mode || 'split', color: cur.props[0].color, left: r.branch + ' (original)', right: cur.props[0].name, label: cur.path } : null,
+verdicts: cur ? [['none', 'Not reviewed'], ['accepted', 'Accepted'], ['rejected', 'Rejected'], ['changes', 'Needs changes'], ...(cur.conflict ? [['conflict', 'Unresolved']] : [])].map(([k, label]) => { const on = cur.state === k; const off = locked || (cur.conflict && !cur.chosen && (k === 'accepted' || k === 'none')); return { label, on, off, go: () => act('verdict', { path: cur.path, state: k }), style: seg(on) + (on && k !== 'none' ? ';background:' + REV[k][1] + ';color:#12171D' : '') + (off ? ';opacity:.45' : '') }; }) : [],
+hintText: cur && cur.conflict && !cur.chosen ? 'Choose a version to accept it.' : '', next: () => { const rest = [...r.files.slice(idx + 1), ...r.files.slice(0, idx + 1)]; const n = rest.find((f) => f.state === 'none' || f.state === 'conflict') || rest[0]; if (n) act('ui', { file: n.path, manual: null, err: '', cmp: 'three' }); } };
+}
+}
+</script>
+</body>
+</html>
