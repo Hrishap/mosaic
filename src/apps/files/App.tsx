@@ -183,7 +183,8 @@ export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => 
               }}
               onBlur={(e) => !e.currentTarget.form?.contains(e.relatedTarget) && stopEdit()}
             />
-            <Button size={32} type="submit" variant="primary">Save name</Button>
+            {/* mousedown default is prevented so focus stays in the input: no blur, the click lands (Safari/Firefox Mac do not focus buttons) */}
+            <Button size={32} type="submit" variant="primary" onMouseDown={(e) => e.preventDefault()}>Save name</Button>
             {err && <p id="files-rename-err" className={css.err}><span aria-hidden="true">! </span>{err}</p>}
           </form>
         )}

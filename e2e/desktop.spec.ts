@@ -716,6 +716,8 @@ test("files: Save name button commits with the mouse; leaving the box cancels", 
   await w.getByRole("option", { name: /cleanup-tool.sh/ }).click();
   await w.getByRole("button", { name: "Rename" }).click();
   await w.getByRole("textbox", { name: /New name for/ }).fill("mouse-saved.sh");
+  const prevented = await w.getByRole("button", { name: "Save name" }).evaluate((b) => !b.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })));
+  expect(prevented).toBe(true);
   await w.getByRole("button", { name: "Save name" }).click();
   await expect(w.getByRole("option", { name: /mouse-saved.sh/ })).toBeVisible();
   await w.getByRole("button", { name: "Rename" }).click();
