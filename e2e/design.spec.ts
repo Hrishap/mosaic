@@ -70,8 +70,8 @@ test("reduce transparency toggle", async ({ page }) => {
 
 test("keyboard: every focused button shows a focus outline", async ({ page }) => {
   await page.goto("/design");
-  const count = await page.locator("main button:enabled").count();
-  expect(count).toBeGreaterThan(15);
+  const count = await page.locator('main button:enabled:not([tabindex="-1"])').count();
+  expect(count).toBeGreaterThan(15); // roving tabindex: unselected tabs are skipped by Tab
   const seen = new Set<number>();
   for (let i = 0; i < count + 6; i++) {
     await page.keyboard.press("Tab");

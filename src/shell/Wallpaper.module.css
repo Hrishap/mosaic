@@ -1,0 +1,1 @@
+.wall { position: absolute; left: var(--spine-w); top: 0; pointer-events: none; }

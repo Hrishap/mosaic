@@ -25,9 +25,10 @@ const reducedMotion = () =>
 // One drag exists at a time (the store refuses a second), so one module-level capture record serves every window.
 let live: { id: number; el: HTMLElement } | null = null;
 
-export function WindowLayer({ children }: { children: ReactNode }) {
+// The layer is the tabpanel the workspace tabs control.
+export function WindowLayer({ id, labelledBy, children }: { id?: string; labelledBy?: string; children: ReactNode }) {
   return (
-    <div className={css.layer}>
+    <div className={css.layer} id={id} role={id ? "tabpanel" : undefined} aria-labelledby={labelledBy}>
       {children}
       <SnapPreview />
     </div>
@@ -43,11 +44,18 @@ export function Window({ app, children }: { app: AppId; children?: ReactNode }) 
   const getRect = useStageRect();
   const [leave, setLeave] = useState<"min" | "close" | null>(null);
   const done = useRef(false);
+  // A minimized window is inert, so focus would fall to body: hand it to its Spine button instead.
+  const minimizeToSpine = () => {
+    const a = document.activeElement;
+    const held = !a || a === document.body || !!a.closest(`[data-testid="win-${app}"]`);
+    useShell.getState().minimize(app);
+    if (held) document.querySelector<HTMLElement>(`[data-spine-app="${app}"]`)?.focus();
+  };
   const finish = (kind: "min" | "close") => {
     if (done.current) return; // animationend and the timer race: only the first completes
     done.current = true;
     setLeave(null);
-    if (kind === "min") useShell.getState().minimize(app);
+    if (kind === "min") minimizeToSpine();
     else useShell.getState().close(app);
   };
 
@@ -110,7 +118,7 @@ export function Window({ app, children }: { app: AppId; children?: ReactNode }) 
   const handle = (mode: "e" | "s" | "se") => ({ onPointerDown: begin(mode), ...dragHandlers });
 
   const leaveThen = (kind: "min" | "close") => () => {
-    if (reducedMotion()) return kind === "min" ? st().minimize(app) : st().close(app);
+    if (reducedMotion()) return kind === "min" ? minimizeToSpine() : st().close(app);
     setLeave(kind);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {

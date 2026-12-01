@@ -7,12 +7,17 @@ import { MIN_DESKTOP_W } from "../shell/stageMath";
 import { SmallScreen } from "../shell/SmallScreen";
 import { Stage, useViewport } from "../shell/Stage";
 import { Window, WindowLayer } from "../shell/Window";
+import { Spine } from "../shell/Spine";
+import { Toast } from "../shell/Toast";
+import { Wallpaper } from "../shell/Wallpaper";
+import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
 import { APPS } from "../shell/apps";
 import { useShell } from "../store/shell";
 
 export default function Home() {
   const viewport = useViewport();
   const wins = useShell((s) => s.sets[s.current]);
+  const current = useShell((s) => s.current);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") (window as unknown as { __shell: typeof useShell }).__shell = useShell; // test hook
     useShell.getState().applyScene(sceneFromSearch(window.location.search).state);
@@ -23,11 +28,14 @@ export default function Home() {
         <SmallScreen />
       ) : (
         <Stage viewport={viewport}>
-          <main aria-label="Desktop" style={{ padding: "var(--space-6)" }}>
-            <p>Simulated prototype</p>
-            {/* Placeholder until the Spine lands. */}
-            <Link href="/design" style={{ color: "var(--mintx)", textDecoration: "underline" }}>Design gallery</Link>
-            <WindowLayer>
+          <Spine />
+          <main aria-label="Desktop" style={{ position: "absolute", inset: 0 }}>
+            <Wallpaper />
+            <WorkspaceTabs />
+            <p style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-3)", color: "var(--mu)" }}>Simulated prototype</p>
+            {/* Placeholder until the launcher lands. */}
+            <Link href="/design" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-6)", color: "var(--mintx)", textDecoration: "underline" }}>Design gallery</Link>
+            <WindowLayer id={WORKSPACE_PANEL_ID} labelledBy={workspaceTabId(current)}>
               {wins.map((w) => (
                 <Window key={w.app} app={w.app}>
                   {/* Placeholder until the apps land. */}
@@ -36,6 +44,7 @@ export default function Home() {
               ))}
             </WindowLayer>
           </main>
+          <Toast />
         </Stage>
       )}
     </>

@@ -129,7 +129,7 @@ async function tabToLabel(page: Page, prefix: string) {
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press("Tab");
     const label = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
-    if (label.startsWith(prefix)) return;
+    if (label.startsWith(prefix) && label.includes("window:")) return;
   }
   throw new Error(`focus target "${prefix}" not reached by Tab`);
 }
@@ -346,3 +346,125 @@ test("clicking a window raises it", async ({ page }) => {
   expect(w).toBeGreaterThan(c);
   expect(w).toBeGreaterThan(t);
 });
+
+// ---- Spine, wallpaper, workspaces (Task 6) ----
+const spine = (page: Page) => page.getByRole("navigation", { name: "Spine" });
+const runBtn = (page: Page, name: string) => spine(page).getByRole("button", { name: new RegExp(`^${name}( ·|$)`) });
+const wsTab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^${name}`) });
+
+test("spine: 68 px wide, left, with logo, clock and badge", async ({ page }) => {
+  await openDesktop(page);
+  const b = (await spine(page).boundingBox())!;
+  expect([b.x, b.y, b.width, b.height]).toEqual([0, 0, 68, 900]);
+  await expect(spine(page).getByRole("button", { name: "Applications" })).toBeVisible();
+  await expect(spine(page)).toContainText("14");
+  await expect(spine(page)).toContainText("20");
+  await expect(spine(page)).toContainText("FRI 27");
+  await expect(spine(page).getByTestId("spine-badge")).toHaveText("9");
+  await expect(spine(page).getByRole("button", { name: /unread notifications/ })).toBeVisible();
+});
+
+test("spine: running apps mirror the workspace, active one is marked", async ({ page }) => {
+  await openDesktop(page);
+  for (const n of ["Code", "Browser", "Terminal", "Notes"]) await expect(runBtn(page, n)).toBeVisible();
+  await expect(runBtn(page, "Files")).toHaveCount(0);
+  await expect(runBtn(page, "Notes")).toHaveAccessibleName("Notes · minimized");
+  await expect(runBtn(page, "Code")).toHaveAccessibleName("Code · active");
+});
+
+test("spine: clicking a running app restores and focuses that window", async ({ page }) => {
+  await openDesktop(page);
+  expect((await geo(page, "notes")).min).toBe(true);
+  await runBtn(page, "Notes").click();
+  expect((await geo(page, "notes")).min).toBe(false);
+  await expect(frame(page, "notes")).toBeVisible();
+  await expect(runBtn(page, "Notes")).toHaveAccessibleName("Notes · active");
+  await expect(runBtn(page, "Code")).toHaveAccessibleName("Code");
+  await runBtn(page, "Code").click(); // raises a visible window too
+  await expect(runBtn(page, "Code")).toHaveAccessibleName("Code · active");
+  await expect(page.locator("[data-testid=win-code] button").first()).toBeFocused();
+});
+
+test("minimizing a window moves focus to its Spine button, not body", async ({ page }) => {
+  await openDesktop(page);
+  await page.getByRole("button", { name: "Minimize Code" }).click();
+  await expect(frame(page, "code")).toBeHidden();
+  await expect(runBtn(page, "Code")).toBeFocused();
+  await expect(runBtn(page, "Code")).toHaveAccessibleName("Code · minimized");
+});
+
+test("workspace tabs: roving tabindex, arrows move, Enter and click switch; each keeps its windows", async ({ page }) => {
+  await openDesktop(page);
+  const dev = wsTab(page, "DevPulse"), study = wsTab(page, "Thesis"), reel = wsTab(page, "Demo reel");
+  await expect(page.getByRole("tablist")).toBeVisible();
+  await expect(dev).toHaveAttribute("aria-selected", "true");
+  await expect(dev).toHaveAttribute("tabindex", "0");
+  await expect(study).toHaveAttribute("tabindex", "-1");
+  const panel = await dev.getAttribute("aria-controls");
+  expect(panel).toBeTruthy();
+  await expect(page.locator(`[id="${panel}"]`)).toHaveAttribute("role", "tabpanel");
+  await expect(dev).toContainText("4 open");
+  await dev.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(study).toBeFocused();
+  await expect(dev).toHaveAttribute("aria-selected", "true"); // moving focus does not switch
+  await expect(study).toHaveAttribute("tabindex", "0");
+  await page.keyboard.press("ArrowRight");
+  await expect(reel).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(dev).toBeFocused(); // wraps
+  await page.keyboard.press("ArrowLeft");
+  await expect(reel).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await expect(study).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("workspace-name")).toHaveText("Thesis");
+  await expect(frame(page, "pdf")).toBeVisible();
+  await expect(frame(page, "code")).toHaveCount(0);
+  await reel.click();
+  await expect(frame(page, "files")).toBeVisible();
+  await expect(frame(page, "pdf")).toHaveCount(0);
+  await dev.click();
+  await expect(frame(page, "code")).toBeVisible();
+  await expect(runBtn(page, "Terminal")).toBeVisible();
+});
+
+test("later-phase spine buttons show the toast and change nothing else", async ({ page }) => {
+  await openDesktop(page);
+  const snap = () => page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
+  const before = await snap();
+  const cases: [string, string][] = [["Applications", "2"], ["Spaces", "2"], ["Agent Hub", "5"], ["Search", "2"], ["MOSAIC AI", "2"], ["Memory", "4"], ["Modes", "4"], ["Action History", "2"], ["Safe Space", "2"], ["Settings", "2"]];
+  for (const [name, phase] of cases) {
+    await spine(page).getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await expect(page.getByRole("status")).toContainText(`Not built yet (Phase ${phase})`);
+    expect(await snap()).toBe(before);
+  }
+  // The Next dev indicator overlays the bottom-left corner, so these two use the keyboard.
+  await spine(page).getByRole("button", { name: /^System status/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Not built yet (Phase 3)");
+  await spine(page).getByRole("button", { name: /unread notifications/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Not built yet (Phase 3)");
+  expect(await snap()).toBe(before);
+});
+
+test("spine buttons show a visible focus ring", async ({ page }) => {
+  await openDesktop(page);
+  await runBtn(page, "Code").focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  const w = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineWidth);
+  expect(w).toBe("2px");
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`axe: spine and workspaces clean ${scene || "(dark)"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/" + scene);
+    await expect(spine(page)).toBeVisible();
+    await expect(wsTab(page, "DevPulse")).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).include("nav[aria-label=Spine]").include("[role=tablist]").analyze();
+    expect(violations).toEqual([]);
+  });
+}

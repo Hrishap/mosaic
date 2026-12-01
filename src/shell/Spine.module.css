@@ -1,0 +1,26 @@
+.spine { position: absolute; left: 0; top: 0; width: var(--spine-w); height: 900px; z-index: 700; background: var(--spine); display: flex; flex-direction: column; align-items: center; }
+.btn { position: relative; width: var(--spine-w); flex: none; border: 0; padding: 0; background: transparent; color: var(--mu); display: flex; align-items: center; justify-content: center; font: inherit; cursor: pointer; }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.logo { height: 68px; }
+.dest { height: 38px; }
+.dest:hover, .small:hover { color: var(--tx); }
+.dest[data-tone="mint"] { color: var(--mintx); }
+.dest[data-tone="amb"] { color: var(--ambx); }
+.rule { width: 28px; height: 2px; background: var(--line); margin: var(--space-2) 0; flex: none; }
+.run:hover, .run[data-state="active"] { background: var(--win2); }
+.run[data-state="minimized"] svg { opacity: .5; }
+/* The marker differs in shape, not just colour: tall bar = active, wide short bar = minimized, small notch = open. */
+.mark { position: absolute; left: 0; top: calc(var(--rh) / 2 - 4px); width: 5px; height: 8px; background: var(--mu); }
+.run[data-state="active"] .mark { top: 4px; height: calc(var(--rh) - 8px); background: var(--hi); }
+.run[data-state="minimized"] .mark { top: calc(var(--rh) - 8px); width: 9px; height: 4px; }
+.fill { flex: 1; }
+.small { width: 44px; height: 36px; }
+.small[aria-pressed="true"] { background: var(--hi); color: var(--hit); }
+.status { flex-wrap: wrap; gap: 5px; align-items: flex-end; padding: 9px 0 7px; color: var(--tx); }
+.clock { flex-direction: column; gap: 6px; padding: 6px 0 10px; color: var(--tx); }
+.time { display: flex; flex-direction: column; align-items: center; font: 600 24px/.95 var(--font-ui); letter-spacing: -.04em; text-align: center; }
+.mm { color: var(--mintx); }
+.day { font: 500 10px var(--font-mono); color: var(--mu); }
+.badge { min-width: 20px; height: 18px; padding: 0 4px; display: flex; align-items: center; justify-content: center; font: 700 11px var(--font-mono); color: var(--on-mint); background: var(--mint); clip-path: polygon(0 0, 72% 0, 100% 28%, 100% 100%, 0 100%); }
+.tip { position: absolute; left: 72px; top: 8px; z-index: 5; background: var(--hi); color: var(--hit); padding: 5px 9px; font: 600 12px var(--font-ui); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.btn:hover .tip, .btn:focus-visible .tip { opacity: 1; }

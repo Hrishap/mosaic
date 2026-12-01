@@ -1,0 +1,9 @@
+.host { position: absolute; right: var(--space-5); top: 20px; z-index: 500; width: 400px; pointer-events: none; }
+.toast { display: flex; background: var(--win2); color: var(--tx); box-shadow: var(--shadow-menu); animation: rise var(--t-layer) var(--ease); }
+.bar { width: 8px; flex: none; background: var(--mint); }
+.toast[data-tone="amb"] .bar { background: var(--amb); }
+.toast[data-tone="red"] .bar { background: var(--red); }
+.text { padding: var(--space-3) 14px; }
+.title { font-weight: 600; }
+.body { margin-top: var(--space-1); color: var(--mu); line-height: 1.45; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

@@ -10,6 +10,9 @@
   --shadow-menu:12px 12px 0 rgba(6,9,12,.35);
   --inactive-filter:saturate(.6) brightness(.78);
   --veil:rgba(0,0,0,.35);
+  --wall-dev-1:#1B2830; --wall-dev-2:#243841; --wall-dev-3:#2D4A52; --wall-dev-a:#377F74; --wall-dev-b:#CF9A5E;
+  --wall-study-1:#272522; --wall-study-2:#363027; --wall-study-3:#483D2E; --wall-study-a:#A67C4C; --wall-study-b:#5AAFA0;
+  --wall-reel-1:#292128; --wall-reel-2:#372B32; --wall-reel-3:#48363E; --wall-reel-a:#A1655C; --wall-reel-b:#CF9A5E;
   --ai-aura-size:68px 14px; --ai-aura-alpha:.8;
 }
 [data-theme="light"] {
@@ -23,6 +26,9 @@
   --shadow-inactive:6px 6px 0 rgba(6,9,12,.06);
   --inactive-filter:saturate(.6) brightness(.93);
   --veil:rgba(21,26,32,.35);
+  --wall-dev-1:#D2DBD6; --wall-dev-2:#C3D1CB; --wall-dev-3:#B3C8C0; --wall-dev-a:#7FC9B8; --wall-dev-b:#E9AD69;
+  --wall-study-1:#DED8CD; --wall-study-2:#D4CBBB; --wall-study-3:#C9BDA8; --wall-study-a:#DDAE73; --wall-study-b:#70D6C2;
+  --wall-reel-1:#DFD4D2; --wall-reel-2:#D3C3C0; --wall-reel-3:#C7B0AC; --wall-reel-a:#D99486; --wall-reel-b:#E9AD69;
   --ai-aura-size:64px 16px; --ai-aura-alpha:1;
 }
 :root {
