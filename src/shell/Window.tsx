@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useShell } from "../store/shell";
 import { APPS } from "./apps";
 import { activeApp, MAX_FRAME } from "./engine";
@@ -42,6 +42,23 @@ export function Window({ app, children }: { app: AppId; children?: ReactNode }) 
   const scale = useStageScale();
   const getRect = useStageRect();
   const [leave, setLeave] = useState<"min" | "close" | null>(null);
+  const done = useRef(false);
+  const finish = (kind: "min" | "close") => {
+    if (done.current) return; // animationend and the timer race: only the first completes
+    done.current = true;
+    setLeave(null);
+    if (kind === "min") useShell.getState().minimize(app);
+    else useShell.getState().close(app);
+  };
+
+  // Fallback if animationend never comes (background tab, hidden ancestor, animation overridden): close duration + 100 ms.
+  useEffect(() => {
+    if (!leave) return;
+    done.current = false;
+    const t = window.setTimeout(() => finish(leave), 300);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- finish only reads refs, the store and a stable app id
+  }, [leave]);
 
   // Esc during a drag cancels it: frame restored, no snap.
   useEffect(() => {
@@ -138,9 +155,7 @@ export function Window({ app, children }: { app: AppId; children?: ReactNode }) 
         style={{ "--to-spine": `${-g.x}px` } as CSSProperties}
         onAnimationEnd={(e) => {
           if (e.target !== e.currentTarget || !leave) return;
-          setLeave(null);
-          if (leave === "min") st().minimize(app);
-          else st().close(app);
+          finish(leave);
         }}
       >
         <div

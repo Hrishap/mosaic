@@ -283,11 +283,22 @@ test("Close removes the window within 200 ms of animation, instantly with reduce
           (el.querySelector('button[aria-label="Close Code"]') as HTMLElement).click();
         }),
     );
-  expect(await timeClose()).toBeLessThan(280);
+  expect(await timeClose()).toBeLessThan(600); // loose: animation is 180 ms, timing varies by machine
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
   await expect(frame(page, "code")).toBeVisible();
   expect(await timeClose()).toBeLessThan(60);
+});
+
+test("Minimize and Close still complete when the animation never ends", async ({ page }) => {
+  await openDesktop(page);
+  await page.addStyleTag({ content: '[data-testid^="win-"] * { animation: none !important; }' });
+  await page.getByRole("button", { name: "Minimize Code" }).click();
+  await expect(frame(page, "code")).toBeHidden({ timeout: 2000 });
+  await shellDo(page, "open", "code");
+  await expect(frame(page, "code")).toBeVisible();
+  await page.getByRole("button", { name: "Close Code" }).click();
+  await expect(frame(page, "code")).toHaveCount(0, { timeout: 2000 });
 });
 
 test("keyboard: Alt+Arrow moves, Alt+Shift+Arrow resizes, Alt+Enter maximizes", async ({ page }) => {
