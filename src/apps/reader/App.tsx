@@ -12,7 +12,7 @@ export default function ReaderApp() {
       </div>
       <div className={css.scroll} tabIndex={0} role="region" aria-label={`${FILE}, ${PAGES.length} pages`}>
         {PAGES.map((p, i) => (
-          <article key={p.title} className={css.sheet} aria-labelledby={`pdf-h-${i}`}>
+          <div key={p.title} className={css.page}><article className={css.sheet} aria-labelledby={`pdf-h-${i}`}>
             <p className={css.meta}>{BYLINE} · Page {i + 1} of {PAGES.length}</p>
             <h2 id={`pdf-h-${i}`} className={css.title}>{p.title}</h2>
             <div className={css.rule} aria-hidden="true" />
@@ -29,7 +29,7 @@ export default function ReaderApp() {
               </svg>
             )}
             <p>{p.p2}</p>
-          </article>
+          </article></div>
         ))}
       </div>
     </div>
