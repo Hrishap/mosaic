@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import CodeApp from '../apps/code/App'
+import FilesApp from "../apps/files/App";
 import BrowserApp from "../apps/browser/App"
 import NotesApp from '../apps/notes/App'
 import TerminalApp from '../apps/terminal/App'
@@ -22,6 +23,7 @@ export const APPS: Record<
 export const APP_BODY: Partial<Record<AppId, ComponentType>> = {
   code: CodeApp,
   web: BrowserApp,
+  files: FilesApp,
   notes: NotesApp,
   term: TerminalApp,
 };

@@ -62,6 +62,8 @@ const pairs: [string, string][] = [
   ["--tx", "--code"],
   ["--mu", "--code"],
   ["--ambx", "--win2"],
+  // Files app: place counts on hover
+  ["--mu", "--win3"],
 ];
 
 // Pairs that fail 4.5:1 today: tokens are not edited here (see README Open issues).

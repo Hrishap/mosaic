@@ -626,3 +626,106 @@ for (const scene of ["", "?scene=light"]) {
     expect(again.violations).toEqual([]);
   });
 }
+
+// ---- Files app (Task 7). ----
+const filesWin = (page: Page) => page.locator("[data-testid=win-files]");
+const openFiles = async (page: Page, scene = "") => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/" + scene);
+  await expect(frame(page, "code")).toBeVisible();
+  await shellDo(page, "open", "files");
+  await expect(filesWin(page).getByRole("navigation", { name: "Places" })).toBeVisible();
+};
+
+test("files: keys work only while Files has focus", async ({ page }) => {
+  await openFiles(page);
+  const w = filesWin(page);
+  await expect(w.getByText(/Simulated: no real file system/)).toBeVisible();
+  await w.getByRole("button", { name: /^Downloads/ }).click();
+  const row = w.getByRole("option", { name: /cleanup-tool\.sh/ });
+  await row.click();
+  // Focus is elsewhere in the shell (the Code window title button): nothing happens.
+  await frame(page, "code").getByRole("button", { name: /window: use Alt\+Arrow/ }).focus();
+  const before = await w.getByRole("option").count();
+  await page.keyboard.press("F2");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Control+Shift+N");
+  await expect(w.getByRole("textbox")).toHaveCount(0);
+  await expect(w.getByRole("option")).toHaveCount(before);
+  // Focus inside Files: F2 opens rename, Escape cancels, typing in the box is not a shortcut.
+  await row.focus();
+  await page.keyboard.press("F2");
+  const box = w.getByRole("textbox", { name: /New name for/ });
+  await expect(box).toBeFocused();
+  await page.keyboard.type("Delete F2 new.sh");
+  await page.keyboard.press("Control+Shift+N");
+  await page.keyboard.press("Delete");
+  await expect(box).toHaveValue("Delete F2 new.sh");
+  await expect(w.getByRole("option")).toHaveCount(before);
+  await page.keyboard.press("Enter");
+  await expect(w.getByRole("option", { name: /Delete F2 new\.sh/ })).toBeVisible();
+  await expect(w.getByRole("status")).toContainText("Renamed");
+  await expect(w.getByRole("button", { name: "Undo" })).toBeVisible();
+});
+
+test("files: rename conflict, trash and restore, new folder numbering", async ({ page }) => {
+  await openFiles(page);
+  const w = filesWin(page);
+  await w.getByRole("button", { name: /^Downloads/ }).click();
+  const row = w.getByRole("option", { name: /cleanup-tool\.sh/ });
+  await row.click();
+  await w.getByRole("button", { name: "Rename" }).click();
+  await w.getByRole("textbox", { name: /New name for/ }).fill("pulse-v2-design.pdf");
+  await page.keyboard.press("Enter");
+  await expect(w.getByRole("status")).toContainText("There is already something called");
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+  // Delete moves to Trash, reversible, focus stays inside Files.
+  await page.keyboard.press("Delete");
+  await expect(w.getByRole("status")).toContainText("reversible");
+  await expect(w.getByRole("option", { name: /cleanup-tool\.sh/ })).toHaveCount(0);
+  await expect(w.getByRole("option", { selected: true })).toBeFocused();
+  await w.getByRole("button", { name: /^Trash/ }).click();
+  await w.getByRole("option", { name: /cleanup-tool\.sh/ }).click();
+  await page.keyboard.press("Delete");
+  await expect(w.getByRole("status")).toContainText("Permanent delete is not available");
+  await w.getByRole("button", { name: "Restore" }).click();
+  await expect(w.getByRole("status")).toContainText("Restored");
+  await w.getByRole("button", { name: /^Downloads/ }).click();
+  await expect(w.getByRole("option", { name: /cleanup-tool\.sh/ })).toBeVisible();
+  // New folder: untitled folder, then untitled folder 2.
+  await w.getByRole("button", { name: "New folder" }).click();
+  await expect(w.getByRole("textbox", { name: /New name for/ })).toHaveValue("untitled folder");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+Shift+N");
+  await expect(w.getByRole("textbox", { name: /New name for/ })).toHaveValue("untitled folder 2");
+  await page.keyboard.press("Enter");
+  await w.getByRole("button", { name: "Undo" }).click();
+  await expect(w.getByRole("option", { name: /untitled folder 2/ })).toHaveCount(0);
+  // Arrow keys move selection through the list.
+  await w.getByRole("option").first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(w.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(w.getByRole("option").nth(1)).toBeFocused();
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`axe: files clean ${scene || "(dark)"}`, async ({ page }) => {
+    await openFiles(page, scene);
+    const w = filesWin(page);
+    const scan = async () => expect((await new AxeBuilder({ page }).include("[data-testid=win-files]").analyze()).violations).toEqual([]);
+    await scan();
+    await w.getByRole("button", { name: /^Downloads/ }).click();
+    await w.getByRole("option", { name: /cleanup-tool\.sh/ }).click();
+    await w.getByRole("button", { name: "Rename" }).click();
+    await scan();
+    await w.getByRole("textbox", { name: /New name for/ }).fill("pulse-v2-design.pdf");
+    await page.keyboard.press("Enter");
+    await scan();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Delete");
+    await scan();
+    await w.getByRole("button", { name: /^Trash/ }).click();
+    await scan();
+  });
+}
