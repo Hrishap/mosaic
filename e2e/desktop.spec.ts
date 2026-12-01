@@ -468,3 +468,36 @@ for (const scene of ["", "?scene=light"]) {
     expect(violations).toEqual([]);
   });
 }
+
+// ---- Notes app (Task 7). ----
+const openNotes = async (page: Page, scene = "") => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/" + scene);
+  await expect(frame(page, "code")).toBeVisible();
+  await shellDo(page, "open", "notes");
+  await expect(page.getByRole("textbox", { name: /standup-2026-11-27\.md/ })).toBeVisible();
+};
+
+test("notes: typing edits the text and changes nothing in the shell", async ({ page }) => {
+  await openNotes(page);
+  const box = page.getByRole("textbox", { name: /standup-2026-11-27\.md/ });
+  await expect(page.getByText(/Simulated/).first()).toBeVisible();
+  const before = await page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
+  await box.focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" wasd qe 123 [] / ?");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await expect(box).toHaveValue(/wasd qe 123 \[\] \/ \?\n$/);
+  await expect(box).toBeFocused();
+  const after = await page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
+  expect(after).toBe(before);
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`axe: notes clean ${scene || "(dark)"}`, async ({ page }) => {
+    await openNotes(page, scene);
+    const { violations } = await new AxeBuilder({ page }).include("[data-testid=win-notes]").analyze();
+    expect(violations).toEqual([]);
+  });
+}

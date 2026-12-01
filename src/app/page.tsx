@@ -11,7 +11,7 @@ import { Spine } from "../shell/Spine";
 import { Toast } from "../shell/Toast";
 import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
-import { APPS } from "../shell/apps";
+import { AppBody } from "../shell/apps";
 import { useShell } from "../store/shell";
 
 export default function Home() {
@@ -38,8 +38,7 @@ export default function Home() {
             <WindowLayer id={WORKSPACE_PANEL_ID} labelledBy={workspaceTabId(current)}>
               {wins.map((w) => (
                 <Window key={w.app} app={w.app}>
-                  {/* Placeholder until the apps land. */}
-                  <p style={{ padding: "var(--space-5)", color: "var(--tx)" }}>{APPS[w.app].name} content arrives in a later task. Simulated prototype.</p>
+                  <AppBody app={w.app} />
                 </Window>
               ))}
             </WindowLayer>
