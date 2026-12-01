@@ -396,7 +396,7 @@ test("minimizing a window moves focus to its Spine button, not body", async ({ p
 test("workspace tabs: roving tabindex, arrows move, Enter and click switch; each keeps its windows", async ({ page }) => {
   await openDesktop(page);
   const dev = wsTab(page, "DevPulse"), study = wsTab(page, "Thesis"), reel = wsTab(page, "Demo reel");
-  await expect(page.getByRole("tablist")).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Workspaces" })).toBeVisible();
   await expect(dev).toHaveAttribute("aria-selected", "true");
   await expect(dev).toHaveAttribute("tabindex", "0");
   await expect(study).toHaveAttribute("tabindex", "-1");
@@ -537,5 +537,50 @@ for (const scene of ["", "?scene=light"]) {
     await openTerm(page, scene);
     const { violations } = await new AxeBuilder({ page }).include("[data-testid=win-term]").analyze();
     expect(violations).toEqual([]);
+  });
+}
+
+// ---- Code app (Task 7). ----
+const codeWin = (page: Page) => page.locator("[data-testid=win-code]");
+const openCode = async (page: Page, scene = "") => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/" + scene);
+  await expect(frame(page, "code")).toBeVisible();
+  await expect(codeWin(page).getByRole("tab", { name: "pulse.ts" })).toBeVisible();
+};
+
+test("code: tabs, arrow keys and Go to line moves the highlight to 18", async ({ page }) => {
+  await openCode(page);
+  const w = codeWin(page);
+  await expect(w.getByText(/Simulated/).first()).toBeVisible();
+  await expect(w.getByText("feat/api-v2")).toBeVisible();
+  await expect(w.getByText("3 changed")).toBeVisible();
+  await expect(w.getByText("2 failing")).toBeVisible();
+  const t1 = w.getByRole("tab", { name: "pulse.ts" });
+  const t2 = w.getByRole("tab", { name: "pulse.test.ts" });
+  await expect(t1).toHaveAttribute("aria-selected", "true");
+  await expect(w.locator("[aria-current=location]")).toContainText("/v2/repos");
+  await t1.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(t2).toBeFocused();
+  await expect(t1).toHaveAttribute("aria-selected", "true");
+  await expect(t2).toHaveAttribute("aria-controls", /panel/);
+  await w.getByRole("button", { name: "Go to line" }).click();
+  await expect(t2).toHaveAttribute("aria-selected", "true");
+  const hot = w.locator("[aria-current=location]");
+  await expect(hot).toHaveCount(1);
+  await expect(hot).toContainText("/v1/repos/r1/pulse");
+  await expect(hot).toContainText("18");
+  await expect(w.getByRole("tabpanel", { name: "pulse.test.ts" })).toBeVisible();
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`axe: code clean ${scene || "(dark)"}`, async ({ page }) => {
+    await openCode(page, scene);
+    const { violations } = await new AxeBuilder({ page }).include("[data-testid=win-code]").analyze();
+    expect(violations).toEqual([]);
+    await codeWin(page).getByRole("button", { name: "Go to line" }).click();
+    const again = await new AxeBuilder({ page }).include("[data-testid=win-code]").analyze();
+    expect(again.violations).toEqual([]);
   });
 }

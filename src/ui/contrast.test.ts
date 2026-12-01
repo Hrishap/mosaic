@@ -55,6 +55,13 @@ const pairs: [string, string][] = [
   ["--tx", "--ink"],
   ["--mu", "--ink"],
   ["--mintx", "--ink"],
+  // Code app syntax colours, line numbers, failing count (deferred from Phase 0)
+  ["--kw", "--code"],
+  ["--str", "--code"],
+  ["--fn", "--code"],
+  ["--tx", "--code"],
+  ["--mu", "--code"],
+  ["--ambx", "--win2"],
 ];
 
 // Pairs that fail 4.5:1 today: tokens are not edited here (see README Open issues).
