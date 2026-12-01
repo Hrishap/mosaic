@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import NotesApp from '../apps/notes/App'
+import TerminalApp from '../apps/terminal/App'
 import type { AppId } from './types'
 
 // Source: design/source/Desktop.dc.html apps(). `color` is a CSS custom property name, never hex.
@@ -18,6 +19,7 @@ export const APPS: Record<
 // Window content per app. Apps not built yet fall back to the placeholder; each app run adds one line here.
 export const APP_BODY: Partial<Record<AppId, ComponentType>> = {
   notes: NotesApp,
+  term: TerminalApp,
 };
 
 export function AppBody({ app }: { app: AppId }) {

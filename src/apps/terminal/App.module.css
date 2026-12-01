@@ -1,0 +1,14 @@
+.root { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--win); color: var(--tx); font-family: var(--font-mono); font-size: 12px; line-height: 20px; }
+.label { margin: 0; padding: var(--space-1) var(--space-4); border-bottom: 1px solid var(--line); color: var(--ambx); font-size: 11px; }
+.scroll { display: flex; flex-direction: column-reverse; flex: 1; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-4); user-select: text; }
+.inner { margin-bottom: auto; }
+.log { display: block; }
+.line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ok { color: var(--mintx); }
+.warn { color: var(--ambx); }
+.bad { color: var(--red); }
+.mu { color: var(--mu); }
+.row { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+.prompt { color: var(--mintx); white-space: nowrap; }
+.input { flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; color: var(--tx); font: inherit; padding: 0; caret-color: var(--mintx); }
+.input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

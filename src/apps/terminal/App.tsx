@@ -1,0 +1,52 @@
+"use client";
+
+import { useState } from "react";
+import { INTRO, PROMPT } from "./fixtures";
+import { runCommand } from "./runCommand";
+import css from "./App.module.css";
+
+// Tone follows the leading glyph, which is always printed, so colour never carries state alone.
+const tone = (l: string) =>
+  l.startsWith("✓") ? css.ok : l.startsWith("✗") ? css.warn : l.includes("received") ? css.bad : l.startsWith(PROMPT) || l.startsWith("  ") ? css.mu : "";
+
+export default function TerminalApp() {
+  const [lines, setLines] = useState<string[]>([...INTRO, ""]);
+  const [cmd, setCmd] = useState("");
+
+  const submit = () => {
+    const { out, clear } = runCommand(cmd);
+    setCmd("");
+    if (!cmd.trim()) return;
+    if (clear) return setLines([]);
+    setLines((p) => [...p, `${PROMPT} ${cmd.trim()}`, ...out, ""]);
+  };
+
+  return (
+    <div className={css.root}>
+      <p className={css.label}>Simulated: scripted output, no real shell</p>
+      <div className={css.scroll}>
+        <div className={css.inner}>
+        <div role="log" aria-label="Terminal output" className={css.log}>
+          {lines.map((l, i) => (
+            <div key={i} className={`${css.line} ${tone(l)}`}>{l || " "}</div>
+          ))}
+        </div>
+        <form className={css.row} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <span className={css.prompt} aria-hidden="true">{PROMPT}</span>
+          {/* Typing must never reach window or shell shortcuts. */}
+          <input
+            className={css.input}
+            aria-label="Terminal command"
+            value={cmd}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="npm test, ls, git status, clear"
+            onChange={(e) => setCmd(e.target.value)}
+            onKeyDown={(e) => e.stopPropagation()}
+          />
+        </form>
+        </div>
+      </div>
+    </div>
+  );
+}

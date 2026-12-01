@@ -501,3 +501,41 @@ for (const scene of ["", "?scene=light"]) {
     expect(violations).toEqual([]);
   });
 }
+
+// ---- Terminal app (Task 7). ----
+const openTerm = async (page: Page, scene = "") => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/" + scene);
+  await expect(frame(page, "code")).toBeVisible();
+  await shellDo(page, "open", "term");
+  await expect(page.getByRole("textbox", { name: "Terminal command" })).toBeVisible();
+};
+
+test("terminal: runs scripted commands, typing never reaches shell shortcuts", async ({ page }) => {
+  await openTerm(page);
+  const box = page.getByRole("textbox", { name: "Terminal command" });
+  const log = page.getByRole("log", { name: "Terminal output" });
+  await expect(page.getByText(/Simulated/).first()).toBeVisible();
+  const before = await page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
+  await box.focus();
+  await page.keyboard.type("npm test");
+  await page.keyboard.press("Enter");
+  await expect(log).toContainText("tests/pulse.test.ts:18");
+  await page.keyboard.type("wasd qe 123 [] / ?");
+  await page.keyboard.press("Enter");
+  await expect(log).toContainText("simulated terminal: command not available");
+  await page.keyboard.type("clear");
+  await page.keyboard.press("Enter");
+  await expect(log).not.toContainText("pulse.test.ts");
+  await expect(box).toBeFocused();
+  const after = await page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
+  expect(after).toBe(before);
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`axe: terminal clean ${scene || "(dark)"}`, async ({ page }) => {
+    await openTerm(page, scene);
+    const { violations } = await new AxeBuilder({ page }).include("[data-testid=win-term]").analyze();
+    expect(violations).toEqual([]);
+  });
+}
