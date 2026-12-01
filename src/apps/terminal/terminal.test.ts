@@ -36,7 +36,7 @@ describe("runCommand", () => {
     expect(runCommand("Npm Test").out).toEqual([NOT_AVAILABLE]);
   });
   it("extra args and unknown input are not available", () => {
-    for (const c of ["ls -la", "npm test --watch", "clear all", "rm -rf /", "git", "curl http://x"])
+    for (const c of ["ls -la", "npm test --watch", "clear all", "rm -rf /", "git", "curl http://x", "ls; rm -rf /", "npm test && x", "ls | cat", "$(ls)"])
       expect(runCommand(c)).toEqual({ out: [NOT_AVAILABLE] });
     expect(NOT_AVAILABLE).toBe("simulated terminal: command not available");
   });

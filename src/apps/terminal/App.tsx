@@ -7,7 +7,7 @@ import css from "./App.module.css";
 
 // Tone follows the leading glyph, which is always printed, so colour never carries state alone.
 const tone = (l: string) =>
-  l.startsWith("✓") ? css.ok : l.startsWith("✗") ? css.warn : l.includes("received") ? css.bad : l.startsWith(PROMPT) || l.startsWith("  ") ? css.mu : "";
+  l.startsWith("✓") ? css.ok : l.startsWith("✗") ? css.warn : l.includes("received") ? css.warn : l.startsWith(PROMPT) || l.startsWith("  ") ? css.mu : "";
 
 export default function TerminalApp() {
   const [lines, setLines] = useState<string[]>([...INTRO, ""]);
