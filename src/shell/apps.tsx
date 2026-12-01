@@ -3,6 +3,7 @@ import CodeApp from '../apps/code/App'
 import FilesApp from "../apps/files/App";
 import BrowserApp from "../apps/browser/App"
 import NotesApp from '../apps/notes/App'
+import ReaderApp from '../apps/reader/App'
 import TerminalApp from '../apps/terminal/App'
 import type { AppId } from './types'
 
@@ -19,17 +20,17 @@ export const APPS: Record<
   pdf: { name: 'Reader', color: '--coral', glyph: 'M9 9H19L24 14V25H9ZM12 16V18H21V16ZM12 20V22H21V20Z', title: 'pulse-v2-design.pdf', w: 700, h: 760 },
 }
 
-// Window content per app. Apps not built yet fall back to the placeholder; each app run adds one line here.
-export const APP_BODY: Partial<Record<AppId, ComponentType>> = {
+// Window content per app.
+export const APP_BODY: Record<AppId, ComponentType> = {
   code: CodeApp,
   web: BrowserApp,
   files: FilesApp,
   notes: NotesApp,
+  pdf: ReaderApp,
   term: TerminalApp,
 };
 
 export function AppBody({ app }: { app: AppId }) {
   const Body = APP_BODY[app];
-  if (Body) return <Body />;
-  return <p style={{ padding: "var(--space-5)", color: "var(--tx)" }}>{APPS[app].name} content arrives in a later task. Simulated prototype.</p>;
+  return <Body />;
 }

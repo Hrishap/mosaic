@@ -1,0 +1,20 @@
+.root { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--win2); color: var(--tx); font-family: var(--font-ui); font-size: 12px; overflow: hidden; }
+.bar { height: 38px; flex: none; display: flex; align-items: center; gap: var(--space-2); padding: 0 12px; background: var(--win); }
+.file { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 11px var(--font-mono); color: var(--mu); }
+.sim { color: var(--ambx); font: 400 11px var(--font-mono); white-space: nowrap; }
+.scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); }
+.scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* One cut corner (--cut-m) on each page; hard offset shadow is the signature. */
+.sheet { flex: none; box-sizing: border-box; max-width: 520px; width: 100%; margin: 0 auto; padding: 44px 48px; background: var(--win); line-height: 1.65; font-size: 13.5px; box-shadow: 10px 10px 0 var(--ink); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut-m)), calc(100% - var(--cut-m)) 100%, 0 100%); }
+.sheet p { margin: 0 0 14px; }
+.meta { font: 500 10px var(--font-mono); color: var(--mu); }
+.title { margin: 18px 0 16px; font-size: 2.3em; letter-spacing: -.04em; line-height: 1.02; }
+.rule { width: 64px; height: 10px; background: var(--coral); margin-bottom: 18px; }
+.diagram { display: block; width: 100%; margin: 8px 0 16px; font: 400 14px var(--font-ui); }
+.bx1 { fill: var(--win3); }
+.bx2 { fill: var(--mint); }
+.bx3 { fill: var(--amb); }
+.arrow { fill: var(--tx); }
+.t1 { fill: var(--tx); }
+.t2 { fill: var(--on-mint); }
+.t3 { fill: var(--on-amb); }

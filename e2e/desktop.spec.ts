@@ -748,3 +748,32 @@ for (const scene of ["", "?scene=light"]) {
     await scan();
   });
 }
+
+// ---- Reader app (Task 7). ----
+const pdfWin = (page: Page) => page.locator("[data-testid=win-pdf]");
+const openPdf = async (page: Page, scene = "") => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/" + scene);
+  await expect(frame(page, "code")).toBeVisible();
+  await shellDo(page, "open", "pdf");
+  await expect(pdfWin(page).getByRole("heading", { name: "Pulse API v2 migration" })).toBeVisible();
+};
+
+test("reader: simulated static pages in a keyboard-reachable region", async ({ page }) => {
+  await openPdf(page);
+  const w = pdfWin(page);
+  await expect(w.getByText(/Simulated document/)).toBeVisible();
+  await expect(w.getByRole("heading", { level: 2 })).toHaveCount(3);
+  await expect(w.getByRole("img", { name: /gateway/ })).toBeVisible();
+  const region = w.getByRole("region", { name: /pulse-v2-design\.pdf/ });
+  await region.focus();
+  await expect(region).toBeFocused();
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`axe: reader clean ${scene || "(dark)"}`, async ({ page }) => {
+    await openPdf(page, scene);
+    const { violations } = await new AxeBuilder({ page }).include("[data-testid=win-pdf]").analyze();
+    expect(violations).toEqual([]);
+  });
+}
