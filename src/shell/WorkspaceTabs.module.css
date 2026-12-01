@@ -1,6 +1,6 @@
 .host { position: absolute; left: calc(var(--spine-w) + 36px); top: 738px; }
 .head { display: flex; align-items: flex-end; gap: 18px; }
-.num { font: 700 92px/.78 var(--font-ui); letter-spacing: -.06em; }
+.num { font: 700 92px/.78 var(--font-ui); letter-spacing: -.06em; color: var(--mu); }
 .name { font: 600 34px/1 var(--font-ui); letter-spacing: -.03em; color: var(--tx); }
 .sub { margin-top: 6px; color: var(--mu); font-size: 13px; }
 .tabs { margin-top: 20px; display: flex; gap: 10px; align-items: center; }

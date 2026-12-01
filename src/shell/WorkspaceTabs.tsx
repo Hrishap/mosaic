@@ -24,7 +24,7 @@ export function WorkspaceTabs() {
   return (
     <div className={css.host}>
       <div className={css.head}>
-        <div className={css.num} aria-hidden="true" style={{ color: `var(--wall-${current}-a)` }}>{sp.num}</div>
+        <div className={css.num} aria-hidden="true">{sp.num}</div>
         <div>
           <div className={css.name} data-testid="workspace-name">{sp.name}</div>
           <div className={css.sub}>{sp.sub}</div>

@@ -2,6 +2,7 @@
 .toast { display: flex; background: var(--win2); color: var(--tx); box-shadow: var(--shadow-menu); animation: rise var(--t-layer) var(--ease); }
 .bar { width: 8px; flex: none; background: var(--mint); }
 .toast[data-tone="amb"] .bar { background: var(--amb); }
+.toast[data-tone="neutral"] .bar { background: var(--mu); }
 .toast[data-tone="red"] .bar { background: var(--red); }
 .text { padding: var(--space-3) 14px; }
 .title { font-weight: 600; }

@@ -33,7 +33,7 @@ export function Spine() {
   const act = activeApp(wins);
   const st = useShell.getState;
   const later = (label: string, phase: number) => () =>
-    st().say(`Not built yet (Phase ${phase})`, `${label} arrives in Phase ${phase}. This prototype is simulated.`, "amb");
+    st().say(`Not built yet (Phase ${phase})`, `${label} arrives in Phase ${phase}. This prototype is simulated.`, "neutral");
   const running = APP_ORDER.filter((a) => wins.some((w) => w.app === a));
   const rh = Math.min(44, Math.floor(288 / Math.max(1, running.length)));
   const { hh, mm, day } = formatClock(FICTIONAL_NOW);

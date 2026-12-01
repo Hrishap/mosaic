@@ -45,6 +45,16 @@ const pairs: [string, string][] = [
   ["--on-amb", "--amb"],
   ["--hit", "--ambx"],
   ["--hit", "--red"],
+  // Spine, workspace numeral/name/subtitle, tooltips, toast
+  ["--mu", "--spine"],
+  ["--mintx", "--spine"],
+  ["--ambx", "--spine"],
+  ["--tx", "--spine"],
+  ["--hit", "--hi"],
+  ["--tx", "--win2"],
+  ["--tx", "--ink"],
+  ["--mu", "--ink"],
+  ["--mintx", "--ink"],
 ];
 
 // Pairs that fail 4.5:1 today: tokens are not edited here (see README Open issues).
