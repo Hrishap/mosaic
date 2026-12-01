@@ -350,7 +350,7 @@ test("clicking a window raises it", async ({ page }) => {
 // ---- Spine, wallpaper, workspaces (Task 6) ----
 const spine = (page: Page) => page.getByRole("navigation", { name: "Spine" });
 const runBtn = (page: Page, name: string) => spine(page).getByRole("button", { name: new RegExp(`^${name}( ·|$)`) });
-const wsTab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^${name}`) });
+const wsTab = (page: Page, name: string) => page.getByRole("tablist", { name: "Workspaces" }).getByRole("tab", { name: new RegExp(`^${name}`) });
 
 test("spine: 68 px wide, left, with logo, clock and badge", async ({ page }) => {
   await openDesktop(page);
@@ -581,6 +581,48 @@ for (const scene of ["", "?scene=light"]) {
     expect(violations).toEqual([]);
     await codeWin(page).getByRole("button", { name: "Go to line" }).click();
     const again = await new AxeBuilder({ page }).include("[data-testid=win-code]").analyze();
+    expect(again.violations).toEqual([]);
+  });
+}
+
+// ---- Browser app (Task 7). ----
+const webWin = (page: Page) => page.locator("[data-testid=win-web]");
+const openWeb = async (page: Page, scene = "") => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/" + scene);
+  await expect(frame(page, "code")).toBeVisible();
+  await shellDo(page, "open", "web");
+  await expect(webWin(page).getByRole("tab", { name: "DevPulse · Overview" })).toBeVisible();
+};
+
+test("browser: simulated page, read-only address, tab switching with arrow keys", async ({ page }) => {
+  await openWeb(page);
+  const w = webWin(page);
+  await expect(w.getByText(/Simulated page/)).toBeVisible();
+  await expect(w.getByText("localhost:5173/repos/pulse-web")).toBeVisible();
+  await expect(w.locator("input, iframe")).toHaveCount(0);
+  await expect(w.getByText("86", { exact: true }).first()).toBeVisible();
+  await expect(w.getByRole("table")).toContainText("Fri 27");
+  await expect(w.getByText("Contract tests for /v2")).toBeVisible();
+  const t1 = w.getByRole("tab", { name: "DevPulse · Overview" });
+  const t2 = w.getByRole("tab", { name: "Pulse API v2" });
+  await t1.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(t2).toBeFocused();
+  await expect(t1).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(t2).toHaveAttribute("aria-selected", "true");
+  await expect(w.getByRole("tabpanel", { name: "Pulse API v2" })).toBeVisible();
+  await expect(w.getByText("docs.devpulse.local/api/v2/pulse")).toBeVisible();
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`axe: browser clean ${scene || "(dark)"}`, async ({ page }) => {
+    await openWeb(page, scene);
+    const { violations } = await new AxeBuilder({ page }).include("[data-testid=win-web]").analyze();
+    expect(violations).toEqual([]);
+    await webWin(page).getByRole("tab", { name: "Pulse API v2" }).click();
+    const again = await new AxeBuilder({ page }).include("[data-testid=win-web]").analyze();
     expect(again.violations).toEqual([]);
   });
 }

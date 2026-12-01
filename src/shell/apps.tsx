@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import CodeApp from '../apps/code/App'
+import BrowserApp from "../apps/browser/App"
 import NotesApp from '../apps/notes/App'
 import TerminalApp from '../apps/terminal/App'
 import type { AppId } from './types'
@@ -20,6 +21,7 @@ export const APPS: Record<
 // Window content per app. Apps not built yet fall back to the placeholder; each app run adds one line here.
 export const APP_BODY: Partial<Record<AppId, ComponentType>> = {
   code: CodeApp,
+  web: BrowserApp,
   notes: NotesApp,
   term: TerminalApp,
 };
