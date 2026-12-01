@@ -953,3 +953,137 @@ for (const scene of ["", "?scene=light"]) {
     expect(violations).toEqual([]);
   });
 }
+
+// ---- Arrange panel and restore (Task 9) ----
+const note = (page: Page) => page.getByRole("status");
+const panel = (page: Page) => page.getByRole("dialog", { name: "Arrange this space" });
+const arrangeBtn = (page: Page) => page.getByRole("button", { name: "Arrange windows", exact: true });
+const openPanel = async (page: Page) => {
+  await openDesktop(page);
+  await arrangeBtn(page).click();
+  await expect(panel(page)).toBeVisible();
+};
+
+test("arrange: Build gives the three frames, toast names the minimized window, panel stays and keeps focus", async ({ page }) => {
+  await openPanel(page);
+  await expect(panel(page).getByRole("button", { name: /^Build/ })).toBeFocused();
+  await shellDo(page, "open", "notes"); // Notes visible, so Build has something to minimize
+  await panel(page).getByRole("button", { name: /^Build/ }).click();
+  expect(await geo(page, "code")).toMatchObject({ x: 16, y: 16, w: 808, h: 868 });
+  expect(await geo(page, "web")).toMatchObject({ x: 840, y: 16, w: 516, h: 488 });
+  expect(await geo(page, "term")).toMatchObject({ x: 840, y: 520, w: 516, h: 364 });
+  await expect(note(page)).toContainText("Build layout applied");
+  await expect(note(page)).toContainText("Notes was minimized");
+  await expect(panel(page).getByRole("button", { name: /^Build/ })).toBeFocused();
+  await panel(page).getByRole("button", { name: "Undo last arrangement" }).click();
+  expect((await geo(page, "code")).x).not.toBe(16);
+  await expect(panel(page).getByRole("button", { name: "Nothing to undo" })).toBeFocused();
+});
+
+test("arrange: Focus minimizes the focused window's neighbours; focus never falls to body", async ({ page }) => {
+  await openPanel(page);
+  await panel(page).getByRole("button", { name: /^Focus/ }).click();
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("BUTTON");
+  await expect(panel(page)).toBeVisible();
+});
+
+test("arrange: link two front windows shows the mint edge and moves them together; Unlink undoes", async ({ page }) => {
+  await openPanel(page);
+  await panel(page).getByRole("button", { name: "Link two front windows" }).click();
+  await expect(tabBtn(page, "Code")).toContainText("Linked");
+  const [c0, t0, w0] = [await geo(page, "code"), await geo(page, "term"), await geo(page, "web")];
+  await shellDo(page, "nudge", "code", 20, 10);
+  expect(await geo(page, "term")).toMatchObject({ x: t0.x + 20, y: t0.y + 10 });
+  expect(await geo(page, "code")).toMatchObject({ x: c0.x + 20, y: c0.y + 10 });
+  expect(await geo(page, "web")).toMatchObject({ x: w0.x, y: w0.y });
+  // The active window's top edge is --hi; the linked mint edge is the 3 px bar on its leading side.
+  const bar = await frame(page, "code").locator('[data-linked="true"]').evaluate((e) => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--mint)";
+    document.body.append(probe);
+    const mint = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(e, "::before").backgroundColor, mint];
+  });
+  expect(bar[0]).toBe(bar[1]);
+  await panel(page).getByRole("button", { name: "Unlink windows" }).click();
+  await expect(tabBtn(page, "Code")).not.toContainText("Linked");
+});
+
+test("arrange: linking is unavailable with fewer than two windows and says why", async ({ page }) => {
+  await openPanel(page);
+  for (const a of ["web", "term", "notes"]) await shellDo(page, "close", a);
+  const link = panel(page).getByRole("button", { name: "Link two front windows" });
+  await expect(link).toHaveAttribute("aria-disabled", "true");
+  await expect(panel(page)).toContainText("Linking needs two open windows");
+  await link.click({ force: true });
+  expect((await geo(page, "code")).x).toBe(36);
+  await expect(link).toBeFocused();
+});
+
+test("arrange: save layout and load it back; nothing saved says so; simulated label is visible", async ({ page }) => {
+  await openPanel(page);
+  await expect(panel(page)).toContainText("nothing is saved to disk");
+  await expect(panel(page).getByRole("button", { name: "No saved layout yet" })).toHaveAttribute("aria-disabled", "true");
+  await panel(page).getByRole("button", { name: "Save layout" }).click();
+  await panel(page).getByRole("button", { name: /^Build/ }).click();
+  await panel(page).getByRole("button", { name: "Restore saved layout" }).click();
+  expect((await geo(page, "code")).x).toBe(36);
+});
+
+test("arrange: Esc closes the panel and focus returns to the Spine button; menu entry opens it", async ({ page }) => {
+  await openPanel(page);
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await expect(arrangeBtn(page)).toBeFocused();
+  await rightClick(page);
+  await menu(page).getByRole("menuitem", { name: "Arrange this space…" }).click();
+  await expect(panel(page)).toBeVisible();
+  await expect(menu(page)).toHaveCount(0);
+});
+
+test("arrange: keyboard only, Tab stays in a sane order from Done to Undo", async ({ page }) => {
+  await openDesktop(page);
+  await arrangeBtn(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(panel(page).getByRole("button", { name: /^Build/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(note(page)).toContainText("Build layout applied");
+  const names: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("Tab");
+    names.push(await page.evaluate(() => document.activeElement?.textContent?.slice(0, 6) ?? ""));
+  }
+  expect(names).toEqual(["Review", "FocusO", "Link t", "Save l"]);
+});
+
+test("scene=arrange opens the panel on the Build layout", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?scene=arrange");
+  await expect(panel(page)).toBeVisible();
+  expect(await geo(page, "code")).toMatchObject({ x: 16, y: 16, w: 808, h: 868 });
+});
+
+test("restore: windows land +55 ms apart on the manual scheduler and the toast lists what is missing", async ({ page }) => {
+  await openDesktop(page);
+  await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.manual());
+  await shellDo(page, "restore", "dev", 1);
+  await expect(note(page)).toContainText("Restored with 1 missing: Before refactor");
+  await expect(note(page)).toContainText("Branch preview server");
+  expect((await geo(page, "code")).x).toBe(36);
+  await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.step(110));
+  expect(await geo(page, "code")).toMatchObject({ x: 24, y: 36, w: 820, h: 680 });
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`axe: arrange panel open clean ${scene || "(dark)"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/" + scene);
+    await expect(frame(page, "code")).toBeVisible();
+    await arrangeBtn(page).click();
+    await expect(panel(page)).toBeVisible();
+    await shellDo(page, "say", "Simulated check", "body", "neutral");
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  });
+}

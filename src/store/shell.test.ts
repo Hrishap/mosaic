@@ -172,3 +172,87 @@ describe('shell store', () => {
     expect(win(st, 'term')!.max).toBe(true)
   })
 })
+
+describe('arrange and restore', () => {
+  it('Build gives the engine frames, toasts what was minimized, and undo returns the previous layout', () => {
+    const { st } = mk()
+    st.getState().open('notes')
+    const before = st.getState().sets.dev
+    st.getState().applyPreset('build')
+    expect(win(st, 'code')).toMatchObject({ x: 16, y: 16, w: 808, h: 868 })
+    expect(win(st, 'web')).toMatchObject({ x: 840, y: 16, w: 516, h: 488 })
+    expect(win(st, 'term')).toMatchObject({ x: 840, y: 520, w: 516, h: 364 })
+    expect(win(st, 'notes')?.min).toBe(true)
+    const t = st.getState().toast!
+    expect(t.title).toBe('Build layout applied')
+    expect(t.body).toContain('Notes was minimized')
+    st.getState().undoLayout()
+    expect(st.getState().sets.dev).toEqual(before)
+    expect(st.getState().undo).toBeNull()
+  })
+
+  it('linkFront toggles a group, needs two visible windows, and can be undone', () => {
+    const { st } = mk()
+    st.getState().linkFront()
+    expect(st.getState().sets.dev.filter((w) => w.group).map((w) => w.app).sort()).toEqual(['code', 'term'])
+    st.getState().undoLayout()
+    expect(st.getState().sets.dev.every((w) => w.group === null)).toBe(true)
+    for (const a of ['web', 'term', 'notes']) st.getState().close(a as 'web')
+    const keep = st.getState().sets.dev
+    st.getState().linkFront()
+    expect(st.getState().sets.dev).toBe(keep)
+  })
+
+  it('save layout and load it back; load with nothing saved does nothing', () => {
+    const { st } = mk()
+    const keep = st.getState().sets.dev
+    st.getState().loadLayout()
+    expect(st.getState().sets.dev).toBe(keep)
+    st.getState().saveLayout()
+    st.getState().applyPreset('focus')
+    st.getState().loadLayout()
+    expect(st.getState().sets.dev).toEqual(keep)
+  })
+
+  it('restore staggers windows by 55 ms, lands exactly on the snapshot and toasts missing items', () => {
+    const { st, sch } = mk()
+    st.getState().restore('dev', 1) // Before refactor: notes, term, code; 1 missing
+    expect(win(st, 'notes')).toMatchObject({ x: 868, y: 36 })
+    expect(win(st, 'code')).toMatchObject({ x: 36 }) // not yet placed (old frame)
+    expect(st.getState().toast?.title).toBe('Restored with 1 missing: Before refactor')
+    expect(st.getState().toast?.body).toBe('Not available: Branch preview server.')
+    sch.step(54)
+    expect(win(st, 'term')).toMatchObject({ x: 818 })
+    sch.step(1)
+    expect(win(st, 'term')).toMatchObject({ x: 560, y: 500 })
+    expect(win(st, 'code')).toMatchObject({ x: 36 })
+    sch.step(55)
+    expect(win(st, 'code')).toMatchObject({ x: 24, y: 36 })
+    expect(win(st, 'web')).toBeUndefined()
+    expect(st.getState().sets.dev.map((w) => w.app)).toEqual(['notes', 'term', 'code'])
+  })
+
+  it('a newer action finishes a pending restore first; no stale timer applies later', () => {
+    const { st, sch } = mk()
+    st.getState().restore('dev', 1)
+    st.getState().applyPreset('review')
+    expect(win(st, 'web')).toMatchObject({ x: 16, y: 16, w: 872 })
+    const after = st.getState().sets.dev
+    sch.step(500)
+    expect(st.getState().sets.dev).toEqual(after)
+    st.getState().undoLayout() // returns the fully restored layout, not a half one
+    expect(st.getState().sets.dev.map((w) => w.app)).toEqual(['notes', 'term', 'code'])
+    expect(win(st, 'code')).toMatchObject({ x: 24, y: 36 })
+  })
+
+  it('switching space completes the restore; a restore into another space switches to it', () => {
+    const { st, sch } = mk()
+    st.getState().restore('dev', 2)
+    st.getState().setSpace('study')
+    expect(st.getState().sets.dev.map((w) => w.app)).toEqual(['notes', 'web'])
+    sch.step(500)
+    st.getState().restore('reel', 0)
+    expect(st.getState().current).toBe('reel')
+    expect(st.getState().toast?.body).toBe('Not available: USB drive “ASSETS”, Video editor project cache.')
+  })
+})

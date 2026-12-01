@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { createManualScheduler } from "../sim/scheduler";
+import { ArrangePanel } from "../shell/ArrangePanel";
 import { DesktopEvents } from "../shell/DesktopEvents";
 import { Menu } from "../shell/Menu";
 import { sceneFromSearch } from "../shell/scenes";
@@ -53,6 +54,7 @@ export default function Home() {
             </WindowLayer>
             <Menu />
           </main>
+          <ArrangePanel />
           <Toast />
           <DesktopEvents />
         </Stage>

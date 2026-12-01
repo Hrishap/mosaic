@@ -25,12 +25,14 @@ export type ShellState = {
   drag: DragState | null
   ghost: Rect | null
   themeOverride: 'dark' | 'light' | null
+  saved: { space: SpaceId; wins: Win[] } | null // in-memory only; nothing is written to disk
+  undo: { space: SpaceId; wins: Win[] } | null // the layout before the last preset, link, load or restore
 }
 
 export type SceneId = 'work' | 'arrange' | 'light'
 
 export const initialShell = (): ShellState => ({
-  current: 'dev', sets: initialSets(), panel: null, menu: null, toast: null, drag: null, ghost: null, themeOverride: null,
+  current: 'dev', sets: initialSets(), panel: null, menu: null, toast: null, drag: null, ghost: null, themeOverride: null, saved: null, undo: null,
 })
 
 export const effectiveTheme = (prefsTheme: 'dark' | 'light', override: 'dark' | 'light' | null) =>
