@@ -2,7 +2,7 @@ import { applyPreset } from './engine'
 import { initialSets, type SpaceId } from './fixtures'
 import type { AppId, Rect, Win } from './types'
 
-export type MenuState = { kind: 'win' | 'desk'; app?: AppId; x: number; y: number; id: number }
+export type MenuState = { kind: 'win' | 'desk' | 'spine'; app?: AppId; x: number; y: number; id: number } // x, y: stage pixels (0..1440, 0..900)
 export type Toast = { title: string; body: string; tone: string }
 export type DragState = {
   app: AppId

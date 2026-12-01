@@ -3,7 +3,7 @@
 import { useShell } from "../store/shell";
 import css from "./Toast.module.css";
 
-// Minimal: shows the store's toast (the store closes it after 7 s). Dismiss, stacking and history land with menus and toasts.
+// One toast at a time, as in the source (a new one replaces the old). The store closes it after 7 s on its scheduler.
 export function Toast() {
   const toast = useShell((s) => s.toast);
   if (!toast) return null;
@@ -15,6 +15,7 @@ export function Toast() {
           <div className={css.title}>{toast.title}</div>
           <div className={css.body}>{toast.body}</div>
         </div>
+        <button type="button" className={css.close} onClick={() => useShell.getState().closeToast()}>Dismiss</button>
       </div>
     </div>
   );

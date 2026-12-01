@@ -6,3 +6,5 @@
   background: var(--ink);
   transform-origin: top left;
 }
+/* Focusable by click so Esc works after clicking bare desktop; not a tab stop and not interactive. */
+.stage:focus { outline: none; }

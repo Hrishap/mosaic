@@ -168,6 +168,7 @@ export function Window({ app, children }: { app: AppId; children?: ReactNode }) 
       >
         <div
           className={css.tab}
+          data-wintab=""
           data-active={active}
           style={{ width: tabW }}
           onPointerDown={begin("move")}

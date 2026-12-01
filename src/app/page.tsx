@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { createManualScheduler } from "../sim/scheduler";
+import { DesktopEvents } from "../shell/DesktopEvents";
+import { Menu } from "../shell/Menu";
 import { sceneFromSearch } from "../shell/scenes";
 import { MIN_DESKTOP_W } from "../shell/stageMath";
 import { SmallScreen } from "../shell/SmallScreen";
@@ -12,14 +15,20 @@ import { Toast } from "../shell/Toast";
 import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
 import { AppBody } from "../shell/apps";
-import { useShell } from "../store/shell";
+import { swapScheduler, useShell } from "../store/shell";
 
 export default function Home() {
   const viewport = useViewport();
   const wins = useShell((s) => s.sets[s.current]);
   const current = useShell((s) => s.current);
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production") (window as unknown as { __shell: typeof useShell }).__shell = useShell; // test hook
+    if (process.env.NODE_ENV !== "production") {
+      // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
+      const w = window as unknown as { __shell: typeof useShell; __scheduler: { manual(): void; step(ms: number): void } };
+      w.__shell = useShell;
+      let manual = createManualScheduler();
+      w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
+    }
     useShell.getState().applyScene(sceneFromSearch(window.location.search).state);
   }, []);
   return (
@@ -42,8 +51,10 @@ export default function Home() {
                 </Window>
               ))}
             </WindowLayer>
+            <Menu />
           </main>
           <Toast />
+          <DesktopEvents />
         </Stage>
       )}
     </>

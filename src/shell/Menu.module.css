@@ -1,0 +1,18 @@
+.scrim { position: absolute; inset: 0; z-index: 905; }
+/* The cut corner clips box-shadow, so the hard shadow is a filter on the wrapper. Offset only, no blur. */
+.shadow { position: absolute; z-index: 910; filter: drop-shadow(var(--shadow-menu)); animation: rise var(--t-menu) var(--ease); }
+.menu { background: var(--win2); color: var(--tx); padding: 6px 0; clip-path: polygon(0 0, calc(100% - var(--cut-m)) 0, 100% var(--cut-m), 100% 100%, 0 100%); }
+.head { display: flex; flex-direction: column; gap: 2px; padding: 6px 14px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.title, .sub, .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title { font-weight: 600; }
+.sub, .key { font: 400 11px var(--font-mono); color: var(--mu); }
+.sep { height: 1px; margin: 4px 0; background: var(--line); }
+.item { width: 100%; height: 32px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 0; background: transparent; color: var(--tx); text-align: left; font: inherit; cursor: pointer; }
+.item[data-danger] { color: var(--red); }
+.label { flex: 1; min-width: 0; }
+.item:hover { background: var(--win3); }
+.item[data-danger]:hover, .item[data-danger]:focus { background: var(--win); } /* --red keeps 4.5:1 here, not on --win3 */
+/* Focus is never colour alone: a 3 px bar on the leading edge and the ring, as well as the lighter fill. */
+.item:focus { outline: none; background: var(--win3); box-shadow: inset 3px 0 0 var(--mintx); }
+.item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

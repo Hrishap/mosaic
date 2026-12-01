@@ -35,7 +35,7 @@ export function Stage({ viewport, children }: { viewport: Viewport; children: Re
   return (
     <ScaleContext.Provider value={scale}>
       <RectContext.Provider value={getRect}>
-        <div ref={ref} className={css.stage} data-stage-scale={scale} style={{ left, top, transform: `scale(${scale})`, visibility: viewport.ready ? "visible" : "hidden" }}>
+        <div ref={ref} tabIndex={-1} className={css.stage} data-stage-scale={scale} style={{ left, top, transform: `scale(${scale})`, visibility: viewport.ready ? "visible" : "hidden" }}>
           {children}
         </div>
       </RectContext.Provider>

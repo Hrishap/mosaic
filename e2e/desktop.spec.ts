@@ -777,3 +777,179 @@ for (const scene of ["", "?scene=light"]) {
     expect(violations).toEqual([]);
   });
 }
+
+// ---- Menu, toast, global keys (Task 8). ----
+type Sched = { manual(): void; step(ms: number): void };
+const menu = (page: Page) => page.getByRole("menu");
+const toast = (page: Page) => page.getByRole("status").filter({ hasText: /Not built yet|Simulated/ });
+// A viewport point on bare desktop (not on a window, nav or tab list), scanning from the chosen corner.
+const freePoint = (page: Page, fromBottomRight = false) =>
+  page.evaluate((br) => {
+    const w = window.innerWidth, h = window.innerHeight;
+    for (let i = 0; i < 40; i++) {
+      for (let j = 0; j < 40; j++) {
+        const x = br ? w - 6 - i * 20 : 90 + i * 20, y = br ? h - 6 - j * 20 : 60 + j * 20;
+        const el = document.elementFromPoint(x, y);
+        if (el && el.closest("main[aria-label=Desktop]") && !el.closest("[data-testid^=win-], [role=tablist], a, button, p")) return { x, y };
+      }
+    }
+    throw new Error("no free desktop point");
+  }, fromBottomRight);
+const rightClick = async (page: Page, fromBottomRight = false) => {
+  const p = await freePoint(page, fromBottomRight);
+  await page.mouse.click(p.x, p.y, { button: "right" });
+};
+
+test("menu: right-click desktop opens it, arrows move, Esc closes and restores focus", async ({ page }) => {
+  await openDesktop(page);
+  await rightClick(page); // the click focuses the stage, which is where focus returns to
+  await expect(menu(page)).toBeVisible();
+  const items = menu(page).getByRole("menuitem");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowUp");
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+  await expect(stage(page)).toBeFocused();
+});
+
+test("menu: Esc returns focus to the window tab that opened it", async ({ page }) => {
+  await openDesktop(page);
+  const origin = tabBtn(page, "Code");
+  await origin.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+  await expect(origin).toBeFocused();
+});
+
+test("menu: opening only opens; nothing changes until Enter", async ({ page }) => {
+  await openDesktop(page);
+  const before = await page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
+  await rightClick(page);
+  await expect(menu(page)).toBeVisible();
+  const after = await page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
+  expect(after).toBe(before);
+  await page.keyboard.press("Escape");
+});
+
+test("menu: window options by Shift+F10 act through the store; Close is last", async ({ page }) => {
+  await openDesktop(page);
+  await tabBtn(page, "Code").focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(menu(page)).toHaveAccessibleName("Code");
+  await expect(menu(page).getByRole("menuitem").last()).toHaveText(/Close window/);
+  await menu(page).getByRole("menuitem", { name: /^Maximize/ }).click();
+  await expect.poll(async () => (await geo(page, "code")).max).toBe(true);
+  await tabBtn(page, "Code").focus();
+  await page.keyboard.press("ContextMenu");
+  await menu(page).getByRole("menuitem", { name: /^Close window/ }).press("Enter");
+  await expect(frame(page, "code")).toHaveCount(0);
+});
+
+test("menu: items without an effect say so", async ({ page }) => {
+  await openDesktop(page);
+  await rightClick(page);
+  await menu(page).getByRole("menuitem", { name: /^Search/ }).click();
+  await expect(toast(page)).toContainText("Not built yet (Phase 2)");
+});
+
+test("menu: spine right-click opens spine options", async ({ page }) => {
+  await openDesktop(page);
+  await page.getByRole("button", { name: "Settings", exact: true }).click({ button: "right" });
+  await expect(menu(page)).toHaveAccessibleName("Spine");
+});
+
+test("menu: native menu stays in editable targets and is blocked elsewhere", async ({ page }) => {
+  await openDesktop(page);
+  await shellDo(page, "open", "notes");
+  const ta = frame(page, "notes").getByRole("textbox");
+  await ta.click({ button: "right" });
+  await expect(menu(page)).toHaveCount(0);
+  const prevented = await page.evaluate(() => {
+    const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 700, clientY: 400 });
+    document.querySelector("main[aria-label=Desktop]")!.dispatchEvent(e);
+    const t = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    document.querySelector("textarea")!.dispatchEvent(t);
+    return [e.defaultPrevented, t.defaultPrevented];
+  });
+  expect(prevented).toEqual([true, false]);
+});
+
+test("toast: closes after 7 s on the manual scheduler, not before", async ({ page }) => {
+  await openDesktop(page);
+  await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.manual());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(toast(page)).toContainText("Not built yet (Phase 2)");
+  await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.step(6900));
+  await expect(toast(page)).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.step(200));
+  await expect(toast(page)).toHaveCount(0);
+});
+
+test("keys: Esc closes menu, then panel, then toast, one per press", async ({ page }) => {
+  await openDesktop(page);
+  await tabBtn(page, "Code").focus();
+  await shellDo(page, "setPanel", "arrange");
+  await rightClick(page); // opening a menu clears any toast, so the toast comes after it
+  await expect(menu(page)).toBeVisible();
+  await shellDo(page, "say", "Simulated check", "body", "neutral");
+  await expect(toast(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+  await expect(stage(page)).toBeFocused(); // focus is back inside the desktop, so the next Esc counts
+  expect(await page.evaluate(() => (window as unknown as { __shell: Hook }).__shell.getState().panel)).toBe("arrange");
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => (window as unknown as { __shell: Hook }).__shell.getState().panel)).toBeNull();
+  await expect(toast(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toast(page)).toHaveCount(0);
+});
+
+test("keys: typing and Esc in a textarea touch no other layer", async ({ page }) => {
+  await openDesktop(page);
+  await shellDo(page, "open", "notes");
+  const ta = frame(page, "notes").getByRole("textbox");
+  await ta.click();
+  await shellDo(page, "say", "Simulated check", "body", "neutral");
+  await ta.press("Escape");
+  await expect(toast(page)).toBeVisible();
+  await ta.press("Shift+F10");
+  await expect(menu(page)).toHaveCount(0);
+  await ta.pressSequentially("k");
+  await expect(ta).toBeFocused();
+});
+
+test("menu: clamps to the stage at scale 1.25", async ({ page }) => {
+  await openDesktop(page, 1800, 1125);
+  expect(await scaleOf(page)).toBeCloseTo(1.25, 2);
+  await rightClick(page, true);
+  const m = (await menu(page).boundingBox())!;
+  const s = (await stage(page).boundingBox())!;
+  expect(m.x).toBeGreaterThanOrEqual(s.x);
+  expect(m.y).toBeGreaterThanOrEqual(s.y);
+  expect(m.x + m.width).toBeLessThanOrEqual(s.x + s.width);
+  expect(m.y + m.height).toBeLessThanOrEqual(s.y + s.height);
+  expect(m.width).toBeCloseTo(272 * 1.25, 0);
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`axe: menu open clean ${scene || "(dark)"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/" + scene);
+    await expect(frame(page, "code")).toBeVisible();
+    await rightClick(page);
+    await expect(menu(page)).toBeVisible();
+    await shellDo(page, "say", "Simulated check", "body", "neutral");
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+  });
+}

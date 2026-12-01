@@ -64,6 +64,9 @@ const pairs: [string, string][] = [
   ["--ambx", "--win2"],
   // Files app: place counts on hover
   ["--mu", "--win3"],
+  // Menu and toast: items (--tx/--win2), hover and focus fill (--tx/--win3, --mu/--win3). The destructive item is --red on
+  // --win2 at rest and on --win when hovered or focused (--red on --win3 is 4.39 in dark). The focus bar is non-text.
+  ["--red", "--win2"],
   // Reader app: page text, byline, simulated label and diagram labels reuse --tx/--mu/--ambx on --win and the
   // --tx/--win3, --on-mint/--mint, --hit/--hi pairs above; --coral is only a non-text accent bar.
 ];

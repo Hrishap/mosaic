@@ -22,6 +22,7 @@ type Actions = {
   setPanel(panel: ShellState['panel']): void
   openMenu(target: Omit<MenuState, 'id'>): void
   closeMenu(): void
+  closeToast(): void
   say(title: string, body: string, tone: string): void
   applyScene(state: ShellState): void
 }
@@ -97,6 +98,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       setPanel: (panel) => set({ panel }),
       openMenu: (t) => set((s) => ({ menu: { ...t, id: (s.menu?.id ?? 0) + 1 }, toast: null })),
       closeMenu: () => set({ menu: null }),
+      closeToast: () => set({ toast: null }),
       say(title, body, tone) {
         const toast = { title, body, tone }
         scheduler.cancel(toastTimer)
@@ -110,4 +112,9 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
   })
 }
 
-export const useShell = createShellStore(browserScheduler, initialShell())
+// The app store runs on a scheduler that tests may swap for a manual one (non-production hook in page.tsx).
+let active: Scheduler = browserScheduler
+const swappable: Scheduler = { after: (ms, fn) => active.after(ms, fn), cancel: (id) => active.cancel(id), step: (ms) => active.step(ms) }
+export const swapScheduler = (s: Scheduler) => { active = s }
+
+export const useShell = createShellStore(swappable, initialShell())
