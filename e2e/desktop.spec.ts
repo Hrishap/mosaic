@@ -709,6 +709,23 @@ test("files: rename conflict, trash and restore, new folder numbering", async ({
   await expect(w.getByRole("option").nth(1)).toBeFocused();
 });
 
+test("files: Save name button commits with the mouse; leaving the box cancels", async ({ page }) => {
+  await openFiles(page);
+  const w = filesWin(page);
+  await w.getByRole("button", { name: /^Downloads/ }).click();
+  await w.getByRole("option", { name: /cleanup-tool.sh/ }).click();
+  await w.getByRole("button", { name: "Rename" }).click();
+  await w.getByRole("textbox", { name: /New name for/ }).fill("mouse-saved.sh");
+  await w.getByRole("button", { name: "Save name" }).click();
+  await expect(w.getByRole("option", { name: /mouse-saved.sh/ })).toBeVisible();
+  await w.getByRole("button", { name: "Rename" }).click();
+  await w.getByRole("textbox", { name: /New name for/ }).fill("not-saved.sh");
+  await w.getByRole("navigation", { name: "Places" }).getByRole("button", { name: /^Home/ }).click();
+  await expect(w.getByRole("textbox")).toHaveCount(0);
+  await w.getByRole("button", { name: /^Downloads/ }).click();
+  await expect(w.getByRole("option", { name: /not-saved/ })).toHaveCount(0);
+});
+
 for (const scene of ["", "?scene=light"]) {
   test(`axe: files clean ${scene || "(dark)"}`, async ({ page }) => {
     await openFiles(page, scene);

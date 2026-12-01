@@ -181,7 +181,7 @@ export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => 
                 say("Rename cancelled.");
                 refocus.current = true;
               }}
-              onBlur={stopEdit}
+              onBlur={(e) => !e.currentTarget.form?.contains(e.relatedTarget) && stopEdit()}
             />
             <Button size={32} type="submit" variant="primary">Save name</Button>
             {err && <p id="files-rename-err" className={css.err}><span aria-hidden="true">! </span>{err}</p>}

@@ -25,6 +25,7 @@
 .cols span:nth-child(2) { width: 92px; }
 .cols span:nth-child(3) { width: 64px; text-align: right; }
 .row { width: 100%; height: 36px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; }
+.row[aria-selected="true"]:focus-visible { outline-color: var(--hit); }
 .row:hover { background: var(--win2); }
 /* Selected: inverted fill and inset bar, plus aria-selected. */
 .row[aria-selected="true"] { background: var(--hi); color: var(--hit); box-shadow: inset 4px 0 0 var(--mintx); }

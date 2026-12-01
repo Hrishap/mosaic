@@ -153,6 +153,8 @@ describe("focus ring contrast >= 3:1 (derived from the CSS)", () => {
   cases.push(["tab inactive", ringOf(inactive)!, token(inactive.background)!]);
   const active = cascade(tab, [".tab", ".active", ".tab:focus-visible", ".active:focus-visible"]);
   cases.push(["tab active", ringOf(active)!, token(active.background)!]);
+  // Files: selected row is filled with --hi, so its ring is --hit (Files/App.module.css).
+  cases.push(["files selected row", "--hit", "--hi"]);
   for (const [name, ring, fill] of cases) {
     for (const theme of ["dark", "light"] as const) {
       it(`${theme}: ${name} ring ${ring} on ${fill}`, () => {
