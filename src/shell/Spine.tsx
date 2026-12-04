@@ -39,7 +39,8 @@ export function Spine() {
     st().open(app); // focuses and restores; never closes or moves
     focusWindow(app);
   };
-  const running = APP_ORDER.filter((a) => wins.some((w) => w.app === a));
+  // History has its own button above, so it gets no second tile (Desktop.dc.html spineIds).
+  const running = APP_ORDER.filter((a) => a !== "ledger" && wins.some((w) => w.app === a));
   const rh = Math.min(44, Math.floor(288 / Math.max(1, running.length)));
   const { hh, mm, day } = formatClock(FICTIONAL_NOW);
 
@@ -58,6 +59,7 @@ export function Spine() {
       {DESTS.map((d) => (
         <button
           key={d.id}
+          data-spine-app={d.app}
           type="button"
           className={`${css.btn} ${css.dest}`}
           data-tone={d.tone}

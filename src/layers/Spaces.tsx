@@ -22,6 +22,22 @@ const HOLDS: Record<AppId, string> = {
 
 const visible = (wins: Win[]) => wins.filter((w) => !w.min).sort((a, b) => a.z - b.z);
 
+// Each app's surface as its window draws it: the browser page and paper stay light, code and terminal keep their own.
+const SURFACE: Partial<Record<AppId, { theme?: "light" | "dark"; fill: string }>> = {
+  web: { theme: "light", fill: "--win" },
+  notes: { theme: "light", fill: "--win" },
+  pdf: { theme: "light", fill: "--win" },
+  term: { theme: "dark", fill: "--spine" },
+  code: { fill: "--code" },
+};
+
+// Stand-in lines of text for the large preview: widths and indents are fixed arithmetic, as in the source.
+function Bars({ app, height }: { app: AppId; height: number }) {
+  return Array.from({ length: Math.max(3, Math.floor((height - 36) / 15)) }, (_, i) => (
+    <span key={i} className={css.bar} data-accent={i % 5 === 1 || undefined} style={{ width: `${28 + ((i * 37 + app.length * 11) % 60)}%`, marginLeft: app === "code" ? ((i * 3) % 4) * 10 : 0 }} />
+  ));
+}
+
 // A scaled picture of a layout; the words beside it carry the meaning.
 function Mini({ wins, width, titles }: { wins: Win[]; width: number; titles?: boolean }) {
   const k = width / 1372;
@@ -33,6 +49,9 @@ function Mini({ wins, width, titles }: { wins: Win[]; width: number; titles?: bo
         return (
           <span key={w.app} className={css.win} data-front={i === shown.length - 1 || undefined} style={{ left: r.x * k, top: r.y * k, width: r.w * k, height: r.h * k, "--app": `var(${APPS[w.app].color})` } as CSSProperties}>
             <span className={css.tab}>{titles && APPS[w.app].name}</span>
+            <span className={css.body} data-mini={w.app} data-theme={SURFACE[w.app]?.theme} style={{ background: `var(${SURFACE[w.app]?.fill ?? "--win"})` }}>
+              {titles && <Bars app={w.app} height={r.h * k} />}
+            </span>
           </span>
         );
       })}

@@ -9,8 +9,12 @@
 .stage [data-space="reel"] { --wall: var(--wall-reel-1); }
 
 .mini { display: block; position: relative; overflow: hidden; background: var(--wall); }
-.win { display: block; position: absolute; background: var(--win); box-shadow: var(--shadow-inactive); }
-.tab { display: block; width: 60%; height: 5px; background: var(--app); }
+.win { display: flex; flex-direction: column; position: absolute; background: var(--win); box-shadow: var(--shadow-inactive); }
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.preview .body { gap: var(--space-2); padding: 10px var(--space-3); }
+.bar { flex: none; height: 5px; background: var(--mu); opacity: .55; }
+.bar[data-accent] { background: var(--app); opacity: 1; }
+.tab { flex: none; display: block; width: 60%; height: 5px; background: var(--app); }
 
 .spaces { position: absolute; left: var(--space-6); top: 100px; width: 250px; display: flex; flex-direction: column; gap: 14px; }
 .space { border: 0; padding: var(--space-2) var(--space-3); background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; }

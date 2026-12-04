@@ -119,46 +119,72 @@ for (const how of ["Dismiss", "the timer"] as const) {
   });
 }
 
-const motion = (page: Page) =>
-  launcher(page).evaluate((el) => {
+const motion = (page: Page, name = "Applications") =>
+  page.getByRole("dialog", { name }).evaluate((el) => {
     const read = (e: Element) => {
       const c = getComputedStyle(e);
-      return { name: c.animationName, duration: c.animationDuration };
+      return { name: c.animationName, duration: c.animationDuration, transform: c.transform };
     };
-    return { layer: read(el), panel: read(el.children[1]) };
+    return { layer: read(el), content: [...el.children].slice(1).map(read) };
   });
 
 test("launcher motion: 180 ms fade and lift by default", async ({ page }) => {
   await openDesktop(page, "?scene=launcher");
   const m = await motion(page);
-  expect(m.layer).toEqual({ name: expect.stringContaining("fade"), duration: "0.18s" });
-  expect(m.panel).toEqual({ name: expect.stringContaining("lift"), duration: "0.18s" });
+  expect(m.layer).toMatchObject({ name: expect.stringContaining("fade"), duration: "0.18s" });
+  expect(m.content[0]).toMatchObject({ name: expect.stringContaining("lift"), duration: "0.18s" });
 });
 
+// Every element whose shadow still carries one of the two ambient layers (docs/03 section 3).
+const ambient = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => /0px (24px 48px|12px 28px)/.test(getComputedStyle(e).boxShadow)).length);
+
+const KEY = "mosaic.system.v1";
+const prefsOf = (p: Record<string, string> = {}) => JSON.stringify({ v: 1, theme: "dark", motion: "on", transparency: "on", scale: 100, ...p });
+const SCENES = [["launcher", "Applications"], ["spaces", "Spaces"], ["history", null]] as const;
 const REDUCED: { name: string; prefs?: Record<string, string>; media?: string }[] = [
   { name: "Reduce motion setting", prefs: { motion: "off" } },
   { name: "Reduce transparency setting", prefs: { transparency: "off" } },
   { name: "OS reduced motion", media: "prefers-reduced-motion" },
   { name: "OS reduced transparency", media: "prefers-reduced-transparency" },
 ];
-for (const r of REDUCED) {
-  test(`launcher motion: ${r.name} gives a 150 ms fade and no lift`, async ({ page }) => {
-    if (r.prefs)
-      await page.addInitScript(
-        (v) => localStorage.setItem("mosaic.system.v1", v),
-        JSON.stringify({ v: 1, theme: "dark", motion: "on", transparency: "on", scale: 100, ...r.prefs }),
-      );
-    if (r.media) {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: r.media, value: "reduce" }] });
-    }
-    await openDesktop(page, "?scene=launcher");
-    if (r.media) expect(await page.evaluate((q) => matchMedia(q).matches, `(${r.media}: reduce)`)).toBe(true);
-    else await expect(page.locator("html")).toHaveAttribute(`data-${Object.keys(r.prefs!)[0]}`, "off");
-    const m = await motion(page);
-    expect(m.layer).toEqual({ name: expect.stringContaining("fade"), duration: "0.15s" });
-    expect(m.panel.name).toBe("none");
+
+for (const [scene, dialog] of SCENES) {
+  test(`${scene}: by default windows carry the ambient shadow`, async ({ page }) => {
+    await openDesktop(page, `?scene=${scene}`);
+    expect(await ambient(page)).toBeGreaterThan(0);
   });
+
+  for (const r of REDUCED) {
+    test(`${scene}: ${r.name} gives ${dialog ? "a 150 ms layer fade, no transform and " : ""}no ambient shadow`, async ({ page }) => {
+      if (r.prefs) await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, prefsOf(r.prefs)]);
+      if (r.media) {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: r.media, value: "reduce" }] });
+      }
+      await openDesktop(page, `?scene=${scene}`);
+      if (r.media) expect(await page.evaluate((q) => matchMedia(q).matches, `(${r.media}: reduce)`)).toBe(true);
+      else await expect(page.locator("html")).toHaveAttribute(`data-${Object.keys(r.prefs!)[0]}`, "off");
+      expect(await ambient(page)).toBe(0);
+      if (!dialog) return; // History is a window, not a layer
+      const m = await motion(page, dialog);
+      expect(m.layer).toMatchObject({ name: expect.stringContaining("fade"), duration: "0.15s", transform: "none" });
+      expect(m.content.length).toBeGreaterThan(0);
+      for (const c of m.content) expect(c.name).toBe("none");
+      // The launcher panel and Spaces stage never move: nothing in the layer is mid-transform.
+      expect(m.content[0].transform).toBe("none");
+    });
+  }
+
+  for (const theme of ["dark", "light"] as const) {
+    test(`${scene} ${theme}, motion off: no console errors, axe 0 violations`, async ({ page }) => {
+      await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, prefsOf({ motion: "off", theme })]);
+      await openDesktop(page, `?scene=${scene}`);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished))); // the 150 ms fade
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    });
+  }
 }
 
 test("spine and hint no longer advertise shortcuts that do not exist", async ({ page }) => {
@@ -654,4 +680,72 @@ test("move: a keyboard move is undone by keyboard", async ({ page }) => {
   await page.getByRole("menuitem", { name: /^Move to Thesis/ }).press("Enter");
   await undoFromSpine(page);
   await expect(page.getByTestId("win-term")).toBeVisible();
+});
+
+// ---- Phase 2a acceptance: docs/01 demo steps 1, 2 and 6 without a pointer. ----
+test("demo, keyboard only: desktop, restore a DevPulse snapshot, trash a file, undo it from History", async ({ page }) => {
+  await openDesktop(page); // step 1
+  const press = async (target: Locator, key = "Tab") => {
+    for (let i = 0; i < 200 && !(await target.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press(key);
+    await expect(target).toBeFocused();
+    expect(await target.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe("none");
+    await page.keyboard.press("Enter");
+  };
+
+  // Step 2: open Spaces and restore a saved DevPulse layout.
+  await press(spine(page).getByRole("button", { name: "Spaces" }));
+  await press(pick(page, "Saved layouts", /Friday standup/));
+  await press(spaces(page).getByRole("button", { name: "Restore this layout" }));
+  await expect(spaces(page)).toHaveCount(0);
+  await expect(page.getByTestId("win-term")).toHaveCount(0);
+
+  // A file change to undo: open Files from the launcher and trash a file.
+  await press(launchBtn(page), "Shift+Tab");
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.type("files");
+  await press(launcher(page).getByRole("button", { name: /^Files/ }));
+  await expect(files(page)).toBeVisible();
+  await press(files(page).getByRole("button", { name: /^Downloads/ }));
+  const option = files(page).getByRole("option").first();
+  for (let i = 0; i < 40 && !(await option.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(option).toBeFocused();
+  const target = item(page, "cleanup-tool.sh");
+  for (let i = 0; i < 20 && !(await target.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("ArrowDown");
+  await expect(target).toBeFocused();
+  await page.keyboard.press("Space"); // Tab only focuses; Space selects
+  await expect(target).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Delete");
+  await expect(target).toHaveCount(0);
+
+  // Step 6: undo the move from Action History.
+  await press(spine(page).getByRole("button", { name: "Action History" }), "Shift+Tab");
+  await expect(history(page).locator("[data-wintab] button").first()).toBeFocused();
+  await press(row(page, trashed));
+  await press(undoBtn(page));
+  await expect(confirmBox(page).getByRole("button", { name: "Keep as is" })).toBeFocused();
+  await press(confirmBox(page).getByRole("button", { name: "Confirm undo" }), "Shift+Tab");
+  await expect(row(page, trashed)).toContainText("Undone");
+  await expect(item(page, "cleanup-tool.sh")).toHaveCount(1);
+});
+
+test("history: the Spine shows it on its own button only; minimizing returns focus there", async ({ page }) => {
+  await openDesktop(page, "?scene=history");
+  const button = spine(page).getByRole("button", { name: "Action History" });
+  await expect(spine(page).getByRole("button", { name: /^History/ })).toHaveCount(0);
+  await expect(button).toHaveAttribute("aria-current", "true");
+  await history(page).getByRole("button", { name: "Minimize History" }).press("Enter");
+  await expect(history(page)).toHaveAttribute("data-min", "true");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(history(page)).toHaveAttribute("data-min", "false");
+});
+
+test("spaces: layout pictures keep each app's surface; the browser page is light and the terminal dark", async ({ page }) => {
+  await openDesktop(page, "?scene=spaces");
+  const light = async (app: string) => {
+    const rgb = await spaces(page).locator(`[data-mini="${app}"]`).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    return rgb.match(/\d+/g)!.slice(0, 3).reduce((a, n) => a + Number(n), 0) / 3;
+  };
+  expect(await light("web")).toBeGreaterThan(220);
+  expect(await light("term")).toBeLessThan(40);
 });
