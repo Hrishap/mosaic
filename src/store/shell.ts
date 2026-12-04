@@ -92,8 +92,18 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         const { sets, current } = get()
         const next = moveToSpace(sets, app, current, to)
         if (next) {
+          const arrange = get().undo
           set({ sets: next, undo: null })
-          get().say(`Moved ${APPS[app].name} to ${SPACES[to].name}`, 'It is waiting there. Switch workspaces with the tabs at the bottom.', 'mint')
+          const run = () => {
+            endRestore(true)
+            const now = get()
+            if (now.sets[current] !== next[current] || now.sets[to] !== next[to])
+              return now.say('Not undone', `${SPACES[current].name} or ${SPACES[to].name} has changed since the move.`, 'neutral')
+            // The arrange undo returns only where the move happened: switching workspace would have dropped it anyway.
+            set({ sets: { ...now.sets, [current]: sets[current], [to]: sets[to] }, ...(now.current === current ? { undo: arrange } : {}) })
+            now.say('Move undone', `${APPS[app].name} is back in ${SPACES[current].name}.`, 'mint')
+          }
+          get().say(`Moved ${APPS[app].name} to ${SPACES[to].name}`, 'It is waiting there. Switch workspaces with the tabs at the bottom.', 'mint', { label: 'Undo', run })
         } else if (to !== current && sets[to].some((w) => w.app === app)) {
           get().say(`${APPS[app].name} is already open in ${SPACES[to].name}`, 'A workspace keeps one window per app. Close the other one first.', 'amb')
         }

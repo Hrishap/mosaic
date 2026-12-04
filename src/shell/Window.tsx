@@ -115,8 +115,11 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
     },
     onPointerUp: (e: PointerEvent<HTMLElement>) => {
       if (live?.id !== e.pointerId) return;
+      const dropped = st().drag?.over;
       release();
       st().endDrag();
+      // A window that left took the focus with it. It has no Spine button here any more, so the launcher gets it.
+      if (dropped && !st().sets[st().current].some((w) => w.app === app)) document.querySelector<HTMLElement>("[data-launcher]")?.focus({ preventScroll: true });
     },
     onPointerCancel: abort,
     onLostPointerCapture: abort,

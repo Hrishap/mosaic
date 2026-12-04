@@ -615,3 +615,43 @@ for (const theme of ["dark", "light"] as const) {
     await page.mouse.up();
   });
 }
+
+const moveUndo = (page: Page) => page.locator("[data-toast]").getByRole("button", { name: "Undo" });
+async function undoFromSpine(page: Page) {
+  await expect(launchBtn(page)).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(moveUndo(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-toast]")).toContainText("Move undone");
+  await expect(launchBtn(page)).toBeFocused();
+}
+
+test("move: after a pointer drop the Spine has focus; Shift+Tab reaches Undo, which brings the same window back", async ({ page }) => {
+  await openDesktop(page);
+  const node = await typeInTerminal(page);
+  await dragOverThesis(page, "Terminal");
+  await page.mouse.up();
+  await undoFromSpine(page);
+  await expect(page.getByTestId("win-term").getByRole("log")).toContainText("echo moved-with-me");
+  expect(await node.evaluate((n) => n.isConnected && n.getAttribute("data-testid"))).toBe("win-term");
+  await expect(page.getByTestId("away-study-term")).toHaveCount(0);
+});
+
+test("move: after a pointer drop Esc dismisses the toast", async ({ page }) => {
+  await openDesktop(page);
+  await dragOverThesis(page, "Terminal");
+  await page.mouse.up();
+  await expect(moveUndo(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-toast]")).toHaveText("");
+});
+
+test("move: a keyboard move is undone by keyboard", async ({ page }) => {
+  await openDesktop(page);
+  await tabOf(page, "Terminal").focus();
+  await page.keyboard.press("Shift+F10");
+  await page.getByRole("menuitem", { name: /^Move to Thesis/ }).press("Enter");
+  await undoFromSpine(page);
+  await expect(page.getByTestId("win-term")).toBeVisible();
+});

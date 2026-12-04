@@ -84,6 +84,69 @@ describe('moveWindow', () => {
   })
 })
 
+describe('undoing a move', () => {
+  const undo = () => st().toast!.action!.run()
+
+  it('puts both workspaces back, with the link group, the arrange undo and the same uid, without a History entry', () => {
+    st().linkFront()
+    const { sets, undo: arrange } = st()
+    const app = sets.dev.find((w) => w.group)!.app
+    const entries = useHistory.getState().entries
+    st().moveWindow(app, 'reel')
+    expect(st().toast!.action!.label).toBe('Undo')
+    undo()
+    expect(st().sets.dev).toEqual(sets.dev)
+    expect(st().sets.reel).toEqual(sets.reel)
+    expect(st().undo).toEqual(arrange)
+    expect(arrange).not.toBeNull()
+    expect(useHistory.getState().entries).toBe(entries)
+    expect(st().toast).toMatchObject({ title: 'Move undone', tone: 'mint' })
+    expect(st().toast!.action).toBeUndefined()
+  })
+
+  it('works after switching workspace, which still drops the arrange undo', () => {
+    st().applyPreset('build')
+    const { dev, study } = st().sets
+    st().moveWindow('term', 'study')
+    st().setSpace('study')
+    undo()
+    expect(st().sets.dev).toEqual(dev)
+    expect(st().sets.study).toEqual(study)
+    expect(st().current).toBe('study')
+    expect(st().undo).toBeNull()
+  })
+
+  it.each<[string, () => void]>([
+    ['the workspace it left', () => st().close('code')],
+    ['the workspace it went to', () => st().close('pdf', 'study')],
+    ['a restore still placing windows', () => st().restore('dev', 1)],
+  ])('refuses with a reason after a change in %s', (_, change) => {
+    st().moveWindow('term', 'study')
+    const { run } = st().toast!.action!
+    change()
+    sched.step(500)
+    const { sets } = st()
+    run()
+    expect(st().sets).toEqual(sets)
+    expect(st().toast).toMatchObject({ title: 'Not undone', body: 'DevPulse or Thesis has changed since the move.', tone: 'neutral' })
+  })
+
+  it('a second run changes nothing', () => {
+    st().moveWindow('term', 'study')
+    const { run } = st().toast!.action!
+    run()
+    const { sets } = st()
+    run()
+    expect(st().sets).toBe(sets)
+    expect(st().toast!.title).toBe('Not undone')
+  })
+
+  it('a refused move offers no Undo', () => {
+    st().moveWindow('web', 'study')
+    expect(st().toast!.action).toBeUndefined()
+  })
+})
+
 // Stage = desktop + 68 px of Spine; the stage sits at the origin here.
 const over = (index: number, scale = 1) => {
   const r = dropRects('dev')[index]
