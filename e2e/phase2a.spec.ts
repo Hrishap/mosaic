@@ -206,7 +206,8 @@ test("history: summary, category filter, final entries say why not, footer", asy
 test("history: undo asks first; keeping changes nothing, confirming marks it undone", async ({ page }) => {
   await openDesktop(page, "?scene=history");
   await undoBtn(page).click();
-  await expect(confirmBox(page)).toContainText("This returns to: Snapshot from 11:40");
+  await expect(confirmBox(page)).toContainText("Simulated sample entry: confirming only marks it undone. Nothing else changes.");
+  await expect(confirmBox(page)).not.toContainText("This returns to");
   await expect(confirmBox(page).getByRole("button", { name: "Keep as is" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(confirmBox(page)).toHaveCount(0);
@@ -222,6 +223,27 @@ test("history: undo asks first; keeping changes nothing, confirming marks it und
   await expect(row(page, /Saved snapshot/)).toBeFocused();
   await expect(row(page, /Saved snapshot/).getByText("Saved snapshot “Current”")).toHaveCSS("text-decoration-line", "line-through");
   await expect(undoBtn(page)).toHaveCount(0);
+  await expect(history(page).getByText("After (marked undone; sample, nothing changed)", { exact: true })).toBeVisible();
+  await expect(history(page).getByText("Simulated sample entry: it is marked as undone. Nothing else changed.")).toBeVisible();
+  await expect(history(page).getByText(/reversed|returns to|was restored/)).toHaveCount(0);
+  await expect(history(page).locator("[data-undone=true]")).toHaveCount(0);
+});
+
+test("history: an entry with undo data says what it returns to and shows the reversal", async ({ page }) => {
+  await openDesktop(page, "?scene=history");
+  await page.evaluate(() => {
+    const w = window as unknown as { __shell: { getState(): { sets: { study: object[] } } }; __history: { getState(): { record(e: object): string } } };
+    w.__history.getState().record({
+      cat: "Workspace", title: "Changed the layout", detail: "Thesis", before: "Earlier layout", after: "New layout", can: true, why: "Undo brings back the earlier layout.",
+      data: { kind: "layout", space: "study", wins: w.__shell.getState().sets.study },
+    });
+  });
+  await undoBtn(page).click();
+  await expect(confirmBox(page)).toContainText("This returns to: Earlier layout");
+  await confirmBox(page).getByRole("button", { name: "Confirm undo" }).click();
+  await expect(history(page).getByText("After (reversed: now as before)", { exact: true })).toBeVisible();
+  await expect(history(page).getByText("The earlier state was restored.")).toBeVisible();
+  await expect(history(page).locator("[data-undone=true]")).toHaveCount(1);
 });
 
 test("history: a refused undo shows the reason and leaves the entry reversible", async ({ page }) => {

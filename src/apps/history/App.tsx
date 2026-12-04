@@ -103,8 +103,8 @@ export default function HistoryApp() {
                 <p className={css.label}>Before</p>
                 <p className={css.value}>{cur.before}</p>
               </div>
-              <div className={css.after} data-undone={cur.undone}>
-                <p className={css.label}>{cur.undone ? "After (reversed: now as before)" : "After"}</p>
+              <div className={css.after} data-undone={cur.undone && !!cur.data}>
+                <p className={css.label}>{!cur.undone ? "After" : cur.data ? "After (reversed: now as before)" : "After (marked undone; sample, nothing changed)"}</p>
                 <p className={css.value}>{cur.after}</p>
               </div>
             </div>
@@ -117,7 +117,7 @@ export default function HistoryApp() {
             {confirming && (
               <div role="alertdialog" aria-label="Confirm undo" aria-describedby={`${uid}confirm`} className={css.confirm} onKeyDown={onConfirmKey}>
                 <strong>Undo now?</strong>
-                <p id={`${uid}confirm`}>This returns to: {cur.before}</p>
+                <p id={`${uid}confirm`}>{cur.data ? `This returns to: ${cur.before}` : "Simulated sample entry: confirming only marks it undone. Nothing else changes."}</p>
                 <div className={css.actions}>
                   <Button size={32} variant="amber" onClick={() => doUndo(cur.id)}>Confirm undo</Button>
                   <Button size={32} autoFocus onClick={keep}>Keep as is</Button>
