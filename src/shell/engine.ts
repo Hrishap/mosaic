@@ -90,7 +90,18 @@ export function toggleMax(wins: Win[], app: AppId): Win[] {
 
 export function linkFront(wins: Win[]): Win[] {
   const [a, b] = wins.filter((w) => !w.min).sort((p, q) => q.z - p.z)
+  if (a && a.group !== null) return unlink(wins, a.group)
   if (!a || !b) return wins
-  const group = a.group !== null && a.group === b.group ? null : `${a.app}+${b.app}`
-  return wins.map((w) => (w === a || w === b ? { ...w, group } : w))
+  const group = `${a.app}+${b.app}`
+  return unlink(wins, b.group).map((w) => (w.app === a.app || w.app === b.app ? { ...w, group } : w))
+}
+
+const unlink = (wins: Win[], group: string | null): Win[] =>
+  group === null ? wins : wins.map((w) => (w.group === group ? { ...w, group: null } : w))
+
+// A group left with one window is dissolved.
+export function closeApp(wins: Win[], app: AppId): Win[] {
+  const group = wins.find((w) => w.app === app)?.group ?? null
+  const rest = wins.filter((w) => w.app !== app)
+  return rest.filter((w) => w.group === group).length < 2 ? unlink(rest, group) : rest
 }

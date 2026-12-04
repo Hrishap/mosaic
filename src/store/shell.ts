@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { browserScheduler, type Scheduler } from '../sim/scheduler'
-import { applyPreset, focusApp, linkFront, moveTo, openApp, pointerDelta, resizeTo, snapGhost, toggleMax, topZ } from '../shell/engine'
+import { activeApp, applyPreset, closeApp, focusApp, linkFront, moveTo, openApp, pointerDelta, resizeTo, snapGhost, toggleMax, topZ } from '../shell/engine'
 import { initialShell, type DragState, type MenuState, type ShellState } from '../shell/scenes'
 import { APPS } from '../shell/apps'
 import { snapshots, SPACES, type SpaceId } from '../shell/fixtures'
@@ -42,7 +42,11 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
   let toastTimer = 0
   let pending: { ids: number[]; finish: () => void } | null = null // a restore still placing windows
   return create<ShellState & Actions>()((set, get) => {
-    const wins = () => get().sets[get().current]
+    // Every action reads the windows through here, so a pending restore lands whole first and its timers cannot revert the action.
+    const wins = () => {
+      endRestore(true)
+      return get().sets[get().current]
+    }
     const setWins = (w: Win[], extra: Partial<ShellState> = {}) =>
       set((s) => ({ sets: { ...s.sets, [s.current]: w }, ...extra }))
     const clearDrag = { drag: null, ghost: null }
@@ -55,7 +59,6 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       if (land) p.finish()
     }
     const rearrange = (next: (w: Win[]) => Win[]) => {
-      endRestore(true)
       const space = get().current
       const before = copy(wins())
       setWins(next(wins()), { undo: { space, wins: before } })
@@ -67,7 +70,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       minimize: (app) => setWins(wins().map((w) => (w.app === app ? { ...w, min: true } : w))),
       close(app) {
         if (get().drag?.ids.includes(app)) get().cancelDrag()
-        setWins(wins().filter((w) => w.app !== app))
+        setWins(closeApp(wins(), app))
       },
       toggleMax: (app) => setWins(toggleMax(wins(), app)),
       nudge(app, dx, dy) {
@@ -157,7 +160,8 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         const next = linkFront(before)
         if (next === before) return
         rearrange(() => next)
-        const linked = next.some((w) => w.group)
+        const front = activeApp(before) // linkFront changed something, so there is a front window
+        const linked = next.some((w) => w.app === front && w.group !== null)
         get().say(linked ? 'Windows linked' : 'Windows unlinked', linked ? 'The two front windows now move together.' : 'The windows move on their own again.', 'mint')
       },
       saveLayout() {

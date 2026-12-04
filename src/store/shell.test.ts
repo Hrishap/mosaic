@@ -256,3 +256,102 @@ describe('arrange and restore', () => {
     expect(st.getState().toast?.body).toBe('Not available: USB drive “ASSETS”, Video editor project cache.')
   })
 })
+
+describe('linking keeps groups whole', () => {
+  const groups = (st: Store) => st.getState().sets.dev.filter((w) => w.group).map((w) => w.app).sort()
+
+  it('unlink clears the front window group even when the partner is minimized', () => {
+    const { st } = mk()
+    st.getState().linkFront() // code + term
+    st.getState().minimize('term')
+    st.getState().linkFront()
+    expect(groups(st)).toEqual([])
+    expect(st.getState().toast?.title).toBe('Windows unlinked')
+  })
+
+  it('closing a partner leaves no one-window group', () => {
+    const { st } = mk()
+    st.getState().linkFront()
+    st.getState().close('term')
+    expect(groups(st)).toEqual([])
+  })
+
+  it('linking dissolves the old group of the other window', () => {
+    const { st } = mk()
+    st.getState().linkFront() // code + term
+    st.getState().focus('term')
+    st.getState().minimize('code')
+    st.getState().focus('web') // front: web (free), then term (linked to the minimized code)
+    st.getState().linkFront()
+    expect(groups(st)).toEqual(['term', 'web'])
+    expect(win(st, 'web')!.group).toBe(win(st, 'term')!.group)
+    expect(st.getState().toast?.title).toBe('Windows linked')
+  })
+
+  it('unlink never links another pair, and says unlinked while another group remains', () => {
+    const { st } = mk()
+    const base = initialShell()
+    st.getState().open('notes')
+    const g: Record<string, string> = { code: 'a', web: 'a', term: 'b', notes: 'b' }
+    st.getState().applyScene({ ...base, sets: { ...base.sets, dev: st.getState().sets.dev.map((w) => ({ ...w, group: g[w.app] })) } })
+    st.getState().focus('code')
+    st.getState().focus('term') // two front windows belong to different groups
+    st.getState().linkFront()
+    expect(groups(st)).toEqual(['code', 'web'])
+    expect(st.getState().toast?.title).toBe('Windows unlinked')
+  })
+})
+
+describe('actions during a pending restore', () => {
+  // restore('dev', 1) ends as notes, term, code
+  const during = (act: (st: Store) => void) => {
+    const { st, sch } = mk()
+    st.getState().restore('dev', 1)
+    act(st)
+    const after = st.getState().sets.dev
+    sch.step(500)
+    expect(st.getState().sets.dev).toEqual(after)
+    return st
+  }
+
+  it('preset works from the whole snapshot', () => {
+    const st = during((s) => s.getState().applyPreset('review'))
+    expect(win(st, 'term')).toMatchObject({ x: 560, y: 500, min: true })
+  })
+
+  it('linkFront works from the whole snapshot', () => {
+    const st = during((s) => s.getState().linkFront())
+    expect(win(st, 'code')).toMatchObject({ x: 24, y: 36 })
+    expect(win(st, 'term')).toMatchObject({ x: 560, y: 500 })
+  })
+
+  it('saveLayout saves the whole snapshot', () => {
+    const st = during((s) => s.getState().saveLayout())
+    expect(st.getState().saved!.wins).toEqual(st.getState().sets.dev)
+    expect(st.getState().saved!.wins.find((w) => w.app === 'term')).toMatchObject({ x: 560, y: 500 })
+  })
+
+  it('a window closed during a restore stays closed', () => {
+    const st = during((s) => s.getState().close('term'))
+    expect(st.getState().sets.dev.map((w) => w.app)).toEqual(['notes', 'code'])
+    expect(win(st, 'code')).toMatchObject({ x: 24, y: 36 })
+  })
+
+  it('a window opened during a restore stays open', () => {
+    const st = during((s) => s.getState().open('web'))
+    expect(st.getState().sets.dev.map((w) => w.app)).toEqual(['notes', 'term', 'code', 'web'])
+  })
+
+  it.each<[string, (s: Store) => void]>([
+    ['focus', (s) => s.getState().focus('notes')],
+    ['minimize', (s) => s.getState().minimize('notes')],
+    ['maximize', (s) => s.getState().toggleMax('notes')],
+    ['nudge', (s) => s.getState().nudge('notes', 16, 0)],
+    ['nudgeSize', (s) => s.getState().nudgeSize('notes', 16, 0)],
+    ['drag start', (s) => s.getState().startDrag('notes', 'move', { x: 0, y: 0, rl: 0, rt: 0 }, 1)],
+  ])('%s is not reverted by the restore timers', (_, act) => {
+    const st = during(act)
+    expect(win(st, 'term')).toMatchObject({ x: 560, y: 500 })
+    expect(win(st, 'code')).toMatchObject({ x: 24, y: 36 })
+  })
+})
