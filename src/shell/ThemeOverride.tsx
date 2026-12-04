@@ -3,14 +3,18 @@
 import { useEffect } from "react";
 import { usePreferences } from "../store/preferences";
 import { useShell } from "../store/shell";
-import { effectiveTheme } from "./scenes";
+import { effectiveTheme, sceneFromSearch } from "./scenes";
 
 // A scene's theme override is display-only: never written to storage, dropped when the user picks a theme.
 export function ThemeOverride() {
   const theme = usePreferences((p) => p.theme);
   const override = useShell((s) => s.themeOverride);
+  // The page applies its scene after this component's effects; seed the override first so the pre-painted theme holds.
   useEffect(() => {
-    document.documentElement.dataset.theme = effectiveTheme(theme, override);
+    if (window.location.pathname === "/") useShell.setState({ themeOverride: sceneFromSearch(window.location.search).state.themeOverride });
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = effectiveTheme(theme, useShell.getState().themeOverride);
   }, [theme, override]);
   useEffect(
     () =>

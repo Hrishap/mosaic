@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, JetBrains_Mono } from "next/font/google";
 import "../styles/tokens.css";
 import "./globals.css";
+import { PRE_PAINT_THEME } from "../features/preferences/prePaint";
 import { PreferencesApplier } from "../store/PreferencesApplier";
 import { ThemeOverride } from "../shell/ThemeOverride";
 
@@ -16,6 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${geist.variable} ${jetbrains.variable}`}>
+      <head><script dangerouslySetInnerHTML={{ __html: PRE_PAINT_THEME }} /></head>
       <body><PreferencesApplier /><ThemeOverride />{children}</body>
     </html>
   );

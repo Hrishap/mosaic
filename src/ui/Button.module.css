@@ -1,4 +1,5 @@
 .btn {
+  composes: s from "./CutCorner.module.css";
   font: 700 13px/1 var(--font-ui);
   border: 0;
   border-radius: 0;
@@ -6,7 +7,6 @@
   cursor: pointer;
   background: var(--win3);
   color: var(--tx);
-  clip-path: polygon(0 0, calc(100% - var(--cut-s)) 0, 100% var(--cut-s), 100% 100%, 0 100%);
   transition: background-color var(--t-focus) var(--ease);
 }
 .btn:hover { background: var(--tab); }

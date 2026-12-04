@@ -1087,3 +1087,46 @@ for (const scene of ["", "?scene=light"]) {
     expect(violations).toEqual([]);
   });
 }
+
+// ---- Phase 0 carry-overs (Task 10). ----
+const storedTheme = (theme: string) => JSON.stringify({ v: 1, theme, motion: "on", transparency: "on", scale: 100 });
+
+for (const [theme, url] of [["light", "/"], ["dark", "/?scene=light"]] as const) {
+  test(`pre-paint: stored ${theme} at ${url} is light before any bundle runs`, async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, storedTheme(theme)]);
+    await page.route("**/_next/**/*.js*", (r) => r.abort()); // only the inline script can set the theme now
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("light");
+    (page as Page & { problems: string[] }).problems.length = 0; // the aborted bundles log load errors
+  });
+
+  test(`pre-paint: stored ${theme} at ${url} never shows dark while hydrating, no hydration errors`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(([k, v]) => {
+      localStorage.setItem(k, v);
+      const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+      new MutationObserver((list) => {
+        for (const m of list) if (m.target === document.documentElement) seen.push(document.documentElement.dataset.theme ?? "unset");
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-theme"] });
+    }, [KEY, storedTheme(theme)]);
+    await page.goto(url);
+    await page.waitForFunction(() => "__shell" in window);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.filter((t) => t !== "light")).toEqual([]);
+  });
+}
+
+test("amber token is the same inside a window; Reduce transparency drops the ambient shadow", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const body = page.locator('[data-active="true"][data-linked]').first();
+  const read = () => body.evaluate((e) => [getComputedStyle(e).getPropertyValue("--amb"), getComputedStyle(document.documentElement).getPropertyValue("--amb"), getComputedStyle(e).boxShadow]);
+  const [inside, root, shadow] = await read();
+  expect(inside).toBe(root);
+  expect(shadow).toContain("48px");
+  await page.evaluate(() => (document.documentElement.dataset.transparency = "off"));
+  await expect.poll(async () => (await read())[2]).not.toContain("48px");
+});

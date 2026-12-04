@@ -113,7 +113,7 @@
 
 .body {
   --edge: var(--tab);
-  --amb: var(--ambient-inactive);
+  --shadow-amb: var(--ambient-inactive);
   pointer-events: auto;
   user-select: text;
   position: absolute;
@@ -124,7 +124,7 @@
   overflow: hidden;
   background: var(--win);
   border-top: 3px solid var(--edge);
-  box-shadow: var(--shadow-inactive), var(--amb), 0 0 0 1px var(--line);
+  box-shadow: var(--shadow-inactive), var(--shadow-amb), 0 0 0 1px var(--line);
   filter: var(--inactive-filter);
   transition: box-shadow var(--t-focus) var(--ease), filter var(--t-focus) var(--ease);
 }
@@ -141,14 +141,14 @@
 }
 .body[data-active="true"] {
   --edge: var(--hi);
-  --amb: var(--ambient-active);
-  box-shadow: var(--shadow-active), var(--amb), 0 0 0 1px var(--line);
+  --shadow-amb: var(--ambient-active);
+  box-shadow: var(--shadow-active), var(--shadow-amb), 0 0 0 1px var(--line);
   filter: none;
 }
-html[data-transparency="off"] .body { --amb: 0 0 0 0 transparent; }
+html[data-transparency="off"] .body { --shadow-amb: 0 0 0 0 transparent; }
 @media (prefers-reduced-transparency: reduce) {
-  .body { --amb: 0 0 0 0 transparent; }
-  .body[data-active="true"] { --amb: 0 0 0 0 transparent; }
+  .body { --shadow-amb: 0 0 0 0 transparent; }
+  .body[data-active="true"] { --shadow-amb: 0 0 0 0 transparent; }
 }
 
 .handle { pointer-events: auto; position: absolute; touch-action: none; }

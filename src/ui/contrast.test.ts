@@ -70,7 +70,7 @@ const pairs: [string, string][] = [
   // Arrange panel: title --tx/--win2, presets --tx/--win (hover --win3), descriptions --mu/--win (hover --win3), buttons
   // --tx/--win3, unavailable buttons --mu/--win3, notes --mu/--win2, Save layout --on-mint/--mint. All listed above; none is new.
   // Reader app: page text, byline, simulated label and diagram labels reuse --tx/--mu/--ambx on --win and the
-  // --tx/--win3, --on-mint/--mint, --hit/--hi pairs above; --coral is only a non-text accent bar.
+  // --tx/--win3, --on-mint/--mint, --on-amb/--amb pairs above; --coral is only a non-text accent bar.
 ];
 
 // Pairs that fail 4.5:1 today: tokens are not edited here (see README Open issues).
