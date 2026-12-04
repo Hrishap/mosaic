@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { useShell } from "../store/shell";
 import css from "./Toast.module.css";
 
-// The pressed button leaves with its toast; without a layer to catch it, focus goes to the Spine instead of body.
-function run(action: { run(): void }) {
+// The pressed button or focused toast leaves; without a layer to catch it, focus goes to the Spine instead of body.
+export function runKeepingFocus(action: { run(): void }) {
   action.run();
   requestAnimationFrame(() => {
     if (document.activeElement === document.body && !useShell.getState().layer) document.querySelector<HTMLElement>("[data-launcher]")?.focus({ preventScroll: true });
@@ -21,6 +21,8 @@ export function Toast() {
   useEffect(() => {
     if (host.current?.contains(document.activeElement)) useShell.getState().holdToast();
   }, [toast]);
+  // Unmounting fires no blur: without this a held toast would never time out.
+  useEffect(() => () => useShell.getState().releaseToast(), []);
   // The live region stays mounted: screen readers miss text that arrives together with a new region.
   return (
     <div
@@ -40,10 +42,10 @@ export function Toast() {
               <div className={css.title}>{toast.title}</div>
               <div className={css.body}>{toast.body}</div>
               {toast.action && (
-                <button type="button" className={css.action} onClick={() => run(toast.action!)}>{toast.action.label}</button>
+                <button type="button" className={css.action} onClick={() => runKeepingFocus(toast.action!)}>{toast.action.label}</button>
               )}
             </div>
-            <button type="button" className={css.close} onClick={() => run({ run: useShell.getState().closeToast })}>Dismiss</button>
+            <button type="button" className={css.close} onClick={() => runKeepingFocus({ run: useShell.getState().closeToast })}>Dismiss</button>
           </div>
         )}
       </div>

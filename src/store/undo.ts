@@ -1,6 +1,7 @@
 import { revert } from '../apps/files/filesEngine'
 import { useHistory } from '../features/history/store'
 import { useFiles } from './files'
+import { topZ } from '../shell/engine'
 import { useShell } from './shell'
 
 export type UndoResult = { ok: true } | { ok: false; error: string }
@@ -19,7 +20,8 @@ export function undoEntry(id: string): UndoResult {
     const { space, wins } = e.data
     // The History window the person is undoing from stays open; if none is open, the recorded one comes back.
     const own = useShell.getState().sets[space].filter((w) => w.app === 'ledger')
-    useShell.getState().setLayout(space, own.length ? [...wins.filter((w) => w.app !== 'ledger'), ...own] : wins)
+    const rest = wins.filter((w) => w.app !== 'ledger')
+    useShell.getState().setLayout(space, own.length ? [...rest, ...own.map((w) => ({ ...w, z: topZ(rest) }))] : wins)
   }
   useHistory.getState().markUndone(id)
   return { ok: true }

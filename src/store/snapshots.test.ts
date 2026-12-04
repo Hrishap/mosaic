@@ -29,7 +29,7 @@ describe('restore', () => {
     sched.step(500)
     expect(st().layer).toBeNull()
     expect(st().undo).toBeNull()
-    expect(newest()).toMatchObject({ cat: 'Workspace', title: 'Restored “Friday standup”', can: true, why: 'Undo returns the previous window layout. Files are not touched.' })
+    expect(newest()).toMatchObject({ cat: 'Workspace', title: 'Restored “Friday standup”', can: true, why: 'Undo returns the previous window layout. Windows opened or moved into this workspace since are closed. Files are not touched.' })
     expect(st().toast!.action!.label).toBe('Undo')
     st().toast!.action!.run()
     expect(st().sets.dev).toEqual(before)

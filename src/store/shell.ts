@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { LAYOUT_UNDO_NOTE } from '../features/history/engine'
 import { useHistory } from '../features/history/store'
 import { browserScheduler, type Scheduler } from '../sim/scheduler'
 import { dropTargetAt } from '../shell/dropRects'
@@ -47,6 +48,8 @@ const TOAST_MS = 7000
 const DRAG_SLOP = 14 // stage px, as in the source: a click or a twitch can never drop a window anywhere
 const STAGGER_MS = 55 // --t-stagger
 const copy = (w: Win[]): Win[] => w.map((x) => ({ ...x }))
+// Stacking order aside: a click only raises a window, and that must not cost the move its Undo.
+const unchanged = (a: Win[], b: Win[]) => a.length === b.length && a.every((w, i) => (Object.keys(w) as (keyof Win)[]).every((k) => k === 'z' || w[k] === b[i][k]))
 
 export function createShellStore(scheduler: Scheduler, initial: ShellState) {
   let toastTimer = 0
@@ -95,9 +98,10 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
           const arrange = get().undo
           set({ sets: next, undo: null })
           const run = () => {
+            get().cancelDrag() // a held tab must not carry on over the restored frames
             endRestore(true)
             const now = get()
-            if (now.sets[current] !== next[current] || now.sets[to] !== next[to])
+            if (!unchanged(now.sets[current], next[current]) || !unchanged(now.sets[to], next[to]))
               return now.say('Not undone', `${SPACES[current].name} or ${SPACES[to].name} has changed since the move.`, 'neutral')
             // The arrange undo returns only where the move happened: switching workspace would have dropped it anyway.
             set({ sets: { ...now.sets, [current]: sets[current], [to]: sets[to] }, ...(now.current === current ? { undo: arrange } : {}) })
@@ -274,7 +278,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
           before: `${prev.length} windows in the previous layout`,
           after: `${final.length} windows restored`,
           can: true,
-          why: 'Undo returns the previous window layout. Files are not touched.',
+          why: `Undo returns the previous window layout. ${LAYOUT_UNDO_NOTE}`,
           data: { kind: 'layout', space, wins: prev },
         })
         const run = () => {

@@ -10,6 +10,9 @@ export type Entry = { id: string; time: string; cat: Category; title: string; de
 export type NewEntry = Omit<Entry, 'id' | 'time' | 'undone'>
 export type History = { entries: Entry[]; seq: number }
 
+// Said before a layout undo, wherever it is offered with words.
+export const LAYOUT_UNDO_NOTE = 'Windows opened or moved into this workspace since are closed. Files are not touched.'
+
 const NOW = '14:20' // the fictional clock
 
 export function add(h: History, e: NewEntry): History {

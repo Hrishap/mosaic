@@ -6,6 +6,7 @@ import { activeApp } from "./engine";
 import { attachDesktopKeys, EDITABLE } from "./keys";
 import { requestMenu } from "./Menu";
 import { useStageRect, useStageScale } from "./Stage";
+import { runKeepingFocus } from "./Toast";
 import type { AppId } from "./types";
 
 const SPINE = 68;
@@ -24,7 +25,7 @@ export function DesktopEvents() {
       closeMenu: () => st().closeMenu(),
       closeLayer: () => st().setLayer(null),
       closePanel: () => st().setPanel(null),
-      closeToast: () => st().closeToast(),
+      closeToast: () => runKeepingFocus({ run: st().closeToast }),
       openWindowMenu() {
         const wins = st().sets[st().current];
         const app = activeApp(wins);

@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { NewEntry } from '../features/history/engine'
+import { LAYOUT_UNDO_NOTE, type NewEntry } from '../features/history/engine'
 import { useHistory } from '../features/history/store'
+import { activeApp } from '../shell/engine'
 import { sceneFromSearch, initialShell } from '../shell/scenes'
 import type { Win } from '../shell/types'
 import { createManualScheduler } from '../sim/scheduler'
-import { createShellStore, useShell } from './shell'
+import { createShellStore, swapScheduler, useShell } from './shell'
 import { undoEntry } from './undo'
 
 const base: NewEntry = { cat: 'Workspace', title: 't', detail: 'd', before: 'b', after: 'a', can: true, why: 'why' }
@@ -46,6 +47,18 @@ describe('undoEntry', () => {
     useShell.getState().open('ledger')
     expect(undoEntry(id).ok).toBe(true)
     expect(useShell.getState().sets.dev.map((w) => w.app)).toEqual(['pdf', 'ledger'])
+  })
+  it('puts the kept History window above the restored windows', () => {
+    const id = useHistory.getState().record({ ...base, data: { kind: 'layout', space: 'dev', wins: [{ ...saved()[0], z: 99 }] } })
+    useShell.getState().open('ledger')
+    undoEntry(id)
+    expect(activeApp(useShell.getState().sets.dev)).toBe('ledger')
+  })
+  it('a restore entry says beforehand which windows its undo closes', () => {
+    swapScheduler(createManualScheduler())
+    useShell.getState().restore('dev', 0)
+    expect(useHistory.getState().entries[0].why).toBe(`Undo returns the previous window layout. ${LAYOUT_UNDO_NOTE}`)
+    expect(LAYOUT_UNDO_NOTE).toBe('Windows opened or moved into this workspace since are closed. Files are not touched.')
   })
   it('only marks a sample entry without data', () => {
     const sets = useShell.getState().sets

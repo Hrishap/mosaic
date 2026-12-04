@@ -116,7 +116,29 @@ describe('undoing a move', () => {
     expect(st().undo).toBeNull()
   })
 
+  it('still works after focusing another window in the workspace it left', () => {
+    const { dev, study } = st().sets
+    st().moveWindow('term', 'study')
+    st().focus('web')
+    expect(win('dev', 'web')!.z).toBeGreaterThan(dev.find((w) => w.app === 'web')!.z)
+    undo()
+    expect(st().toast!.title).toBe('Move undone')
+    expect(st().sets.dev).toEqual(dev)
+    expect(st().sets.study).toEqual(study)
+  })
+
+  it('still works after a click on a window tab, even one still held down', () => {
+    const { dev } = st().sets
+    st().moveWindow('term', 'study')
+    st().startDrag('code', 'move', { x: 0, y: 0, rl: 0, rt: 0 }, 1)
+    undo()
+    expect(st().toast!.title).toBe('Move undone')
+    expect(st().drag).toBeNull()
+    expect(st().sets.dev).toEqual(dev)
+  })
+
   it.each<[string, () => void]>([
+    ['a nudged window in the workspace it left', () => st().nudge('code', 10, 0)],
     ['the workspace it left', () => st().close('code')],
     ['the workspace it went to', () => st().close('pdf', 'study')],
     ['a restore still placing windows', () => st().restore('dev', 1)],

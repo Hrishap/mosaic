@@ -214,7 +214,10 @@ const confirmBox = (page: Page) => history(page).getByRole("alertdialog", { name
 test("history: summary, category filter, final entries say why not, footer", async ({ page }) => {
   await openDesktop(page, "?scene=history");
   await expect(history(page).getByText("5 actions · 3 can be undone")).toBeVisible();
-  await expect(history(page).getByText(/^Simulated/)).toBeVisible();
+  await expect(history(page).getByText("Simulated: sample actions and your own simulated changes, kept for this session only")).toBeVisible();
+  await expect(history(page).getByText("AH-0424 · 14:12")).toBeVisible();
+  await expect(history(page).getByText("Simulated sample entry: undo only marks it undone. Nothing else changes.")).toBeVisible();
+  await expect(history(page).getByText(/Undo brings back the 11:40 snapshot/)).toHaveCount(0);
   await expect(history(page).getByText("History covers actions MOSAIC performs or tracks. Changes made inside other apps are not listed.")).toBeVisible();
   const rows = history(page).getByRole("group", { name: "Actions" }).getByRole("button");
   await expect(rows).toHaveCount(5);
@@ -265,7 +268,8 @@ test("history: an entry with undo data says what it returns to and shows the rev
     });
   });
   await undoBtn(page).click();
-  await expect(confirmBox(page)).toContainText("This returns to: Earlier layout");
+  await expect(confirmBox(page)).toContainText("This returns to: Earlier layout. Windows opened or moved into this workspace since are closed. Files are not touched.");
+  await expect(history(page).getByText("Undo brings back the earlier layout.")).toBeVisible(); // its own why, not the sample line
   await confirmBox(page).getByRole("button", { name: "Confirm undo" }).click();
   await expect(history(page).getByText("After (reversed: now as before)", { exact: true })).toBeVisible();
   await expect(history(page).getByText("The earlier state was restored.")).toBeVisible();
@@ -287,6 +291,45 @@ test("history: a refused undo shows the reason and leaves the entry reversible",
   await expect(undoBtn(page)).toBeFocused();
   await row(page, /Saved snapshot/).click();
   await expect(history(page).getByRole("alert")).toHaveCount(0);
+});
+
+const manual = (page: Page) => page.evaluate(() => (window as unknown as { __scheduler: { manual(): void } }).__scheduler.manual());
+const sayUndo = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __shell: { getState(): { say(t: string, b: string, tone: string, a: { label: string; run(): void }): void } } }).__shell.getState().say("Next", "x", "mint", { label: "Undo", run() {} }));
+
+test("history: Esc in the confirm closes only the confirm, not the toast or the Arrange panel", async ({ page }) => {
+  await openDesktop(page, "?scene=history");
+  await manual(page);
+  await undoBtn(page).click();
+  await sayUndo(page);
+  await page.evaluate(() => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ panel: "arrange" }));
+  const keep = confirmBox(page).getByRole("button", { name: "Keep as is" });
+  await keep.focus();
+  await page.keyboard.press("Escape");
+  await expect(confirmBox(page)).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Arrange this space" })).toBeVisible();
+  await expect(page.locator("[data-toast]")).toContainText("Next");
+});
+
+test("toast: Esc on a focused toast closes it and focus goes to the Spine", async ({ page }) => {
+  await openDesktop(page);
+  await manual(page);
+  await sayUndo(page);
+  await page.locator("[data-toast]").getByRole("button", { name: "Undo" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-toast]")).toHaveText("");
+  await expect(launchBtn(page)).toBeFocused();
+});
+
+test("toast: a held toast still times out after the desktop unmounts it", async ({ page }) => {
+  await openDesktop(page);
+  await manual(page);
+  await sayUndo(page);
+  await page.locator("[data-toast]").getByRole("button", { name: "Undo" }).focus();
+  await page.setViewportSize({ width: 600, height: 900 });
+  await expect(page.locator("[data-toast]")).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as { __scheduler: { step(ms: number): void } }).__scheduler.step(7000));
+  expect(await page.evaluate(() => (window as unknown as { __shell: { getState(): { toast: unknown } } }).__shell.getState().toast)).toBeNull();
 });
 
 test("history: the Spine button opens the window and focuses it", async ({ page }) => {

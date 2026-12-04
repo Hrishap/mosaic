@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { CATEGORIES, shown, type Category, type Entry } from "../../features/history/engine";
+import { CATEGORIES, LAYOUT_UNDO_NOTE, shown, type Category, type Entry } from "../../features/history/engine";
 import { useHistory } from "../../features/history/store";
 import { undoEntry } from "../../store/undo";
 import { Button } from "../../ui/Button";
 import css from "./App.module.css";
 
 const FILTERS = ["All", ...CATEGORIES] as const;
+// A reversible sample entry has no undo data, so its recorded `why` would promise an effect that never happens.
+const SAMPLE_WHY = "Simulated sample entry: undo only marks it undone. Nothing else changes.";
 
 // State is the badge word and the node shape; colour only reinforces it.
 const stateOf = (e: Entry) => (e.undone ? "Undone" : e.can ? "Reversible" : "Final");
@@ -57,9 +59,10 @@ export default function HistoryApp() {
     setConfirm(null);
     setError(r.ok ? null : { id, text: r.error });
   };
+  // Bound on capture: the Stage's native keydown listener runs before any bubbling React handler.
   const onConfirmKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
-    e.preventDefault(); // the desktop's Esc must not also fire
+    e.preventDefault(); // the desktop's Esc must not also close the toast or a panel
     keep();
   };
 
@@ -69,7 +72,7 @@ export default function HistoryApp() {
         <header className={css.head}>
           <h2 className={css.today}>Today</h2>
           <p className={css.summary}>{history.entries.length} actions · {open} can be undone</p>
-          <p className={css.sim}>Simulated: sample actions, kept for this session only</p>
+          <p className={css.sim}>Simulated: sample actions and your own simulated changes, kept for this session only</p>
           <div role="group" aria-label="Filter by category" className={css.filters}>
             {FILTERS.map((f) => (
               <button key={f} type="button" className={css.filter} aria-pressed={filter === f} onClick={() => choose(f, null)}>{f}</button>
@@ -110,14 +113,14 @@ export default function HistoryApp() {
             </div>
             <div className={css.verdict} data-state={toneOf(cur)}>
               <strong>{cur.undone ? "Undone" : cur.can ? "This can be undone" : "This cannot be undone"}</strong>
-              <p>{!cur.undone ? cur.why : cur.data ? "The earlier state was restored." : "Simulated sample entry: it is marked as undone. Nothing else changed."}</p>
+              <p>{!cur.undone ? (cur.can && !cur.data ? SAMPLE_WHY : cur.why) : cur.data ? "The earlier state was restored." : "Simulated sample entry: it is marked as undone. Nothing else changed."}</p>
             </div>
             {can && error?.id === cur.id && <p role="alert" className={css.error}><span aria-hidden="true">! </span>{error.text}</p>}
             {can && !confirming && <button ref={undoRef} type="button" className={css.undo} onClick={() => ask(cur.id)}>Undo this action</button>}
             {confirming && (
-              <div role="alertdialog" aria-label="Confirm undo" aria-describedby={`${uid}confirm`} className={css.confirm} onKeyDown={onConfirmKey}>
+              <div role="alertdialog" aria-label="Confirm undo" aria-describedby={`${uid}confirm`} className={css.confirm} onKeyDownCapture={onConfirmKey}>
                 <strong>Undo now?</strong>
-                <p id={`${uid}confirm`}>{cur.data ? `This returns to: ${cur.before}` : "Simulated sample entry: confirming only marks it undone. Nothing else changes."}</p>
+                <p id={`${uid}confirm`}>{cur.data ? `This returns to: ${cur.before}${cur.data.kind === "layout" ? `. ${LAYOUT_UNDO_NOTE}` : ""}` : "Simulated sample entry: confirming only marks it undone. Nothing else changes."}</p>
                 <div className={css.actions}>
                   <Button size={32} variant="amber" onClick={() => doUndo(cur.id)}>Confirm undo</Button>
                   <Button size={32} autoFocus onClick={keep}>Keep as is</Button>
