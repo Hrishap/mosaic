@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useShell } from "../store/shell";
 import css from "./Toast.module.css";
 
@@ -11,12 +12,26 @@ function run(action: { run(): void }) {
   });
 }
 
-// One toast at a time, as in the source (a new one replaces the old). The store closes it after 7 s on its scheduler.
+// One toast at a time, as in the source (a new one replaces the old). The store closes it after 7 s on its scheduler,
+// except while focus is inside a toast with an action. Rendered before the Spine so Shift+Tab from there reaches it.
 export function Toast() {
   const toast = useShell((s) => s.toast);
+  const host = useRef<HTMLDivElement>(null);
+  // A new toast can arrive under a focus that never left, so no focus event would hold it.
+  useEffect(() => {
+    if (host.current?.contains(document.activeElement)) useShell.getState().holdToast();
+  }, [toast]);
   // The live region stays mounted: screen readers miss text that arrives together with a new region.
   return (
-    <div className={css.host}>
+    <div
+      ref={host}
+      className={css.host}
+      onFocus={() => useShell.getState().holdToast()}
+      onBlur={(e) => {
+        // When the browser window loses focus the button is still the active element: focus has not left the toast.
+        if (!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.contains(document.activeElement)) useShell.getState().releaseToast();
+      }}
+    >
       <div role="status" data-toast="">
         {toast && (
           <div className={css.toast} data-tone={toast.tone}>
@@ -28,7 +43,7 @@ export function Toast() {
                 <button type="button" className={css.action} onClick={() => run(toast.action!)}>{toast.action.label}</button>
               )}
             </div>
-            <button type="button" className={css.close} onClick={() => useShell.getState().closeToast()}>Dismiss</button>
+            <button type="button" className={css.close} onClick={() => run({ run: useShell.getState().closeToast })}>Dismiss</button>
           </div>
         )}
       </div>

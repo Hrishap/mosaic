@@ -405,12 +405,63 @@ test("spaces: keyboard only restore of Friday standup, then the toast Undo retur
   await page.evaluate(() => (window as unknown as { __scheduler: { step(ms: number): void } }).__scheduler.step(500));
   await expect(page.getByTestId("win-term")).toHaveCount(0);
   const undo = page.locator("[data-toast]").getByRole("button", { name: "Undo" });
-  await tabTo(page, undo);
+  await expect(launchBtn(page)).toBeFocused();
+  let presses = 0;
+  for (; presses < 3 && !(await undo.evaluate((e) => e === document.activeElement)); presses++) await page.keyboard.press("Shift+Tab");
+  await expect(undo).toBeFocused();
   expect(await undo.evaluate((e) => getComputedStyle(e).outlineWidth)).toBe("2px");
+  // Focus inside the toast holds it, also while moving between its buttons.
+  const step = () => page.evaluate(() => (window as unknown as { __scheduler: { step(ms: number): void } }).__scheduler.step(7000));
+  await step();
+  await page.keyboard.press("Tab"); // Dismiss
+  await step();
+  await page.keyboard.press("Shift+Tab");
+  await expect(undo).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-toast]")).toContainText("Layout undone");
   expect(await layout(page)).toEqual(before);
   await expect(launchBtn(page)).toBeFocused(); // the Undo button left; focus did not fall to body
+});
+
+test("spaces: from the Spine Spaces button the toast is three Shift+Tabs away; the toast times out once focus leaves", async ({ page }) => {
+  await openDesktop(page);
+  await page.evaluate(() => (window as unknown as { __scheduler: { manual(): void } }).__scheduler.manual());
+  const button = spine(page).getByRole("button", { name: "Spaces" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await spaces(page).getByRole("button", { name: /^Restore 4/ }).press("Enter");
+  await expect(button).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("[data-toast]").getByRole("button", { name: "Dismiss" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  const undo = page.locator("[data-toast]").getByRole("button", { name: "Undo" });
+  await expect(undo).toBeFocused();
+  const step = (ms: number) => page.evaluate((n) => (window as unknown as { __scheduler: { step(ms: number): void } }).__scheduler.step(n), ms);
+  await step(60000);
+  await expect(undo).toBeFocused();
+  // The browser window losing focus blurs the button but leaves it active: still held.
+  await undo.dispatchEvent("focusout", { bubbles: true });
+  await step(60000);
+  await expect(undo).toBeFocused();
+  // A new action toast lands under the same focus, with no focus event: held too.
+  const sayAction = () => page.evaluate(() => (window as unknown as { __shell: { getState(): { say(t: string, b: string, tone: string, a: { label: string; run(): void }): void } } }).__shell.getState().say("Next", "x", "mint", { label: "Undo", run() {} }));
+  await sayAction();
+  await expect(page.locator("[data-toast]")).toContainText("Next");
+  await step(60000);
+  await expect(undo).toBeFocused();
+  // Dismissed while focused: focus goes to the Spine, and the next toast is not left held.
+  await page.locator("[data-toast]").getByRole("button", { name: "Dismiss" }).press("Enter");
+  await expect(launchBtn(page)).toBeFocused();
+  await sayAction();
+  await step(7000);
+  await expect(undo).toHaveCount(0);
+  await sayAction();
+  await undo.focus();
+  await button.focus();
+  await step(6999);
+  await expect(undo).toBeVisible();
+  await step(1);
+  await expect(undo).toHaveCount(0);
 });
 
 test("spaces: switching as it is changes the workspace and no windows", async ({ page }) => {

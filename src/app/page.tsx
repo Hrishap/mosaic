@@ -44,6 +44,7 @@ export default function Home() {
         <SmallScreen />
       ) : (
         <Stage viewport={viewport}>
+          <Toast />
           <Spine />
           <main aria-label="Desktop" style={{ position: "absolute", inset: 0 }}>
             {/* Inert behind a layer: no key or focus reaches the desktop under it. */}
@@ -68,7 +69,6 @@ export default function Home() {
           <ArrangePanel />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
-          <Toast />
           <DesktopEvents />
         </Stage>
       )}

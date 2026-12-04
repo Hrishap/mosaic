@@ -27,6 +27,8 @@ type Actions = {
   openMenu(target: Omit<MenuState, 'id'>): void
   closeMenu(): void
   closeToast(): void
+  holdToast(): void
+  releaseToast(): void
   say(title: string, body: string, tone: string, action?: Toast['action']): void
   applyScene(state: ShellState): void
   applyPreset(kind: 'build' | 'review' | 'focus'): void
@@ -55,6 +57,12 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
     const setWins = (w: Win[], extra: Partial<ShellState> = {}, space = get().current) =>
       set((s) => ({ sets: { ...s.sets, [space]: w }, ...extra }))
     const clearDrag = { drag: null, ghost: null }
+    const expire = (toast: ShellState['toast']) => {
+      scheduler.cancel(toastTimer)
+      toastTimer = scheduler.after(TOAST_MS, () => {
+        if (get().toast === toast) set({ toast: null })
+      })
+    }
     // A newer action never leaves a restore half placed: its timers are cancelled and the snapshot lands whole (or is dropped for undo).
     const endRestore = (land: boolean) => {
       const p = pending
@@ -139,13 +147,18 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       openMenu: (t) => set((s) => ({ menu: { ...t, id: (s.menu?.id ?? 0) + 1 }, toast: null })),
       closeMenu: () => set({ menu: null }),
       closeToast: () => set({ toast: null }),
+      // Only a toast with an action is held: its button must not vanish while focused.
+      holdToast() {
+        if (get().toast?.action) scheduler.cancel(toastTimer)
+      },
+      releaseToast() {
+        const t = get().toast
+        if (t?.action) expire(t)
+      },
       say(title, body, tone, action) {
         const toast = { title, body, tone, action }
-        scheduler.cancel(toastTimer)
         set({ toast })
-        toastTimer = scheduler.after(TOAST_MS, () => {
-          if (get().toast === toast) set({ toast: null })
-        })
+        expire(toast)
       },
       applyScene(state) {
         endRestore(false)

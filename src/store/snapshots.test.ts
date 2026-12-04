@@ -92,6 +92,30 @@ describe('restore', () => {
   })
 })
 
+describe('holding the toast', () => {
+  it('a held action toast stays; release gives it a fresh 7 s', () => {
+    st().restore('dev', 2)
+    sched.step(5000)
+    st().holdToast()
+    sched.step(60000)
+    expect(st().toast?.action).toBeDefined()
+    st().releaseToast()
+    sched.step(6999)
+    expect(st().toast).not.toBeNull()
+    sched.step(1)
+    expect(st().toast).toBeNull()
+  })
+
+  it('a toast without an action keeps its own timer', () => {
+    st().say('A', 'a', 'mint')
+    sched.step(5000)
+    st().holdToast()
+    st().releaseToast()
+    sched.step(2000)
+    expect(st().toast).toBeNull()
+  })
+})
+
 describe('saveSnapshot', () => {
   it('appends a copy, records a final entry and toasts', () => {
     st().saveSnapshot('dev')
