@@ -1,0 +1,10 @@
+.stage {
+  position: fixed;
+  width: 1440px;
+  height: 900px;
+  overflow: hidden;
+  background: var(--ink);
+  transform-origin: top left;
+}
+/* Focusable by click so Esc works after clicking bare desktop; not a tab stop and not interactive. */
+.stage:focus { outline: none; }

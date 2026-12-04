@@ -1,0 +1,5 @@
+.root { position: absolute; inset: 0; display: flex; flex-direction: column; padding: var(--space-5); background: var(--win); color: var(--tx); font-family: var(--font-ui); }
+.title { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; }
+.meta { margin: var(--space-2) 0 var(--space-4); font-family: var(--font-mono); font-size: 11px; color: var(--mu); }
+.editor { flex: 1; min-height: 0; resize: none; border: 0; border-radius: 0; border-bottom: 2px solid var(--hi); background: var(--win2); color: var(--tx); padding: var(--space-3); font-family: var(--font-mono); font-size: 13px; line-height: 1.65; }
+.editor:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

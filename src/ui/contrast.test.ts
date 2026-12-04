@@ -45,6 +45,32 @@ const pairs: [string, string][] = [
   ["--on-amb", "--amb"],
   ["--hit", "--ambx"],
   ["--hit", "--red"],
+  // Spine, workspace numeral/name/subtitle, tooltips, toast
+  ["--mu", "--spine"],
+  ["--mintx", "--spine"],
+  ["--ambx", "--spine"],
+  ["--tx", "--spine"],
+  ["--hit", "--hi"],
+  ["--tx", "--win2"],
+  ["--tx", "--ink"],
+  ["--mu", "--ink"],
+  ["--mintx", "--ink"],
+  // Code app syntax colours, line numbers, failing count (deferred from Phase 0)
+  ["--kw", "--code"],
+  ["--str", "--code"],
+  ["--fn", "--code"],
+  ["--tx", "--code"],
+  ["--mu", "--code"],
+  ["--ambx", "--win2"],
+  // Files app: place counts on hover
+  ["--mu", "--win3"],
+  // Menu and toast: items (--tx/--win2), hover and focus fill (--tx/--win3, --mu/--win3). The destructive item is --red on
+  // --win2 at rest and on --win when hovered or focused (--red on --win3 is 4.39 in dark). The focus bar is non-text.
+  ["--red", "--win2"],
+  // Arrange panel: title --tx/--win2, presets --tx/--win (hover --win3), descriptions --mu/--win (hover --win3), buttons
+  // --tx/--win3, unavailable buttons --mu/--win3, notes --mu/--win2, Save layout --on-mint/--mint. All listed above; none is new.
+  // Reader app: page text, byline, simulated label and diagram labels reuse --tx/--mu/--ambx on --win and the
+  // --tx/--win3, --on-mint/--mint, --on-amb/--amb pairs above; --coral is only a non-text accent bar.
 ];
 
 // Pairs that fail 4.5:1 today: tokens are not edited here (see README Open issues).
@@ -134,6 +160,8 @@ describe("focus ring contrast >= 3:1 (derived from the CSS)", () => {
   cases.push(["tab inactive", ringOf(inactive)!, token(inactive.background)!]);
   const active = cascade(tab, [".tab", ".active", ".tab:focus-visible", ".active:focus-visible"]);
   cases.push(["tab active", ringOf(active)!, token(active.background)!]);
+  // Files: selected row is filled with --hi, so its ring is --hit (Files/App.module.css).
+  cases.push(["files selected row", "--hit", "--hi"]);
   for (const [name, ring, fill] of cases) {
     for (const theme of ["dark", "light"] as const) {
       it(`${theme}: ${name} ring ${ring} on ${fill}`, () => {

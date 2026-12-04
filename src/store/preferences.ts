@@ -6,10 +6,11 @@ const KEY = "mosaic.system.v1";
 type Store = Prefs & { set: (partial: Partial<Prefs>) => void };
 type Storage_ = Pick<Storage, "getItem" | "setItem">;
 
-function apply(p: Prefs) {
+function apply(p: Prefs, keepTheme = false) {
   if (typeof document === "undefined") return;
   const el = document.documentElement;
-  el.dataset.theme = p.theme;
+  // On load the pre-paint script has already set the theme, possibly a scene override: leave it.
+  if (!(keepTheme && el.dataset.theme)) el.dataset.theme = p.theme;
   el.dataset.motion = p.motion;
   el.dataset.transparency = p.transparency;
   el.style.setProperty("--ui-scale", String(p.scale / 100));
@@ -25,9 +26,13 @@ export function createPreferencesStore(storage?: Storage_) {
   const store = create<Store>()((setState, get) => ({
     ...initial,
     set: (partial) => {
-      setState(partial);
-      const { theme, motion, transparency, scale } = get();
-      const next = { theme, motion, transparency, scale };
+      const prev = get();
+      const merged = { ...prev, ...partial };
+      const checked = parsePrefs(serializePrefs(merged));
+      // A value parsePrefs would not accept is ignored: the current one stays.
+      const pick = <K extends keyof Prefs>(k: K): Prefs[K] => (checked[k] === merged[k] ? checked[k] : prev[k]);
+      const next: Prefs = { theme: pick("theme"), motion: pick("motion"), transparency: pick("transparency"), scale: pick("scale") };
+      setState(next);
       apply(next);
       try {
         storage?.setItem(KEY, serializePrefs(next));
@@ -36,7 +41,7 @@ export function createPreferencesStore(storage?: Storage_) {
       }
     },
   }));
-  apply(initial);
+  apply(initial, true);
   return store;
 }
 

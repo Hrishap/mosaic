@@ -1,0 +1,224 @@
+import { create } from 'zustand'
+import { browserScheduler, type Scheduler } from '../sim/scheduler'
+import { activeApp, applyPreset, closeApp, focusApp, linkFront, moveTo, openApp, pointerDelta, resizeTo, snapGhost, toggleMax, topZ } from '../shell/engine'
+import { initialShell, type DragState, type MenuState, type ShellState } from '../shell/scenes'
+import { APPS } from '../shell/apps'
+import { snapshots, SPACES, type SpaceId } from '../shell/fixtures'
+import type { AppId, Win } from '../shell/types'
+
+type Pointer = { x: number; y: number }
+type Actions = {
+  open(app: AppId): void
+  focus(app: AppId): void
+  minimize(app: AppId, space?: SpaceId): void
+  close(app: AppId, space?: SpaceId): void
+  toggleMax(app: AppId): void
+  nudge(app: AppId, dx: number, dy: number): void
+  nudgeSize(app: AppId, dw: number, dh: number): void
+  setSpace(id: SpaceId): void
+  startDrag(app: AppId, mode: DragState['mode'], p: Pointer & { rl: number; rt: number }, scale: number): void
+  moveDrag(p: Pointer): void
+  endDrag(): void
+  cancelDrag(): void
+  setPanel(panel: ShellState['panel']): void
+  openMenu(target: Omit<MenuState, 'id'>): void
+  closeMenu(): void
+  closeToast(): void
+  say(title: string, body: string, tone: string): void
+  applyScene(state: ShellState): void
+  applyPreset(kind: 'build' | 'review' | 'focus'): void
+  linkFront(): void
+  saveLayout(): void
+  loadLayout(): void
+  undoLayout(): void
+  restore(space: SpaceId, idx: number): void
+}
+
+const TOAST_MS = 7000
+const STAGGER_MS = 55 // --t-stagger
+const copy = (w: Win[]): Win[] => w.map((x) => ({ ...x }))
+
+export function createShellStore(scheduler: Scheduler, initial: ShellState) {
+  let toastTimer = 0
+  let pending: { ids: number[]; finish: () => void } | null = null // a restore still placing windows
+  return create<ShellState & Actions>()((set, get) => {
+    // Every action reads the windows through here, so a pending restore lands whole first and its timers cannot revert the action.
+    const wins = (space = get().current) => {
+      endRestore(true)
+      return get().sets[space]
+    }
+    const setWins = (w: Win[], extra: Partial<ShellState> = {}, space = get().current) =>
+      set((s) => ({ sets: { ...s.sets, [space]: w }, ...extra }))
+    const clearDrag = { drag: null, ghost: null }
+    // A newer action never leaves a restore half placed: its timers are cancelled and the snapshot lands whole (or is dropped for undo).
+    const endRestore = (land: boolean) => {
+      const p = pending
+      pending = null
+      if (!p) return
+      p.ids.forEach((id) => scheduler.cancel(id))
+      if (land) p.finish()
+    }
+    const rearrange = (next: (w: Win[]) => Win[]) => {
+      const space = get().current
+      const before = copy(wins())
+      setWins(next(wins()), { undo: { space, wins: before } })
+    }
+    return {
+      ...initial,
+      // Opening, closing and switching drop the arrangement undo: it would otherwise drop or resurrect windows unseen.
+      open: (app) => setWins(openApp(wins(), app), { undo: null }),
+      focus: (app) => setWins(focusApp(wins(), app)),
+      minimize: (app, space) => setWins(wins(space).map((w) => (w.app === app ? { ...w, min: true } : w)), {}, space),
+      close(app, space = get().current) {
+        if (space === get().current && get().drag?.ids.includes(app)) get().cancelDrag()
+        setWins(closeApp(wins(space), app), { undo: null }, space)
+      },
+      toggleMax: (app) => setWins(toggleMax(wins(), app)),
+      nudge(app, dx, dy) {
+        const me = wins().find((w) => w.app === app)
+        if (get().drag || !me || me.max) return
+        setWins(wins().map((w) => (w === me || (me.group && w.group === me.group) ? { ...w, ...moveTo(w, dx, dy) } : w)))
+      },
+      nudgeSize(app, dw, dh) {
+        if (get().drag) return
+        setWins(wins().map((w) => (w.app === app ? { ...w, max: false, ...resizeTo(w, 'se', dw, dh) } : w)))
+      },
+      setSpace(id) {
+        endRestore(true)
+        set({ current: id, ...clearDrag, menu: null, undo: null })
+      },
+      startDrag(app, mode, p, scale) {
+        if (get().drag) return // a second pointer must not overwrite the originals
+        const me = wins().find((w) => w.app === app)
+        if (!me) return
+        if (mode === 'move' && me.max) return get().focus(app)
+        const ids = mode === 'move' && me.group ? wins().filter((w) => w.group === me.group).map((w) => w.app) : [app]
+        const orig: DragState['orig'] = {}
+        for (const w of wins()) if (ids.includes(w.app)) orig[w.app] = { x: w.x, y: w.y, w: w.w, h: w.h, max: w.max }
+        const z = topZ(wins())
+        setWins(wins().map((w) => (w.app === app ? { ...w, z } : w)), {
+          drag: { app, mode, ids, orig, sx: p.x, sy: p.y, scale, rl: p.rl, rt: p.rt },
+          ghost: null,
+          panel: null,
+        })
+      },
+      moveDrag(p) {
+        const d = get().drag
+        if (!d) return
+        const dx = pointerDelta(p.x, d.sx, d.scale)
+        const dy = pointerDelta(p.y, d.sy, d.scale)
+        const next = wins().map((w) => {
+          const o = d.orig[w.app]
+          if (!o) return w
+          return d.mode === 'move' ? { ...w, ...moveTo(o, dx, dy) } : { ...w, max: false, ...resizeTo(o, d.mode, dx, dy) }
+        })
+        const ghost =
+          d.mode === 'move' && d.ids.length === 1 ? snapGhost((p.x - d.rl) / d.scale - 68, (p.y - d.rt) / d.scale) : null
+        setWins(next, { ghost })
+      },
+      endDrag() {
+        const { drag, ghost } = get()
+        if (!drag) return
+        setWins(wins().map((w) => (ghost && w.app === drag.app ? { ...w, ...ghost } : w)), clearDrag)
+      },
+      cancelDrag() {
+        const d = get().drag
+        if (!d) return
+        setWins(wins().map((w) => (d.orig[w.app] ? { ...w, ...d.orig[w.app] } : w)), clearDrag)
+      },
+      setPanel: (panel) => set({ panel }),
+      openMenu: (t) => set((s) => ({ menu: { ...t, id: (s.menu?.id ?? 0) + 1 }, toast: null })),
+      closeMenu: () => set({ menu: null }),
+      closeToast: () => set({ toast: null }),
+      say(title, body, tone) {
+        const toast = { title, body, tone }
+        scheduler.cancel(toastTimer)
+        set({ toast })
+        toastTimer = scheduler.after(TOAST_MS, () => {
+          if (get().toast === toast) set({ toast: null })
+        })
+      },
+      applyScene(state) {
+        endRestore(false)
+        set({ ...state })
+      },
+      applyPreset(kind) {
+        const before = wins()
+        const after = applyPreset(kind, before)
+        const hid = after.filter((w) => w.min && !before.some((b) => b.app === w.app && b.min)).map((w) => APPS[w.app].name)
+        rearrange(() => after)
+        const name = kind[0].toUpperCase() + kind.slice(1)
+        get().say(
+          `${name} layout applied`,
+          hid.length
+            ? `${hid.join(', ')} ${hid.length === 1 ? 'was' : 'were'} minimized. Open ${hid.length === 1 ? 'it' : 'them'} again from the Spine.`
+            : 'Every open window has a place in this layout.',
+          'mint',
+        )
+      },
+      linkFront() {
+        const before = wins()
+        const next = linkFront(before)
+        if (next === before) return
+        rearrange(() => next)
+        const front = activeApp(before) // linkFront changed something, so there is a front window
+        const linked = next.some((w) => w.app === front && w.group !== null)
+        get().say(linked ? 'Windows linked' : 'Windows unlinked', linked ? 'The two front windows now move together.' : 'The windows move on their own again.', 'mint')
+      },
+      saveLayout() {
+        set({ saved: { space: get().current, wins: copy(wins()) } })
+        get().say('Layout saved', `Saved for ${SPACES[get().current].name}. Simulated: kept in memory only, nothing is written to disk.`, 'mint')
+      },
+      loadLayout() {
+        const s = get().saved
+        if (s && s.space === get().current) rearrange(() => copy(s.wins))
+      },
+      undoLayout() {
+        const u = get().undo
+        if (!u) return
+        endRestore(false)
+        set((s) => ({ sets: { ...s.sets, [u.space]: copy(u.wins) }, undo: null, ...clearDrag }))
+        get().say('Layout undone', 'The previous window layout is back.', 'mint')
+      },
+      restore(space, idx) {
+        const snap = snapshots()[space][idx]
+        if (!snap) return
+        endRestore(true)
+        const prev = copy(get().sets[space])
+        const final = copy(snap.wins)
+        const ids: number[] = []
+        const put = (n: number) =>
+          set((s) => {
+            const w = s.sets[space]
+            const f = final[n]
+            const has = w.some((x) => x.app === f.app)
+            return { sets: { ...s.sets, [space]: has ? w.map((x) => (x.app === f.app ? { ...f } : x)) : [...w, { ...f }] } }
+          })
+        pending = {
+          ids,
+          finish: () => set((s) => ({ sets: { ...s.sets, [space]: copy(final) } })),
+        }
+        // Windows the snapshot lacks leave now; the rest take their snapshot frame one by one.
+        set((s) => ({ current: space, panel: null, menu: null, ...clearDrag, undo: { space, wins: prev }, sets: { ...s.sets, [space]: s.sets[space].filter((x) => final.some((f) => f.app === x.app)) } }))
+        final.forEach((_, n) => {
+          if (n === 0) put(0)
+          else ids.push(scheduler.after(n * STAGGER_MS, () => put(n)))
+        })
+        ids.push(scheduler.after((final.length - 1) * STAGGER_MS, () => endRestore(true)))
+        const gap = snap.missing.length
+        get().say(
+          gap ? `Restored with ${gap} missing: ${snap.name}` : `Workspace restored: ${snap.name}`,
+          gap ? `Not available: ${snap.missing.join(', ')}.` : `All ${final.length} windows are back.`,
+          gap ? 'amb' : 'mint',
+        )
+      },
+    }
+  })
+}
+
+// The app store runs on a scheduler that tests may swap for a manual one (non-production hook in page.tsx).
+let active: Scheduler = browserScheduler
+const swappable: Scheduler = { after: (ms, fn) => active.after(ms, fn), cancel: (id) => active.cancel(id), step: (ms) => active.step(ms) }
+export const swapScheduler = (s: Scheduler) => { active = s }
+
+export const useShell = createShellStore(swappable, initialShell())

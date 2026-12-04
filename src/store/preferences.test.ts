@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFS, serializePrefs } from "../features/preferences/engine";
+import { DEFAULT_PREFS, serializePrefs, type Prefs } from "../features/preferences/engine";
 import { createPreferencesStore } from "./preferences";
 
 describe("preferences store", () => {
@@ -35,5 +35,19 @@ describe("preferences store", () => {
     expect(store.getState().scale).toBe(110);
     store.getState().set({ motion: "off" });
     expect(JSON.parse(data.get("mosaic.system.v1")!)).toMatchObject({ v: 1, motion: "off", scale: 110 });
+  });
+});
+
+describe("preferences store validation", () => {
+  it("ignores invalid values and keeps the current ones", () => {
+    const data = new Map<string, string>();
+    const store = createPreferencesStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) });
+    store.getState().set({ theme: "light", scale: 125 });
+    store.getState().set({ theme: "bogus", scale: 7, motion: "off", set: undefined } as unknown as Partial<Prefs>);
+    expect(store.getState()).toMatchObject({ theme: "light", scale: 125, motion: "off" });
+    expect(typeof store.getState().set).toBe("function");
+    expect(JSON.parse(data.get("mosaic.system.v1")!)).toEqual({ v: 1, theme: "light", motion: "off", transparency: "on", scale: 125 });
+    store.getState().set({ theme: undefined });
+    expect(store.getState().theme).toBe("light");
   });
 });

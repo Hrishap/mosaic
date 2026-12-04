@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { usePreferences } from "../../store/preferences";
-import { Badge, BADGE_STATUSES, Button, CutCorner, Gate, Tab } from "../../ui";
+import { Badge, BADGE_STATUSES, Button, CutCorner, Gate, Tab, TabList } from "../../ui";
 import styles from "./page.module.css";
 
 // Token names and jobs from docs/02 (Colour table). Swatches resolve through CSS variables.
@@ -129,9 +129,9 @@ export default function DesignGallery() {
 
       <section aria-labelledby="g-tabs">
         <h2 className={styles.h2} id="g-tabs">Tab and Gate</h2>
-        <div role="tablist" aria-label="Sample window tabs" className={styles.tabs}>
+        <TabList label="Sample window tabs" className={styles.tabs}>
           {["Code", "Browser", "Terminal"].map((l, i) => <Tab key={l} label={l} active={tab === i} onSelect={() => setTab(i)} />)}
-        </div>
+        </TabList>
         <p className={styles.label} style={{ marginTop: "var(--space-4)" }}>Reads above the line, changes below it</p>
         <Gate />
       </section>

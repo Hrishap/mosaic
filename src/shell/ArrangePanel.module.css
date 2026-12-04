@@ -1,0 +1,21 @@
+/* The cut corner clips box-shadow, so the hard shadow is a filter on the wrapper. Offset only, no blur. */
+.shadow { position: absolute; left: calc(var(--spine-w) + var(--space-4)); bottom: 96px; z-index: 550; width: 520px; filter: drop-shadow(var(--shadow-menu)); animation: rise var(--t-layer) var(--ease); }
+.panel { background: var(--win2); color: var(--tx); padding: 18px; display: flex; flex-direction: column; gap: 14px; clip-path: polygon(0 0, calc(100% - var(--cut-m)) 0, 100% var(--cut-m), 100% 100%, 0 100%); }
+.head { display: flex; justify-content: space-between; align-items: center; }
+.title { margin: 0; font: 600 15px var(--font-ui); }
+.presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.preset { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: 10px; border: 0; background: var(--win); color: var(--tx); font: inherit; text-align: left; cursor: pointer; }
+.name { font-weight: 600; }
+.desc { font-size: 11px; color: var(--mu); }
+.row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.btn { height: 32px; padding: 0 var(--space-3); border: 0; background: var(--win3); color: var(--tx); font: inherit; cursor: pointer; }
+.primary { background: var(--mint); color: var(--on-mint); font-weight: 600; }
+.preset:hover { background: var(--win3); }
+.done { background: transparent; }
+.done:hover { background: var(--win3); }
+/* Not-available buttons stay focusable (aria-disabled) so focus is never lost; the reason is written beside them. */
+.btn[aria-disabled="true"] { color: var(--mu); cursor: not-allowed; outline: 1px dashed var(--mu); outline-offset: -1px; }
+.preset:focus-visible, .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.primary:focus-visible { outline-color: var(--on-mint); }
+.note { margin: 0; font-size: 11px; line-height: 1.5; color: var(--mu); }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

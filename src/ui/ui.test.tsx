@@ -41,3 +41,19 @@ describe("ui primitives", () => {
     }
   });
 });
+
+describe("shared css", () => {
+  const modules = (readdirSync("src", { recursive: true }) as string[]).filter((f) => f.endsWith(".module.css"));
+  // A local custom property named like a theme colour would recolour every descendant (Window once did this to --amb).
+  it("no css module redefines a token from tokens.css", () => {
+    const tokens = new Set([...readFileSync("src/styles/tokens.css", "utf8").matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+    for (const f of modules) {
+      for (const m of readFileSync(join("src", f), "utf8").matchAll(/(--[\w-]+)\s*:/g)) expect(tokens.has(m[1]), `${f} ${m[1]}`).toBe(false);
+    }
+  });
+  it("Button takes its cut corner from CutCorner", () => {
+    const css = readFileSync("src/ui/Button.module.css", "utf8");
+    expect(css).toContain('composes: s from "./CutCorner.module.css";');
+    expect(css).not.toContain("clip-path");
+  });
+});
