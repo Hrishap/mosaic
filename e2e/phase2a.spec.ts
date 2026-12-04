@@ -179,3 +179,88 @@ for (const theme of ["dark", "light"] as const) {
     expect(violations).toEqual([]);
   });
 }
+
+const history = (page: Page) => page.getByTestId("win-ledger");
+const row = (page: Page, id: RegExp) => history(page).getByRole("group", { name: "Actions" }).getByRole("button", { name: id });
+const undoBtn = (page: Page) => history(page).getByRole("button", { name: "Undo this action" });
+const confirmBox = (page: Page) => history(page).getByRole("alertdialog", { name: "Confirm undo" });
+
+test("history: summary, category filter, final entries say why not, footer", async ({ page }) => {
+  await openDesktop(page, "?scene=history");
+  await expect(history(page).getByText("5 actions · 3 can be undone")).toBeVisible();
+  await expect(history(page).getByText(/^Simulated/)).toBeVisible();
+  await expect(history(page).getByText("History covers actions MOSAIC performs or tracks. Changes made inside other apps are not listed.")).toBeVisible();
+  const rows = history(page).getByRole("group", { name: "Actions" }).getByRole("button");
+  await expect(rows).toHaveCount(5);
+  await history(page).getByRole("button", { name: "AI", exact: true }).click();
+  await expect(rows).toHaveCount(2);
+  await row(page, /Ran project test script/).click();
+  await expect(history(page).getByText("AH-0423 · 13:55")).toBeVisible();
+  await expect(history(page).getByText("This cannot be undone")).toBeVisible();
+  await expect(history(page).getByText("A script that has run cannot be taken back.", { exact: false })).toBeVisible();
+  await expect(undoBtn(page)).toHaveCount(0);
+  await history(page).getByRole("button", { name: "Agent", exact: true }).click();
+  await expect(history(page).getByText("No actions in this category today.")).toBeVisible();
+});
+
+test("history: undo asks first; keeping changes nothing, confirming marks it undone", async ({ page }) => {
+  await openDesktop(page, "?scene=history");
+  await undoBtn(page).click();
+  await expect(confirmBox(page)).toContainText("This returns to: Snapshot from 11:40");
+  await expect(confirmBox(page).getByRole("button", { name: "Keep as is" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(confirmBox(page)).toHaveCount(0);
+  await expect(undoBtn(page)).toBeFocused();
+  await undoBtn(page).click();
+  await confirmBox(page).getByRole("button", { name: "Keep as is" }).click();
+  await expect(history(page).getByText("5 actions · 3 can be undone")).toBeVisible();
+  await expect(row(page, /Saved snapshot/)).toContainText("Reversible");
+  await undoBtn(page).click();
+  await confirmBox(page).getByRole("button", { name: "Confirm undo" }).click();
+  await expect(history(page).getByText("5 actions · 2 can be undone")).toBeVisible();
+  await expect(row(page, /Saved snapshot/)).toContainText("Undone");
+  await expect(row(page, /Saved snapshot/)).toBeFocused();
+  await expect(row(page, /Saved snapshot/).getByText("Saved snapshot “Current”")).toHaveCSS("text-decoration-line", "line-through");
+  await expect(undoBtn(page)).toHaveCount(0);
+});
+
+test("history: a refused undo shows the reason and leaves the entry reversible", async ({ page }) => {
+  await openDesktop(page, "?scene=history");
+  await page.evaluate(() =>
+    (window as unknown as { __history: { getState(): { record(e: object): string } } }).__history.getState().record({
+      cat: "File", title: "Renamed a file", detail: "~/Notes", before: "a", after: "b", can: true, why: "Undo restores the old name.",
+      data: { kind: "files", event: { kind: "rename", title: "Renamed a file", detail: "~/Notes", before: "a", after: "b" } },
+    }),
+  );
+  await undoBtn(page).click();
+  await confirmBox(page).getByRole("button", { name: "Confirm undo" }).click();
+  await expect(history(page).getByRole("alert")).toContainText("Nothing was changed");
+  await expect(row(page, /Renamed a file/)).toContainText("Reversible");
+  await expect(undoBtn(page)).toBeFocused();
+  await row(page, /Saved snapshot/).click();
+  await expect(history(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("history: the Spine button opens the window and focuses it", async ({ page }) => {
+  await openDesktop(page);
+  await spine(page).getByRole("button", { name: "Action History", exact: true }).click();
+  await expect(history(page)).toBeVisible();
+  await expect(history(page).locator("[data-wintab] button").first()).toBeFocused();
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`history ${theme}: axe 0 violations, including confirm, undone and refused states`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openDesktop(page, "?scene=history");
+    await page.evaluate((t) => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: t }), theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const scan = async () => expect((await new AxeBuilder({ page }).include("[data-testid=win-ledger]").analyze()).violations).toEqual([]);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await undoBtn(page).click();
+    await scan();
+    await confirmBox(page).getByRole("button", { name: "Confirm undo" }).click();
+    await scan();
+    await row(page, /Ran project test script/).click();
+    await scan();
+  });
+}

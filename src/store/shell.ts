@@ -31,6 +31,7 @@ type Actions = {
   linkFront(): void
   saveLayout(): void
   loadLayout(): void
+  setLayout(space: SpaceId, wins: Win[]): void
   undoLayout(): void
   restore(space: SpaceId, idx: number): void
 }
@@ -177,6 +178,11 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       loadLayout() {
         const s = get().saved
         if (s && s.space === get().current) rearrange(() => copy(s.wins))
+      },
+      setLayout(space, next) {
+        if (space === get().current) get().cancelDrag() // a live drag must not move the new frames
+        endRestore(true)
+        setWins(copy(next), { undo: null }, space)
       },
       undoLayout() {
         const u = get().undo

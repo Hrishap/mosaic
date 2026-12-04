@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_BODY } from "../../shell/apps";
+import { APP_BODY } from "../../shell/appBody";
 import NotesApp from "./App";
 import { NOTE } from "./fixtures";
 

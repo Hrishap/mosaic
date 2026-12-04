@@ -1,0 +1,26 @@
+import type { ComponentType } from 'react'
+// Kept apart from APPS: app bodies may use the stores, and the stores read APPS.
+import CodeApp from '../apps/code/App'
+import HistoryApp from '../apps/history/App'
+import FilesApp from "../apps/files/App";
+import BrowserApp from "../apps/browser/App"
+import NotesApp from '../apps/notes/App'
+import ReaderApp from '../apps/reader/App'
+import TerminalApp from '../apps/terminal/App'
+import type { AppId } from './types'
+
+// Window content per app.
+export const APP_BODY: Record<AppId, ComponentType> = {
+  code: CodeApp,
+  web: BrowserApp,
+  files: FilesApp,
+  notes: NotesApp,
+  pdf: ReaderApp,
+  term: TerminalApp,
+  ledger: HistoryApp,
+};
+
+export function AppBody({ app }: { app: AppId }) {
+  const Body = APP_BODY[app];
+  return <Body />;
+}

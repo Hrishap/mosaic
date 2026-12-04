@@ -17,7 +17,8 @@ import { Spine } from "../shell/Spine";
 import { Toast } from "../shell/Toast";
 import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
-import { AppBody } from "../shell/apps";
+import { AppBody } from "../shell/appBody";
+import { useHistory } from "../features/history/store";
 import { swapScheduler, useShell } from "../store/shell";
 
 export default function Home() {
@@ -28,8 +29,9 @@ export default function Home() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
+      w.__history = useHistory;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }

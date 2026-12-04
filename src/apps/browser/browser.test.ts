@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_BODY } from "../../shell/apps";
+import { APP_BODY } from "../../shell/appBody";
 import BrowserApp from "./App";
 import { areaPath, chartPoints, H, linePath, scoreState, summary, W } from "./derive";
 import { CHECKS, DAYS, SCORES, TABS } from "./fixtures";

@@ -1,4 +1,4 @@
-import { applyPreset } from './engine'
+import { applyPreset, topZ } from './engine'
 import { initialSets, type SpaceId } from './fixtures'
 import type { AppId, Rect, Win } from './types'
 
@@ -30,7 +30,7 @@ export type ShellState = {
   undo: { space: SpaceId; wins: Win[] } | null // the layout before the last preset, link, load or restore
 }
 
-export type SceneId = 'work' | 'arrange' | 'light' | 'launcher'
+export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history'
 
 export const initialShell = (): ShellState => ({
   current: 'dev', sets: initialSets(), panel: null, layer: null, menu: null, toast: null, drag: null, ghost: null, themeOverride: null, saved: null, undo: null,
@@ -49,12 +49,17 @@ const SCENES: Record<SceneId, () => ShellState> = {
   },
   light: () => ({ ...initialShell(), themeOverride: 'light' }),
   launcher: () => ({ ...initialShell(), layer: 'launcher' }),
+  history() {
+    const s = initialShell()
+    s.sets.dev = [...s.sets.dev, { app: 'ledger', x: 150, y: 74, w: 1100, h: 740, z: topZ(s.sets.dev), min: false, max: false, group: null }]
+    return s
+  },
 }
 
 // Pure: reads only the given string, never preferences or storage.
 export function sceneFromSearch(search: string): { id: SceneId; state: ShellState } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
-  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' ? v : 'work'
+  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' || v === 'history' ? v : 'work'
   return { id, state: SCENES[id]() }
 }

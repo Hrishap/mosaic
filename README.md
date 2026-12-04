@@ -63,6 +63,7 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Handoff token proposal: add `--on-mint` (#151A20 in both themes) to design/tokens.css. Light-theme `--hit` on `--mint` is about 1.5:1, so primary buttons need a text token that stays dark. It is currently added only in `src/styles/tokens.css`.
 - Handoff token proposal: add `--focus` to design/tokens.css (#70D6C2 dark, #0B5E51 light, i.e. `--mint` dark and `--mintx` light). A mint ring on mint, amber or light fills measured 1.0 to 1.7:1; the ring now meets 3:1 (WCAG 1.4.11). docs/02 says "mint outline": the deviation is colour only (still 2 px, inside the control). Primary and amber buttons and the active Tab use the label colour (`--on-mint`, `--on-amb`, `--win`) for the ring, and hovered filled buttons use `--hit`.
 - Handoff token proposal: add `--app-web` (#9CC3D4), `--app-term` (#C5D0D6), `--app-files` (#D9C39A) and `--app-notes` (#EFE9DC) to design/tokens.css. `apps()` in Desktop.dc.html uses these as raw hex for the window tab glyph tiles; they are currently added only in `src/styles/tokens.css`.
+- Handoff token proposal: add `--app-ledger` (#B4C4CD) to design/tokens.css. It is the History window's glyph tile colour in `apps()`; currently added only in `src/styles/tokens.css`.
 
 ## Run (web prototype)
 

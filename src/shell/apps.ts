@@ -1,10 +1,3 @@
-import type { ComponentType } from 'react'
-import CodeApp from '../apps/code/App'
-import FilesApp from "../apps/files/App";
-import BrowserApp from "../apps/browser/App"
-import NotesApp from '../apps/notes/App'
-import ReaderApp from '../apps/reader/App'
-import TerminalApp from '../apps/terminal/App'
 import type { AppId } from './types'
 
 // Source: design/source/Desktop.dc.html apps(). `color` is a CSS custom property name, never hex.
@@ -18,19 +11,5 @@ export const APPS: Record<
   files: { name: 'Files', color: '--app-files', glyph: 'M6 11H14L17 14H26V24H6Z', title: 'Home', w: 760, h: 500 },
   notes: { name: 'Notes', color: '--app-notes', glyph: 'M8 10H24V13H8ZM8 16H24V19H8ZM8 22H18V25H8Z', title: 'standup-2026-11-27.md', w: 560, h: 520 },
   pdf: { name: 'Reader', color: '--coral', glyph: 'M9 9H19L24 14V25H9ZM12 16V18H21V16ZM12 20V22H21V20Z', title: 'pulse-v2-design.pdf', w: 700, h: 760 },
-}
-
-// Window content per app.
-export const APP_BODY: Record<AppId, ComponentType> = {
-  code: CodeApp,
-  web: BrowserApp,
-  files: FilesApp,
-  notes: NotesApp,
-  pdf: ReaderApp,
-  term: TerminalApp,
-};
-
-export function AppBody({ app }: { app: AppId }) {
-  const Body = APP_BODY[app];
-  return <Body />;
+  ledger: { name: 'History', color: '--app-ledger', glyph: 'M8 8H12V26H8ZM15 10H25V14H15ZM15 20H22V24H15Z', title: 'actions MOSAIC manages', w: 1040, h: 700 },
 }

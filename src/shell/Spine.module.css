@@ -7,6 +7,8 @@
 .dest:hover, .small:hover { color: var(--tx); }
 .dest[data-tone="mint"] { color: var(--mintx); }
 .dest[data-tone="amb"] { color: var(--ambx); }
+.dest[aria-current="true"] { background: var(--hi); color: var(--hit); }
+.dest[aria-current="true"]:focus-visible { outline-color: var(--hit); }
 .rule { width: 28px; height: 2px; background: var(--line); margin: var(--space-2) 0; flex: none; }
 .run:hover, .run[data-state="active"] { background: var(--win2); }
 .run[data-state="minimized"] svg { opacity: .5; }

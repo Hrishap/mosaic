@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_BODY } from "../../shell/apps";
+import { APP_BODY } from "../../shell/appBody";
 import ReaderApp from "./App";
 import { FILE, PAGES } from "./fixtures";
 
