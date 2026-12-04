@@ -2,22 +2,24 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../ui/Button";
-import { INITIAL, PLACES } from "./fixtures";
-import { children, deliver, HOME, newFolder, pathOf, rename, restore, trash, TRASH, type FilesEvent, type FilesState, type Outcome } from "./filesEngine";
+import { useHistory } from "../../features/history/store";
+import { useFiles } from "../../store/files";
+import { undoEntry } from "../../store/undo";
+import { PLACES } from "./fixtures";
+import { children, HOME, inTrash, newFolder, pathOf, rename, restore, trash, TRASH, type FilesState, type Outcome } from "./filesEngine";
 import css from "./App.module.css";
 
-const noop = (): void => {};
-
-export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => void } = {}) {
+export default function FilesApp() {
   const uid = useId();
-  const [fs, setFs] = useState<FilesState>(INITIAL);
+  const fs = useFiles((s) => s.fs); // shared by every Files window; folder and selection stay here
   const [folder, setFolder] = useState(HOME);
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [err, setErr] = useState("");
-  const [note, setNote] = useState<{ text: string; warn: boolean } | null>(null);
-  const [undo, setUndo] = useState<FilesState | null>(null); // snapshot from before the last change
+  const [note, setNote] = useState<{ text: string; warn: boolean; entry?: string } | null>(null);
+  const [last, setLast] = useState<string | null>(null); // History entry of the last change made here
+  const lastEntry = useHistory((s) => s.entries.find((e) => e.id === last));
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -28,7 +30,7 @@ export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => 
   const active = sel && items.some((n) => n.id === sel) ? sel : null;
   const tab = active ?? items[0]?.id; // roving tabindex: one stop in the list
   const cur = active ? fs.nodes[active] : null;
-  const say = (text: string, warn = false) => setNote({ text, warn });
+  const say = (text: string, warn = false, entry?: string) => setNote({ text, warn, entry });
 
   // After a change the focused row may be gone: put focus back inside Files, never on <body>.
   useEffect(() => {
@@ -42,13 +44,12 @@ export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => 
     }
   });
 
-  // Runs one engine call. Success: one undo snapshot, a status message, and a history event.
+  // Runs one engine call. Success: the shared tree changes, History records it, and a status message.
   const run = (o: Outcome, then?: (next: FilesState, id?: string) => void) => {
     if (!o.ok) return say(o.error, true), false;
-    deliver(o, onLog);
-    if (o.state !== fs) setUndo(fs);
-    setFs(o.state);
-    say(o.message);
+    const { entry } = useFiles.getState().apply(o);
+    if (entry) setLast(entry);
+    say(o.message, false, entry);
     then?.(o.state, o.id);
     return true;
   };
@@ -94,12 +95,12 @@ export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => 
       setEditing(id);
     });
   const doUndo = () => {
-    if (!undo) return;
-    deliver({ ok: true, state: undo, message: "", event: { kind: "undo", title: "Undid the last Files change", detail: pathOf(undo, folder), before: "Changed", after: "Back as before" } }, onLog);
-    setFs(undo);
-    setUndo(null);
+    if (!last) return;
+    const r = undoEntry(last);
+    if (!r.ok) return say(r.error, true);
     stopEdit();
-    if (!undo.nodes[folder]) setFolder(HOME);
+    // Undoing the folder being viewed sends it to Trash: do not stay inside it.
+    if (folder !== TRASH && !inTrash(fs, folder) && inTrash(useFiles.getState().fs, folder)) setFolder(HOME);
     say("Undone. Nothing else was touched.");
     refocus.current = true;
   };
@@ -126,7 +127,9 @@ export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => 
 
   const parent = fs.nodes[folder].parent;
   const title = PLACES.find((p) => p.id === folder)?.label ?? fs.nodes[folder].name;
-  const status = note ?? { text: cur ? `${cur.name} selected · F2 rename · Delete moves to Trash (reversible)` : `${items.length} ${items.length === 1 ? "item" : "items"}`, warn: false };
+  // A change undone from History no longer reads as done here.
+  const undone = note?.entry && note.entry === lastEntry?.id && lastEntry.undone;
+  const status = undone ? { text: "Undone. Nothing else was touched.", warn: false } : note ?? { text: cur ? `${cur.name} selected · F2 rename · Delete moves to Trash (reversible)` : `${items.length} ${items.length === 1 ? "item" : "items"}`, warn: false };
 
   return (
     // Keys are handled here on the Files root only, never on window or document.
@@ -221,7 +224,7 @@ export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => 
           <p role="status" className={`${css.status} ${status.warn ? css.warn : ""}`}>
             {status.warn && <span aria-hidden="true">! </span>}{status.text}
           </p>
-          {undo && <Button size={32} onClick={doUndo}>Undo</Button>}
+          {lastEntry && !lastEntry.undone && <Button size={32} onClick={doUndo}>Undo</Button>}
         </footer>
       </div>
     </div>

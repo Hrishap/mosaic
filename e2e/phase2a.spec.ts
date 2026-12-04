@@ -251,12 +251,12 @@ test("history: a refused undo shows the reason and leaves the entry reversible",
   await page.evaluate(() =>
     (window as unknown as { __history: { getState(): { record(e: object): string } } }).__history.getState().record({
       cat: "File", title: "Renamed a file", detail: "~/Notes", before: "a", after: "b", can: true, why: "Undo restores the old name.",
-      data: { kind: "files", event: { kind: "rename", title: "Renamed a file", detail: "~/Notes", before: "a", after: "b" } },
+      data: { kind: "files", event: { kind: "rename", id: "gone", title: "Renamed a file", detail: "~/Notes", before: "a", after: "b" } },
     }),
   );
   await undoBtn(page).click();
   await confirmBox(page).getByRole("button", { name: "Confirm undo" }).click();
-  await expect(history(page).getByRole("alert")).toContainText("Nothing was changed");
+  await expect(history(page).getByRole("alert")).toContainText("Nothing was undone");
   await expect(row(page, /Renamed a file/)).toContainText("Reversible");
   await expect(undoBtn(page)).toBeFocused();
   await row(page, /Saved snapshot/).click();
@@ -286,3 +286,77 @@ for (const theme of ["dark", "light"] as const) {
     await scan();
   });
 }
+
+// ---- Shared files data (Task 3). ----
+const files = (page: Page) => page.getByTestId("win-files");
+const shell = (page: Page, action: "open" | "setSpace", arg: string) =>
+  page.evaluate(([a, v]) => (window as unknown as { __shell: { getState(): Record<string, (x: string) => void> } }).__shell.getState()[a](v), [action, arg] as const);
+const item = (page: Page, name: string) => files(page).getByRole("option", { name });
+const inlineUndo = (page: Page) => files(page).getByRole("button", { name: "Undo", exact: true });
+const trashed = /Moved “cleanup-tool\.sh” to Trash/;
+
+async function openDownloads(page: Page) {
+  await openDesktop(page);
+  await shell(page, "open", "files");
+  await files(page).getByRole("button", { name: /^Downloads/ }).click();
+}
+async function renameTo(page: Page, from: string, to: string) {
+  await item(page, from).click();
+  await files(page).getByRole("button", { name: "Rename" }).click();
+  await files(page).getByRole("textbox", { name: /New name for/ }).fill(to);
+  await page.keyboard.press("Enter");
+}
+async function trashTool(page: Page) {
+  await item(page, "cleanup-tool.sh").click();
+  await page.keyboard.press("Delete");
+  await expect(item(page, "cleanup-tool.sh")).toHaveCount(0);
+  await expect(inlineUndo(page)).toBeVisible();
+}
+async function undoInHistory(page: Page, title: RegExp) {
+  await shell(page, "open", "ledger");
+  await row(page, title).click();
+  await undoBtn(page).click();
+  await confirmBox(page).getByRole("button", { name: "Confirm undo" }).click();
+}
+
+test("files: History undoes a trashed file and Files stops offering Undo", async ({ page }) => {
+  await openDownloads(page);
+  await trashTool(page);
+  await undoInHistory(page, trashed);
+  await expect(row(page, trashed)).toContainText("Undone");
+  await expect(item(page, "cleanup-tool.sh")).toHaveCount(1);
+  await expect(inlineUndo(page)).toHaveCount(0);
+  await expect(files(page).getByRole("status")).toContainText("Undone");
+});
+
+test("files: the inline Undo shows the same entry as undone in History", async ({ page }) => {
+  await openDownloads(page);
+  await trashTool(page);
+  await inlineUndo(page).click();
+  await expect(item(page, "cleanup-tool.sh")).toHaveCount(1);
+  await expect(inlineUndo(page)).toHaveCount(0);
+  await expect(files(page).locator(":focus")).toHaveCount(1);
+  await shell(page, "open", "ledger");
+  await expect(row(page, trashed)).toContainText("Undone");
+  await expect(undoBtn(page)).toHaveCount(0);
+});
+
+test("files: two workspaces show the same contents", async ({ page }) => {
+  await openDownloads(page);
+  await renameTo(page, "cleanup-tool.sh", "shared.sh");
+  await shell(page, "setSpace", "reel");
+  await files(page).getByRole("button", { name: /^Downloads/ }).click();
+  await expect(item(page, "shared.sh")).toBeVisible();
+  await expect(item(page, "cleanup-tool.sh")).toHaveCount(0);
+});
+
+test("files: a refused undo shows the reason in History and changes nothing", async ({ page }) => {
+  await openDownloads(page);
+  await renameTo(page, "cleanup-tool.sh", "a.sh");
+  await renameTo(page, "a.sh", "b.sh");
+  const first = /Renamed “cleanup-tool\.sh”/;
+  await undoInHistory(page, first);
+  await expect(history(page).getByRole("alert")).toContainText("“b.sh” has changed since. Nothing was undone.");
+  await expect(row(page, first)).toContainText("Reversible");
+  await expect(item(page, "b.sh")).toHaveCount(1);
+});

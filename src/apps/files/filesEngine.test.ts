@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { INITIAL } from "./fixtures";
-import { children, deliver, inTrash, newFolder, pathOf, rename, restore, trash, type FilesEvent, type FilesState, type Outcome } from "./filesEngine";
+import { children, inTrash, newFolder, pathOf, rename, restore, revert, trash, type FilesState, type Outcome } from "./filesEngine";
 
 const ok = (o: Outcome): Extract<Outcome, { ok: true }> => {
   if (!o.ok) throw new Error(o.error);
@@ -115,22 +115,57 @@ describe("new folder naming", () => {
   });
 });
 
-describe("onLog", () => {
-  it("fires once per rename, trash, restore and new folder, never for failures or no-ops", () => {
-    const log = vi.fn<(e: FilesEvent) => void>();
-    const f = find(INITIAL, "downloads", "cleanup-tool.sh");
-    const r = ok(deliver(rename(INITIAL, f.id, "a.sh"), log));
-    const t = ok(deliver(trash(r.state, f.id), log));
-    const b = ok(deliver(restore(t.state, f.id), log));
-    deliver(newFolder(b.state, "docs"), log);
-    expect(log.mock.calls.map((c) => c[0].kind)).toEqual(["rename", "trash", "restore", "new-folder"]);
-    deliver(rename(INITIAL, f.id, ""), log);
-    deliver(rename(INITIAL, f.id, "cleanup-tool.sh"), log);
-    expect(log).toHaveBeenCalledTimes(4);
+describe("events", () => {
+  it("name the node acted on and carry a title and a detail for history", () => {
+    const o = ok(newFolder(INITIAL, "docs"));
+    expect(o.event).toMatchObject({ kind: "new-folder", id: o.id, title: "Created folder “untitled folder”", detail: "~/Projects/devpulse/docs" });
+    for (const q of [rename(INITIAL, "f1", "a.sh"), trash(INITIAL, "f1")]) expect(ok(q).event?.id).toBe("f1");
+    expect(ok(restore(ok(trash(INITIAL, "f1")).state, "f1")).event?.id).toBe("f1");
   });
-  it("events carry a title and a detail for history", () => {
-    const log = vi.fn<(e: FilesEvent) => void>();
-    deliver(newFolder(INITIAL, "docs"), log);
-    expect(log.mock.calls[0][0]).toMatchObject({ kind: "new-folder", title: "Created folder “untitled folder”", detail: "~/Projects/devpulse/docs" });
+});
+
+describe("revert", () => {
+  const stale = (name: string) => ({ ok: false, error: `“${name}” has changed since. Nothing was undone.` });
+  const back = (s: FilesState, o: Outcome) => revert(s, ok(o).event!);
+
+  it("renames back only while the name is unchanged", () => {
+    const r1 = ok(rename(INITIAL, "f1", "a.sh"));
+    const u = ok(back(r1.state, r1));
+    expect(u.state.nodes.f1.name).toBe("cleanup-tool.sh");
+    expect(u.event).toBeUndefined();
+    const r2 = ok(rename(r1.state, "f1", "b.sh"));
+    expect(back(r2.state, r1)).toEqual(stale("b.sh"));
+    expect(back(ok(trash(r1.state, "f1")).state, r1)).toEqual(stale("a.sh"));
+  });
+  it("refuses to rename back onto a name taken since", () => {
+    const r = ok(rename(INITIAL, "f1", "a.sh"));
+    const other = ok(rename(r.state, "f2", "cleanup-tool.sh"));
+    expect(back(other.state, r)).toEqual(stale("a.sh"));
+  });
+  it("restores a trashed item only while it is still in Trash", () => {
+    const t = ok(trash(INITIAL, "f1"));
+    expect(ok(back(t.state, t)).state.nodes).toEqual(INITIAL.nodes);
+    expect(back(ok(restore(t.state, "f1")).state, t)).toEqual(stale("cleanup-tool.sh"));
+  });
+  it("refuses to restore under another name or in another folder", () => {
+    const t = ok(trash(INITIAL, "f1"));
+    expect(back(ok(rename(t.state, "f2", "cleanup-tool.sh")).state, t)).toEqual(stale("cleanup-tool.sh"));
+    const f = ok(trash(INITIAL, "f9"));
+    expect(back(ok(trash(f.state, "docs")).state, f)).toEqual(stale("auth-sketch.md"));
+  });
+  it("moves a restored item back to Trash only while it is where it was restored", () => {
+    const r = ok(restore(ok(trash(INITIAL, "f1")).state, "f1"));
+    expect(ok(back(r.state, r)).state.nodes.f1.parent).toBe("trash");
+    expect(back(ok(trash(r.state, "f1")).state, r)).toEqual(stale("cleanup-tool.sh"));
+    expect(back(ok(trash(r.state, "downloads")).state, r)).toEqual(stale("cleanup-tool.sh"));
+    expect(back(ok(rename(r.state, "downloads", "In")).state, r)).toEqual(stale("cleanup-tool.sh"));
+  });
+  it("moves a new folder to Trash only while it is empty and untrashed", () => {
+    const n = ok(newFolder(INITIAL, "docs"));
+    expect(ok(back(n.state, n)).state.nodes[n.id!].parent).toBe("trash");
+    expect(back(ok(newFolder(n.state, n.id!)).state, n)).toEqual(stale("untitled folder"));
+    expect(back(ok(trash(n.state, n.id!)).state, n)).toEqual(stale("untitled folder"));
+    expect(back(ok(trash(n.state, "docs")).state, n)).toEqual(stale("untitled folder"));
+    expect(back(INITIAL, n)).toEqual(stale("untitled folder"));
   });
 });

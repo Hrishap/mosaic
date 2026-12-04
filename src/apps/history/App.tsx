@@ -112,7 +112,7 @@ export default function HistoryApp() {
               <strong>{cur.undone ? "Undone" : cur.can ? "This can be undone" : "This cannot be undone"}</strong>
               <p>{!cur.undone ? cur.why : cur.data ? "The earlier state was restored." : "Simulated sample entry: it is marked as undone. Nothing else changed."}</p>
             </div>
-            {error?.id === cur.id && <p role="alert" className={css.error}><span aria-hidden="true">! </span>{error.text}</p>}
+            {can && error?.id === cur.id && <p role="alert" className={css.error}><span aria-hidden="true">! </span>{error.text}</p>}
             {can && !confirming && <button ref={undoRef} type="button" className={css.undo} onClick={() => ask(cur.id)}>Undo this action</button>}
             {confirming && (
               <div role="alertdialog" aria-label="Confirm undo" aria-describedby={`${uid}confirm`} className={css.confirm} onKeyDown={onConfirmKey}>

@@ -1,4 +1,6 @@
+import { revert } from '../apps/files/filesEngine'
 import { useHistory } from '../features/history/store'
+import { useFiles } from './files'
 import { useShell } from './shell'
 
 export type UndoResult = { ok: true } | { ok: false; error: string }
@@ -9,8 +11,11 @@ export function undoEntry(id: string): UndoResult {
   if (!e) return { ok: false, error: 'That action is not in the history.' }
   if (!e.can) return { ok: false, error: e.why }
   if (e.undone) return { ok: false, error: 'This action was already undone.' }
-  if (e.data?.kind === 'files') return { ok: false, error: 'Undoing a Files change from History is not built yet. Nothing was changed.' }
-  if (e.data) {
+  if (e.data?.kind === 'files') {
+    const o = revert(useFiles.getState().fs, e.data.event)
+    if (!o.ok) return { ok: false, error: o.error }
+    useFiles.getState().apply(o)
+  } else if (e.data) {
     const { space, wins } = e.data
     // The History window the person is undoing from stays open.
     const own = useShell.getState().sets[space].filter((w) => w.app === 'ledger')

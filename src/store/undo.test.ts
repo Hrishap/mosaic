@@ -56,12 +56,6 @@ describe('undoEntry', () => {
     expect(undoEntry('AH-0423')).toEqual({ ok: false, error: entry('AH-0423').why })
     expect(entry('AH-0423').undone).toBe(false)
   })
-  it('refuses a files entry for now and leaves it not undone', () => {
-    const id = useHistory.getState().record({ ...base, cat: 'File', data: { kind: 'files', event: { kind: 'rename', title: 't', detail: 'd', before: 'a', after: 'b' } } })
-    const r = undoEntry(id)
-    expect(r).toMatchObject({ ok: false, error: expect.stringContaining('Nothing was changed') })
-    expect(entry(id).undone).toBe(false)
-  })
 })
 
 describe('setLayout', () => {
