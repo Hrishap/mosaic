@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { APP_BODY } from "../../shell/appBody";
 import CodeApp from "./App";
-import { BANNER, FILES, STATUS, text } from "./fixtures";
+import { BANNER, FILES, STATUS, project, text } from "./fixtures";
 import { openFile, goToBanner } from "./highlight";
 
 describe("code app data", () => {
@@ -24,5 +24,19 @@ describe("line highlight logic", () => {
   });
   it("go to line switches file and moves the highlight to 18", () => {
     expect(goToBanner()).toEqual({ file: "pulse.test.ts", line: 18 });
+  });
+});
+
+describe("after the test fix", () => {
+  const p = project(true);
+  it("line 18 requests /v2", () => expect(text("pulse.test.ts", 18, p.source)).toBe("      '/v2/repos/r1/pulse',"));
+  it("drops the failing badge and claims no test result", () => {
+    expect(p.files.map((f) => f.badge).filter(Boolean)).toEqual(["M", "M", "M"]);
+    expect(p.banner.detail).toContain("not been run");
+    expect(p.status).toBe("feat/api-v2 · 3 changed · test edited, not yet run");
+  });
+  it("leaves the unfixed project alone", () => {
+    expect(project(false).status).toBe(STATUS);
+    expect(text("pulse.test.ts", 18)).toContain("/v1/");
   });
 });

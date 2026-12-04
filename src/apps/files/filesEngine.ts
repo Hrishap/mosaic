@@ -9,8 +9,8 @@ export type FileNode = {
   trashedFrom?: string; // set only while parent === "trash"
 };
 export type FilesState = { nodes: Record<string, FileNode>; next: number };
-// `id` is the node acted on, `name` its name as the change left it. For a rename, before/after are names; otherwise places (new-folder: after is the name).
-export type FilesEvent = { kind: "rename" | "trash" | "restore" | "new-folder"; id: string; name: string; title: string; detail: string; before: string; after: string };
+// `id` is the node acted on, `name` its name as the change left it. For a rename, before/after are names; for a move, folder paths; otherwise places (new-folder: after is the name).
+export type FilesEvent = { kind: "rename" | "move" | "trash" | "restore" | "new-folder"; id: string; name: string; title: string; detail: string; before: string; after: string };
 export type Outcome =
   | { ok: true; state: FilesState; message: string; event?: FilesEvent; id?: string }
   | { ok: false; error: string };
@@ -61,6 +61,25 @@ export function rename(s: FilesState, id: string, raw: string): Outcome {
     state: { ...s, nodes: { ...s.nodes, [id]: { ...n, name } } },
     message: `Renamed “${n.name}” to “${name}”.`,
     event: { kind: "rename", id, name, title: `Renamed “${n.name}”`, detail: pathOf(s, n.parent!), before: n.name, after: name },
+  };
+}
+
+// Never renames or overwrites: a taken name at the destination is a refusal.
+export function move(s: FilesState, id: string, to: string): Outcome {
+  const n = s.nodes[id];
+  if (!n || isRoot(id) || inTrash(s, id)) return fail("This item cannot be moved.");
+  const dir = s.nodes[to];
+  let up: FileNode | undefined = dir;
+  while (up && up.id !== id) up = up.parent ? s.nodes[up.parent] : undefined;
+  if (dir?.kind !== "dir" || inTrash(s, to) || to === n.parent || up) return fail("This item cannot be moved there.");
+  if (names(s, to).includes(n.name)) return fail(`There is already something called “${n.name}” in ${dir.name}.`);
+  const before = pathOf(s, n.parent!);
+  const after = pathOf(s, to);
+  return {
+    ok: true,
+    state: { ...s, nodes: { ...s.nodes, [id]: { ...n, parent: to } } },
+    message: `Moved “${n.name}” to ${after}.`,
+    event: { kind: "move", id, name: n.name, title: `Moved ${n.name}`, detail: `${s.nodes[n.parent!].name} → ${after}/`, before, after },
   };
 }
 
@@ -121,6 +140,9 @@ export function revert(s: FilesState, e: FilesEvent): Outcome {
     if (o.ok && (pathOf(o.state, o.state.nodes[e.id].parent!) !== e.before || o.state.nodes[e.id].name !== e.name)) o = stale;
   } else if (e.kind === "restore") {
     if (n.parent && pathOf(s, n.parent) === e.after) o = trash(s, e.id);
+  } else if (e.kind === "move") {
+    const back = Object.values(s.nodes).find((d) => d.kind === "dir" && !inTrash(s, d.id) && pathOf(s, d.id) === e.before);
+    if (back && n.parent && pathOf(s, n.parent) === e.after) o = move(s, e.id, back.id);
   } else if (!inTrash(s, e.id) && children(s, e.id).length === 0) {
     o = trash(s, e.id);
   }

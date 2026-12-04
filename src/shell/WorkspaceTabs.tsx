@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { Tab, TabList } from "../ui";
+import { useProject } from "../store/project";
 import { useShell } from "../store/shell";
 import { SPACE_IDS, SPACES, type SpaceId } from "./fixtures";
 import css from "./WorkspaceTabs.module.css";
@@ -21,6 +22,8 @@ export function WorkspaceTabs() {
   const sets = useShell((s) => s.sets);
   const setSpace = useShell((s) => s.setSpace);
   const sp = SPACES[current];
+  const fixed = useProject((s) => s.fixed);
+  const hint = current === "dev" && fixed ? "pulse.test.ts fixed · run the tests to confirm" : sp.hint;
   return (
     <div className={css.host}>
       <div className={css.head}>
@@ -66,7 +69,7 @@ export function WorkspaceTabs() {
       >
         <span className={css.hbar} aria-hidden="true" />
         <span className={css.meta}>
-          <span className={css.cname}>{sp.hint}</span>
+          <span className={css.cname}>{hint}</span>
           <span className={css.ask}>Ask MOSAIC</span>
         </span>
       </button>

@@ -77,4 +77,13 @@ export const FILES: { name: string; depth: number; badge?: string; open?: FileNa
 ];
 export const BANNER = { file: "pulse.test.ts" as FileName, line: 18, text: "pulse.test.ts:18 still requests /v1", detail: "pulse.ts moved to /v2 on 19 Nov. 2 tests fail." };
 export const STATUS = "feat/api-v2 · 3 changed · 2 failing";
-export const text = (file: FileName, line: number) => SOURCE[file][line - 1].map(([t]) => t).join("");
+export const text = (file: FileName, line: number, source = SOURCE) => source[file][line - 1].map(([t]) => t).join("");
+
+const FIXED = {
+  source: { ...SOURCE, "pulse.test.ts": SOURCE["pulse.test.ts"].map((parts, i): Part[] => (i === BANNER.line - 1 ? [["      '/v2/repos/r1/pulse'", S], [",", N]] : parts)) },
+  files: FILES.map((f) => (f.badge === "M" ? f : { ...f, badge: undefined })),
+  banner: { ...BANNER, text: "pulse.test.ts:18 now requests /v2", detail: "The test was edited. It has not been run yet." },
+  status: "feat/api-v2 · 3 changed · test edited, not yet run",
+};
+// The sample project before and after the simulated test fix.
+export const project = (fixed: boolean) => (fixed ? FIXED : { source: SOURCE, files: FILES, banner: BANNER, status: STATUS });

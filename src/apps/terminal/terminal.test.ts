@@ -13,6 +13,11 @@ describe("runCommand", () => {
     expect(out.join("\n")).toContain("tests/pulse.test.ts:18");
     expect(out.join("\n")).toContain("2 failed");
   });
+  it("npm test passes once the test is fixed", () => {
+    const { out } = runCommand("npm test", true);
+    expect(out.at(-1)).toContain("48 passed");
+    expect(out.join("\n")).not.toContain("failed");
+  });
   it("ls lists the project", () => {
     expect(runCommand("ls").out.join(" ")).toContain("package.json");
   });
