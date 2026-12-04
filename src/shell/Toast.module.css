@@ -1,4 +1,4 @@
-.host { position: absolute; right: var(--space-5); top: 20px; z-index: 500; width: 400px; pointer-events: none; }
+.host { position: absolute; right: var(--space-5); top: 20px; z-index: 650; width: 400px; pointer-events: none; }
 .toast { display: flex; background: var(--win2); color: var(--tx); box-shadow: var(--shadow-menu); animation: rise var(--t-layer) var(--ease); }
 .bar { width: 8px; flex: none; background: var(--mint); }
 .toast[data-tone="amb"] .bar { background: var(--amb); }

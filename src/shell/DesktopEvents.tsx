@@ -20,8 +20,9 @@ export function DesktopEvents() {
     const root = mark.current!.parentElement!;
     const st = useShell.getState;
     const off = attachDesktopKeys(root, {
-      layers: () => ({ menu: !!st().menu, panel: !!st().panel, toast: !!st().toast, dragging: !!st().drag }),
+      layers: () => ({ menu: !!st().menu, layer: !!st().layer, panel: !!st().panel, toast: !!st().toast, dragging: !!st().drag }),
       closeMenu: () => st().closeMenu(),
+      closeLayer: () => st().setLayer(null),
       closePanel: () => st().setPanel(null),
       closeToast: () => st().closeToast(),
       openWindowMenu() {

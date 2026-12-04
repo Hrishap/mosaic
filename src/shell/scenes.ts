@@ -20,6 +20,7 @@ export type ShellState = {
   current: SpaceId
   sets: Record<SpaceId, Win[]>
   panel: null | 'arrange'
+  layer: null | 'launcher' | 'spaces' // at most one full layer
   menu: MenuState | null
   toast: Toast | null
   drag: DragState | null
@@ -29,10 +30,10 @@ export type ShellState = {
   undo: { space: SpaceId; wins: Win[] } | null // the layout before the last preset, link, load or restore
 }
 
-export type SceneId = 'work' | 'arrange' | 'light'
+export type SceneId = 'work' | 'arrange' | 'light' | 'launcher'
 
 export const initialShell = (): ShellState => ({
-  current: 'dev', sets: initialSets(), panel: null, menu: null, toast: null, drag: null, ghost: null, themeOverride: null, saved: null, undo: null,
+  current: 'dev', sets: initialSets(), panel: null, layer: null, menu: null, toast: null, drag: null, ghost: null, themeOverride: null, saved: null, undo: null,
 })
 
 export const effectiveTheme = (prefsTheme: 'dark' | 'light', override: 'dark' | 'light' | null) =>
@@ -47,12 +48,13 @@ const SCENES: Record<SceneId, () => ShellState> = {
     return s
   },
   light: () => ({ ...initialShell(), themeOverride: 'light' }),
+  launcher: () => ({ ...initialShell(), layer: 'launcher' }),
 }
 
 // Pure: reads only the given string, never preferences or storage.
 export function sceneFromSearch(search: string): { id: SceneId; state: ShellState } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
-  const id: SceneId = v === 'arrange' || v === 'light' ? v : 'work'
+  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' ? v : 'work'
   return { id, state: SCENES[id]() }
 }

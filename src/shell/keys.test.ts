@@ -14,12 +14,13 @@ function setup(layers: Partial<ReturnType<KeyDispatch["layers"]>> = {}) {
     removeEventListener: vi.fn(),
     contains: (t: { inside: boolean }) => t.inside,
   };
-  const state = { menu: false, panel: false, toast: false, dragging: false, ...layers };
+  const state = { menu: false, panel: false, toast: false, dragging: false, layer: false, ...layers };
   const d: KeyDispatch = {
     layers: () => state,
     closeMenu: vi.fn(() => (state.menu = false)),
     closePanel: vi.fn(() => (state.panel = false)),
     closeToast: vi.fn(() => (state.toast = false)),
+    closeLayer: vi.fn(() => (state.layer = false)),
     openWindowMenu: vi.fn(),
   };
   const off = attachDesktopKeys(root as unknown as HTMLElement, d);
@@ -78,6 +79,18 @@ describe("attachDesktopKeys", () => {
     expect(d.closeMenu).not.toHaveBeenCalled();
     expect(d.closeToast).not.toHaveBeenCalled();
     expect(d.openWindowMenu).not.toHaveBeenCalled();
+  });
+  it("with a layer open: Esc closes a menu above it, then the layer; other desktop keys do nothing", () => {
+    const { d, press } = setup({ menu: true, layer: true, toast: true });
+    expect(press("ContextMenu").preventDefault).toHaveBeenCalled(); // no native menu either
+    press("F10", undefined, { shiftKey: true });
+    expect(d.openWindowMenu).not.toHaveBeenCalled();
+    press("Escape");
+    expect(d.closeMenu).toHaveBeenCalledTimes(1);
+    expect(d.closeLayer).not.toHaveBeenCalled();
+    press("Escape");
+    expect(d.closeLayer).toHaveBeenCalledTimes(1);
+    expect(d.closeToast).not.toHaveBeenCalled();
   });
   it("cleanup removes the same listener it added", () => {
     const { root, off } = setup();

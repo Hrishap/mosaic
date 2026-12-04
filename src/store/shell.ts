@@ -21,6 +21,7 @@ type Actions = {
   endDrag(): void
   cancelDrag(): void
   setPanel(panel: ShellState['panel']): void
+  setLayer(layer: ShellState['layer']): void
   openMenu(target: Omit<MenuState, 'id'>): void
   closeMenu(): void
   closeToast(): void
@@ -66,7 +67,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
     return {
       ...initial,
       // Opening, closing and switching drop the arrangement undo: it would otherwise drop or resurrect windows unseen.
-      open: (app) => setWins(openApp(wins(), app), { undo: null }),
+      open: (app) => setWins(openApp(wins(), app), { undo: null, layer: null }),
       focus: (app) => setWins(focusApp(wins(), app)),
       minimize: (app, space) => setWins(wins(space).map((w) => (w.app === app ? { ...w, min: true } : w)), {}, space),
       close(app, space = get().current) {
@@ -85,7 +86,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       },
       setSpace(id) {
         endRestore(true)
-        set({ current: id, ...clearDrag, menu: null, undo: null })
+        set({ current: id, ...clearDrag, menu: null, layer: null, undo: null })
       },
       startDrag(app, mode, p, scale) {
         if (get().drag) return // a second pointer must not overwrite the originals
@@ -126,7 +127,11 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         if (!d) return
         setWins(wins().map((w) => (d.orig[w.app] ? { ...w, ...d.orig[w.app] } : w)), clearDrag)
       },
-      setPanel: (panel) => set({ panel }),
+      setPanel: (panel) => set(panel ? { panel, layer: null } : { panel }),
+      setLayer(layer) {
+        get().cancelDrag()
+        set({ layer, menu: null, panel: null })
+      },
       openMenu: (t) => set((s) => ({ menu: { ...t, id: (s.menu?.id ?? 0) + 1 }, toast: null })),
       closeMenu: () => set({ menu: null }),
       closeToast: () => set({ toast: null }),
