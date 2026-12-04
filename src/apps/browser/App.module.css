@@ -7,7 +7,16 @@
 .dot { width: 7px; height: 7px; flex: none; background: var(--mintx); }
 .sim { color: var(--ambx); font: 400 11px var(--font-mono); white-space: nowrap; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.page { flex: 1; min-height: 0; overflow: auto; padding: 22px 26px; }
+.page { flex: 1; min-height: 0; overflow: auto; padding: 22px 26px; background: var(--win); color: var(--tx); }
+.dash { display: grid; grid-template-columns: 208px minmax(0, 1fr); padding: 0; }
+.side { display: flex; flex-direction: column; gap: 10px; padding: 18px var(--space-4); background: var(--win); color: var(--tx); }
+.brand { font-size: 15px; letter-spacing: -.02em; }
+.shead { margin-top: var(--space-2); color: var(--mu); }
+.repos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.repoRow { display: flex; justify-content: space-between; gap: var(--space-2); margin: 0 calc(-1 * var(--space-2)); padding: 7px var(--space-2); }
+.repoRow[aria-current] { background: var(--mint); color: var(--on-mint); font-weight: 600; }
+.rscore { font-family: var(--font-mono); }
+.main { padding: 22px 26px; }
 .page[hidden] { display: none; }
 .page:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .hero { display: flex; align-items: flex-end; gap: 18px; }
@@ -20,6 +29,7 @@
 .line { fill: none; stroke: var(--mintx); stroke-width: 3; vector-effect: non-scaling-stroke; }
 .axis { fill: none; stroke: var(--tx); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .table { width: 100%; margin-top: 6px; border-collapse: collapse; table-layout: fixed; color: var(--mu); font: 400 10px var(--font-mono); text-align: center; }
+.table th, .table td { padding: 0 2px; }
 .table th { font-weight: 400; }
 .table td { color: var(--tx); }
 .h { margin: 22px 0 0; font-size: 12px; font-weight: 600; }

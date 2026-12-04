@@ -145,8 +145,9 @@
   box-shadow: var(--shadow-active), var(--shadow-amb), 0 0 0 1px var(--line);
   filter: none;
 }
-html[data-transparency="off"] .body { --shadow-amb: 0 0 0 0 transparent; }
-@media (prefers-reduced-transparency: reduce) {
+/* docs/03 section 4: no ambient shadow with either Reduce setting, ours or the operating system's. */
+html[data-transparency="off"] .body, html[data-motion="off"] .body { --shadow-amb: 0 0 0 0 transparent; }
+@media (prefers-reduced-transparency: reduce), (prefers-reduced-motion: reduce) {
   .body { --shadow-amb: 0 0 0 0 transparent; }
   .body[data-active="true"] { --shadow-amb: 0 0 0 0 transparent; }
 }

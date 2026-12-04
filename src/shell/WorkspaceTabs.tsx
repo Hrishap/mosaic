@@ -59,6 +59,17 @@ export function WorkspaceTabs() {
           );
         })}
       </TabList>
+      <button
+        type="button"
+        className={css.hint}
+        onClick={() => useShell.getState().say("Not built yet (Phase 2)", "MOSAIC AI arrives in Phase 2. This prototype is simulated.", "neutral")}
+      >
+        <span className={css.hbar} aria-hidden="true" />
+        <span className={css.meta}>
+          <span className={css.cname}>{sp.hint}</span>
+          <span className={css.ask}>Ask MOSAIC · Ctrl Space</span>
+        </span>
+      </button>
     </div>
   );
 }

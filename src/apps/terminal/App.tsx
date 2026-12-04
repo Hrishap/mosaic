@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { INTRO, PROMPT } from "./fixtures";
+import { HISTORY, PROMPT } from "./fixtures";
 import { runCommand } from "./runCommand";
 import css from "./App.module.css";
 
@@ -10,7 +10,7 @@ const tone = (l: string) =>
   l.startsWith("✓") ? css.ok : l.startsWith("✗") ? css.warn : l.includes("received") ? css.warn : l.startsWith(PROMPT) || l.startsWith("  ") ? css.mu : "";
 
 export default function TerminalApp() {
-  const [lines, setLines] = useState<string[]>([...INTRO, ""]);
+  const [lines, setLines] = useState<string[]>(HISTORY);
   const [cmd, setCmd] = useState("");
 
   const submit = () => {
@@ -21,8 +21,9 @@ export default function TerminalApp() {
     setLines((p) => [...p, `${PROMPT} ${cmd.trim()}`, ...out, ""]);
   };
 
+  // The terminal stays dark in both themes (docs/02): its subtree takes the dark tokens.
   return (
-    <div className={css.root}>
+    <div className={css.root} data-theme="dark" data-term="">
       <p className={css.label}>Simulated: scripted output, no real shell</p>
       <div className={css.scroll}>
         <div className={css.inner}>

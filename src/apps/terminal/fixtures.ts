@@ -17,7 +17,5 @@ export const GIT_STATUS = [
   "  modified: src/api/types.ts",
   "  modified: package.json",
 ];
-export const INTRO = [
-  "Simulated terminal. Nothing here runs. Try: npm test, ls, git status, clear",
-  "devpulse · feat/api-v2 · tests not run since Thu 19 Nov",
-];
+// The session opens after a test run, as in the source (testsRan).
+export const HISTORY = [`${PROMPT} npm test`, ...REPORT, ""];

@@ -6,6 +6,8 @@ export const TABS: { id: TabId; name: string; url: string }[] = [
 ];
 
 export const REPO = "pulse-web";
+// Sidebar list. shortcut: only pulse-web has a page, so the rows are not buttons; make them buttons when the others get pages.
+export const REPOS: [name: string, score: number][] = [[REPO, 86], ["pulse-api", 71], ["auth-service", 93], ["docs-site", 64]];
 export const DAYS = ["Sat 21", "Sun 22", "Mon 23", "Tue 24", "Wed 25", "Thu 26", "Fri 27"];
 export const SCORES = [58, 66, 62, 74, 72, 81, 86];
 

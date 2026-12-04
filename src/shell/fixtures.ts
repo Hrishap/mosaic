@@ -5,10 +5,10 @@ export type SpaceColor = '--mint' | '--amb' | '--coral'
 export type Snapshot = { name: string; when: string; missing: string[]; wins: Win[] }
 
 // Source: Desktop.dc.html workspace info line (~2873). Colours are token names, never hex.
-export const SPACES: Record<SpaceId, { num: string; name: string; sub: string; color: SpaceColor }> = {
-  dev: { num: '01', name: 'DevPulse', sub: 'Development · saved 14:12 · 2 tests failing', color: '--mint' },
-  study: { num: '02', name: 'Thesis', sub: 'Study · saved Wed 21:10 · 3 documents', color: '--amb' },
-  reel: { num: '03', name: 'Demo reel', sub: 'Creator · saved Sun 17:40 · asset drive missing', color: '--coral' },
+export const SPACES: Record<SpaceId, { num: string; name: string; sub: string; color: SpaceColor; hint: string }> = {
+  dev: { num: '01', name: 'DevPulse', sub: 'Development · saved 14:12 · 2 tests failing', color: '--mint', hint: '2 tests are failing in DevPulse' },
+  study: { num: '02', name: 'Thesis', sub: 'Study · saved Wed 21:10 · 3 documents', color: '--amb', hint: 'Summarize the open paper' },
+  reel: { num: '03', name: 'Demo reel', sub: 'Creator · saved Sun 17:40 · asset drive missing', color: '--coral', hint: 'Asset drive is not connected' },
 }
 
 export const SPACE_IDS = Object.keys(SPACES) as SpaceId[]

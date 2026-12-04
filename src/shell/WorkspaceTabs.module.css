@@ -11,3 +11,9 @@
 .meta { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .cname { font-weight: 600; }
 .count { font: 500 10px var(--font-mono); color: var(--mu); }
+/* MOSAIC hint at stage x 628, y 836 (source Desktop.dc.html line 63), placed relative to .host. */
+.hint { position: absolute; left: 524px; top: 98px; height: 42px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3) 0 0; border: 0; background: var(--win); color: var(--tx); font: 400 13px/1.25 var(--font-ui); white-space: nowrap; cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut-s)), calc(100% - var(--cut-s)) 100%, 0 100%); }
+.hint:hover { background: var(--win2); }
+.hint:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.hbar { width: 6px; height: 42px; background: var(--mint); }
+.ask { font-size: 11px; color: var(--mu); }

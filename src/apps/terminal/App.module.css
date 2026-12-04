@@ -1,4 +1,4 @@
-.root { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--win); color: var(--tx); font-family: var(--font-mono); font-size: 12px; line-height: 20px; }
+.root { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--spine); color: var(--tx); font-family: var(--font-mono); font-size: 12px; line-height: 20px; }
 .label { margin: 0; padding: var(--space-1) var(--space-4); border-bottom: 1px solid var(--line); color: var(--ambx); font-size: 11px; }
 .scroll { display: flex; flex-direction: column-reverse; flex: 1; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-4); user-select: text; }
 .inner { margin-bottom: auto; }

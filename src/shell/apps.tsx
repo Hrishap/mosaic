@@ -13,7 +13,7 @@ export const APPS: Record<
   { name: string; color: string; glyph: string; title: string; w: number; h: number }
 > = {
   code: { name: 'Code', color: '--mint', glyph: 'M7 12L12 17L7 22V18L8.500 17L7 16ZM14 20H24V23H14Z', title: 'devpulse — pulse.ts', w: 756, h: 604 },
-  web: { name: 'Browser', color: '--fn', glyph: 'M6 10H26V14H6ZM6 17H15V25H6ZM18 17H26V25H18Z', title: 'localhost:5173', w: 760, h: 520 },
+  web: { name: 'Browser', color: '--app-web', glyph: 'M6 10H26V14H6ZM6 17H15V25H6ZM18 17H26V25H18Z', title: 'localhost:5173', w: 760, h: 520 },
   term: { name: 'Terminal', color: '--app-term', glyph: 'M6 11L13 17L6 23V19L8.500 17L6 15ZM15 21H25V24H15Z', title: '~/Projects/devpulse', w: 520, h: 350 },
   files: { name: 'Files', color: '--app-files', glyph: 'M6 11H14L17 14H26V24H6Z', title: 'Home', w: 760, h: 500 },
   notes: { name: 'Notes', color: '--app-notes', glyph: 'M8 10H24V13H8ZM8 16H24V19H8ZM8 22H18V25H8Z', title: 'standup-2026-11-27.md', w: 560, h: 520 },
