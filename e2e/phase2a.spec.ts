@@ -251,7 +251,7 @@ test("history: a refused undo shows the reason and leaves the entry reversible",
   await page.evaluate(() =>
     (window as unknown as { __history: { getState(): { record(e: object): string } } }).__history.getState().record({
       cat: "File", title: "Renamed a file", detail: "~/Notes", before: "a", after: "b", can: true, why: "Undo restores the old name.",
-      data: { kind: "files", event: { kind: "rename", id: "gone", title: "Renamed a file", detail: "~/Notes", before: "a", after: "b" } },
+      data: { kind: "files", event: { kind: "rename", id: "gone", name: "b", title: "Renamed a file", detail: "~/Notes", before: "a", after: "b" } },
     }),
   );
   await undoBtn(page).click();

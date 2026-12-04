@@ -9,8 +9,8 @@ export type FileNode = {
   trashedFrom?: string; // set only while parent === "trash"
 };
 export type FilesState = { nodes: Record<string, FileNode>; next: number };
-// `id` is the node acted on. For a rename, before/after are the names; otherwise places (new-folder: after is the name).
-export type FilesEvent = { kind: "rename" | "trash" | "restore" | "new-folder"; id: string; title: string; detail: string; before: string; after: string };
+// `id` is the node acted on, `name` its name as the change left it. For a rename, before/after are names; otherwise places (new-folder: after is the name).
+export type FilesEvent = { kind: "rename" | "trash" | "restore" | "new-folder"; id: string; name: string; title: string; detail: string; before: string; after: string };
 export type Outcome =
   | { ok: true; state: FilesState; message: string; event?: FilesEvent; id?: string }
   | { ok: false; error: string };
@@ -60,7 +60,7 @@ export function rename(s: FilesState, id: string, raw: string): Outcome {
     ok: true,
     state: { ...s, nodes: { ...s.nodes, [id]: { ...n, name } } },
     message: `Renamed “${n.name}” to “${name}”.`,
-    event: { kind: "rename", id, title: `Renamed “${n.name}”`, detail: pathOf(s, n.parent!), before: n.name, after: name },
+    event: { kind: "rename", id, name, title: `Renamed “${n.name}”`, detail: pathOf(s, n.parent!), before: n.name, after: name },
   };
 }
 
@@ -73,7 +73,7 @@ export function trash(s: FilesState, id: string): Outcome {
     ok: true,
     state: { ...s, nodes: { ...s.nodes, [id]: { ...n, parent: TRASH, trashedFrom: n.parent! } } },
     message: `Moved “${n.name}” to Trash. This is reversible: Undo, or Restore from Trash.`,
-    event: { kind: "trash", id, title: `Moved “${n.name}” to Trash`, detail: from, before: from, after: "Trash" },
+    event: { kind: "trash", id, name: n.name, title: `Moved “${n.name}” to Trash`, detail: from, before: from, after: "Trash" },
   };
 }
 
@@ -89,7 +89,7 @@ export function restore(s: FilesState, id: string): Outcome {
     ok: true,
     state: { ...s, nodes: { ...s.nodes, [id]: { ...rest, parent: back, name } } },
     message: `Restored “${name}” to ${to}.${name !== n.name ? ` “${n.name}” was already there, so it was renamed.` : ""}`,
-    event: { kind: "restore", id, title: `Restored “${name}” from Trash`, detail: to, before: "Trash", after: to },
+    event: { kind: "restore", id, name, title: `Restored “${name}” from Trash`, detail: to, before: "Trash", after: to },
   };
 }
 
@@ -103,22 +103,22 @@ export function newFolder(s: FilesState, parent: string): Outcome {
     id,
     state: { nodes: { ...s.nodes, [id]: { id, name, kind: "dir", parent, when: "Today", size: "" } }, next: s.next + 1 },
     message: `Created “${name}”. Type a name and press Enter.`,
-    event: { kind: "new-folder", id, title: `Created folder “${name}”`, detail: at, before: "No folder", after: name },
+    event: { kind: "new-folder", id, name, title: `Created folder “${name}”`, detail: at, before: "No folder", after: name },
   };
 }
 
 // Reverses one recorded change, only while the item is as that change left it. Returns no event: an undo is not a new change.
 export function revert(s: FilesState, e: FilesEvent): Outcome {
   const n = s.nodes[e.id];
-  const stale = fail(`“${n?.name ?? e.after}” has changed since. Nothing was undone.`);
-  if (!n) return stale;
+  const stale = fail(`“${n?.name ?? e.name}” has changed since. Nothing was undone.`);
+  if (!n || n.name !== e.name) return stale; // renamed since
   let o: Outcome = stale;
   if (e.kind === "rename") {
-    if (n.name === e.after) o = rename(s, e.id, e.before);
+    o = rename(s, e.id, e.before);
   } else if (e.kind === "trash") {
     o = restore(s, e.id);
-    // An undo puts the item back exactly: not under another name, not in Home because its folder is gone.
-    if (o.ok && (o.state.nodes[e.id].parent !== n.trashedFrom || o.state.nodes[e.id].name !== n.name)) o = stale;
+    // An undo puts the item back exactly where this entry took it from, under the same name.
+    if (o.ok && (pathOf(o.state, o.state.nodes[e.id].parent!) !== e.before || o.state.nodes[e.id].name !== e.name)) o = stale;
   } else if (e.kind === "restore") {
     if (n.parent && pathOf(s, n.parent) === e.after) o = trash(s, e.id);
   } else if (!inTrash(s, e.id) && children(s, e.id).length === 0) {

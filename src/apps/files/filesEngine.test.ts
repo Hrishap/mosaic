@@ -153,6 +153,27 @@ describe("revert", () => {
     const f = ok(trash(INITIAL, "f9"));
     expect(back(ok(trash(f.state, "docs")).state, f)).toEqual(stale("auth-sketch.md"));
   });
+  it("compares with what the entry recorded, not with where the item was trashed from last", () => {
+    const a = ok(trash(INITIAL, "f9"));
+    const b = ok(trash(a.state, "docs"));
+    const c = ok(restore(b.state, "f9")); // its folder is in Trash, so it lands in Home
+    const undoneB = ok(back(ok(back(c.state, c)).state, b));
+    expect(back(undoneB.state, a)).toEqual(stale("auth-sketch.md"));
+    const again = ok(trash(c.state, "f9")); // trashed again, now from Home
+    expect(back(ok(back(again.state, b)).state, a)).toEqual(stale("auth-sketch.md"));
+  });
+  it("refuses to undo a trash of an item that came back under another name", () => {
+    const a = ok(trash(INITIAL, "f1"));
+    const taken = ok(rename(a.state, "f2", "cleanup-tool.sh"));
+    const c = ok(restore(taken.state, "f1")); // "cleanup-tool.sh 2"
+    expect(back(ok(trash(c.state, "f1")).state, a)).toEqual(stale("cleanup-tool.sh 2"));
+  });
+  it("refuses to undo a restore or a new folder once the item is renamed", () => {
+    const r = ok(restore(ok(trash(INITIAL, "f1")).state, "f1"));
+    expect(back(ok(rename(r.state, "f1", "a.sh")).state, r)).toEqual(stale("a.sh"));
+    const n = ok(newFolder(INITIAL, "docs"));
+    expect(back(ok(rename(n.state, n.id!, "plans")).state, n)).toEqual(stale("plans"));
+  });
   it("moves a restored item back to Trash only while it is where it was restored", () => {
     const r = ok(restore(ok(trash(INITIAL, "f1")).state, "f1"));
     expect(ok(back(r.state, r)).state.nodes.f1.parent).toBe("trash");
