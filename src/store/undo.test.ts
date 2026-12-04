@@ -8,7 +8,9 @@ import { createShellStore, useShell } from './shell'
 import { undoEntry } from './undo'
 
 const base: NewEntry = { cat: 'Workspace', title: 't', detail: 'd', before: 'b', after: 'a', can: true, why: 'why' }
-const saved = (): Win[] => [{ app: 'pdf', x: 10, y: 20, w: 500, h: 400, z: 1, min: false, max: false, group: null }]
+const saved = (): Win[] => [{ uid: 0, app: 'pdf', x: 10, y: 20, w: 500, h: 400, z: 1, min: false, max: false, group: null }]
+// uids differ between two builds of the same layout
+const bare = (wins: Win[]) => wins.map((w) => ({ ...w, uid: 0 }))
 const entry = (id: string) => useHistory.getState().entries.find((e) => e.id === id)!
 const initialHistory = useHistory.getState()
 
@@ -31,7 +33,7 @@ describe('undoEntry', () => {
     const id = useHistory.getState().record({ ...base, data: { kind: 'layout', space: 'study', wins } })
     const dev = useShell.getState().sets.dev
     expect(undoEntry(id)).toEqual({ ok: true })
-    expect(useShell.getState().sets.study).toEqual(wins)
+    expect(bare(useShell.getState().sets.study)).toEqual(wins)
     expect(useShell.getState().sets.study[0]).not.toBe(wins[0])
     expect(useShell.getState().sets.dev).toBe(dev)
     expect(entry(id).undone).toBe(true)
@@ -65,7 +67,7 @@ describe('setLayout', () => {
     s.getState().restore('dev', 1) // staggered: still placing
     s.getState().setLayout('dev', saved())
     clock.step(10000) // no restore timer is left to overwrite it
-    expect(s.getState().sets.dev).toEqual(saved())
+    expect(bare(s.getState().sets.dev)).toEqual(saved())
     expect(s.getState().undo).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useHistory } from '../features/history/store'
 import { snapshots } from '../shell/fixtures'
 import { initialShell, sceneFromSearch } from '../shell/scenes'
+import type { Win } from '../shell/types'
 import { createManualScheduler, type Scheduler } from '../sim/scheduler'
 import { swapScheduler, useShell } from './shell'
 
@@ -10,6 +11,9 @@ let sched: Scheduler
 const st = () => useShell.getState()
 const newest = () => useHistory.getState().entries[0]
 const byApp = (w: { app: string }[]) => [...w].sort((a, b) => a.app.localeCompare(b.app))
+
+// uids differ between two builds of the same layout
+const bare = (wins: Win[]) => wins.map((w) => ({ ...w, uid: 0 }))
 
 beforeEach(() => {
   swapScheduler((sched = createManualScheduler()))
@@ -73,14 +77,16 @@ describe('restore', () => {
     st().restore('dev', 1)
     st().restore('dev', 2)
     sched.step(500)
-    expect(st().sets.dev).toEqual(snapshots().dev[2].wins)
-    expect(newest().data).toEqual({ kind: 'layout', space: 'dev', wins: snapshots().dev[1].wins })
+    expect(bare(st().sets.dev)).toEqual(bare(snapshots().dev[2].wins))
+    const data = newest().data as { kind: 'layout'; space: string; wins: Win[] }
+    expect(data).toMatchObject({ kind: 'layout', space: 'dev' })
+    expect(bare(data.wins)).toEqual(bare(snapshots().dev[1].wins))
   })
 
   it('then setSpace before stepping has landed the snapshot whole', () => {
     st().restore('dev', 2)
     st().setSpace('study')
-    expect(st().sets.dev).toEqual(snapshots().dev[2].wins)
+    expect(bare(st().sets.dev)).toEqual(bare(snapshots().dev[2].wins))
   })
 
   it('the toast keeps the 7 s life', () => {
@@ -131,11 +137,11 @@ describe('saveSnapshot', () => {
   it('saves a pending restore whole, and the saved layout can be restored', () => {
     st().restore('dev', 1)
     st().saveSnapshot('dev')
-    expect(st().snaps.dev[3].wins).toEqual(snapshots().dev[1].wins)
+    expect(bare(st().snaps.dev[3].wins)).toEqual(bare(snapshots().dev[1].wins))
     st().restore('dev', 0)
     st().restore('dev', 3)
     sched.step(500)
-    expect(st().sets.dev).toEqual(snapshots().dev[1].wins)
+    expect(bare(st().sets.dev)).toEqual(bare(snapshots().dev[1].wins))
   })
 
   it('an empty workspace saves and restores as empty', () => {

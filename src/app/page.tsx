@@ -55,13 +55,14 @@ export default function Home() {
               {/* Developer route; not an app, so the launcher does not list it. */}
               <Link href="/design" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-6)", color: "var(--mintx)", textDecoration: "underline" }}>Design gallery</Link>
               <WindowLayer id={WORKSPACE_PANEL_ID} labelledBy={workspaceTabId(current)}>
-                {SPACE_IDS.flatMap((space) =>
-                  sets[space].map((w) => (
-                    <Window key={`${space}:${w.app}`} space={space} app={w.app}>
-                      <AppBody app={w.app} />
+                {/* Keyed and ordered by uid, so a move between workspaces keeps the node where it is. */}
+                {SPACE_IDS.flatMap((space) => sets[space].map((w) => ({ ...w, space })))
+                  .sort((a, b) => a.uid - b.uid)
+                  .map(({ uid, space, app }) => (
+                    <Window key={uid} space={space} app={app}>
+                      <AppBody app={app} />
                     </Window>
-                  )),
-                )}
+                  ))}
               </WindowLayer>
             </div>
             <Menu />

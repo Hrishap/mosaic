@@ -8,6 +8,7 @@ import type { SpaceId } from "./fixtures";
 import { SnapPreview } from "./SnapPreview";
 import { useStageRect, useStageScale } from "./Stage";
 import type { AppId } from "./types";
+import { WorkspaceDrop } from "./WorkspaceDrop";
 import css from "./Window.module.css";
 
 const STEP = 16;
@@ -32,11 +33,12 @@ export function WindowLayer({ id, labelledBy, children }: { id?: string; labelle
     <div className={css.layer} id={id} role={id ? "tabpanel" : undefined} aria-labelledby={labelledBy}>
       {children}
       <SnapPreview />
+      <WorkspaceDrop />
     </div>
   );
 }
 
-// One node per workspace and app, mounted for as long as the window exists; other workspaces' windows are only hidden.
+// One node per window uid, mounted for as long as the window exists, also across a move; other workspaces' windows are only hidden.
 export function Window({ space, app, children }: { space: SpaceId; app: AppId; children?: ReactNode }) {
   const win = useShell((s) => s.sets[space].find((w) => w.app === app));
   const shown = useShell((s) => s.current === space);

@@ -1,16 +1,18 @@
 import { create } from 'zustand'
 import { useHistory } from '../features/history/store'
 import { browserScheduler, type Scheduler } from '../sim/scheduler'
-import { activeApp, applyPreset, closeApp, focusApp, linkFront, moveTo, openApp, pointerDelta, resizeTo, snapGhost, toggleMax, topZ } from '../shell/engine'
+import { dropTargetAt } from '../shell/dropRects'
+import { activeApp, adoptUids, applyPreset, closeApp, focusApp, linkFront, moveTo, moveToSpace, openApp, pointerDelta, resizeTo, snapGhost, toggleMax, topZ } from '../shell/engine'
 import { initialShell, type DragState, type MenuState, type ShellState, type Toast } from '../shell/scenes'
 import { APPS } from '../shell/apps'
-import { SPACES, type SpaceId } from '../shell/fixtures'
+import { SPACE_IDS, SPACES, type SpaceId } from '../shell/fixtures'
 import type { AppId, Win } from '../shell/types'
 import { undoEntry } from './undo' // a cycle, safe because neither side calls the other while loading
 
 type Pointer = { x: number; y: number }
 type Actions = {
   open(app: AppId): void
+  moveWindow(app: AppId, to: SpaceId): void
   focus(app: AppId): void
   minimize(app: AppId, space?: SpaceId): void
   close(app: AppId, space?: SpaceId): void
@@ -42,6 +44,7 @@ type Actions = {
 }
 
 const TOAST_MS = 7000
+const DRAG_SLOP = 14 // stage px, as in the source: a click or a twitch can never drop a window anywhere
 const STAGGER_MS = 55 // --t-stagger
 const copy = (w: Win[]): Win[] => w.map((x) => ({ ...x }))
 
@@ -78,8 +81,23 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
     }
     return {
       ...initial,
-      // Opening, closing and switching drop the arrangement undo: it would otherwise drop or resurrect windows unseen.
-      open: (app) => setWins(openApp(wins(), app), { undo: null, layer: null }),
+      // Opening a new window, closing, moving and switching drop the arrangement undo: it would otherwise drop or resurrect windows unseen.
+      open(app) {
+        const before = wins()
+        setWins(openApp(before, app), before.some((w) => w.app === app) ? { layer: null } : { undo: null, layer: null })
+      },
+      moveWindow(app, to) {
+        get().cancelDrag() // puts a dragged window back on its original frame before it leaves
+        endRestore(true)
+        const { sets, current } = get()
+        const next = moveToSpace(sets, app, current, to)
+        if (next) {
+          set({ sets: next, undo: null })
+          get().say(`Moved ${APPS[app].name} to ${SPACES[to].name}`, 'It is waiting there. Switch workspaces with the tabs at the bottom.', 'mint')
+        } else if (to !== current && sets[to].some((w) => w.app === app)) {
+          get().say(`${APPS[app].name} is already open in ${SPACES[to].name}`, 'A workspace keeps one window per app. Close the other one first.', 'amb')
+        }
+      },
       focus: (app) => setWins(focusApp(wins(), app)),
       minimize: (app, space) => setWins(wins(space).map((w) => (w.app === app ? { ...w, min: true } : w)), {}, space),
       close(app, space = get().current) {
@@ -110,7 +128,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         for (const w of wins()) if (ids.includes(w.app)) orig[w.app] = { x: w.x, y: w.y, w: w.w, h: w.h, max: w.max }
         const z = topZ(wins())
         setWins(wins().map((w) => (w.app === app ? { ...w, z } : w)), {
-          drag: { app, mode, ids, orig, sx: p.x, sy: p.y, scale, rl: p.rl, rt: p.rt },
+          drag: { app, mode, ids, orig, sx: p.x, sy: p.y, scale, rl: p.rl, rt: p.rt, go: false, over: null },
           ghost: null,
           panel: null,
         })
@@ -125,13 +143,17 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
           if (!o) return w
           return d.mode === 'move' ? { ...w, ...moveTo(o, dx, dy) } : { ...w, max: false, ...resizeTo(o, d.mode, dx, dy) }
         })
-        const ghost =
-          d.mode === 'move' && d.ids.length === 1 ? snapGhost((p.x - d.rl) / d.scale - 68, (p.y - d.rt) / d.scale) : null
-        setWins(next, { ghost })
+        const single = d.mode === 'move' && d.ids.length === 1
+        const go = d.go || Math.abs(dx) + Math.abs(dy) > DRAG_SLOP
+        const px = (p.x - d.rl) / d.scale - 68
+        const py = (p.y - d.rt) / d.scale
+        const over = single && go ? dropTargetAt(get().current, px, py) : null
+        setWins(next, { drag: { ...d, go, over }, ghost: single && !over ? snapGhost(px, py) : null })
       },
       endDrag() {
         const { drag, ghost } = get()
         if (!drag) return
+        if (drag.over) return get().moveWindow(drag.app, drag.over)
         setWins(wins().map((w) => (ghost && w.app === drag.app ? { ...w, ...ghost } : w)), clearDrag)
       },
       cancelDrag() {
@@ -162,7 +184,9 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       },
       applyScene(state) {
         endRestore(false)
-        set({ ...state })
+        // Also runs on first load: a window already mounted keeps its uid, so a scene never remounts it.
+        const { sets } = get()
+        set({ ...state, sets: Object.fromEntries(SPACE_IDS.map((id) => [id, adoptUids(state.sets[id], id, sets)])) as ShellState['sets'] })
       },
       applyPreset(kind) {
         const before = wins()
@@ -193,18 +217,18 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       },
       loadLayout() {
         const s = get().saved
-        if (s && s.space === get().current) rearrange(() => copy(s.wins))
+        if (s && s.space === get().current) rearrange(() => adoptUids(s.wins, s.space, get().sets))
       },
       setLayout(space, next) {
         if (space === get().current) get().cancelDrag() // a live drag must not move the new frames
         endRestore(true)
-        setWins(copy(next), { undo: null }, space)
+        setWins(adoptUids(next, space, get().sets), { undo: null }, space)
       },
       undoLayout() {
         const u = get().undo
         if (!u) return
         endRestore(false)
-        set((s) => ({ sets: { ...s.sets, [u.space]: copy(u.wins) }, undo: null, ...clearDrag }))
+        set((s) => ({ sets: { ...s.sets, [u.space]: adoptUids(u.wins, u.space, s.sets) }, undo: null, ...clearDrag }))
         get().say('Layout undone', 'The previous window layout is back.', 'mint')
       },
       restore(space, idx) {
@@ -212,7 +236,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         if (!snap) return
         endRestore(true)
         const prev = copy(get().sets[space])
-        const final = copy(snap.wins)
+        const final = adoptUids(snap.wins, space, get().sets)
         const ids: number[] = []
         const put = (n: number) =>
           set((s) => {

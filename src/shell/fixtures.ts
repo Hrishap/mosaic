@@ -1,3 +1,4 @@
+import { nextUid } from './engine'
 import type { AppId, Win } from './types'
 
 export type SpaceId = 'dev' | 'study' | 'reel'
@@ -14,7 +15,7 @@ export const SPACES: Record<SpaceId, { num: string; name: string; sub: string; c
 export const SPACE_IDS = Object.keys(SPACES) as SpaceId[]
 
 const W = (app: AppId, x: number, y: number, w: number, h: number, z: number, min = false): Win => ({
-  app, x, y, w, h, z, min, max: false, group: null,
+  uid: nextUid(), app, x, y, w, h, z, min, max: false, group: null,
 })
 
 // Source: Desktop.dc.html snapshots() (286-298). All windows use the six AppIds that exist; none dropped.

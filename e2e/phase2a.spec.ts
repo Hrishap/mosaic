@@ -519,3 +519,99 @@ for (const theme of ["dark", "light"] as const) {
     await clean();
   });
 }
+
+// ---- Moving windows between workspaces (Task 5). ----
+const tabOf = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name} .* window:`) });
+const targets = (page: Page, name: string) => page.getByRole("group", { name: `Drop ${name} on a workspace to move it there` });
+const toThesis = (page: Page, name: string) => targets(page, name).locator('[data-drop="study"]');
+const middle = async (l: Locator) => {
+  const b = (await l.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+async function dragOverThesis(page: Page, name: string) {
+  const from = await middle(tabOf(page, name));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + 40, { steps: 3 });
+  const to = await middle(toThesis(page, name));
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await expect(toThesis(page, name)).toHaveAttribute("data-over", "true");
+}
+async function typeInTerminal(page: Page) {
+  const input = page.getByTestId("win-term").getByRole("textbox", { name: "Terminal command" });
+  await input.fill("echo moved-with-me");
+  await input.press("Enter");
+  await expect(page.getByTestId("win-term").getByRole("log")).toContainText("echo moved-with-me");
+  return (await page.getByTestId("win-term").elementHandle())!;
+}
+async function expectMovedToThesis(page: Page, node: Awaited<ReturnType<typeof typeInTerminal>>) {
+  await expect(page.locator("[data-toast]")).toContainText("Moved Terminal to Thesis");
+  await expect(page.getByTestId("win-term")).toHaveCount(0);
+  await page.getByRole("tab", { name: /Thesis/ }).click();
+  await expect(page.getByTestId("win-term").getByRole("log")).toContainText("echo moved-with-me");
+  expect(await node.evaluate((n) => n.isConnected && n.getAttribute("data-testid"))).toBe("win-term"); // never remounted
+}
+
+for (const [w, h] of [[1440, 900], [1800, 1125]] as const) {
+  test(`move: dragging a tab onto a workspace target moves the window at ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await openDesktop(page);
+    const node = await typeInTerminal(page);
+    await expect(targets(page, "Terminal")).toHaveCount(0);
+    await dragOverThesis(page, "Terminal");
+    const box = (await toThesis(page, "Terminal").boundingBox())!;
+    expect([box.width, box.height].map(Math.round)).toEqual([236, 64].map((n) => Math.round(n * (w / 1440))));
+    await expect(page.getByTestId("snap-ghost")).toHaveAttribute("data-on", "false");
+    await page.mouse.up();
+    await expect(targets(page, "Terminal")).toHaveCount(0);
+    await expectMovedToThesis(page, node);
+  });
+}
+
+test("move: the window menu does the same by keyboard", async ({ page }) => {
+  await openDesktop(page);
+  const node = await typeInTerminal(page);
+  await tabOf(page, "Terminal").focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu", { name: "Terminal" })).toBeVisible();
+  const item = page.getByRole("menuitem", { name: /^Move to Thesis/ });
+  for (let i = 0; i < 8 && !(await item.evaluate((n) => n === document.activeElement)); i++) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(launchBtn(page)).toBeFocused();
+  await expectMovedToThesis(page, node);
+});
+
+test("move: Browser to Thesis is refused in amber and the window stays", async ({ page }) => {
+  await openDesktop(page);
+  const before = (await page.getByTestId("win-web").boundingBox())!;
+  await dragOverThesis(page, "Browser");
+  await page.mouse.up();
+  await expect(page.locator("[data-toast] [data-tone]")).toHaveAttribute("data-tone", "amb");
+  await expect(page.locator("[data-toast]")).toContainText("Browser is already open in Thesis");
+  await expect.poll(async () => (await page.getByTestId("win-web").boundingBox())!.x).toBe(before.x);
+});
+
+test("move: Esc mid-drag over a target moves nothing", async ({ page }) => {
+  await openDesktop(page);
+  const before = (await page.getByTestId("win-term").boundingBox())!;
+  await dragOverThesis(page, "Terminal");
+  await page.keyboard.press("Escape");
+  await expect(targets(page, "Terminal")).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(async () => (await page.getByTestId("win-term").boundingBox())!.x).toBe(before.x);
+  await expect(page.getByTestId("away-study-term")).toHaveCount(0);
+  await expect(page.locator("[data-toast]")).toHaveText("");
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`move ${theme}: axe 0 violations with the drop targets showing`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openDesktop(page);
+    await page.evaluate((t) => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: t }), theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await dragOverThesis(page, "Terminal");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+  });
+}

@@ -1,4 +1,4 @@
-import { applyPreset, topZ } from './engine'
+import { applyPreset, nextUid, topZ } from './engine'
 import { initialSets, snapshots, type Snapshot, type SpaceId } from './fixtures'
 import type { AppId, Rect, Win } from './types'
 
@@ -9,6 +9,8 @@ export type DragState = {
   mode: 'move' | 'e' | 's' | 'se'
   ids: AppId[]
   orig: Partial<Record<AppId, Rect & { max: boolean }>>
+  go: boolean // moved far enough to be a drag: only then do workspace drop targets exist
+  over: SpaceId | null // the drop target under the pointer
   sx: number
   sy: number
   scale: number
@@ -53,7 +55,7 @@ const SCENES: Record<SceneId, () => ShellState> = {
   spaces: () => ({ ...initialShell(), layer: 'spaces' }),
   history() {
     const s = initialShell()
-    s.sets.dev = [...s.sets.dev, { app: 'ledger', x: 150, y: 74, w: 1100, h: 740, z: topZ(s.sets.dev), min: false, max: false, group: null }]
+    s.sets.dev = [...s.sets.dev, { uid: nextUid(), app: 'ledger', x: 150, y: 74, w: 1100, h: 740, z: topZ(s.sets.dev), min: false, max: false, group: null }]
     return s
   },
 }

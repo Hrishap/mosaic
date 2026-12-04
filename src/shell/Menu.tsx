@@ -63,7 +63,7 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
         "sep",
         ...(Object.keys(SPACES) as (keyof typeof SPACES)[])
           .filter((id) => id !== st.current)
-          .map((id) => ({ label: `Move to ${SPACES[id].name}`, key: SPACES[id].num, run: later("Moving windows between workspaces", 2) })),
+          .map((id) => ({ label: `Move to ${SPACES[id].name}`, key: SPACES[id].num, run: () => st.moveWindow(app, id) })),
         "sep",
         { label: "Close window", danger: true, run: () => st.close(app) },
       ],

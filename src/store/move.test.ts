@@ -1,0 +1,193 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useHistory } from '../features/history/store'
+import { dropRects } from '../shell/dropRects'
+import { linkFront, moveToSpace } from '../shell/engine'
+import { initialSets, type SpaceId } from '../shell/fixtures'
+import { initialShell } from '../shell/scenes'
+import type { AppId } from '../shell/types'
+import { createManualScheduler, type Scheduler } from '../sim/scheduler'
+import { swapScheduler, useShell } from './shell'
+import { undoEntry } from './undo'
+
+const initialHistory = useHistory.getState()
+let sched: Scheduler
+const st = () => useShell.getState()
+const win = (space: SpaceId, app: AppId) => st().sets[space].find((w) => w.app === app)
+const uids = () => Object.values(st().sets).flat().map((w) => w.uid)
+const unique = () => expect(new Set(uids()).size).toBe(uids().length)
+
+beforeEach(() => {
+  swapScheduler((sched = createManualScheduler()))
+  useHistory.setState(initialHistory, true)
+  st().applyScene(initialShell())
+})
+
+describe('moveToSpace', () => {
+  it('moves the window to the top of the other workspace, keeping its uid', () => {
+    const sets = initialSets()
+    const before = sets.dev.find((w) => w.app === 'term')!
+    const next = moveToSpace(sets, 'term', 'dev', 'study')!
+    expect(next.dev.some((w) => w.app === 'term')).toBe(false)
+    expect(next.study.at(-1)).toMatchObject({ app: 'term', min: false, max: false, group: null })
+    expect(next.study.at(-1)!.uid).toBe(before.uid)
+    expect(next.study.at(-1)!.z).toBeGreaterThan(Math.max(...sets.study.map((w) => w.z)))
+    expect(next.reel).toBe(sets.reel)
+  })
+
+  it('clears min and max', () => {
+    const sets = initialSets()
+    sets.dev = sets.dev.map((w) => ({ ...w, min: true, max: true }))
+    expect(moveToSpace(sets, 'term', 'dev', 'study')!.study.at(-1)).toMatchObject({ min: false, max: false })
+  })
+
+  it('refuses a duplicate, the same workspace and a missing app', () => {
+    expect(moveToSpace(initialSets(), 'web', 'dev', 'study')).toBeNull()
+    expect(moveToSpace(initialSets(), 'term', 'dev', 'dev')).toBeNull()
+    expect(moveToSpace(initialSets(), 'pdf', 'dev', 'study')).toBeNull()
+  })
+
+  it('dissolves a group left with one member', () => {
+    const sets = initialSets()
+    sets.dev = linkFront(sets.dev)
+    const linked = sets.dev.find((w) => w.group)!.app
+    const next = moveToSpace(sets, linked, 'dev', 'reel')!
+    expect([...next.dev, ...next.reel].every((w) => w.group === null)).toBe(true)
+  })
+})
+
+describe('moveWindow', () => {
+  it('moves, toasts in mint and clears the arrange undo', () => {
+    st().applyPreset('build')
+    st().moveWindow('term', 'study')
+    expect(win('dev', 'term')).toBeUndefined()
+    expect(win('study', 'term')).toBeDefined()
+    expect(st().current).toBe('dev')
+    expect(st().undo).toBeNull()
+    expect(st().toast).toMatchObject({ title: 'Moved Terminal to Thesis', body: 'It is waiting there. Switch workspaces with the tabs at the bottom.', tone: 'mint' })
+  })
+
+  it('refuses a second window of an app in amber and changes nothing', () => {
+    st().applyPreset('build')
+    const { sets, undo } = st()
+    st().moveWindow('web', 'study')
+    expect(st().sets).toBe(sets)
+    expect(st().undo).toBe(undo)
+    expect(st().toast).toMatchObject({ title: 'Browser is already open in Thesis', body: 'A workspace keeps one window per app. Close the other one first.', tone: 'amb' })
+  })
+
+  it('lands a pending restore first', () => {
+    st().restore('dev', 2) // web and notes, staggered
+    st().moveWindow('web', 'reel')
+    sched.step(500)
+    expect(st().sets.dev.map((w) => w.app)).toEqual(['notes'])
+    unique()
+  })
+})
+
+// Stage = desktop + 68 px of Spine; the stage sits at the origin here.
+const over = (index: number, scale = 1) => {
+  const r = dropRects('dev')[index]
+  return { x: (r.x + r.w / 2 + 68) * scale, y: (r.y + r.h / 2) * scale }
+}
+const grab = (app: AppId, scale = 1) => st().startDrag(app, 'move', { x: 300, y: 100, rl: 0, rt: 0 }, scale)
+
+describe('drop targets', () => {
+  it('offers one 236x64 target per other workspace', () => {
+    expect(dropRects('dev').map((r) => [r.id, r.w, r.h])).toEqual([['study', 236, 64], ['reel', 236, 64]])
+  })
+
+  it('releasing over one moves the window with its original frame and no snap', () => {
+    const before = win('dev', 'term')!
+    grab('term', 1.25)
+    st().moveDrag(over(0, 1.25))
+    expect(st().drag!.over).toBe('study')
+    expect(st().ghost).toBeNull()
+    st().endDrag()
+    expect(st().drag).toBeNull()
+    expect(win('dev', 'term')).toBeUndefined()
+    expect(win('study', 'term')).toMatchObject({ x: before.x, y: before.y, w: before.w, h: before.h, uid: before.uid })
+  })
+
+  it('cancelDrag over a target moves nothing', () => {
+    const before = win('dev', 'term')!
+    grab('term')
+    st().moveDrag(over(0))
+    st().cancelDrag()
+    expect(win('dev', 'term')).toMatchObject({ x: before.x, y: before.y })
+    expect(st().sets.study).toHaveLength(3)
+    expect(st().toast).toBeNull()
+  })
+
+  it('a refused drop leaves the window where it started', () => {
+    const before = win('dev', 'web')!
+    grab('web')
+    st().moveDrag(over(0))
+    st().endDrag()
+    expect(win('dev', 'web')).toMatchObject({ x: before.x, y: before.y })
+    expect(st().toast!.tone).toBe('amb')
+  })
+
+  it('a click or a twitch over a target moves nothing', () => {
+    const p = over(0)
+    st().startDrag('term', 'move', { ...p, rl: 0, rt: 0 }, 1)
+    st().moveDrag({ x: p.x + 5, y: p.y })
+    expect(st().drag).toMatchObject({ go: false, over: null })
+    st().endDrag()
+    expect(win('dev', 'term')).toBeDefined()
+  })
+
+  it('linked windows and resizes have no target', () => {
+    st().linkFront()
+    grab(st().sets.dev.find((w) => w.group)!.app)
+    st().moveDrag(over(0))
+    expect(st().drag!.over).toBeNull()
+    st().cancelDrag()
+    st().startDrag('web', 'se', { x: 300, y: 100, rl: 0, rt: 0 }, 1)
+    st().moveDrag(over(0))
+    expect(st().drag!.over).toBeNull()
+  })
+})
+
+describe('open', () => {
+  it('keeps the arrange undo for an app already in the workspace', () => {
+    st().applyPreset('build')
+    const { undo } = st()
+    st().open('code')
+    expect(st().undo).toBe(undo)
+    st().open('pdf')
+    expect(st().undo).toBeNull()
+  })
+})
+
+describe('uids when a layout is applied', () => {
+  const termUid = () => win('dev', 'term')!.uid
+
+  it('a scene applied over a running shell keeps every mounted window', () => {
+    const before = uids()
+    st().applyScene(initialShell())
+    expect(uids()).toEqual(before)
+  })
+
+  it('keeps the uid of an app already in the workspace', () => {
+    const uid = termUid()
+    st().restore('dev', 1) // a fixture snapshot with its own uids
+    sched.step(500)
+    expect(termUid()).toBe(uid)
+  })
+
+  it.each<[string, () => () => void]>([
+    ['restore', () => { st().saveSnapshot('dev'); return () => { st().restore('dev', 3); sched.step(500) } }],
+    ['load', () => { st().saveLayout(); return () => st().loadLayout() }],
+    ['setLayout', () => { const w = st().sets.dev; return () => st().setLayout('dev', w) }],
+    ['history undo', () => { st().restore('dev', 0); sched.step(500); const id = useHistory.getState().entries[0].id; return () => { undoEntry(id) } }],
+    ['arrange undo', () => { const w = st().sets.dev; return () => { useShell.setState({ undo: { space: 'dev', wins: w } }); st().undoLayout() } }],
+  ])('%s gives a moved window a fresh uid', (_, prepare) => {
+    const uid = termUid()
+    const apply = prepare()
+    st().moveWindow('term', 'study')
+    apply()
+    expect(win('study', 'term')!.uid).toBe(uid)
+    expect(termUid()).not.toBe(uid)
+    unique()
+  })
+})
