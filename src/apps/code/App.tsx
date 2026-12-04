@@ -12,10 +12,11 @@ const NAMES = Object.keys(SOURCE) as FileName[];
 export default function CodeApp() {
   const [view, setView] = useState<View>(openFile("pulse.ts"));
   const [tree, setTree] = useState(true);
-  const warn = view.file === "pulse.test.ts";
   const uid = useId();
   const id = (n: string, kind: string) => `${uid}${kind}-${n.replace(/\W/g, "-")}`;
-  const { source, files, banner, status } = project(useProject((s) => s.fixed));
+  const { fixed, ran } = useProject();
+  const { source, files, banner, status, passed } = project(fixed, ran);
+  const warn = view.file === "pulse.test.ts" && !passed;
   const [branch, changed, tests] = status.split(" · ");
 
   return (
@@ -71,7 +72,7 @@ export default function CodeApp() {
               })}
             </div>
           ))}
-          <div className={css.banner}>
+          <div className={css.banner} data-passed={passed || undefined}>
             <div className={css.bannerText}>
               <strong>{banner.text}</strong>
               <span>{banner.detail}</span>
@@ -83,7 +84,7 @@ export default function CodeApp() {
       <div className={css.status}>
         <span className={css.branch}>{branch}</span>
         <span>{changed}</span>
-        <span className={css.fail}>{tests}</span>
+        <span className={passed ? css.pass : css.fail}>{tests}</span>
         <span className={css.grow} />
         <span>TypeScript</span>
         <span>UTF-8</span>

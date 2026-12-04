@@ -25,5 +25,6 @@ export const GIT_STATUS = [
   "  modified: src/api/types.ts",
   "  modified: package.json",
 ];
+export const GIT_STATUS_FIXED = [...GIT_STATUS, "  modified: tests/pulse.test.ts"];
 // The session opens after a test run, as in the source (testsRan).
 export const HISTORY = [`${PROMPT} npm test`, ...REPORT, ""];

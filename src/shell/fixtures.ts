@@ -12,6 +12,16 @@ export const SPACES: Record<SpaceId, { num: string; name: string; sub: string; c
   reel: { num: '03', name: 'Demo reel', sub: 'Creator · saved Sun 17:40 · asset drive missing', color: '--coral', hint: 'Asset drive is not connected' },
 }
 
+// DevPulse's subtitle and hint follow the simulated test fix.
+export function spaceCopy(id: SpaceId, fixed: boolean, ran: boolean): { sub: string; hint: string } {
+  const { sub, hint } = SPACES[id]
+  if (id !== 'dev' || !fixed) return { sub, hint }
+  return {
+    sub: sub.replace('2 tests failing', ran ? '48 tests passed' : 'test edited, not yet run'),
+    hint: `pulse.test.ts fixed · ${ran ? '48 tests passed' : 'run the tests to confirm'}`,
+  }
+}
+
 export const SPACE_IDS = Object.keys(SPACES) as SpaceId[]
 
 const W = (app: AppId, x: number, y: number, w: number, h: number, z: number, min = false): Win => ({

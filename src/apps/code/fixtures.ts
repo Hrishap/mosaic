@@ -81,9 +81,11 @@ export const text = (file: FileName, line: number, source = SOURCE) => source[fi
 
 const FIXED = {
   source: { ...SOURCE, "pulse.test.ts": SOURCE["pulse.test.ts"].map((parts, i): Part[] => (i === BANNER.line - 1 ? [["      '/v2/repos/r1/pulse'", S], [",", N]] : parts)) },
-  files: FILES.map((f) => (f.badge === "M" ? f : { ...f, badge: undefined })),
+  files: FILES.map((f) => (f.name === "pulse.test.ts" ? { ...f, badge: "M" } : f)),
   banner: { ...BANNER, text: "pulse.test.ts:18 now requests /v2", detail: "The test was edited. It has not been run yet." },
-  status: "feat/api-v2 · 3 changed · test edited, not yet run",
+  status: "feat/api-v2 · 4 changed · test edited, not yet run",
+  passed: false,
 };
-// The sample project before and after the simulated test fix.
-export const project = (fixed: boolean) => (fixed ? FIXED : { source: SOURCE, files: FILES, banner: BANNER, status: STATUS });
+const PASSED = { ...FIXED, banner: { ...FIXED.banner, detail: "The tests have run: 48 passed." }, status: "feat/api-v2 · 4 changed · 48 passed", passed: true };
+// The sample project before the simulated test fix, after it, and after the tests have run.
+export const project = (fixed: boolean, ran = false) => (!fixed ? { source: SOURCE, files: FILES, banner: BANNER, status: STATUS, passed: false } : ran ? PASSED : FIXED);

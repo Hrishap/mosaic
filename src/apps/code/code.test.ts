@@ -30,13 +30,23 @@ describe("line highlight logic", () => {
 describe("after the test fix", () => {
   const p = project(true);
   it("line 18 requests /v2", () => expect(text("pulse.test.ts", 18, p.source)).toBe("      '/v2/repos/r1/pulse',"));
-  it("drops the failing badge and claims no test result", () => {
-    expect(p.files.map((f) => f.badge).filter(Boolean)).toEqual(["M", "M", "M"]);
+  it("counts pulse.test.ts as modified and claims no test result", () => {
+    expect(p.files.map((f) => f.badge).filter(Boolean)).toEqual(["M", "M", "M", "M"]);
+    expect(p.files.find((f) => f.name === "pulse.test.ts")?.badge).toBe("M");
     expect(p.banner.detail).toContain("not been run");
-    expect(p.status).toBe("feat/api-v2 · 3 changed · test edited, not yet run");
+    expect(p.status).toBe("feat/api-v2 · 4 changed · test edited, not yet run");
+    expect(p.passed).toBe(false);
+  });
+  it("says the tests passed once they have run", () => {
+    const r = project(true, true);
+    expect(r.banner.detail).toBe("The tests have run: 48 passed.");
+    expect(r.status).toBe("feat/api-v2 · 4 changed · 48 passed");
+    expect(r.passed).toBe(true);
+    expect(r.source).toBe(p.source);
   });
   it("leaves the unfixed project alone", () => {
     expect(project(false).status).toBe(STATUS);
+    expect(project(false, true).status).toBe(STATUS);
     expect(text("pulse.test.ts", 18)).toContain("/v1/");
   });
 });

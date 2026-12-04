@@ -15,7 +15,9 @@ export default function TerminalApp() {
   const [cmd, setCmd] = useState("");
 
   const submit = () => {
-    const { out, clear } = runCommand(cmd, useProject.getState().fixed);
+    const { fixed, setRan } = useProject.getState();
+    const { out, clear, passed } = runCommand(cmd, fixed);
+    if (passed) setRan();
     setCmd("");
     if (!cmd.trim()) return;
     if (clear) return setLines([]);
