@@ -25,6 +25,23 @@ export function Layer({ label, onClose, children }: { label: string; onClose(): 
     };
   }, [origin]);
 
+  // A focused element that disappears (a dismissed toast) drops focus to body, outside every other key handler.
+  useEffect(() => {
+    const onLost = (e: globalThis.KeyboardEvent) => {
+      if (e.target !== document.body || e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        const all = ref.current!.querySelectorAll<HTMLElement>(FOCUSABLE);
+        all[e.shiftKey ? all.length - 1 : 0]?.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener("keydown", onLost);
+    return () => window.removeEventListener("keydown", onLost);
+  }, [onClose]);
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
       if (e.defaultPrevented) return; // the desktop keys already closed the top thing

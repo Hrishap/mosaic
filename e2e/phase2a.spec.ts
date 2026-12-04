@@ -90,7 +90,76 @@ test("launcher: no match says so; Software Center is not built yet", async ({ pa
   await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 4)");
   await page.getByRole("button", { name: "Dismiss" }).click(); // the toast sits above the layer
   await expect(launcher(page)).toBeVisible();
+  await page.keyboard.press("Escape"); // focus fell to body with the toast; the layer still hears it
+  await expect(launcher(page)).toHaveCount(0);
+  await expect(launchBtn(page)).toBeFocused();
 });
+
+for (const how of ["Dismiss", "the timer"] as const) {
+  test(`launcher: after ${how} removes a focused toast, Tab returns to the layer and Esc closes it`, async ({ page }) => {
+    await openLauncher(page);
+    await page.evaluate(() => (window as unknown as { __scheduler: { manual(): void } }).__scheduler.manual());
+    const dismiss = page.getByRole("button", { name: "Dismiss" });
+    const drop = async () => {
+      await launcher(page).getByRole("button", { name: /Software Center/ }).click();
+      await dismiss.focus();
+      if (how === "Dismiss") await page.keyboard.press("Enter");
+      else await page.evaluate(() => (window as unknown as { __scheduler: { step(ms: number): void } }).__scheduler.step(7000));
+      await expect(dismiss).toHaveCount(0);
+    };
+    await drop();
+    await page.keyboard.press("Tab");
+    await expect(field(page)).toBeFocused();
+    await drop();
+    await page.keyboard.press("Shift+Tab");
+    await expect(launcher(page).getByRole("button", { name: /Software Center/ })).toBeFocused();
+    await drop();
+    await page.keyboard.press("Escape");
+    await expect(launcher(page)).toHaveCount(0);
+  });
+}
+
+const motion = (page: Page) =>
+  launcher(page).evaluate((el) => {
+    const read = (e: Element) => {
+      const c = getComputedStyle(e);
+      return { name: c.animationName, duration: c.animationDuration };
+    };
+    return { layer: read(el), panel: read(el.children[1]) };
+  });
+
+test("launcher motion: 180 ms fade and lift by default", async ({ page }) => {
+  await openDesktop(page, "?scene=launcher");
+  const m = await motion(page);
+  expect(m.layer).toEqual({ name: expect.stringContaining("fade"), duration: "0.18s" });
+  expect(m.panel).toEqual({ name: expect.stringContaining("lift"), duration: "0.18s" });
+});
+
+const REDUCED: { name: string; prefs?: Record<string, string>; media?: string }[] = [
+  { name: "Reduce motion setting", prefs: { motion: "off" } },
+  { name: "Reduce transparency setting", prefs: { transparency: "off" } },
+  { name: "OS reduced motion", media: "prefers-reduced-motion" },
+  { name: "OS reduced transparency", media: "prefers-reduced-transparency" },
+];
+for (const r of REDUCED) {
+  test(`launcher motion: ${r.name} gives a 150 ms fade and no lift`, async ({ page }) => {
+    if (r.prefs)
+      await page.addInitScript(
+        (v) => localStorage.setItem("mosaic.system.v1", v),
+        JSON.stringify({ v: 1, theme: "dark", motion: "on", transparency: "on", scale: 100, ...r.prefs }),
+      );
+    if (r.media) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: r.media, value: "reduce" }] });
+    }
+    await openDesktop(page, "?scene=launcher");
+    if (r.media) expect(await page.evaluate((q) => matchMedia(q).matches, `(${r.media}: reduce)`)).toBe(true);
+    else await expect(page.locator("html")).toHaveAttribute(`data-${Object.keys(r.prefs!)[0]}`, "off");
+    const m = await motion(page);
+    expect(m.layer).toEqual({ name: expect.stringContaining("fade"), duration: "0.15s" });
+    expect(m.panel.name).toBe("none");
+  });
+}
 
 test("spine and hint no longer advertise shortcuts that do not exist", async ({ page }) => {
   await openDesktop(page);
@@ -105,6 +174,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.evaluate((t) => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: t }), theme);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(launcher(page)).toBeVisible();
+    await launcher(page).evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished))); // the fade
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations).toEqual([]);
   });
