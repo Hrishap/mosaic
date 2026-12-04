@@ -7,6 +7,7 @@ import { ArrangePanel } from "../shell/ArrangePanel";
 import { SPACE_IDS } from "../shell/fixtures";
 import { DesktopEvents } from "../shell/DesktopEvents";
 import { Launcher } from "../layers/Launcher";
+import { Spaces } from "../layers/Spaces";
 import { Menu } from "../shell/Menu";
 import { sceneFromSearch } from "../shell/scenes";
 import { MIN_DESKTOP_W } from "../shell/stageMath";
@@ -66,6 +67,7 @@ export default function Home() {
           </main>
           <ArrangePanel />
           {layer === "launcher" && <Launcher />}
+          {layer === "spaces" && <Spaces />}
           <Toast />
           <DesktopEvents />
         </Stage>

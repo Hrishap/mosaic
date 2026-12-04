@@ -9,9 +9,9 @@ import type { AppId } from "./types";
 import css from "./Spine.module.css";
 
 // Source: Desktop.dc.html destDef (~2937). phase = the build phase that makes the button real (docs/09).
-const DESTS: { id: string; label: string; d: string; phase: number | null; app?: AppId; tone?: "mint" | "amb" }[] = [
+const DESTS: { id: string; label: string; d: string; phase: number | null; app?: AppId; layer?: "spaces"; tone?: "mint" | "amb" }[] = [
   { id: "home", label: "Show desktop", d: "M3 11L12 3L21 11V21H14V15H10V21H3Z", phase: null },
-  { id: "spaces", label: "Spaces", d: "M2 3H14V12H2ZM16 3H22V17H16ZM2 14H8V21H2ZM10 14H14V19H22V21H10Z", phase: 2 },
+  { id: "spaces", label: "Spaces", d: "M2 3H14V12H2ZM16 3H22V17H16ZM2 14H8V21H2ZM10 14H14V19H22V21H10Z", phase: null, layer: "spaces" },
   { id: "agents", label: "Agent Hub", d: "M3 3H21V21H3ZM6 8V10.500L7.500 12L6 13.500V16L10 12ZM12 14V17H18V14Z", phase: 5 },
   { id: "search", label: "Search", d: "M3 3H16V16H3ZM6 6V13H13V6ZM15 17L17 15L22 20L20 22Z", phase: 2 },
   { id: "command", label: "MOSAIC AI", d: "M3 3H21V9H9V21H3ZM12 12H21V21H12Z", phase: 2, tone: "mint" },
@@ -63,7 +63,9 @@ export function Spine() {
           data-tone={d.tone}
           aria-label={d.label}
           aria-current={d.app && d.app === act && !layer ? "true" : undefined}
-          onClick={d.app ? () => openApp(d.app!) : d.phase ? later(d.label, d.phase) : () => { st().setLayer(null); wins.forEach((w) => st().minimize(w.app)); }}
+          aria-haspopup={d.layer ? "dialog" : undefined}
+          aria-expanded={d.layer ? layer === d.layer : undefined}
+          onClick={d.layer ? () => st().setLayer(layer === d.layer ? null : d.layer!) : d.app ? () => openApp(d.app!) : d.phase ? later(d.label, d.phase) : () => { st().setLayer(null); wins.forEach((w) => st().minimize(w.app)); }}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={d.d} fill="currentColor" fillRule="evenodd" /></svg>
           <span className={css.tip} aria-hidden="true">{d.label}</span>

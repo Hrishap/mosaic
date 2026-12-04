@@ -1,10 +1,12 @@
 import { create } from 'zustand'
+import { useHistory } from '../features/history/store'
 import { browserScheduler, type Scheduler } from '../sim/scheduler'
 import { activeApp, applyPreset, closeApp, focusApp, linkFront, moveTo, openApp, pointerDelta, resizeTo, snapGhost, toggleMax, topZ } from '../shell/engine'
-import { initialShell, type DragState, type MenuState, type ShellState } from '../shell/scenes'
+import { initialShell, type DragState, type MenuState, type ShellState, type Toast } from '../shell/scenes'
 import { APPS } from '../shell/apps'
-import { snapshots, SPACES, type SpaceId } from '../shell/fixtures'
+import { SPACES, type SpaceId } from '../shell/fixtures'
 import type { AppId, Win } from '../shell/types'
+import { undoEntry } from './undo' // a cycle, safe because neither side calls the other while loading
 
 type Pointer = { x: number; y: number }
 type Actions = {
@@ -25,7 +27,7 @@ type Actions = {
   openMenu(target: Omit<MenuState, 'id'>): void
   closeMenu(): void
   closeToast(): void
-  say(title: string, body: string, tone: string): void
+  say(title: string, body: string, tone: string, action?: Toast['action']): void
   applyScene(state: ShellState): void
   applyPreset(kind: 'build' | 'review' | 'focus'): void
   linkFront(): void
@@ -34,6 +36,7 @@ type Actions = {
   setLayout(space: SpaceId, wins: Win[]): void
   undoLayout(): void
   restore(space: SpaceId, idx: number): void
+  saveSnapshot(space: SpaceId): void
 }
 
 const TOAST_MS = 7000
@@ -136,8 +139,8 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       openMenu: (t) => set((s) => ({ menu: { ...t, id: (s.menu?.id ?? 0) + 1 }, toast: null })),
       closeMenu: () => set({ menu: null }),
       closeToast: () => set({ toast: null }),
-      say(title, body, tone) {
-        const toast = { title, body, tone }
+      say(title, body, tone, action) {
+        const toast = { title, body, tone, action }
         scheduler.cancel(toastTimer)
         set({ toast })
         toastTimer = scheduler.after(TOAST_MS, () => {
@@ -192,7 +195,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         get().say('Layout undone', 'The previous window layout is back.', 'mint')
       },
       restore(space, idx) {
-        const snap = snapshots()[space][idx]
+        const snap = get().snaps[space][idx]
         if (!snap) return
         endRestore(true)
         const prev = copy(get().sets[space])
@@ -210,18 +213,50 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
           finish: () => set((s) => ({ sets: { ...s.sets, [space]: copy(final) } })),
         }
         // Windows the snapshot lacks leave now; the rest take their snapshot frame one by one.
-        set((s) => ({ current: space, panel: null, menu: null, ...clearDrag, undo: { space, wins: prev }, sets: { ...s.sets, [space]: s.sets[space].filter((x) => final.some((f) => f.app === x.app)) } }))
+        set((s) => ({ current: space, panel: null, menu: null, ...clearDrag, layer: null, undo: null, sets: { ...s.sets, [space]: s.sets[space].filter((x) => final.some((f) => f.app === x.app)) } }))
         final.forEach((_, n) => {
           if (n === 0) put(0)
           else ids.push(scheduler.after(n * STAGGER_MS, () => put(n)))
         })
-        ids.push(scheduler.after((final.length - 1) * STAGGER_MS, () => endRestore(true)))
+        ids.push(scheduler.after(Math.max(0, final.length - 1) * STAGGER_MS, () => endRestore(true)))
         const gap = snap.missing.length
+        const entry = useHistory.getState().record({
+          cat: 'Workspace',
+          title: `Restored “${snap.name}”`,
+          detail: `${final.length} windows${gap ? `, ${gap} missing` : ''}`,
+          before: `${prev.length} windows in the previous layout`,
+          after: `${final.length} windows restored`,
+          can: true,
+          why: 'Undo returns the previous window layout. Files are not touched.',
+          data: { kind: 'layout', space, wins: prev },
+        })
+        const run = () => {
+          const r = undoEntry(entry)
+          if (r.ok) get().say('Layout undone', 'The previous window layout is back.', 'mint')
+          else get().say('Not undone', r.error, 'neutral')
+        }
         get().say(
           gap ? `Restored with ${gap} missing: ${snap.name}` : `Workspace restored: ${snap.name}`,
           gap ? `Not available: ${snap.missing.join(', ')}.` : `All ${final.length} windows are back.`,
           gap ? 'amb' : 'mint',
+          { label: 'Undo', run },
         )
+      },
+      saveSnapshot(space) {
+        const w = copy(wins(space))
+        const n = get().snaps[space].length
+        const name = `Saved 14:${20 + n}`
+        set((s) => ({ snaps: { ...s.snaps, [space]: [...s.snaps[space], { name, when: 'Today, just now', missing: [], wins: w }] } }))
+        useHistory.getState().record({
+          cat: 'Workspace',
+          title: `Saved snapshot of ${SPACES[space].name}`,
+          detail: `${w.length} windows`,
+          before: `${n} snapshots`,
+          after: `${n + 1} snapshots`,
+          can: false,
+          why: 'A saved snapshot changes no windows or files.',
+        })
+        get().say('Snapshot saved', `“${name}” can be restored from Spaces. Simulated: kept for this session only.`, 'mint')
       },
     }
   })

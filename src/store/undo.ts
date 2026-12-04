@@ -17,9 +17,9 @@ export function undoEntry(id: string): UndoResult {
     useFiles.getState().apply(o)
   } else if (e.data) {
     const { space, wins } = e.data
-    // The History window the person is undoing from stays open.
+    // The History window the person is undoing from stays open; if none is open, the recorded one comes back.
     const own = useShell.getState().sets[space].filter((w) => w.app === 'ledger')
-    useShell.getState().setLayout(space, [...wins.filter((w) => w.app !== 'ledger'), ...own])
+    useShell.getState().setLayout(space, own.length ? [...wins.filter((w) => w.app !== 'ledger'), ...own] : wins)
   }
   useHistory.getState().markUndone(id)
   return { ok: true }

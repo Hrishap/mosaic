@@ -1,9 +1,9 @@
 import { applyPreset, topZ } from './engine'
-import { initialSets, type SpaceId } from './fixtures'
+import { initialSets, snapshots, type Snapshot, type SpaceId } from './fixtures'
 import type { AppId, Rect, Win } from './types'
 
 export type MenuState = { kind: 'win' | 'desk' | 'spine'; app?: AppId; x: number; y: number; id: number } // x, y: stage pixels (0..1440, 0..900)
-export type Toast = { title: string; body: string; tone: string }
+export type Toast = { title: string; body: string; tone: string; action?: { label: string; run(): void } }
 export type DragState = {
   app: AppId
   mode: 'move' | 'e' | 's' | 'se'
@@ -19,6 +19,7 @@ export type DragState = {
 export type ShellState = {
   current: SpaceId
   sets: Record<SpaceId, Win[]>
+  snaps: Record<SpaceId, Snapshot[]> // session only
   panel: null | 'arrange'
   layer: null | 'launcher' | 'spaces' // at most one full layer
   menu: MenuState | null
@@ -27,13 +28,13 @@ export type ShellState = {
   ghost: Rect | null
   themeOverride: 'dark' | 'light' | null
   saved: { space: SpaceId; wins: Win[] } | null // in-memory only; nothing is written to disk
-  undo: { space: SpaceId; wins: Win[] } | null // the layout before the last preset, link, load or restore
+  undo: { space: SpaceId; wins: Win[] } | null // the layout before the last preset, link or load
 }
 
-export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history'
+export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces'
 
 export const initialShell = (): ShellState => ({
-  current: 'dev', sets: initialSets(), panel: null, layer: null, menu: null, toast: null, drag: null, ghost: null, themeOverride: null, saved: null, undo: null,
+  current: 'dev', sets: initialSets(), snaps: snapshots(), panel: null, layer: null, menu: null, toast: null, drag: null, ghost: null, themeOverride: null, saved: null, undo: null,
 })
 
 export const effectiveTheme = (prefsTheme: 'dark' | 'light', override: 'dark' | 'light' | null) =>
@@ -49,6 +50,7 @@ const SCENES: Record<SceneId, () => ShellState> = {
   },
   light: () => ({ ...initialShell(), themeOverride: 'light' }),
   launcher: () => ({ ...initialShell(), layer: 'launcher' }),
+  spaces: () => ({ ...initialShell(), layer: 'spaces' }),
   history() {
     const s = initialShell()
     s.sets.dev = [...s.sets.dev, { app: 'ledger', x: 150, y: 74, w: 1100, h: 740, z: topZ(s.sets.dev), min: false, max: false, group: null }]
@@ -60,6 +62,6 @@ const SCENES: Record<SceneId, () => ShellState> = {
 export function sceneFromSearch(search: string): { id: SceneId; state: ShellState } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
-  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' || v === 'history' ? v : 'work'
+  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' || v === 'history' || v === 'spaces' ? v : 'work'
   return { id, state: SCENES[id]() }
 }

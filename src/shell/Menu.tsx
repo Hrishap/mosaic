@@ -87,7 +87,7 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
     items: [
       { label: "Arrange this space…", run: () => st.setPanel("arrange") },
       { label: "Show desktop", run: () => wins.forEach((w) => st.minimize(w.app)) },
-      { label: `Save a snapshot of ${space.name}`, run: later("Snapshots", 2) },
+      { label: `Save a snapshot of ${space.name}`, run: () => st.saveSnapshot(st.current) },
       "sep",
       { label: "Ask MOSAIC AI", run: later("MOSAIC AI", 2) },
       { label: "Search", run: later("Search", 2) },

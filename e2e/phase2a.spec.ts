@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   const problems: string[] = [];
@@ -360,3 +360,111 @@ test("files: a refused undo shows the reason in History and changes nothing", as
   await expect(row(page, first)).toContainText("Reversible");
   await expect(item(page, "b.sh")).toHaveCount(1);
 });
+
+const spaces = (page: Page) => page.getByRole("dialog", { name: "Spaces" });
+const layout = (page: Page) =>
+  page.evaluate(() => {
+    const s = (window as unknown as { __shell: { getState(): { current: string; sets: Record<string, unknown[]> } } }).__shell.getState();
+    return { current: s.current, sets: JSON.stringify(s.sets) };
+  });
+const pick = (page: Page, group: string, name: RegExp) => spaces(page).getByRole("group", { name: group }).getByRole("button", { name });
+const tabTo = async (page: Page, target: Locator, key = "Tab") => {
+  for (let i = 0; i < 80 && !(await target.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press(key);
+  await expect(target).toBeFocused();
+};
+const FOOTER = "Restoring replaces this space’s window layout. It does not change files, and unsaved text inside apps is not captured.";
+
+test("spaces: three spaces, saved layouts, missing items in words, footer", async ({ page }) => {
+  await openDesktop(page, "?scene=spaces");
+  await expect(spaces(page).getByRole("group", { name: "Spaces" }).getByRole("button")).toHaveCount(3);
+  await expect(pick(page, "Spaces", /DevPulse/)).toContainText("You are here");
+  await expect(spaces(page).getByRole("group", { name: "Saved layouts" }).getByRole("button")).toHaveCount(3);
+  const items = spaces(page).getByRole("list", { name: "In this layout" }).getByRole("listitem");
+  await expect(items).toHaveCount(6);
+  await expect(items.filter({ hasText: "Missing" })).toHaveCount(2);
+  await expect(items.filter({ hasText: "Available" })).toHaveCount(4);
+  await expect(spaces(page).getByText("2 items are unavailable")).toBeVisible();
+  await expect(spaces(page).getByRole("button", { name: "Restore 4 available windows" })).toBeVisible();
+  await expect(spaces(page).getByRole("button", { name: "Keep working as is" })).toBeVisible();
+  await expect(spaces(page).getByText(FOOTER)).toBeVisible();
+  await expect(spaces(page).getByText(/^Simulated/)).toBeVisible();
+});
+
+test("spaces: keyboard only restore of Friday standup, then the toast Undo returns the previous layout", async ({ page }) => {
+  await openDesktop(page, "?scene=spaces");
+  await page.evaluate(() => (window as unknown as { __scheduler: { manual(): void } }).__scheduler.manual());
+  const before = await layout(page);
+  const friday = pick(page, "Saved layouts", /Friday standup/);
+  await tabTo(page, friday);
+  await page.keyboard.press("Enter");
+  await expect(friday).toHaveAttribute("aria-pressed", "true");
+  await tabTo(page, spaces(page).getByRole("button", { name: "Restore this layout" }));
+  await page.keyboard.press("Enter");
+  await expect(spaces(page)).toHaveCount(0);
+  await expect(launchBtn(page)).toBeFocused();
+  await page.evaluate(() => (window as unknown as { __scheduler: { step(ms: number): void } }).__scheduler.step(500));
+  await expect(page.getByTestId("win-term")).toHaveCount(0);
+  const undo = page.locator("[data-toast]").getByRole("button", { name: "Undo" });
+  await tabTo(page, undo);
+  expect(await undo.evaluate((e) => getComputedStyle(e).outlineWidth)).toBe("2px");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-toast]")).toContainText("Layout undone");
+  expect(await layout(page)).toEqual(before);
+  await expect(launchBtn(page)).toBeFocused(); // the Undo button left; focus did not fall to body
+});
+
+test("spaces: switching as it is changes the workspace and no windows", async ({ page }) => {
+  await openDesktop(page, "?scene=spaces");
+  const before = await layout(page);
+  await pick(page, "Spaces", /Thesis/).click();
+  await spaces(page).getByRole("button", { name: "Switch to Thesis as it is" }).click();
+  await expect(spaces(page)).toHaveCount(0);
+  expect(await layout(page)).toEqual({ current: "study", sets: before.sets });
+});
+
+test("spaces: Save current state adds and selects a layout", async ({ page }) => {
+  await openDesktop(page, "?scene=spaces");
+  await spaces(page).getByRole("button", { name: "Save current state" }).click();
+  const saved = spaces(page).getByRole("group", { name: "Saved layouts" }).getByRole("button");
+  await expect(saved).toHaveCount(4);
+  await expect(saved.nth(3)).toContainText("Saved 14:23");
+  await expect(saved.nth(3)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-toast]")).toContainText("Snapshot saved");
+});
+
+test("spaces: the Spine button toggles the layer; the desktop menu saves a snapshot", async ({ page }) => {
+  await openDesktop(page);
+  const button = spine(page).getByRole("button", { name: "Spaces" });
+  await button.click();
+  await expect(spaces(page)).toBeVisible();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await button.click();
+  await expect(spaces(page)).toHaveCount(0);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await page.mouse.click(1200, 880, { button: "right" });
+  await page.getByRole("menuitem", { name: "Save a snapshot of DevPulse" }).click();
+  await expect(page.locator("[data-toast]")).toContainText("Snapshot saved");
+  await button.click();
+  await expect(spaces(page).getByRole("group", { name: "Saved layouts" }).getByRole("button")).toHaveCount(4);
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`spaces ${theme}: axe 0 violations, also with the Undo toast`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openDesktop(page, "?scene=spaces");
+    await page.evaluate((t) => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: t }), theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const clean = async () => {
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    };
+    await clean();
+    await pick(page, "Saved layouts", /Friday standup/).click();
+    await spaces(page).getByRole("button", { name: "Restore this layout" }).click();
+    await expect(page.locator("[data-toast]").getByRole("button", { name: "Undo" })).toBeVisible();
+    await clean();
+  });
+}
