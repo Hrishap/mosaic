@@ -6,6 +6,7 @@ import { activeApp } from "./engine";
 import { attachDesktopKeys, EDITABLE } from "./keys";
 import { requestMenu } from "./Menu";
 import { useStageRect, useStageScale } from "./Stage";
+import { runKeepingFocus } from "./Toast";
 import type { AppId } from "./types";
 
 const SPINE = 68;
@@ -20,10 +21,11 @@ export function DesktopEvents() {
     const root = mark.current!.parentElement!;
     const st = useShell.getState;
     const off = attachDesktopKeys(root, {
-      layers: () => ({ menu: !!st().menu, panel: !!st().panel, toast: !!st().toast, dragging: !!st().drag }),
+      layers: () => ({ menu: !!st().menu, layer: !!st().layer, panel: !!st().panel, toast: !!st().toast, dragging: !!st().drag }),
       closeMenu: () => st().closeMenu(),
+      closeLayer: () => st().setLayer(null),
       closePanel: () => st().setPanel(null),
-      closeToast: () => st().closeToast(),
+      closeToast: () => runKeepingFocus({ run: st().closeToast }),
       openWindowMenu() {
         const wins = st().sets[st().current];
         const app = activeApp(wins);

@@ -2,10 +2,13 @@
 .btn { position: relative; width: var(--spine-w); flex: none; border: 0; padding: 0; background: transparent; color: var(--mu); display: flex; align-items: center; justify-content: center; font: inherit; cursor: pointer; }
 .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .logo { height: 68px; }
+.logo[aria-expanded="true"] { background: var(--win); }
 .dest { height: 38px; }
 .dest:hover, .small:hover { color: var(--tx); }
 .dest[data-tone="mint"] { color: var(--mintx); }
 .dest[data-tone="amb"] { color: var(--ambx); }
+.dest[aria-current="true"], .dest[aria-expanded="true"] { background: var(--hi); color: var(--hit); }
+.dest[aria-current="true"]:focus-visible, .dest[aria-expanded="true"]:focus-visible { outline-color: var(--hit); }
 .rule { width: 28px; height: 2px; background: var(--line); margin: var(--space-2) 0; flex: none; }
 .run:hover, .run[data-state="active"] { background: var(--win2); }
 .run[data-state="minimized"] svg { opacity: .5; }

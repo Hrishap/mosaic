@@ -6,6 +6,8 @@ import { createManualScheduler } from "../sim/scheduler";
 import { ArrangePanel } from "../shell/ArrangePanel";
 import { SPACE_IDS } from "../shell/fixtures";
 import { DesktopEvents } from "../shell/DesktopEvents";
+import { Launcher } from "../layers/Launcher";
+import { Spaces } from "../layers/Spaces";
 import { Menu } from "../shell/Menu";
 import { sceneFromSearch } from "../shell/scenes";
 import { MIN_DESKTOP_W } from "../shell/stageMath";
@@ -16,18 +18,21 @@ import { Spine } from "../shell/Spine";
 import { Toast } from "../shell/Toast";
 import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
-import { AppBody } from "../shell/apps";
+import { AppBody } from "../shell/appBody";
+import { useHistory } from "../features/history/store";
 import { swapScheduler, useShell } from "../store/shell";
 
 export default function Home() {
   const viewport = useViewport();
   const sets = useShell((s) => s.sets);
   const current = useShell((s) => s.current);
+  const layer = useShell((s) => s.layer);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
+      w.__history = useHistory;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
@@ -39,26 +44,32 @@ export default function Home() {
         <SmallScreen />
       ) : (
         <Stage viewport={viewport}>
+          <Toast />
           <Spine />
           <main aria-label="Desktop" style={{ position: "absolute", inset: 0 }}>
-            <Wallpaper />
-            <WorkspaceTabs />
-            <p style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-3)", color: "var(--mu)" }}>Simulated prototype</p>
-            {/* Placeholder until the launcher lands. */}
-            <Link href="/design" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-6)", color: "var(--mintx)", textDecoration: "underline" }}>Design gallery</Link>
-            <WindowLayer id={WORKSPACE_PANEL_ID} labelledBy={workspaceTabId(current)}>
-              {SPACE_IDS.flatMap((space) =>
-                sets[space].map((w) => (
-                  <Window key={`${space}:${w.app}`} space={space} app={w.app}>
-                    <AppBody app={w.app} />
-                  </Window>
-                )),
-              )}
-            </WindowLayer>
+            {/* Inert behind a layer: no key or focus reaches the desktop under it. */}
+            <div inert={layer !== null}>
+              <Wallpaper />
+              <WorkspaceTabs />
+              <p style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-3)", color: "var(--mu)" }}>Simulated prototype</p>
+              {/* Developer route; not an app, so the launcher does not list it. */}
+              <Link href="/design" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-6)", color: "var(--mintx)", textDecoration: "underline" }}>Design gallery</Link>
+              <WindowLayer id={WORKSPACE_PANEL_ID} labelledBy={workspaceTabId(current)}>
+                {/* Keyed and ordered by uid, so a move between workspaces keeps the node where it is. */}
+                {SPACE_IDS.flatMap((space) => sets[space].map((w) => ({ ...w, space })))
+                  .sort((a, b) => a.uid - b.uid)
+                  .map(({ uid, space, app }) => (
+                    <Window key={uid} space={space} app={app}>
+                      <AppBody app={app} />
+                    </Window>
+                  ))}
+              </WindowLayer>
+            </div>
             <Menu />
           </main>
           <ArrangePanel />
-          <Toast />
+          {layer === "launcher" && <Launcher />}
+          {layer === "spaces" && <Spaces />}
           <DesktopEvents />
         </Stage>
       )}

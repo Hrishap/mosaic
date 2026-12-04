@@ -6,7 +6,7 @@ import {
 import type { AppId, Win } from './types'
 
 const W = (app: AppId, z: number, min = false): Win => ({
-  app, x: 0, y: 0, w: 500, h: 400, z, min, max: false, group: null,
+  uid: z, app, x: 0, y: 0, w: 500, h: 400, z, min, max: false, group: null,
 })
 const frame = (w: Win | undefined) => [w?.x, w?.y, w?.w, w?.h]
 const by = (wins: Win[], app: AppId) => wins.find((w) => w.app === app)

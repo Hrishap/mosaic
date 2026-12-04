@@ -379,9 +379,10 @@ describe('workspaces and undo', () => {
     expect(st.getState().undo).toBeNull()
   })
 
-  it('a restore into another space keeps its own undo', () => {
+  it('a restore drops the arrangement undo; it is undone from its toast or History', () => {
     const { st } = mk()
+    st.getState().applyPreset('build')
     st.getState().restore('reel', 0)
-    expect(st.getState().undo?.space).toBe(st.getState().current)
+    expect(st.getState().undo).toBeNull()
   })
 })

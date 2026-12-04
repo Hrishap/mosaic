@@ -55,6 +55,7 @@ const pairs: [string, string][] = [
   ["--tx", "--ink"],
   ["--mu", "--ink"],
   ["--mintx", "--ink"],
+  ["--ambx", "--ink"],
   // Code app syntax colours, line numbers, failing count (deferred from Phase 0)
   ["--kw", "--code"],
   ["--str", "--code"],

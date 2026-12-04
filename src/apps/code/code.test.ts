@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_BODY } from "../../shell/apps";
+import { APP_BODY } from "../../shell/appBody";
 import CodeApp from "./App";
 import { BANNER, FILES, STATUS, text } from "./fixtures";
 import { openFile, goToBanner } from "./highlight";

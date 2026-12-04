@@ -1,0 +1,9 @@
+.host { position: absolute; inset: 0; z-index: 950; }
+.head { position: absolute; left: 50%; transform: translateX(-50%); padding: 6px 12px; background: var(--hi); color: var(--hit); font: 600 12px/1.25 var(--font-ui); white-space: nowrap; }
+/* Over turns the dashed outline solid, so it never rests on colour alone. */
+.target { position: absolute; display: flex; align-items: center; gap: 14px; padding-right: 16px; background: var(--win2); color: var(--tx); outline: 2px dashed var(--mu); outline-offset: -2px; }
+.target[data-over="true"] { background: linear-gradient(var(--mintbg), var(--mintbg)), var(--win2); outline: 2px solid var(--mint); }
+.bar { flex: none; width: 10px; align-self: stretch; }
+.text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.label { font: 600 14px/1.25 var(--font-ui); }
+.sub { font: 400 11px var(--font-mono); color: var(--mu); }

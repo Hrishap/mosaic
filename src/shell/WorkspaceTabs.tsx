@@ -67,7 +67,7 @@ export function WorkspaceTabs() {
         <span className={css.hbar} aria-hidden="true" />
         <span className={css.meta}>
           <span className={css.cname}>{sp.hint}</span>
-          <span className={css.ask}>Ask MOSAIC · Ctrl Space</span>
+          <span className={css.ask}>Ask MOSAIC</span>
         </span>
       </button>
     </div>

@@ -1,0 +1,62 @@
+/* Solid, full stage: positions follow design/source/LayerSpaces.dc.html. */
+.stage { position: absolute; inset: 0; overflow: hidden; background: var(--ink); color: var(--tx); font-size: 13px; }
+.heading { position: absolute; left: var(--space-6); top: 26px; font-size: 44px; line-height: 1; letter-spacing: -.045em; }
+.close { position: absolute; right: var(--space-6); top: var(--space-6); }
+.sim { position: absolute; left: 314px; top: 52px; color: var(--mu); }
+
+.stage [data-space="dev"] { --wall: var(--wall-dev-1); }
+.stage [data-space="study"] { --wall: var(--wall-study-1); }
+.stage [data-space="reel"] { --wall: var(--wall-reel-1); }
+
+.mini { display: block; position: relative; overflow: hidden; background: var(--wall); }
+.win { display: flex; flex-direction: column; position: absolute; background: var(--win); box-shadow: var(--shadow-inactive); }
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.preview .body { gap: var(--space-2); padding: 10px var(--space-3); }
+.bar { flex: none; height: 5px; background: var(--mu); opacity: .55; }
+.bar[data-accent] { background: var(--app); opacity: 1; }
+.tab { flex: none; display: block; width: 60%; height: 5px; background: var(--app); }
+
+.spaces { position: absolute; left: var(--space-6); top: 100px; width: 250px; display: flex; flex-direction: column; gap: 14px; }
+.space { border: 0; padding: var(--space-2) var(--space-3); background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; }
+.space[aria-pressed="true"] { background: var(--win2); box-shadow: inset 5px 0 0 var(--space-c); }
+.spaceMeta { display: flex; align-items: baseline; gap: 10px; margin-top: 9px; }
+.num { font: 700 13px var(--font-mono); }
+.spaceName { font-weight: 600; font-size: 16px; }
+.here { margin-left: auto; font-size: 11px; }
+
+.preview { position: absolute; left: 314px; top: 100px; width: 700px; height: 482px; padding-left: 34px; background: var(--wall); }
+.preview .win { outline: 1px solid var(--line); }
+.preview .tab { height: 18px; width: 60%; min-width: 110px; max-width: 100%; padding: 0 var(--space-2); overflow: hidden; white-space: nowrap; font: 600 10px/15px var(--font-ui); background: var(--tab); color: var(--tx); border-top: 3px solid var(--app); clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 100%, 0 100%); }
+.preview .win[data-front] { box-shadow: var(--shadow-active); }
+.preview .win[data-front] .tab { background: var(--hi); color: var(--hit); }
+
+.saved { position: absolute; left: 314px; top: 600px; width: 700px; }
+.savedHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13px; }
+.savedHead h3 { font-size: 13px; }
+.snaps { display: flex; gap: 10px; overflow: auto; padding-bottom: 6px; }
+.snap { flex: none; border: 0; padding: 7px; background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; }
+.snap[aria-pressed="true"] { background: var(--hi); color: var(--hit); }
+.snapName { display: block; margin-top: var(--space-2); font-weight: 600; white-space: nowrap; }
+.when { display: block; font: 400 10.5px var(--font-mono); white-space: nowrap; }
+
+.side { position: absolute; left: 1046px; top: 100px; right: var(--space-6); bottom: var(--space-6); display: flex; flex-direction: column; gap: 14px; }
+.title { font-size: 24px; line-height: 1.15; letter-spacing: -.03em; }
+.muted { margin-top: var(--space-1); color: var(--mu); }
+.items { min-height: 0; overflow: auto; list-style: none; }
+.item { display: flex; align-items: center; gap: var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--line); }
+.mark { width: 12px; height: 12px; flex: none; }
+.item[data-missing] .mark { background: var(--amb); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.what { flex: 1; min-width: 0; }
+.name { display: block; font-weight: 600; }
+.holds { display: block; font-size: 11px; color: var(--mu); }
+.tag { font-size: 11px; font-weight: 600; color: var(--mintx); }
+.item[data-missing] .tag { color: var(--ambx); }
+.warn { flex: none; padding: var(--space-3) 14px; line-height: 1.5; background: var(--ambbg); border-left: 6px solid var(--amb); }
+.actions { flex: none; margin-top: auto; display: flex; flex-direction: column; gap: var(--space-2); }
+/* The default button fill vanishes into --ink in the light theme. */
+.stage .quiet { background: var(--win2); }
+.stage .quiet:hover { background: var(--tab); }
+.note { font-size: 11px; line-height: 1.5; color: var(--mu); }
+
+.space:focus-visible, .snap:focus-visible, .items:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.snap[aria-pressed="true"]:focus-visible { outline-color: var(--hit); }

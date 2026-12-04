@@ -438,7 +438,7 @@ test("later-phase spine buttons show the toast and change nothing else", async (
   await openDesktop(page);
   const snap = () => page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
   const before = await snap();
-  const cases: [string, string][] = [["Applications", "2"], ["Spaces", "2"], ["Agent Hub", "5"], ["Search", "2"], ["MOSAIC AI", "2"], ["Memory", "4"], ["Modes", "4"], ["Action History", "2"], ["Safe Space", "2"], ["Settings", "2"]];
+  const cases: [string, string][] = [["Agent Hub", "5"], ["Search", "2"], ["MOSAIC AI", "2"], ["Memory", "4"], ["Modes", "4"], ["Safe Space", "2"], ["Settings", "2"]];
   for (const [name, phase] of cases) {
     await spine(page).getByRole("button", { name: new RegExp(`^${name}`) }).click();
     await expect(page.getByRole("status")).toContainText(`Not built yet (Phase ${phase})`);
@@ -1242,9 +1242,10 @@ test("arrange: undo is off after closing a window or switching workspace", async
   await panel(page).getByRole("button", { name: /^Build/ }).click();
   await shellDo(page, "close", "term");
   await undoOff();
-  await shellDo(page, "restore", "reel", 0);
+  await shellDo(page, "restore", "reel", 0); // undone from its toast or History, not from here
   await arrangeBtn(page).click();
-  await expect(panel(page).getByRole("button", { name: "Undo last arrangement" })).toBeVisible();
+  await undoOff();
+  await panel(page).getByRole("button", { name: /^Build/ }).click();
   await shellDo(page, "setSpace", "dev");
   await undoOff();
 });

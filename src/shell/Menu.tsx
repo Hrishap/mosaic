@@ -63,7 +63,7 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
         "sep",
         ...(Object.keys(SPACES) as (keyof typeof SPACES)[])
           .filter((id) => id !== st.current)
-          .map((id) => ({ label: `Move to ${SPACES[id].name}`, key: SPACES[id].num, run: later("Moving windows between workspaces", 2) })),
+          .map((id) => ({ label: `Move to ${SPACES[id].name}`, key: SPACES[id].num, run: () => st.moveWindow(app, id) })),
         "sep",
         { label: "Close window", danger: true, run: () => st.close(app) },
       ],
@@ -87,7 +87,7 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
     items: [
       { label: "Arrange this space…", run: () => st.setPanel("arrange") },
       { label: "Show desktop", run: () => wins.forEach((w) => st.minimize(w.app)) },
-      { label: `Save a snapshot of ${space.name}`, run: later("Snapshots", 2) },
+      { label: `Save a snapshot of ${space.name}`, run: () => st.saveSnapshot(st.current) },
       "sep",
       { label: "Ask MOSAIC AI", run: later("MOSAIC AI", 2) },
       { label: "Search", run: later("Search", 2) },
