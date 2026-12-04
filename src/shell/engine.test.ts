@@ -70,13 +70,18 @@ describe('applyPreset', () => {
 describe('moveTo / resizeTo', () => {
   const o = { x: 100, y: 100, w: 700, h: 500 }
   it('clamps movement', () => {
-    expect(moveTo(o, 5000, 5000)).toEqual({ x: 1300, y: 860 })
-    expect(moveTo(o, -9999, -9999)).toEqual({ x: -o.w + 120, y: 0 })
+    expect(moveTo(o, 5000, 5000)).toEqual({ x: 1252, y: 860 })
+    expect(moveTo(o, -9999, -9999)).toEqual({ x: 120 - 434, y: 0 }) // tab = 0.62 * 700
+    expect(moveTo({ ...o, w: 340 }, -9999, 0).x).toBe(120 - 300) // tab minimum
+  })
+  it('shrinking a window parked off the left keeps 120 px of its tab on stage', () => {
+    const off = { x: -500, y: 0, w: 1000, h: 500 } // tab 620
+    expect(resizeTo(off, 'e', -600, 0)).toEqual({ x: 120 - 300, w: 400, h: 500 })
   })
   it('resize has minimums and per-mode axes', () => {
-    expect(resizeTo(o, 'se', -9999, -9999)).toEqual({ w: 340, h: 220 })
-    expect(resizeTo(o, 'e', 50, 50)).toEqual({ w: 750, h: 500 })
-    expect(resizeTo(o, 's', 50, 50)).toEqual({ w: 700, h: 550 })
+    expect(resizeTo(o, 'se', -9999, -9999)).toEqual({ x: 100, w: 340, h: 220 })
+    expect(resizeTo(o, 'e', 50, 50)).toEqual({ x: 100, w: 750, h: 500 })
+    expect(resizeTo(o, 's', 50, 50)).toEqual({ x: 100, w: 700, h: 550 })
   })
 })
 

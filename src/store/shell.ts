@@ -10,8 +10,8 @@ type Pointer = { x: number; y: number }
 type Actions = {
   open(app: AppId): void
   focus(app: AppId): void
-  minimize(app: AppId): void
-  close(app: AppId): void
+  minimize(app: AppId, space?: SpaceId): void
+  close(app: AppId, space?: SpaceId): void
   toggleMax(app: AppId): void
   nudge(app: AppId, dx: number, dy: number): void
   nudgeSize(app: AppId, dw: number, dh: number): void
@@ -43,12 +43,12 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
   let pending: { ids: number[]; finish: () => void } | null = null // a restore still placing windows
   return create<ShellState & Actions>()((set, get) => {
     // Every action reads the windows through here, so a pending restore lands whole first and its timers cannot revert the action.
-    const wins = () => {
+    const wins = (space = get().current) => {
       endRestore(true)
-      return get().sets[get().current]
+      return get().sets[space]
     }
-    const setWins = (w: Win[], extra: Partial<ShellState> = {}) =>
-      set((s) => ({ sets: { ...s.sets, [s.current]: w }, ...extra }))
+    const setWins = (w: Win[], extra: Partial<ShellState> = {}, space = get().current) =>
+      set((s) => ({ sets: { ...s.sets, [space]: w }, ...extra }))
     const clearDrag = { drag: null, ghost: null }
     // A newer action never leaves a restore half placed: its timers are cancelled and the snapshot lands whole (or is dropped for undo).
     const endRestore = (land: boolean) => {
@@ -65,12 +65,13 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
     }
     return {
       ...initial,
-      open: (app) => setWins(openApp(wins(), app)),
+      // Opening, closing and switching drop the arrangement undo: it would otherwise drop or resurrect windows unseen.
+      open: (app) => setWins(openApp(wins(), app), { undo: null }),
       focus: (app) => setWins(focusApp(wins(), app)),
-      minimize: (app) => setWins(wins().map((w) => (w.app === app ? { ...w, min: true } : w))),
-      close(app) {
-        if (get().drag?.ids.includes(app)) get().cancelDrag()
-        setWins(closeApp(wins(), app))
+      minimize: (app, space) => setWins(wins(space).map((w) => (w.app === app ? { ...w, min: true } : w)), {}, space),
+      close(app, space = get().current) {
+        if (space === get().current && get().drag?.ids.includes(app)) get().cancelDrag()
+        setWins(closeApp(wins(space), app), { undo: null }, space)
       },
       toggleMax: (app) => setWins(toggleMax(wins(), app)),
       nudge(app, dx, dy) {
@@ -84,7 +85,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       },
       setSpace(id) {
         endRestore(true)
-        set({ current: id, ...clearDrag, menu: null })
+        set({ current: id, ...clearDrag, menu: null, undo: null })
       },
       startDrag(app, mode, p, scale) {
         if (get().drag) return // a second pointer must not overwrite the originals

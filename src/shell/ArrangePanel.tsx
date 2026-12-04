@@ -54,7 +54,7 @@ function PanelBody() {
   const linked = !!visible[0]?.group;
   const canLink = linked || visible.length >= 2;
   const canLoad = !!saved && saved.space === current;
-  const canUndo = !!undo;
+  const canUndo = undo?.space === current;
   // Not-available buttons stay focusable: aria-disabled plus a guard, so focus never falls to the page.
   const guard = (ok: boolean, run: () => void) => () => {
     if (ok) run();

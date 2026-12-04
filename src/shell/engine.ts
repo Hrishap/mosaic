@@ -61,8 +61,13 @@ export const pointerDelta = (client: number, start: number, scale: number): numb
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
+export const tabWidth = (w: number): number => Math.min(Math.max(300, Math.round(w * 0.62)), w)
+
+const KEEP = 120 // px of the title tab that always stays on stage, so a mouse can bring a window back
+const minX = (w: number) => KEEP - tabWidth(w) // the tab starts at the window's left edge
+
 export const moveTo = (o: Rect, dx: number, dy: number): { x: number; y: number } => ({
-  x: Math.round(clamp(o.x + dx, -o.w + 120, 1300)),
+  x: Math.round(clamp(o.x + dx, minX(o.w), MAX_FRAME.w - KEEP)),
   y: Math.round(clamp(o.y + dy, 0, 860)),
 })
 
@@ -71,10 +76,11 @@ export const resizeTo = (
   mode: 'e' | 's' | 'se',
   dx: number,
   dy: number,
-): { w: number; h: number } => ({
-  w: mode === 's' ? o.w : Math.round(Math.max(340, o.w + dx)),
-  h: mode === 'e' ? o.h : Math.round(Math.max(220, o.h + dy)),
-})
+): { x: number; w: number; h: number } => {
+  const w = mode === 's' ? o.w : Math.round(Math.max(340, o.w + dx))
+  const h = mode === 'e' ? o.h : Math.round(Math.max(220, o.h + dy))
+  return { x: Math.max(o.x, minX(w)), w, h } // a narrower window has a narrower tab
+}
 
 export function snapGhost(px: number, py: number): Rect | null {
   if (px < 18) return { x: 16, y: 16, w: 808, h: 868 }

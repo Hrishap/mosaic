@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../ui/Button";
 import { INITIAL, PLACES } from "./fixtures";
 import { children, deliver, HOME, newFolder, pathOf, rename, restore, trash, TRASH, type FilesEvent, type FilesState, type Outcome } from "./filesEngine";
@@ -9,6 +9,7 @@ import css from "./App.module.css";
 const noop = (): void => {};
 
 export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => void } = {}) {
+  const uid = useId();
   const [fs, setFs] = useState<FilesState>(INITIAL);
   const [folder, setFolder] = useState(HOME);
   const [sel, setSel] = useState<string | null>(null);
@@ -160,15 +161,15 @@ export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => 
               e.preventDefault();
               commit();
             }}>
-            <label htmlFor="files-rename">New name for “{fs.nodes[editing]?.name}”</label>
+            <label htmlFor={`${uid}rename`}>New name for “{fs.nodes[editing]?.name}”</label>
             <input
-              id="files-rename"
+              id={`${uid}rename`}
               ref={inputRef}
               type="text"
               value={draft}
               spellCheck={false}
               aria-invalid={err ? true : undefined}
-              aria-describedby={err ? "files-rename-err" : undefined}
+              aria-describedby={err ? `${uid}rename-err` : undefined}
               onChange={(e) => {
                 setDraft(e.target.value);
                 setErr("");
@@ -185,7 +186,7 @@ export default function FilesApp({ onLog = noop }: { onLog?: (e: FilesEvent) => 
             />
             {/* mousedown default is prevented so focus stays in the input: no blur, the click lands (Safari/Firefox Mac do not focus buttons) */}
             <Button size={32} type="submit" variant="primary" onMouseDown={(e) => e.preventDefault()}>Save name</Button>
-            {err && <p id="files-rename-err" className={css.err}><span aria-hidden="true">! </span>{err}</p>}
+            {err && <p id={`${uid}rename-err`} className={css.err}><span aria-hidden="true">! </span>{err}</p>}
           </form>
         )}
         <div className={css.body}>

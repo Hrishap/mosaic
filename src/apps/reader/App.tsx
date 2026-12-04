@@ -1,9 +1,11 @@
 "use client";
 
+import { useId } from "react";
 import { BYLINE, DIAGRAM, FILE, PAGES } from "./fixtures";
 import css from "./App.module.css";
 
 export default function ReaderApp() {
+  const uid = useId();
   return (
     <div className={css.root}>
       <div className={css.bar}>
@@ -12,9 +14,9 @@ export default function ReaderApp() {
       </div>
       <div className={css.scroll} tabIndex={0} role="region" aria-label={`${FILE}, ${PAGES.length} pages`}>
         {PAGES.map((p, i) => (
-          <div key={p.title} className={css.page}><article className={css.sheet} aria-labelledby={`pdf-h-${i}`}>
+          <div key={p.title} className={css.page}><article className={css.sheet} aria-labelledby={`${uid}h-${i}`}>
             <p className={css.meta}>{BYLINE} · Page {i + 1} of {PAGES.length}</p>
-            <h2 id={`pdf-h-${i}`} className={css.title}>{p.title}</h2>
+            <h2 id={`${uid}h-${i}`} className={css.title}>{p.title}</h2>
             <div className={css.rule} aria-hidden="true" />
             <p>{p.p1}</p>
             {i === 0 && (

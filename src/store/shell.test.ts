@@ -355,3 +355,33 @@ describe('actions during a pending restore', () => {
     expect(win(st, 'code')).toMatchObject({ x: 24, y: 36 })
   })
 })
+
+describe('workspaces and undo', () => {
+  it('close and minimize can target a workspace other than the current one', () => {
+    const { st } = mk()
+    st.getState().setSpace('study')
+    const study = st.getState().sets.study
+    st.getState().close('web', 'dev')
+    st.getState().minimize('code', 'dev')
+    expect(win(st, 'web')).toBeUndefined()
+    expect(win(st, 'code')?.min).toBe(true)
+    expect(st.getState().sets.study).toEqual(study)
+  })
+
+  it.each([
+    ['open', (st: Store) => st.getState().open('files')],
+    ['close', (st: Store) => st.getState().close('web')],
+    ['setSpace', (st: Store) => st.getState().setSpace('study')],
+  ])('%s clears the arrangement undo', (_, act) => {
+    const { st } = mk()
+    st.getState().applyPreset('build')
+    act(st)
+    expect(st.getState().undo).toBeNull()
+  })
+
+  it('a restore into another space keeps its own undo', () => {
+    const { st } = mk()
+    st.getState().restore('reel', 0)
+    expect(st.getState().undo?.space).toBe(st.getState().current)
+  })
+})

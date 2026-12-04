@@ -1,29 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Tab, TabList } from "../../ui/Tab";
 import { BANNER, CRUMB, FILES, SOURCE, STATUS, type FileName } from "./fixtures";
 import { goToBanner, openFile, type View } from "./highlight";
 import css from "./App.module.css";
 
 const NAMES = Object.keys(SOURCE) as FileName[];
-const id = (n: string, kind: string) => `code-${kind}-${n.replace(/\W/g, "-")}`;
 const [BRANCH, CHANGED, FAILING] = STATUS.split(" · ");
 
 export default function CodeApp() {
   const [view, setView] = useState<View>(openFile("pulse.ts"));
   const [tree, setTree] = useState(true);
   const warn = view.file === "pulse.test.ts";
+  const uid = useId();
+  const id = (n: string, kind: string) => `${uid}${kind}-${n.replace(/\W/g, "-")}`;
 
   return (
     <div className={css.root}>
       <p className={css.label}>Simulated: read-only sample project, no real files</p>
       <div className={css.main}>
         <div className={css.rail}>
-          <button type="button" className={css.railBtn} aria-expanded={tree} aria-controls="code-tree" onClick={() => setTree(!tree)}>Files</button>
+          <button type="button" className={css.railBtn} aria-expanded={tree} aria-controls={`${uid}tree`} onClick={() => setTree(!tree)}>Files</button>
         </div>
         {tree && (
-          <nav id="code-tree" aria-label="File tree" className={css.tree}>
+          <nav id={`${uid}tree`} aria-label="File tree" className={css.tree}>
             <div className={css.proj}>devpulse</div>
             {FILES.map((f) => {
               const pad = { paddingLeft: 12 + f.depth * 14 };

@@ -172,7 +172,7 @@ test("terminal stays dark and app tiles keep their colour in both themes; the we
   await openScene(page, "work");
   const read = async () => ({
     term: await bg(page, "[data-testid=win-term] [data-term]"),
-    page: await bg(page, "#web-panel-dash"),
+    page: await bg(page, "[data-testid=win-web] [id$=panel-dash]"),
     tile: await page.locator("[data-spine-app=web] svg path").first().evaluate((e) => getComputedStyle(e).fill),
   });
   const dark = await read();
@@ -196,7 +196,7 @@ test("work: browser lists repositories and its score is not hidden behind the Co
 
 test("arrange: the browser sidebar reaches the bottom of a scrolled page", async ({ page }) => {
   await openScene(page, "arrange");
-  const gap = await page.locator("#web-panel-dash").evaluate((e) => {
+  const gap = await page.locator("[data-testid=win-web] [id$=panel-dash]").evaluate((e) => {
     e.scrollTop = e.scrollHeight;
     return e.getBoundingClientRect().bottom - e.firstElementChild!.getBoundingClientRect().bottom;
   });

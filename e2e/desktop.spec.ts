@@ -46,10 +46,11 @@ test("2000x1200: stage scales up", async ({ page }) => {
   expect(await scaleOf(page)).toBeGreaterThan(1);
 });
 
-test("800x600: small-screen message with guide link, no stage", async ({ page }) => {
+test("800x600: small-screen message says when the guide arrives, no link, no stage", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /guide/i })).toHaveAttribute("href", "/guide");
+  await expect(page.getByText("The guide arrives in Phase 7")).toBeVisible();
+  await expect(page.getByRole("link")).toHaveCount(0);
   await expect(stage(page)).toHaveCount(0);
 });
 
@@ -420,10 +421,14 @@ test("workspace tabs: roving tabindex, arrows move, Enter and click switch; each
   await expect(study).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("workspace-name")).toHaveText("Thesis");
   await expect(frame(page, "pdf")).toBeVisible();
-  await expect(frame(page, "code")).toHaveCount(0);
+  await expect(frame(page, "code")).toHaveCount(0); // hidden workspaces carry another test id
+  const away = page.getByTestId("away-dev-code");
+  await expect(away).toBeHidden();
+  await expect(away).toHaveAttribute("inert", "");
   await reel.click();
   await expect(frame(page, "files")).toBeVisible();
   await expect(frame(page, "pdf")).toHaveCount(0);
+  await expect(page.getByTestId("away-study-pdf")).toBeHidden();
   await dev.click();
   await expect(frame(page, "code")).toBeVisible();
   await expect(runBtn(page, "Terminal")).toBeVisible();
@@ -1129,4 +1134,117 @@ test("amber token is the same inside a window; Reduce transparency drops the amb
   expect(shadow).toContain("48px");
   await page.evaluate(() => (document.documentElement.dataset.transparency = "off"));
   await expect.poll(async () => (await read())[2]).not.toContain("48px");
+});
+
+// ---- Phase 1 final review. ----
+test("workspaces: windows stay mounted, state survives and same-app windows are separate", async ({ page }) => {
+  await openTerm(page);
+  const cmd = page.getByRole("textbox", { name: "Terminal command" });
+  await cmd.fill("npm test");
+  await cmd.press("Enter");
+  await shellDo(page, "open", "notes");
+  const text = () => frame(page, "notes").getByRole("textbox");
+  await text().fill("devpulse only");
+  const node = (await frame(page, "code").elementHandle())!;
+  await wsTab(page, "Thesis").click();
+  await expect(text()).not.toHaveValue("devpulse only");
+  await text().fill("thesis only");
+  // Open the apps that carry ids in more than one workspace, then check no id repeats.
+  for (const a of ["files", "code", "pdf", "web"]) await shellDo(page, "open", a);
+  await wsTab(page, "Demo reel").click();
+  for (const a of ["web", "code", "pdf", "files"]) await shellDo(page, "open", a);
+  const dupes = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
+    return ids.filter((id, i) => ids.indexOf(id) !== i);
+  });
+  expect(dupes).toEqual([]);
+  await wsTab(page, "DevPulse").click();
+  await expect(text()).toHaveValue("devpulse only");
+  await expect(page.getByRole("log", { name: "Terminal output" })).toContainText("tests/pulse.test.ts:18");
+  expect(await page.evaluate(([a, b]) => a === b, [node, (await frame(page, "code").elementHandle())!] as const)).toBe(true);
+});
+
+for (const [verb, app, label] of [["Close", "notes", "Notes"], ["Minimize", "web", "Browser"]] as const) {
+  test(`workspaces: ${verb} then an immediate switch acts on the workspace it was clicked in`, async ({ page }) => {
+    await openDesktop(page);
+    await shellDo(page, "open", app); // Notes and Browser also exist in Thesis
+    await page.evaluate((name) => {
+      document.querySelector<HTMLElement>(`[data-testid^="win-"] button[aria-label="${name}"]`)!.click();
+      (window as unknown as { __shell: Hook }).__shell.getState().setSpace("study");
+    }, `${verb} ${label}`);
+    const read = () =>
+      page.evaluate((a) => {
+        const s = (window as unknown as { __shell: Hook }).__shell.getState();
+        return [s.sets.dev, s.sets.study].map((set) => set.find((w) => w.app === a)?.min ?? "gone");
+      }, app);
+    await expect.poll(read).toEqual([verb === "Close" ? "gone" : true, false]);
+    await expect(frame(page, app)).toBeVisible();
+  });
+}
+
+test("drag far left leaves 120 px of the tab on stage and the mouse can bring it back", async ({ page }) => {
+  await openDesktop(page);
+  // Grab near the tab's right end and stop short of the left snap zone, so the frame goes as far left as it can.
+  const start = (await frame(page, "code").locator("[data-wintab]").boundingBox())!;
+  const from = { x: start.x + start.width - 6, y: start.y + start.height - 4 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(100, from.y, { steps: 5 });
+  await page.mouse.up();
+  const b = (await frame(page, "code").locator("[data-wintab]").boundingBox())!;
+  expect(Math.round(b.x + b.width - 68)).toBe(120);
+  const x = (await geo(page, "code")).x;
+  const grab = { x: 68 + 120 - 6, y: b.y + b.height - 4 }; // bare tab right of the Close button
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 400, grab.y, { steps: 5 });
+  await page.mouse.up();
+  expect((await geo(page, "code")).x).toBe(x + 400);
+});
+
+test("toast: the status region is mounted before any toast and is not replaced", async ({ page }) => {
+  await openDesktop(page);
+  const region = page.locator("[role=status][data-toast]");
+  await expect(region).toBeAttached();
+  const h = (await region.elementHandle())!;
+  await shellDo(page, "say", "Simulated check", "body", "neutral");
+  await expect(region).toContainText("Simulated check");
+  await shellDo(page, "closeToast");
+  await expect(region).toHaveText("");
+  expect(await h.evaluate((e) => e.isConnected)).toBe(true);
+});
+
+for (const scene of ["", "?scene=light"]) {
+  test(`reader: third diagram box uses --hi, not amber, with 4.5:1 text ${scene || "(dark)"}`, async ({ page }) => {
+    await openPdf(page, scene);
+    const got = await pdfWin(page).getByRole("img", { name: /gateway/ }).evaluate((svg) => {
+      const label = [...svg.querySelectorAll("text")].find((t) => t.textContent === "Pulse v2")!;
+      const box = svg.querySelectorAll("path")[2];
+      const rgb = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      const lum = (c: string) => rgb(c).reduce((sum, v, i) => sum + [0.2126, 0.7152, 0.0722][i] * (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
+      const probe = document.createElement("i");
+      probe.style.color = "var(--hi)";
+      svg.parentElement!.append(probe);
+      const hi = getComputedStyle(probe).color;
+      probe.remove();
+      const [fill, ink] = [getComputedStyle(box).fill, getComputedStyle(label).fill];
+      const [a, b] = [lum(fill), lum(ink)].sort((x, y) => y - x);
+      return { fill, hi, ratio: (a + 0.05) / (b + 0.05) };
+    });
+    expect(got.fill).toBe(got.hi);
+    expect(got.ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+test("arrange: undo is off after closing a window or switching workspace", async ({ page }) => {
+  await openPanel(page);
+  const undoOff = () => expect(panel(page).getByRole("button", { name: "Nothing to undo" })).toBeVisible();
+  await panel(page).getByRole("button", { name: /^Build/ }).click();
+  await shellDo(page, "close", "term");
+  await undoOff();
+  await shellDo(page, "restore", "reel", 0);
+  await arrangeBtn(page).click();
+  await expect(panel(page).getByRole("button", { name: "Undo last arrangement" })).toBeVisible();
+  await shellDo(page, "setSpace", "dev");
+  await undoOff();
 });

@@ -14,8 +14,8 @@
 .diagram { display: block; width: 100%; margin: 8px 0 16px; font: 400 14px var(--font-ui); }
 .bx1 { fill: var(--win3); }
 .bx2 { fill: var(--mint); }
-.bx3 { fill: var(--amb); }
+.bx3 { fill: var(--hi); }
 .arrow { fill: var(--tx); }
 .t1 { fill: var(--tx); }
 .t2 { fill: var(--on-mint); }
-.t3 { fill: var(--on-amb); }
+.t3 { fill: var(--hit); }

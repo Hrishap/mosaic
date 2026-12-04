@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Tab, TabList } from "../../ui/Tab";
 import { areaPath, chartPoints, H, linePath, scoreState, summary, W } from "./derive";
 import { CHECKS, DAYS, DOCS, REPO, REPOS, SCORES, TABS, type TabId } from "./fixtures";
@@ -11,19 +11,20 @@ const score = SCORES[SCORES.length - 1];
 
 export default function BrowserApp() {
   const [tab, setTab] = useState<TabId>("dash");
+  const uid = useId();
   const url = TABS.find((t) => t.id === tab)!.url;
   return (
     <div className={css.root}>
       <TabList label="Browser tabs" className={css.tabs}>
         {TABS.map((t) => (
-          <Tab key={t.id} id={`web-tab-${t.id}`} controls={`web-panel-${t.id}`} label={t.name} active={tab === t.id} onSelect={() => setTab(t.id)} className={css.tab} />
+          <Tab key={t.id} id={`${uid}tab-${t.id}`} controls={`${uid}panel-${t.id}`} label={t.name} active={tab === t.id} onSelect={() => setTab(t.id)} className={css.tab} />
         ))}
       </TabList>
       <div className={css.bar}>
         <p className={css.url}><span className={css.dot} aria-hidden="true" /><span className={css.sr}>Address, read-only: </span>{url}</p>
         <span className={css.sim}>Simulated page, no network</span>
       </div>
-      <div id="web-panel-dash" role="tabpanel" aria-labelledby="web-tab-dash" tabIndex={0} hidden={tab !== "dash"} data-theme="light" className={`${css.page} ${css.dash}`}>
+      <div id={`${uid}panel-dash`} role="tabpanel" aria-labelledby={`${uid}tab-dash`} tabIndex={0} hidden={tab !== "dash"} data-theme="light" className={`${css.page} ${css.dash}`}>
         {/* Web pages are light in both themes; the site's own sidebar is dark (source AppWeb). */}
         <div className={css.side} data-theme="dark">
           <strong className={css.brand}>DevPulse</strong>
@@ -64,7 +65,7 @@ export default function BrowserApp() {
         </ul>
         </div>
       </div>
-      <div id="web-panel-docs" role="tabpanel" aria-labelledby="web-tab-docs" tabIndex={0} hidden={tab !== "docs"} data-theme="light" className={`${css.page} ${css.docs}`}>
+      <div id={`${uid}panel-docs`} role="tabpanel" aria-labelledby={`${uid}tab-docs`} tabIndex={0} hidden={tab !== "docs"} data-theme="light" className={`${css.page} ${css.docs}`}>
         <h2 className={css.dtitle}>{DOCS.title}</h2>
         <p className={css.sub}>{DOCS.meta}</p>
         <p>{DOCS.intro}</p>

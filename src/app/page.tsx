@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { createManualScheduler } from "../sim/scheduler";
 import { ArrangePanel } from "../shell/ArrangePanel";
+import { SPACE_IDS } from "../shell/fixtures";
 import { DesktopEvents } from "../shell/DesktopEvents";
 import { Menu } from "../shell/Menu";
 import { sceneFromSearch } from "../shell/scenes";
@@ -20,7 +21,7 @@ import { swapScheduler, useShell } from "../store/shell";
 
 export default function Home() {
   const viewport = useViewport();
-  const wins = useShell((s) => s.sets[s.current]);
+  const sets = useShell((s) => s.sets);
   const current = useShell((s) => s.current);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
@@ -46,11 +47,13 @@ export default function Home() {
             {/* Placeholder until the launcher lands. */}
             <Link href="/design" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-6)", color: "var(--mintx)", textDecoration: "underline" }}>Design gallery</Link>
             <WindowLayer id={WORKSPACE_PANEL_ID} labelledBy={workspaceTabId(current)}>
-              {wins.map((w) => (
-                <Window key={w.app} app={w.app}>
-                  <AppBody app={w.app} />
-                </Window>
-              ))}
+              {SPACE_IDS.flatMap((space) =>
+                sets[space].map((w) => (
+                  <Window key={`${space}:${w.app}`} space={space} app={w.app}>
+                    <AppBody app={w.app} />
+                  </Window>
+                )),
+              )}
             </WindowLayer>
             <Menu />
           </main>

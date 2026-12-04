@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useShell } from "../store/shell";
 import { APPS } from "./apps";
-import { activeApp, MAX_FRAME } from "./engine";
+import { activeApp, MAX_FRAME, tabWidth } from "./engine";
+import type { SpaceId } from "./fixtures";
 import { SnapPreview } from "./SnapPreview";
 import { useStageRect, useStageScale } from "./Stage";
 import type { AppId } from "./types";
@@ -35,11 +36,13 @@ export function WindowLayer({ id, labelledBy, children }: { id?: string; labelle
   );
 }
 
-export function Window({ app, children }: { app: AppId; children?: ReactNode }) {
-  const win = useShell((s) => s.sets[s.current].find((w) => w.app === app));
-  const active = useShell((s) => activeApp(s.sets[s.current]) === app);
+// One node per workspace and app, mounted for as long as the window exists; other workspaces' windows are only hidden.
+export function Window({ space, app, children }: { space: SpaceId; app: AppId; children?: ReactNode }) {
+  const win = useShell((s) => s.sets[space].find((w) => w.app === app));
+  const shown = useShell((s) => s.current === space);
+  const active = useShell((s) => activeApp(s.sets[space]) === app);
   const dragging = useShell((s) => s.drag !== null);
-  const isDragged = useShell((s) => s.drag?.app === app);
+  const isDragged = useShell((s) => s.current === space && s.drag?.app === app);
   const scale = useStageScale();
   const getRect = useStageRect();
   const [leave, setLeave] = useState<"min" | "close" | null>(null);
@@ -47,8 +50,9 @@ export function Window({ app, children }: { app: AppId; children?: ReactNode }) 
   // A minimized window is inert, so focus would fall to body: hand it to its Spine button instead.
   const minimizeToSpine = () => {
     const a = document.activeElement;
-    const held = !a || a === document.body || !!a.closest(`[data-testid="win-${app}"]`);
-    useShell.getState().minimize(app);
+    // After a workspace switch the Spine shows another set of apps, so focus is left alone.
+    const held = useShell.getState().current === space && (!a || a === document.body || !!a.closest(`[data-testid="win-${app}"]`));
+    useShell.getState().minimize(app, space);
     if (held) document.querySelector<HTMLElement>(`[data-spine-app="${app}"]`)?.focus();
   };
   const finish = (kind: "min" | "close") => {
@@ -56,7 +60,7 @@ export function Window({ app, children }: { app: AppId; children?: ReactNode }) 
     done.current = true;
     setLeave(null);
     if (kind === "min") minimizeToSpine();
-    else useShell.getState().close(app);
+    else useShell.getState().close(app, space);
   };
 
   // Fallback if animationend never comes (background tab, hidden ancestor, animation overridden): close duration + 100 ms.
@@ -84,7 +88,7 @@ export function Window({ app, children }: { app: AppId; children?: ReactNode }) 
   const { name, color, glyph, title } = APPS[app];
   const st = useShell.getState;
   const g = win.max ? MAX_FRAME : win;
-  const tabW = Math.min(Math.max(300, Math.round(g.w * 0.62)), g.w);
+  const tabW = tabWidth(g.w);
   const linked = win.group !== null;
   const sub = (linked ? "Linked · " : "") + title; // the accessible name must contain the visible text
 
@@ -147,11 +151,12 @@ export function Window({ app, children }: { app: AppId; children?: ReactNode }) 
       className={css.frame}
       role="group"
       aria-label={name}
-      data-testid={`win-${app}`}
+      data-testid={shown ? `win-${app}` : `away-${space}-${app}`}
       data-min={win.min}
       data-dragging={dragging}
       aria-hidden={win.min ? true : undefined}
-      inert={win.min}
+      hidden={!shown}
+      inert={win.min || !shown}
       style={frameStyle}
       onPointerDownCapture={() => st().focus(app)}
       onFocusCapture={() => st().focus(app)}
