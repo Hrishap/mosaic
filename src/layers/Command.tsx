@@ -55,8 +55,8 @@ export function Command() {
       : null;
   const row = !plan ? null : running ? "running" : awaiting ? "planned" : ended;
   const chips = chipsOf(wins, s.off);
-  // Only a clean finish glows: a failed step is an error, and neither that nor stopped has a glow.
-  const glow = s.phase === "planned" ? "waiting" : s.phase === "stopped" || (s.phase === "done" && list.some((r) => r.state === "Failed")) ? "idle" : s.phase;
+  // Only a clean finish glows: a failed step or a refused undo is an error, and neither that nor stopped has a glow.
+  const glow = s.phase === "planned" ? "waiting" : s.phase === "stopped" || (s.phase === "done" && (s.refused.length > 0 || list.some((r) => r.state === "Failed"))) ? "idle" : s.phase;
   const changes = included.filter((r) => r.kind === "change");
   const reads = list.filter((r) => r.kind === "read");
   const moving = plan?.task === "organize";

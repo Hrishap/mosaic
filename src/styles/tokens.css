@@ -44,7 +44,7 @@
   /* AI state effects (docs/03 section 2). The blocks at the end swap them for solid edges. */
   --ai-aura-mint:color-mix(in srgb,var(--mint) var(--ai-aura-mix),transparent);
   --ai-aura-amb:color-mix(in srgb,var(--amb) var(--ai-aura-mix),transparent);
-  --ai-flow:color-mix(in srgb,var(--mint) 35%,transparent); --ai-sweep:color-mix(in srgb,var(--mint) 22%,transparent);
+  --ai-flow:color-mix(in srgb,var(--mint) 26%,transparent); --ai-sweep:color-mix(in srgb,var(--mint) 22%,transparent);
   --ai-fx:block; --ai-pseudo:""; --ai-panel-edge:0px; --ai-run-edge:0px; --ai-line-h:5px;
   --ai-line-glow:drop-shadow(0 0 4px color-mix(in srgb,var(--amb) 70%,transparent));
   --ai-done-shadow:inset 4px 0 0 var(--mint),0 0 18px color-mix(in srgb,var(--mint) 40%,transparent);

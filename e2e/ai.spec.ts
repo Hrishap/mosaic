@@ -276,6 +276,27 @@ const css = (page: Page, selector: string, prop: string, pseudo?: string) =>
 const looping = (page: Page) =>
   page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity && !!(a.effect as KeyframeEffect).target?.closest("[role=dialog]")).length);
 
+// The colour actually painted at a point, read back from a 1 px screenshot.
+const pixel = async (page: Page, x: number, y: number) => {
+  const png = (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString("base64");
+  return page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const g = document.createElement("canvas").getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, png);
+};
+const MINT = [112, 214, 194];
+const contrast = (a: number[], b: number[]) => {
+  const [hi, lo] = [a, b]
+    .map((c) => c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)))
+    .map(([r, g, bl]) => 0.2126 * r + 0.7152 * g + 0.0722 * bl)
+    .sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
 const REDUCED = [
   { name: "default" },
   { name: "motion setting", attr: "motion" },
@@ -335,7 +356,14 @@ for (const mode of REDUCED) {
     if (mode.attr === "motion" || mode.media === "prefers-reduced-motion") expect(stamp.name).toBe("none");
     else expect(stamp).toMatchObject({ real: true, time: calm ? "0.15s" : "0.24s" });
     const running = "li[data-state=Running]";
-    expect(await css(page, running, "outline-width")).toBe(width);
+    expect(await css(page, running, "box-shadow", "::before")).toContain(`0px 0px 0px ${width} inset`);
+    // Painted, not just styled: both ends of the row, the number block included.
+    const box = (await dialog(page).locator(running).boundingBox())!;
+    for (const x of [box.x + 1, box.x + box.width - 2]) {
+      const edgeAt = () => pixel(page, x, box.y + box.height / 2);
+      if (calm) await expect.poll(edgeAt).toEqual(MINT);
+      else expect(await edgeAt()).not.toEqual(MINT);
+    }
     expect(await css(page, running, "content", "::after")).toBe(calm ? "none" : '""');
     expect(await css(page, `${running} > span`, "content", "::after")).toBe(calm ? "none" : '""');
 
@@ -367,5 +395,59 @@ test("a run with a failed step does not glow", async ({ page }) => {
   await expect(below(page).first()).toContainText("Failed");
   await expect(panel(page)).toHaveAttribute("data-ai", "idle");
   await expect(aura(page)).toHaveCount(0);
+  expect(await css(page, "[data-tone=done]", "box-shadow")).toMatch(/4px 0px 0px 0px inset$/);
+});
+
+for (const theme of ["dark", "light"]) {
+  test(`running digit keeps 4.5:1 at the brightest point of the light (${theme})`, async ({ page }) => {
+    await boot(page);
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+    await openAI(page);
+    await ask(page, "fix the failing test");
+    await button(page, "Approve and run 3 steps").click();
+    await step(page, 700);
+    await expect(below(page).first()).toContainText("Running");
+    await page.waitForTimeout(400); // the layer fade would skew the pixel
+    const row = dialog(page).locator("li[data-state=Running]");
+    const num = row.locator("> span").first();
+    // Freeze the flow and the sweep with both bright middles at the number block.
+    await row.evaluate((li) => {
+      const w = li.getBoundingClientRect().width * 0.38;
+      for (const a of li.getAnimations({ subtree: true })) {
+        const { target, pseudoElement } = a.effect as KeyframeEffect;
+        if (pseudoElement !== "::after") continue;
+        a.pause();
+        a.currentTime = target === li ? (1300 * ((23 - 46 - w / 2) / w + 1)) / 3.6 : 500;
+      }
+    });
+    const ink = (await num.evaluate((el) => getComputedStyle(el).color)).match(/\d+/g)!.slice(0, 3).map(Number);
+    await num.evaluate((el) => ((el as HTMLElement).style.color = "transparent"));
+    const box = (await num.boundingBox())!;
+    const behind = await pixel(page, box.x + box.width / 2, box.y + box.height / 2);
+    const ratio = contrast(ink, behind);
+    console.log(`${theme}: digit ${ink} on ${behind} = ${ratio.toFixed(2)}:1`);
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+test("a refused undo stops the glow", async ({ page }) => {
+  await boot(page);
+  await openAI(page);
+  await ask(page, "organize my downloads");
+  await button(page, "Approve 4 moves").click();
+  await step(page, 700 * 4);
+  await expect(panel(page)).toHaveAttribute("data-ai", "done");
+  await button(page, "Back to desktop").click();
+  // Renaming a moved file makes its undo refuse.
+  const files = await downloads(page);
+  await files.getByRole("button", { name: /devpulse \/ design/ }).click();
+  await files.getByRole("option", { name: /login-flow-v3\.png/ }).click();
+  await files.getByRole("button", { name: "Rename" }).click();
+  await files.getByRole("textbox", { name: /New name for/ }).fill("renamed.png");
+  await page.keyboard.press("Enter");
+  await openAI(page);
+  await button(page, "Undo 4 moves").click();
+  await expect(dialog(page)).toContainText("Not undone:");
+  await expect(panel(page)).toHaveAttribute("data-ai", "idle");
   expect(await css(page, "[data-tone=done]", "box-shadow")).toMatch(/4px 0px 0px 0px inset$/);
 });
