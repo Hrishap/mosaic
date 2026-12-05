@@ -438,7 +438,7 @@ test("later-phase spine buttons show the toast and change nothing else", async (
   await openDesktop(page);
   const snap = () => page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
   const before = await snap();
-  const cases: [string, string][] = [["Agent Hub", "5"], ["MOSAIC AI", "2"], ["Memory", "4"], ["Modes", "4"], ["Safe Space", "2"], ["Settings", "2"]];
+  const cases: [string, string][] = [["Agent Hub", "5"], ["Memory", "4"], ["Modes", "4"], ["Safe Space", "2"], ["Settings", "2"]];
   for (const [name, phase] of cases) {
     await spine(page).getByRole("button", { name: new RegExp(`^${name}`) }).click();
     await expect(page.getByRole("status")).toContainText(`Not built yet (Phase ${phase})`);
@@ -863,7 +863,7 @@ test("menu: window options by Shift+F10 act through the store; Close is last", a
 test("menu: items without an effect say so", async ({ page }) => {
   await openDesktop(page);
   await rightClick(page);
-  await menu(page).getByRole("menuitem", { name: /^Ask MOSAIC AI/ }).click();
+  await menu(page).getByRole("menuitem", { name: /^Clipboard history/ }).click();
   await expect(toast(page)).toContainText("Not built yet (Phase 2)");
 });
 

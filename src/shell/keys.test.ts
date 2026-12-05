@@ -23,6 +23,7 @@ function setup(layers: Partial<ReturnType<KeyDispatch["layers"]>> = {}) {
     closeLayer: vi.fn(() => (state.layer = false)),
     openWindowMenu: vi.fn(),
     toggleSearch: vi.fn(),
+    toggleCommand: vi.fn(),
   };
   const off = attachDesktopKeys(root as unknown as HTMLElement, d);
   const press = (key: string, t: Fake = { inside: true, editable: false }, extra: object = {}) => {
@@ -64,6 +65,15 @@ describe("attachDesktopKeys", () => {
     expect(press("k", undefined, { ctrlKey: true }).preventDefault).toHaveBeenCalled();
     expect(press("K", { inside: true, editable: true, dialog: true }, { ctrlKey: true }).preventDefault).toHaveBeenCalled();
     expect(d.toggleSearch).toHaveBeenCalledTimes(2);
+  });
+  it("Ctrl Space toggles MOSAIC AI under the same rules as Ctrl K", () => {
+    const { d, press } = setup();
+    expect(press(" ", undefined, { ctrlKey: true }).preventDefault).toHaveBeenCalled();
+    press(" ", { inside: true, editable: true, dialog: true }, { ctrlKey: true });
+    press(" ", { inside: true, editable: true }, { ctrlKey: true });
+    press(" ", undefined, { ctrlKey: true, shiftKey: true });
+    press(" ", undefined, { ctrlKey: true, repeat: true });
+    expect(d.toggleCommand).toHaveBeenCalledTimes(2);
   });
   it("leaves every other Ctrl, Alt and Meta key alone, and Ctrl K to a window's text field or outside the stage", () => {
     const { d, press } = setup({ menu: true });

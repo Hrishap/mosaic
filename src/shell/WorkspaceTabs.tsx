@@ -65,7 +65,8 @@ export function WorkspaceTabs() {
       <button
         type="button"
         className={css.hint}
-        onClick={() => useShell.getState().say("Not built yet (Phase 2)", "MOSAIC AI arrives in Phase 2. This prototype is simulated.", "neutral")}
+        aria-haspopup="dialog"
+        onClick={() => useShell.getState().setLayer("command")}
       >
         <span className={css.hbar} aria-hidden="true" />
         <span className={css.meta}>

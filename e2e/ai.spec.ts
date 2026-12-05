@@ -1,0 +1,258 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+type Hooks = {
+  __project: { getState(): { setFixed(v: boolean): void } };
+  __shell: { getState(): { openMenu(m: object): void; open(app: string): void; sets: unknown } };
+  __history: { getState(): { entries: unknown[] } };
+  __scheduler: { manual(): void; step(ms: number): void };
+};
+
+const boot = async (page: Page, scene = "") => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/${scene}`);
+  await page.waitForFunction(() => "__scheduler" in window);
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+};
+const step = (page: Page, ms: number) => page.evaluate((n) => (window as unknown as Hooks).__scheduler.step(n), ms);
+const entries = (page: Page) => page.evaluate(() => (window as unknown as Hooks).__history.getState().entries.length);
+const sets = (page: Page) => page.evaluate(() => JSON.stringify((window as unknown as Hooks).__shell.getState().sets));
+const dialog = (page: Page) => page.getByRole("dialog", { name: "Ask MOSAIC" });
+const field = (page: Page) => dialog(page).getByRole("textbox", { name: "Tell MOSAIC what to do" });
+const button = (page: Page, name: string | RegExp) => dialog(page).getByRole("button", { name, exact: typeof name === "string" });
+const above = (page: Page) => dialog(page).getByRole("list", { name: "Reading and opening" }).getByRole("listitem");
+const below = (page: Page) => dialog(page).getByRole("list", { name: "Changes below your approval" }).getByRole("listitem");
+const log = (page: Page) => dialog(page).getByRole("log", { name: "Conversation with MOSAIC" });
+const spine = (page: Page) => page.getByRole("navigation", { name: "Spine" });
+const ask = async (page: Page, text: string) => {
+  await field(page).fill(text);
+  await field(page).press("Enter");
+  await step(page, 1200);
+};
+const openAI = async (page: Page) => {
+  await spine(page).getByRole("button", { name: "MOSAIC AI · Ctrl Space" }).focus();
+  await page.keyboard.press("Control+Space");
+  await expect(field(page)).toBeFocused();
+};
+const downloads = async (page: Page) => {
+  await page.evaluate(() => (window as unknown as Hooks).__shell.getState().open("files"));
+  const files = page.getByTestId("win-files");
+  await files.getByRole("button", { name: /^Downloads/ }).first().click();
+  return files;
+};
+
+test("?scene=command: a plan waits at the approval line and nothing changes", async ({ page }) => {
+  await boot(page, "?scene=command");
+  await expect(field(page)).toHaveValue("Prepare my DevPulse workspace");
+  await expect(above(page)).toHaveCount(2);
+  await expect(below(page)).toHaveCount(2);
+  for (const li of await above(page).all()) await expect(li).toContainText("Read only");
+  for (const li of await below(page).all()) await expect(li).toContainText("Needs approval");
+  await expect(below(page).nth(1)).toContainText("Cannot be undone.");
+  const gate = (await dialog(page).getByText("Your approval", { exact: true }).boundingBox())!;
+  expect((await above(page).last().boundingBox())!.y).toBeLessThan(gate.y);
+  expect((await below(page).first().boundingBox())!.y).toBeGreaterThan(gate.y);
+  await expect(dialog(page)).toContainText("Changes below this line");
+  await expect(dialog(page)).toContainText("Nothing leaves this computer");
+  await expect(dialog(page)).toContainText("Simulated: scripted answers, no model is running.");
+  await expect(button(page, "Approve and run 4 steps")).toBeVisible();
+  await expect(dialog(page).getByTestId("panel")).toHaveCSS("width", "880px");
+  expect((await dialog(page).getByTestId("panel").boundingBox())!.height).toBeLessThanOrEqual(812);
+  const before = [await sets(page), await entries(page)];
+  await step(page, 60000);
+  expect([await sets(page), await entries(page)]).toEqual(before);
+
+  await button(page, "Review details").click();
+  await expect(dialog(page)).toContainText("Leaves this device");
+  await button(page, "Edit steps").click();
+  for (let n = 1; n <= 4; n++) await button(page, `Included step ${n}`).click();
+  await expect(button(page, "Nothing selected")).toBeDisabled();
+  await button(page, "Cancel").focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toContainText("Cancelled. Nothing was changed.");
+  await expect(field(page)).toBeFocused();
+});
+
+test("organize by keyboard: skip a move, approve the rest, undo them", async ({ page }) => {
+  await boot(page);
+  const had = await entries(page);
+  await openAI(page);
+  await page.keyboard.type("organize my downloads");
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toBeDisabled();
+  await expect(button(page, "Send · Enter")).toBeDisabled();
+  await step(page, 1200);
+  await expect(log(page)).toContainText("From Files: ~/Downloads");
+  await button(page, "Included step 3").focus();
+  await page.keyboard.press("Enter");
+  await expect(below(page).nth(2)).toContainText("Skipped");
+  await button(page, "Approve 3 moves").focus();
+  await page.keyboard.press("Enter");
+  await expect(button(page, "Stop")).toBeFocused();
+  await expect(field(page)).toBeDisabled();
+  await expect(dialog(page).getByRole("progressbar", { name: "Plan progress" })).toBeVisible();
+  await expect(dialog(page)).toContainText("Approved");
+  await step(page, 700 * 3);
+  await expect(dialog(page)).toContainText("3 files moved");
+  await expect(dialog(page)).toContainText("Approved by you");
+  await expect(button(page, "Undo 3 moves")).toBeFocused();
+  expect(await entries(page)).toBe(had + 3);
+  await button(page, "Back to desktop").click();
+  const files = await downloads(page);
+  await expect(files.getByRole("option", { name: /invoice-oct-2026\.pdf/ })).toBeVisible();
+  for (const gone of [/login-flow-v3\.png/, /pulse-api-notes\.md/, /standup-recording\.webm/]) await expect(files.getByRole("option", { name: gone })).toHaveCount(0);
+  await openAI(page);
+  await button(page, "Undo 3 moves").focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toContainText("The files are back in Downloads.");
+  await expect(button(page, /^Undo/)).toHaveCount(0);
+  await expect(button(page, "Open Action History")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByTestId("win-ledger")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-testid=win-ledger]"))).toBe(true);
+  await expect(files.getByRole("option", { name: /login-flow-v3\.png/ })).toBeVisible();
+});
+
+test("held Enter on Approve records one run and stops nothing", async ({ page }) => {
+  await boot(page);
+  const had = await entries(page);
+  await openAI(page);
+  await ask(page, "organize my downloads");
+  await button(page, "Approve 4 moves").focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.down("Enter");
+  await expect(button(page, "Stop")).toBeFocused();
+  await step(page, 700 * 4);
+  for (let i = 0; i < 3; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(dialog(page)).toContainText("4 files moved");
+  await expect(button(page, "Undo 4 moves")).toBeFocused();
+  await step(page, 60000);
+  expect(await entries(page)).toBe(had + 4);
+  await ask(page, "organize my downloads");
+  await expect(log(page)).toContainText("Downloads has none of those four files any more, so there is nothing to move.");
+});
+
+test("Esc mid-run stops; reopening shows what ran and what did not", async ({ page }) => {
+  await boot(page, "?scene=command");
+  const had = await entries(page);
+  await button(page, "Approve and run 4 steps").click();
+  await step(page, 700);
+  await step(page, 700);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await step(page, 60000);
+  await openAI(page);
+  await expect(dialog(page)).toContainText("Stopped part way");
+  await expect(dialog(page)).toContainText("Stopped after 2 of 4 steps");
+  await expect(dialog(page)).toContainText("Code was opened. No file or layout changed and no test ran.");
+  await expect(above(page).nth(1)).toContainText("Done");
+  for (const li of await below(page).all()) await expect(li).toContainText("Not run");
+  await expect(button(page, /^Undo/)).toHaveCount(0);
+  expect(await entries(page)).toBe(had);
+  await button(page, "Dismiss").focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toContainText("Dismissed. Code was opened; nothing else was changed.");
+  await expect(field(page)).toBeFocused();
+});
+
+test("questions: sources, hidden chips, nothing to fix, suggestions", async ({ page }) => {
+  await boot(page);
+  await openAI(page);
+  await button(page, /^Start an Agent Room for DevPulse/).click();
+  await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 5)");
+  await ask(page, "what is failing?");
+  await expect(log(page)).toContainText("From pulse.ts, pulse.test.ts · Terminal: npm test");
+  const chip = dialog(page).getByRole("group", { name: "What MOSAIC can see" }).getByRole("button", { name: /^Code/ });
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(chip).toContainText("Included");
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(chip).toContainText("Hidden");
+  await ask(page, "what is failing?");
+  await expect(log(page)).toContainText("I cannot see Code right now because it is hidden on the left.");
+  await button(page, "Make a plan to fix it").focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[role=dialog]"))).toBe(true);
+  await step(page, 1200);
+  await expect(dialog(page)).toContainText("Update the test to the v2 path");
+  await button(page, "Cancel").click();
+  await page.evaluate(() => (window as unknown as Hooks).__project.getState().setFixed(true));
+  await ask(page, "fix the failing test");
+  await expect(log(page)).toContainText("pulse.test.ts already expects the /v2 path.");
+  await field(page).fill("find the login screenshot");
+  await field(page).press("Enter");
+  await expect(page.getByRole("dialog", { name: "Universal search" })).toBeVisible();
+});
+
+test("a suggestion keeps focus inside, and the screenshot one opens Search", async ({ page }) => {
+  await boot(page);
+  await openAI(page);
+  await button(page, /^Organize my Downloads folder/).focus();
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toBeFocused();
+  await step(page, 1200);
+  await expect(below(page)).toHaveCount(4);
+  await button(page, "Cancel").click();
+  await button(page, /^Find the login screen screenshot/).click();
+  await expect(page.getByRole("dialog", { name: "Universal search" })).toBeVisible();
+});
+
+test("entry points: Spine, desktop menu, hint; Ctrl Space toggles; Terminal keeps it", async ({ page }) => {
+  await boot(page);
+  await page.getByRole("textbox", { name: "Terminal command" }).focus();
+  await page.keyboard.press("Control+Space");
+  await expect(dialog(page)).toHaveCount(0);
+  const title = page.getByTestId("win-code").getByRole("button", { name: /window: use Alt/ });
+  await title.focus();
+  await page.keyboard.press("Control+Space");
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press("Control+Space");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(title).toBeFocused();
+  await spine(page).getByRole("button", { name: "MOSAIC AI · Ctrl Space" }).click();
+  await expect(field(page)).toBeFocused();
+  await button(page, "Close · Esc").click();
+  await page.evaluate(() => (window as unknown as Hooks).__shell.getState().openMenu({ kind: "desk", x: 700, y: 380 }));
+  await page.getByRole("menuitem", { name: /^Ask MOSAIC AI/ }).click();
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Ask MOSAIC$/ }).click();
+  await expect(field(page)).toBeFocused();
+  await dialog(page).getByRole("button", { name: "Close Ask MOSAIC" }).click({ position: { x: 20, y: 600 } });
+  await expect(dialog(page)).toHaveCount(0);
+});
+
+for (const theme of ["dark", "light"]) {
+  test(`axe: ai panel clean when planned, running, stopped and done (${theme})`, async ({ page }) => {
+    test.slow(); // six axe scans
+    await boot(page, "?scene=command");
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+    await expect(field(page)).toBeFocused();
+    const check = async (name: string) => {
+      await page.waitForTimeout(400); // fades would skew contrast
+      expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+      await page.screenshot({ path: `test-results/ai-${theme}-${name}.png` });
+    };
+    await check("planned");
+    await button(page, "Review details").click();
+    await button(page, "Included step 3").click();
+    await check("review");
+    await button(page, "Skipped step 3").click();
+    await button(page, "Approve and run 4 steps").click();
+    await step(page, 1400);
+    await check("running");
+    await button(page, "Stop").click();
+    await check("stopped");
+    await button(page, "Dismiss").click();
+    await ask(page, "fix the failing test");
+    await button(page, "Approve and run 3 steps").click();
+    await step(page, 2100);
+    await expect(dialog(page)).toContainText("All 48 tests pass.");
+    await check("done");
+    await button(page, "Undo the edit").click();
+    await ask(page, "what is the meeting?");
+    await check("thread");
+  });
+}

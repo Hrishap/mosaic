@@ -351,3 +351,25 @@ describe('thread', () => {
     expect(shell().layer).toBe('search')
   })
 })
+
+describe('honest messages', () => {
+  it('cancel after prepare opened Code does not claim nothing changed', () => {
+    plan('prepare')
+    ai.getState().toggleStep('snapshot')
+    ai.getState().approve()
+    sched.step(STEP_MS)
+    ai.getState().stop()
+    ai.getState().cancel()
+    expect(ai.getState().message).toBe('Dismissed. Code was opened; nothing else was changed.')
+  })
+  it('does not say windows are hidden when none are open, and every answer cites or says what is missing', () => {
+    expect(answer('what can you see', [], false)).toMatchObject({ text: 'Nothing. No windows are open in this space.', warn: true })
+    expect(answer('what can you see', [{ app: 'code', name: 'Code', sub: '', on: true }], false).from).toEqual(['Code'])
+    for (const t of ['organize my downloads', 'fix the failing test', 'prepare my devpulse workspace']) {
+      ai.getState().submit(t)
+      sched.step(READ_MS)
+      expect(last()).toMatchObject({ you: false })
+      expect((last() as { from: string[] }).from.length).toBeGreaterThan(0)
+    }
+  })
+})

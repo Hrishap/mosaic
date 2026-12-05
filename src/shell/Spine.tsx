@@ -9,12 +9,12 @@ import type { AppId } from "./types";
 import css from "./Spine.module.css";
 
 // Source: Desktop.dc.html destDef (~2937). phase = the build phase that makes the button real (docs/09).
-const DESTS: { id: string; label: string; d: string; phase: number | null; app?: AppId; layer?: "spaces" | "search"; tone?: "mint" | "amb" }[] = [
+const DESTS: { id: string; label: string; d: string; phase: number | null; app?: AppId; layer?: "spaces" | "search" | "command"; tone?: "mint" | "amb" }[] = [
   { id: "home", label: "Show desktop", d: "M3 11L12 3L21 11V21H14V15H10V21H3Z", phase: null },
   { id: "spaces", label: "Spaces", d: "M2 3H14V12H2ZM16 3H22V17H16ZM2 14H8V21H2ZM10 14H14V19H22V21H10Z", phase: null, layer: "spaces" },
   { id: "agents", label: "Agent Hub", d: "M3 3H21V21H3ZM6 8V10.500L7.500 12L6 13.500V16L10 12ZM12 14V17H18V14Z", phase: 5 },
   { id: "search", label: "Search · Ctrl K", d: "M3 3H16V16H3ZM6 6V13H13V6ZM15 17L17 15L22 20L20 22Z", phase: null, layer: "search" },
-  { id: "command", label: "MOSAIC AI", d: "M3 3H21V9H9V21H3ZM12 12H21V21H12Z", phase: 2, tone: "mint" },
+  { id: "command", label: "MOSAIC AI · Ctrl Space", d: "M3 3H21V9H9V21H3ZM12 12H21V21H12Z", phase: null, layer: "command", tone: "mint" },
   { id: "memory", label: "Memory", d: "M3 4H21V8H3ZM5 10H19V14H5ZM7 16H17V20H7Z", phase: 4 },
   { id: "modes", label: "Modes", d: "M2 2H13V13H2ZM15 2H22V9H15ZM15 11H22V22H15ZM2 15H13V22H2Z", phase: 4 },
   { id: "ledger", label: "Action History", d: "M4 3H8V21H4ZM11 5H21V9H11ZM11 15H18V19H11Z", phase: null, app: "ledger" },

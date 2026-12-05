@@ -54,8 +54,10 @@ export function answer(text: string, chips: Chip[], fixed: boolean, ran = false)
     if (!on('Code')) return missing(open('Code') ? hidden(['Code']) : 'No editor is open in this space, so I cannot read the code.')
     return { text: 'getPulse in pulse.ts requests /v2/repos/{repoId}/pulse with a 7-day window unless you pass another one. The v1 route goes away on 15 December.', from: ['Code: src/api/pulse.ts'] }
   }
-  if (/what.*(see|open|included)|context|which windows/.test(low))
-    return { text: included.length ? `I can see ${included.length}: ${included.join(', ')}. Anything hidden on the left stays out of my answers.` : 'Nothing. Every window is hidden on the left.', from: [] }
+  if (/what.*(see|open|included)|context|which windows/.test(low)) {
+    if (!included.length) return missing(chips.length ? 'Nothing. Every window is hidden on the left.' : 'Nothing. No windows are open in this space.')
+    return { text: `I can see ${included.length}: ${included.join(', ')}. Anything hidden on the left stays out of my answers.`, from: included }
+  }
   if (chips.length && !included.length) return missing(hidden(chips.map((c) => c.name)))
   return missing(`I did not find an answer in what is included${included.length ? ` (${included.join(', ')})` : ''}. I only answer from the windows and files on the left, so I will not guess.`)
 }

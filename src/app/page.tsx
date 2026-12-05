@@ -6,6 +6,7 @@ import { createManualScheduler } from "../sim/scheduler";
 import { ArrangePanel } from "../shell/ArrangePanel";
 import { SPACE_IDS } from "../shell/fixtures";
 import { DesktopEvents } from "../shell/DesktopEvents";
+import { Command } from "../layers/Command";
 import { Launcher } from "../layers/Launcher";
 import { Search } from "../layers/Search";
 import { Spaces } from "../layers/Spaces";
@@ -21,6 +22,7 @@ import { Toast } from "../shell/Toast";
 import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
 import { AppBody } from "../shell/appBody";
+import { useAI } from "../features/ai/store";
 import { useHistory } from "../features/history/store";
 import { useProject } from "../store/project";
 import { swapScheduler, useShell } from "../store/shell";
@@ -40,7 +42,9 @@ export default function Home() {
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
-    useShell.getState().applyScene(sceneFromSearch(window.location.search).state);
+    const scene = sceneFromSearch(window.location.search);
+    useShell.getState().applyScene(scene.state);
+    if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
   return (
     <>
@@ -75,6 +79,7 @@ export default function Home() {
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}
+          {layer === "command" && <Command />}
           <DesktopEvents />
         </Stage>
       )}

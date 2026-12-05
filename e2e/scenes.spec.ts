@@ -203,7 +203,7 @@ test("arrange: the browser sidebar reaches the bottom of a scrolled page", async
   expect(gap).toBeLessThan(1);
 });
 
-test("work: the MOSAIC hint sits beside the workspaces and changes nothing", async ({ page }) => {
+test("work: the MOSAIC hint sits beside the workspaces and opening it changes nothing", async ({ page }) => {
   await openScene(page, "work");
   const hint = page.getByRole("button", { name: /2 tests are failing in DevPulse.*Ask MOSAIC/ });
   const box = (await hint.boundingBox())!;
@@ -211,8 +211,9 @@ test("work: the MOSAIC hint sits beside the workspaces and changes nothing", asy
   const sets = () => page.evaluate(() => JSON.stringify((window as unknown as { __shell: { getState(): { sets: unknown } } }).__shell.getState().sets));
   const before = await sets();
   await hint.click();
-  await expect(page.getByRole("status")).toContainText("Not built yet (Phase 2)");
+  await expect(page.getByRole("dialog", { name: "Ask MOSAIC" })).toBeVisible();
   expect(await sets()).toBe(before);
+  await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: /^Thesis/ }).click();
   await expect(page.getByRole("button", { name: /Summarize the open paper.*Ask MOSAIC/ })).toBeVisible();
 });

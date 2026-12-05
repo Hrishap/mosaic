@@ -1,0 +1,84 @@
+/* 880 px panel: 32 px gutters. The field and the action row stay put; only the middle scrolls. */
+.root { min-height: 0; display: flex; flex-direction: column; }
+.top { flex: none; padding: 0 var(--space-6); }
+.head { display: flex; align-items: center; gap: var(--space-3); padding: 20px 0 var(--space-2); border-bottom: 4px solid var(--mint); }
+.field { flex: 1; min-width: 0; height: 56px; border: 0; padding: 0; background: transparent; color: var(--tx); font: 500 38px var(--font-ui); letter-spacing: -.035em; }
+.field::placeholder { color: var(--mu); font-size: 28px; }
+.field:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.head button[aria-disabled="true"], .thread button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: var(--space-3); }
+.sees { margin-right: 6px; color: var(--mu); font-size: 12px; font-weight: 600; }
+.chip { height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border: 0; background: var(--win2); box-shadow: inset 0 -3px 0 var(--mint); color: var(--tx); font: 400 13px var(--font-ui); cursor: pointer; }
+.chip[aria-pressed="false"] { background: transparent; box-shadow: none; outline: 1px dashed var(--mu); outline-offset: -1px; color: var(--mu); }
+.chipName { font-weight: 600; }
+.chipState { font-size: 11px; }
+.model { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4); padding: var(--space-2) 0 var(--space-3); font-size: 12px; }
+.dot { display: inline-block; width: 12px; height: 12px; margin-right: var(--space-2); background: var(--mint); vertical-align: -1px; }
+.muted { color: var(--mu); }
+
+.body { position: relative; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-1) var(--space-6) var(--space-3); }
+.body > * { flex: none; }
+.thread { display: flex; flex-direction: column; gap: var(--space-3); }
+.thread:empty { display: none; }
+.you { align-self: flex-end; max-width: 80%; padding: 9px 14px; background: var(--win2); overflow-wrap: anywhere; }
+.ai { max-width: 92%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-left: 4px solid var(--mint); background: var(--win2); }
+.ai[data-warn] { border-left-color: var(--amb); }
+.said { font-size: 15px; line-height: 1.5; }
+.from { color: var(--mu); font: 400 11px var(--font-mono); }
+
+.suggestions { display: flex; flex-direction: column; }
+.suggestion { display: flex; align-items: center; gap: 20px; padding: var(--space-4) var(--space-1); border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; }
+.suggestion:hover { background: var(--win2); }
+.suggestion svg { flex: none; }
+.what { flex: 1; min-width: 0; }
+.sugTitle { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+.sugDesc { display: block; margin-top: 3px; color: var(--mu); }
+.tag { color: var(--mu); font-size: 12px; }
+
+.plan { display: flex; flex-direction: column; gap: var(--space-3); }
+.title { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+.steps { display: flex; flex-direction: column; gap: var(--space-1); }
+.label { color: var(--mu); font-size: 12px; }
+.list { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.changes { padding-left: var(--space-6); }
+.step { display: flex; align-items: stretch; gap: var(--space-4); padding-right: var(--space-4); background: var(--win2); }
+.step[data-state="Running"] { background: var(--win3); }
+.step[data-state="Skipped"] { background: transparent; outline: 1px dashed var(--mu); outline-offset: -1px; color: var(--mu); }
+.num { flex: none; width: 46px; display: flex; align-items: center; justify-content: center; background: var(--win3); font-size: 19px; font-weight: 700; }
+.step[data-kind="change"] .num { background: var(--ambbg); color: var(--ambx); }
+.step[data-kind][data-state="Done"] .num { background: var(--mint); color: var(--on-mint); }
+.step .what { padding: 10px 0; }
+.stepTitle { font-size: 14px; font-weight: 600; }
+.detail { margin-top: 2px; color: var(--mu); font: 400 11px/17px var(--font-mono); overflow-wrap: anywhere; }
+.error { margin-top: 2px; color: var(--ambx); }
+.toggle { flex: none; align-self: center; height: 28px; padding: 0 var(--space-3); border: 0; background: var(--hi); color: var(--hit); font: 400 13px var(--font-ui); cursor: pointer; }
+.toggle[aria-pressed="false"] { background: var(--win3); color: var(--tx); }
+.state { flex: none; align-self: center; width: 104px; text-align: right; font-size: 12px; font-weight: 600; color: var(--ambx); }
+.step[data-state="Read only"] .state, .step[data-state="Done"] .state, .step[data-state="Running"] .state { color: var(--mintx); }
+.step[data-state="Skipped"] .state, .step[data-state="Waiting"] .state, .step[data-state="Not run"] .state, .step[data-state="Undone"] .state { color: var(--mu); }
+/* Muted and mint-on-light text need the darker row to stay at 4.5:1. */
+.step[data-state="Running"] .detail { color: var(--tx); }
+
+.gate { display: flex; align-items: center; gap: 14px; margin: 10px 0 6px; }
+.gateTab { padding: 5px 20px 5px 10px; background: var(--amb); color: var(--on-amb); font-weight: 700; white-space: nowrap; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.gateLine { flex: 1; height: 3px; background: repeating-linear-gradient(90deg, var(--amb) 0 14px, transparent 14px 20px); }
+.gateNote { color: var(--ambx); font-size: 12px; white-space: nowrap; }
+.review { display: grid; grid-template-columns: 140px 1fr; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); background: var(--win2); line-height: 1.5; }
+.review dt { color: var(--mu); }
+
+.foot { flex: none; padding: var(--space-3) var(--space-6) var(--space-5); }
+.actions { display: flex; align-items: center; gap: var(--space-3); }
+.progress { flex: 1; height: 12px; background: var(--win3); }
+.progress div { height: 100%; background: var(--mint); transition: width var(--t-arrange) linear; }
+.bar { composes: l from "../ui/CutCorner.module.css"; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) 20px; background: var(--mint); color: var(--on-mint); --bar-bg: var(--mint); --bar-fg: var(--on-mint); }
+.bar[data-tone="stopped"] { background: var(--amb); color: var(--on-amb); --bar-bg: var(--amb); --bar-fg: var(--on-amb); }
+.barTitle { font-size: 15px; font-weight: 700; }
+.barActions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.barActions button { height: 40px; padding: 0 var(--space-4); border: 0; font: 600 13px var(--font-ui); cursor: pointer; }
+.barActions .solid { background: var(--bar-fg); color: var(--bar-bg); }
+.barActions .outline { background: transparent; box-shadow: inset 0 0 0 2px var(--bar-fg); color: var(--bar-fg); }
+.barActions .plain { background: transparent; color: var(--bar-fg); }
+.barActions button:focus-visible { outline: 2px solid var(--bar-fg); outline-offset: 2px; }
+
+.chip:focus-visible, .suggestion:focus-visible, .body:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

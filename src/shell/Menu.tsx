@@ -89,7 +89,7 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
       { label: "Show desktop", run: () => wins.forEach((w) => st.minimize(w.app)) },
       { label: `Save a snapshot of ${space.name}`, run: () => st.saveSnapshot(st.current) },
       "sep",
-      { label: "Ask MOSAIC AI", run: later("MOSAIC AI", 2) },
+      { label: "Ask MOSAIC AI", key: "Ctrl Space", run: () => st.setLayer("command") },
       { label: "Search", key: "Ctrl K", run: () => st.setLayer("search") },
       { label: "Clipboard history", run: later("Clipboard history", 2) },
       "sep",

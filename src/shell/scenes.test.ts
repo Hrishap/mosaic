@@ -27,6 +27,11 @@ describe('sceneFromSearch', () => {
     expect(isPanelLayer(state.layer)).toBe(true)
     expect(([null, 'launcher', 'spaces'] as const).map(isPanelLayer)).toEqual([false, false, false])
   })
+  it('command: the MOSAIC AI panel is open', () => {
+    const { id, state } = sceneFromSearch('?scene=command')
+    expect(id).toBe('command')
+    expect(state.layer).toBe('command')
+  })
   it('light sets the override only; work has none', () => {
     expect(sceneFromSearch('?scene=light').state.themeOverride).toBe('light')
     expect(sceneFromSearch('').state.themeOverride).toBeNull()

@@ -7,6 +7,7 @@ export type KeyDispatch = {
   closeToast(): void;
   openWindowMenu(): void;
   toggleSearch(): void;
+  toggleCommand(): void;
 };
 
 // Anything the user types into keeps its keys (and its native context menu).
@@ -18,10 +19,11 @@ export function attachDesktopKeys(root: HTMLElement, d: KeyDispatch): () => void
     if (e.defaultPrevented || e.altKey || e.metaKey || !t || !root.contains(t)) return;
     const typing = !!t.closest?.(EDITABLE);
     if (e.ctrlKey) {
-      // A window's text field (Terminal, Notes) keeps Ctrl K; a layer's field does not.
-      if (e.shiftKey || e.key.toLowerCase() !== "k" || (typing && !t.closest("[role=dialog]"))) return;
+      // A window's text field (Terminal, Notes) keeps Ctrl K and Ctrl Space; a layer's field does not.
+      const toggle = e.key.toLowerCase() === "k" ? d.toggleSearch : e.key === " " ? d.toggleCommand : null;
+      if (e.shiftKey || !toggle || (typing && !t.closest("[role=dialog]"))) return;
       e.preventDefault();
-      d.toggleSearch();
+      if (!e.repeat) toggle();
     } else if (typing) {
       return;
     } else if (e.key === "Escape") {

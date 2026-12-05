@@ -52,6 +52,13 @@ type Actions = {
   undoRun(): void
 }
 
+// What each plan was drawn up from, shown under the answer that introduces it.
+const PLANNED_FROM: Record<TaskId, string[]> = {
+  prepare: ['Snapshots: DevPulse 14:12'],
+  organize: ['Files: ~/Downloads'],
+  fixtest: ['Code: tests/pulse.test.ts, src/api/pulse.ts'],
+}
+
 export const chipsOf = (wins: Win[], off: AIState['off']): Chip[] =>
   wins.filter((w) => !w.min).map((w) => ({ app: w.app, name: APPS[w.app].name, sub: APPS[w.app].title, on: !off[w.app] }))
 
@@ -128,7 +135,7 @@ export function createAIStore(scheduler: Scheduler) {
         const text = task === 'fixtest' ? 'Here is a plan. Nothing changes until you approve the steps below the amber line.'
           : task === 'organize' ? 'Here is a plan for Downloads. Skip any move you do not want.'
           : 'Here is a plan for DevPulse. Skip any step you do not want.'
-        say(...you, { you: false, text, from: [] })
+        say(...you, { you: false, text, from: PLANNED_FROM[task] })
       }
       set({ ...fresh, plan, phase: 'planned' })
     }
@@ -216,8 +223,11 @@ export function createAIStore(scheduler: Scheduler) {
       cancel() {
         if (get().phase === 'running') return
         scheduler.cancel(timer)
-        const changed = Object.values(get().results).some((r) => r.entry)
-        set({ ...fresh, phase: 'idle', plan: null, message: changed ? 'Dismissed. What ran is in Action History.' : 'Cancelled. Nothing was changed.' })
+        const { results } = get()
+        const message = Object.values(results).some((r) => r.entry) ? 'Dismissed. What ran is in Action History.'
+          : results.open ? 'Dismissed. Code was opened; nothing else was changed.' // opening leaves no history entry
+          : 'Cancelled. Nothing was changed.'
+        set({ ...fresh, phase: 'idle', plan: null, message })
       },
       interrupt() {
         if (get().phase === 'running') return get().stop()
