@@ -4,7 +4,6 @@ html:root {
   --font-mono: var(--font-jetbrains), 'JetBrains Mono', ui-monospace, monospace;
 }
 
-/* Inert until Phase 2 consumes --blur-layer. */
 html[data-transparency="off"] {
   --blur-layer: 0px;
 }

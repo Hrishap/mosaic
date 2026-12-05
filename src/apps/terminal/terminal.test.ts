@@ -13,6 +13,21 @@ describe("runCommand", () => {
     expect(out.join("\n")).toContain("tests/pulse.test.ts:18");
     expect(out.join("\n")).toContain("2 failed");
   });
+  it("npm test passes once the test is fixed", () => {
+    const { out } = runCommand("npm test", true);
+    expect(out.at(-1)).toContain("48 passed");
+    expect(out.join("\n")).not.toContain("failed");
+  });
+  it("only a fixed npm test reports a pass", () => {
+    expect(runCommand("npm test", true).passed).toBe(true);
+    expect(runCommand("npm test").passed).toBeUndefined();
+    expect(runCommand("ls", true).passed).toBeUndefined();
+  });
+  it("git status lists the edited test once fixed", () => {
+    const { out } = runCommand("git status", true);
+    expect(out).toContain("  modified: tests/pulse.test.ts");
+    expect(out.filter((l) => l.includes("modified:"))).toHaveLength(4);
+  });
   it("ls lists the project", () => {
     expect(runCommand("ls").out.join(" ")).toContain("package.json");
   });

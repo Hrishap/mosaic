@@ -64,6 +64,14 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
         ...(Object.keys(SPACES) as (keyof typeof SPACES)[])
           .filter((id) => id !== st.current)
           .map((id) => ({ label: `Move to ${SPACES[id].name}`, key: SPACES[id].num, run: () => st.moveWindow(app, id) })),
+        {
+          label: `Ask MOSAIC AI about ${APPS[app].name}`,
+          run() {
+            // The panel returns focus to whatever holds it as it opens, and this menu is about to vanish.
+            if (origin instanceof HTMLElement) origin.focus({ preventScroll: true });
+            st.askAI(app);
+          },
+        },
         "sep",
         { label: "Close window", danger: true, run: () => st.close(app) },
       ],
@@ -89,8 +97,8 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
       { label: "Show desktop", run: () => wins.forEach((w) => st.minimize(w.app)) },
       { label: `Save a snapshot of ${space.name}`, run: () => st.saveSnapshot(st.current) },
       "sep",
-      { label: "Ask MOSAIC AI", run: later("MOSAIC AI", 2) },
-      { label: "Search", run: later("Search", 2) },
+      { label: "Ask MOSAIC AI", key: "Ctrl Space", run: () => st.setLayer("command") },
+      { label: "Search", key: "Ctrl K", run: () => st.setLayer("search") },
       { label: "Clipboard history", run: later("Clipboard history", 2) },
       "sep",
       { label: "Wallpaper and appearance…", run: later("Appearance settings", 2) },

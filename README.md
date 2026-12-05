@@ -71,3 +71,11 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - `npm run lint`, `npm run typecheck`, `npm test`: static checks and unit tests.
 - `npm run build`: production build.
 - `npm run e2e`: Playwright tests (starts `npm run dev -- -p 3100` if nothing is running there). First time: `npx playwright install chromium`.
+
+## Phase 2b: MOSAIC AI and Search (simulated)
+
+- Scenes: `/?scene=command` (a DevPulse plan waiting at the approval line) and `/?scene=search`.
+- `Ctrl Space` opens and closes MOSAIC AI, `Ctrl K` Search, `Esc` closes either. They work while the desktop has focus; text fields in windows keep both. The Spine and the desktop menu open them too.
+- In Search, the results are one Tab stop: arrows, `Home` and `End` move between them; Tab goes on to the preview and its buttons.
+- To send one window to MOSAIC AI as read-only context, drag its tab to the MOSAIC AI target, or use the window menu (`Shift F10`).
+- Answers are scripted: no model runs, and nothing leaves the computer.

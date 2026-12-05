@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useProject } from "../../store/project";
 import { HISTORY, PROMPT } from "./fixtures";
 import { runCommand } from "./runCommand";
 import css from "./App.module.css";
@@ -14,7 +15,9 @@ export default function TerminalApp() {
   const [cmd, setCmd] = useState("");
 
   const submit = () => {
-    const { out, clear } = runCommand(cmd);
+    const { fixed, setRan } = useProject.getState();
+    const { out, clear, passed } = runCommand(cmd, fixed);
+    if (passed) setRan();
     setCmd("");
     if (!cmd.trim()) return;
     if (clear) return setLines([]);

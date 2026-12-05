@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { attachDesktopKeys, type KeyDispatch } from "./keys";
 
 // Node environment: a tiny fake root and fake events stand in for the DOM.
-type Fake = { inside: boolean; editable: boolean };
-const target = ({ inside, editable }: Fake) => ({
+type Fake = { inside: boolean; editable: boolean; dialog?: boolean };
+const target = ({ inside, editable, dialog }: Fake) => ({
   inside,
-  closest: (sel: string) => (editable && /input|textarea/.test(sel) ? {} : null),
+  closest: (sel: string) => ((editable && /input|textarea/.test(sel)) || (dialog && sel === "[role=dialog]") ? {} : null),
 });
 function setup(layers: Partial<ReturnType<KeyDispatch["layers"]>> = {}) {
   let handler: (e: unknown) => void = () => {};
@@ -22,6 +22,8 @@ function setup(layers: Partial<ReturnType<KeyDispatch["layers"]>> = {}) {
     closeToast: vi.fn(() => (state.toast = false)),
     closeLayer: vi.fn(() => (state.layer = false)),
     openWindowMenu: vi.fn(),
+    toggleSearch: vi.fn(),
+    toggleCommand: vi.fn(),
   };
   const off = attachDesktopKeys(root as unknown as HTMLElement, d);
   const press = (key: string, t: Fake = { inside: true, editable: false }, extra: object = {}) => {
@@ -58,10 +60,34 @@ describe("attachDesktopKeys", () => {
     press("F10");
     expect(d.openWindowMenu).toHaveBeenCalledTimes(2);
   });
-  it("ignores Ctrl K and every other key, without preventDefault", () => {
+  it("Ctrl K toggles Search and prevents the browser default, also with a layer open", () => {
+    const { d, press } = setup({ layer: true });
+    expect(press("k", undefined, { ctrlKey: true }).preventDefault).toHaveBeenCalled();
+    expect(press("K", { inside: true, editable: true, dialog: true }, { ctrlKey: true }).preventDefault).toHaveBeenCalled();
+    expect(d.toggleSearch).toHaveBeenCalledTimes(2);
+  });
+  it("Ctrl Space toggles MOSAIC AI under the same rules as Ctrl K", () => {
+    const { d, press } = setup();
+    expect(press(" ", undefined, { ctrlKey: true }).preventDefault).toHaveBeenCalled();
+    press(" ", { inside: true, editable: true, dialog: true }, { ctrlKey: true });
+    press(" ", { inside: true, editable: true }, { ctrlKey: true });
+    press(" ", undefined, { ctrlKey: true, shiftKey: true });
+    press(" ", undefined, { ctrlKey: true, repeat: true });
+    expect(d.toggleCommand).toHaveBeenCalledTimes(2);
+  });
+  it("leaves every other Ctrl, Alt and Meta key alone, and Ctrl K to a window's text field or outside the stage", () => {
     const { d, press } = setup({ menu: true });
-    const e = press("k", undefined, { ctrlKey: true });
-    expect(e.preventDefault).not.toHaveBeenCalled();
+    const cases: [string, Fake | undefined, object][] = [
+      ["j", undefined, { ctrlKey: true }],
+      ["k", undefined, { metaKey: true }],
+      ["k", undefined, { ctrlKey: true, altKey: true }],
+      ["k", undefined, { ctrlKey: true, shiftKey: true }],
+      ["Escape", undefined, { ctrlKey: true }],
+      ["k", { inside: true, editable: true }, { ctrlKey: true }], // Terminal, Notes
+      ["k", { inside: false, editable: false }, { ctrlKey: true }],
+    ];
+    for (const [key, t, extra] of cases) expect(press(key, t, extra).preventDefault).not.toHaveBeenCalled();
+    expect(d.toggleSearch).not.toHaveBeenCalled();
     expect(d.closeMenu).not.toHaveBeenCalled();
     expect(d.openWindowMenu).not.toHaveBeenCalled();
   });

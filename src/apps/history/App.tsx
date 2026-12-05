@@ -120,7 +120,7 @@ export default function HistoryApp() {
             {confirming && (
               <div role="alertdialog" aria-label="Confirm undo" aria-describedby={`${uid}confirm`} className={css.confirm} onKeyDownCapture={onConfirmKey}>
                 <strong>Undo now?</strong>
-                <p id={`${uid}confirm`}>{cur.data ? `This returns to: ${cur.before}${cur.data.kind === "layout" ? `. ${LAYOUT_UNDO_NOTE}` : ""}` : "Simulated sample entry: confirming only marks it undone. Nothing else changes."}</p>
+                <p id={`${uid}confirm`}>{!cur.data ? "Simulated sample entry: confirming only marks it undone. Nothing else changes." : cur.data.kind === "fix" ? "Line 18 of pulse.test.ts expects /v1 again." : `This returns to: ${cur.before}${cur.data.kind === "layout" ? `. ${LAYOUT_UNDO_NOTE}` : ""}`}</p>
                 <div className={css.actions}>
                   <Button size={32} variant="amber" onClick={() => doUndo(cur.id)}>Confirm undo</Button>
                   <Button size={32} autoFocus onClick={keep}>Keep as is</Button>

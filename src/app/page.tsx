@@ -6,10 +6,13 @@ import { createManualScheduler } from "../sim/scheduler";
 import { ArrangePanel } from "../shell/ArrangePanel";
 import { SPACE_IDS } from "../shell/fixtures";
 import { DesktopEvents } from "../shell/DesktopEvents";
+import { Command } from "../layers/Command";
 import { Launcher } from "../layers/Launcher";
+import { Search } from "../layers/Search";
 import { Spaces } from "../layers/Spaces";
 import { Menu } from "../shell/Menu";
-import { sceneFromSearch } from "../shell/scenes";
+import { isPanelLayer, sceneFromSearch } from "../shell/scenes";
+import desktop from "../shell/Desktop.module.css";
 import { MIN_DESKTOP_W } from "../shell/stageMath";
 import { SmallScreen } from "../shell/SmallScreen";
 import { Stage, useViewport } from "../shell/Stage";
@@ -19,7 +22,9 @@ import { Toast } from "../shell/Toast";
 import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
 import { AppBody } from "../shell/appBody";
+import { useAI } from "../features/ai/store";
 import { useHistory } from "../features/history/store";
+import { useProject } from "../store/project";
 import { swapScheduler, useShell } from "../store/shell";
 
 export default function Home() {
@@ -30,13 +35,16 @@ export default function Home() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
       w.__history = useHistory;
+      w.__project = useProject;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
-    useShell.getState().applyScene(sceneFromSearch(window.location.search).state);
+    const scene = sceneFromSearch(window.location.search);
+    useShell.getState().applyScene(scene.state);
+    if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
   return (
     <>
@@ -48,7 +56,7 @@ export default function Home() {
           <Spine />
           <main aria-label="Desktop" style={{ position: "absolute", inset: 0 }}>
             {/* Inert behind a layer: no key or focus reaches the desktop under it. */}
-            <div inert={layer !== null}>
+            <div className={desktop.desktop} data-testid="desktop" data-blur={isPanelLayer(layer) || undefined} inert={layer !== null}>
               <Wallpaper />
               <WorkspaceTabs />
               <p style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-3)", color: "var(--mu)" }}>Simulated prototype</p>
@@ -70,6 +78,8 @@ export default function Home() {
           <ArrangePanel />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
+          {layer === "search" && <Search />}
+          {layer === "command" && <Command />}
           <DesktopEvents />
         </Stage>
       )}

@@ -1,6 +1,7 @@
 import { revert } from '../apps/files/filesEngine'
 import { useHistory } from '../features/history/store'
 import { useFiles } from './files'
+import { useProject } from './project'
 import { topZ } from '../shell/engine'
 import { useShell } from './shell'
 
@@ -12,16 +13,23 @@ export function undoEntry(id: string): UndoResult {
   if (!e) return { ok: false, error: 'That action is not in the history.' }
   if (!e.can) return { ok: false, error: e.why }
   if (e.undone) return { ok: false, error: 'This action was already undone.' }
-  if (e.data?.kind === 'files') {
-    const o = revert(useFiles.getState().fs, e.data.event)
-    if (!o.ok) return { ok: false, error: o.error }
-    useFiles.getState().apply(o)
-  } else if (e.data) {
-    const { space, wins } = e.data
-    // The History window the person is undoing from stays open; if none is open, the recorded one comes back.
-    const own = useShell.getState().sets[space].filter((w) => w.app === 'ledger')
-    const rest = wins.filter((w) => w.app !== 'ledger')
-    useShell.getState().setLayout(space, own.length ? [...rest, ...own.map((w) => ({ ...w, z: topZ(rest) }))] : wins)
+  switch (e.data?.kind) {
+    case 'files': {
+      const o = revert(useFiles.getState().fs, e.data.event)
+      if (!o.ok) return { ok: false, error: o.error }
+      useFiles.getState().apply(o)
+      break
+    }
+    case 'layout': {
+      const { space, wins } = e.data
+      // The History window the person is undoing from stays open; if none is open, the recorded one comes back.
+      const own = useShell.getState().sets[space].filter((w) => w.app === 'ledger')
+      const rest = wins.filter((w) => w.app !== 'ledger')
+      useShell.getState().setLayout(space, own.length ? [...rest, ...own.map((w) => ({ ...w, z: topZ(rest) }))] : wins)
+      break
+    }
+    case 'fix':
+      useProject.getState().setFixed(false)
   }
   useHistory.getState().markUndone(id)
   return { ok: true }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { INITIAL } from "./fixtures";
-import { children, inTrash, newFolder, pathOf, rename, restore, revert, trash, type FilesState, type Outcome } from "./filesEngine";
+import { children, inTrash, move, newFolder, pathOf, rename, restore, revert, trash, type FilesState, type Outcome } from "./filesEngine";
 
 const ok = (o: Outcome): Extract<Outcome, { ok: true }> => {
   if (!o.ok) throw new Error(o.error);
@@ -188,5 +188,41 @@ describe("revert", () => {
     expect(back(ok(trash(n.state, n.id!)).state, n)).toEqual(stale("untitled folder"));
     expect(back(ok(trash(n.state, "docs")).state, n)).toEqual(stale("untitled folder"));
     expect(back(INITIAL, n)).toEqual(stale("untitled folder"));
+  });
+});
+
+describe("move", () => {
+  const moved = () => ok(move(INITIAL, "f4", "design"));
+
+  it("moves into a folder and records where from and to", () => {
+    const o = moved();
+    expect(pathOf(o.state, "f4")).toBe("~/Projects/devpulse/design/login-flow-v3.png");
+    expect(o.event).toEqual({ kind: "move", id: "f4", name: "login-flow-v3.png", title: "Moved login-flow-v3.png", detail: "Downloads → ~/Projects/devpulse/design/", before: "~/Downloads", after: "~/Projects/devpulse/design" });
+    expect(INITIAL.nodes.f4.parent).toBe("downloads");
+  });
+  it("never renames or overwrites a same name at the destination", () => {
+    const taken = ok(rename(INITIAL, "f8", "login-flow-v3.png")).state;
+    expect(move(taken, "f4", "design")).toEqual({ ok: false, error: "There is already something called “login-flow-v3.png” in design." });
+  });
+  it("refuses roots, items in Trash, and folders that cannot take the item", () => {
+    for (const [id, to] of [["home", "design"], ["trash", "design"], ["nope", "design"], ["f4", "nope"], ["f4", "f8"], ["f4", "trash"], ["f4", "downloads"], ["projects", "projects"], ["projects", "design"]])
+      expect(move(INITIAL, id, to).ok).toBe(false);
+    expect(move(ok(trash(INITIAL, "f4")).state, "f4", "design").ok).toBe(false);
+    expect(move(ok(trash(INITIAL, "design")).state, "f4", "design").ok).toBe(false);
+  });
+  it("revert puts it back", () => {
+    const o = moved();
+    const u = ok(revert(o.state, o.event!));
+    expect(u.state.nodes).toEqual(INITIAL.nodes);
+    expect(u.event).toBeUndefined();
+  });
+  it("revert is refused once renamed, moved on, the name is taken, or the old folder is gone", () => {
+    const o = moved();
+    const refused = (s: FilesState, name = "login-flow-v3.png") => expect(revert(s, o.event!)).toEqual({ ok: false, error: `“${name}” has changed since. Nothing was undone.` });
+    refused(ok(rename(o.state, "f4", "a.png")).state, "a.png");
+    refused(ok(move(o.state, "f4", "docs")).state);
+    refused(ok(trash(o.state, "f4")).state);
+    refused(ok(rename(o.state, "f1", "login-flow-v3.png")).state);
+    refused(ok(trash(o.state, "downloads")).state);
   });
 });

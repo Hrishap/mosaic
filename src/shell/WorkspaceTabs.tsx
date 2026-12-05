@@ -2,8 +2,9 @@
 
 import type { CSSProperties } from "react";
 import { Tab, TabList } from "../ui";
+import { useProject } from "../store/project";
 import { useShell } from "../store/shell";
-import { SPACE_IDS, SPACES, type SpaceId } from "./fixtures";
+import { SPACE_IDS, SPACES, spaceCopy, type SpaceId } from "./fixtures";
 import css from "./WorkspaceTabs.module.css";
 
 export const WORKSPACE_PANEL_ID = "workspace-panel";
@@ -21,13 +22,15 @@ export function WorkspaceTabs() {
   const sets = useShell((s) => s.sets);
   const setSpace = useShell((s) => s.setSpace);
   const sp = SPACES[current];
+  const { fixed, ran } = useProject();
+  const { sub, hint } = spaceCopy(current, fixed, ran);
   return (
     <div className={css.host}>
       <div className={css.head}>
         <div className={css.num} aria-hidden="true">{sp.num}</div>
         <div>
           <div className={css.name} data-testid="workspace-name">{sp.name}</div>
-          <div className={css.sub}>{sp.sub}</div>
+          <div className={css.sub}>{sub}</div>
         </div>
       </div>
       <TabList label="Workspaces" className={css.tabs}>
@@ -62,11 +65,12 @@ export function WorkspaceTabs() {
       <button
         type="button"
         className={css.hint}
-        onClick={() => useShell.getState().say("Not built yet (Phase 2)", "MOSAIC AI arrives in Phase 2. This prototype is simulated.", "neutral")}
+        aria-haspopup="dialog"
+        onClick={() => useShell.getState().setLayer("command")}
       >
         <span className={css.hbar} aria-hidden="true" />
         <span className={css.meta}>
-          <span className={css.cname}>{sp.hint}</span>
+          <span className={css.cname}>{hint}</span>
           <span className={css.ask}>Ask MOSAIC</span>
         </span>
       </button>

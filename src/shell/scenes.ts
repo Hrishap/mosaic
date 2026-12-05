@@ -10,7 +10,7 @@ export type DragState = {
   ids: AppId[]
   orig: Partial<Record<AppId, Rect & { max: boolean }>>
   go: boolean // moved far enough to be a drag: only then do workspace drop targets exist
-  over: SpaceId | null // the drop target under the pointer
+  over: SpaceId | 'ai' | null // the drop target under the pointer
   sx: number
   sy: number
   scale: number
@@ -23,7 +23,7 @@ export type ShellState = {
   sets: Record<SpaceId, Win[]>
   snaps: Record<SpaceId, Snapshot[]> // session only
   panel: null | 'arrange'
-  layer: null | 'launcher' | 'spaces' // at most one full layer
+  layer: null | 'launcher' | 'spaces' | 'search' | 'command' // at most one layer
   menu: MenuState | null
   toast: Toast | null
   drag: DragState | null
@@ -33,7 +33,10 @@ export type ShellState = {
   undo: { space: SpaceId; wins: Win[] } | null // the layout before the last preset, link or load
 }
 
-export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces'
+export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command'
+
+// Panel layers sit over a blurred desktop; the others cover it.
+export const isPanelLayer = (layer: ShellState['layer']) => layer === 'search' || layer === 'command'
 
 export const initialShell = (): ShellState => ({
   current: 'dev', sets: initialSets(), snaps: snapshots(), panel: null, layer: null, menu: null, toast: null, drag: null, ghost: null, themeOverride: null, saved: null, undo: null,
@@ -53,6 +56,8 @@ const SCENES: Record<SceneId, () => ShellState> = {
   light: () => ({ ...initialShell(), themeOverride: 'light' }),
   launcher: () => ({ ...initialShell(), layer: 'launcher' }),
   spaces: () => ({ ...initialShell(), layer: 'spaces' }),
+  search: () => ({ ...initialShell(), layer: 'search' }),
+  command: () => ({ ...initialShell(), layer: 'command' }), // page.tsx loads the planned prepare task
   history() {
     const s = initialShell()
     s.sets.dev = [...s.sets.dev, { uid: nextUid(), app: 'ledger', x: 150, y: 74, w: 1100, h: 740, z: topZ(s.sets.dev), min: false, max: false, group: null }]
@@ -64,6 +69,6 @@ const SCENES: Record<SceneId, () => ShellState> = {
 export function sceneFromSearch(search: string): { id: SceneId; state: ShellState } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
-  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' || v === 'history' || v === 'spaces' ? v : 'work'
+  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' || v === 'history' || v === 'spaces' || v === 'search' || v === 'command' ? v : 'work'
   return { id, state: SCENES[id]() }
 }

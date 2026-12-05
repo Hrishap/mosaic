@@ -1,20 +1,27 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Tab, TabList } from "../../ui/Tab";
-import { BANNER, CRUMB, FILES, SOURCE, STATUS, type FileName } from "./fixtures";
+import { useWindowSpace } from "../../shell/Window";
+import { takeIntent } from "../../store/intent";
+import { useProject } from "../../store/project";
+import { CRUMB, SOURCE, project, type FileName } from "./fixtures";
 import { goToBanner, openFile, type View } from "./highlight";
 import css from "./App.module.css";
 
 const NAMES = Object.keys(SOURCE) as FileName[];
-const [BRANCH, CHANGED, FAILING] = STATUS.split(" · ");
 
 export default function CodeApp() {
   const [view, setView] = useState<View>(openFile("pulse.ts"));
   const [tree, setTree] = useState(true);
-  const warn = view.file === "pulse.test.ts";
   const uid = useId();
   const id = (n: string, kind: string) => `${uid}${kind}-${n.replace(/\W/g, "-")}`;
+  const { fixed, ran } = useProject();
+  const space = useWindowSpace();
+  useEffect(() => takeIntent("code", space, (i) => setView(openFile(i.file))), [space]);
+  const { source, files, banner, status, passed } = project(fixed, ran);
+  const warn = view.file === "pulse.test.ts" && !passed;
+  const [branch, changed, tests] = status.split(" · ");
 
   return (
     <div className={css.root}>
@@ -26,7 +33,7 @@ export default function CodeApp() {
         {tree && (
           <nav id={`${uid}tree`} aria-label="File tree" className={css.tree}>
             <div className={css.proj}>devpulse</div>
-            {FILES.map((f) => {
+            {files.map((f) => {
               const pad = { paddingLeft: 12 + f.depth * 14 };
               const badge = f.badge && <span className={css.badge} role="img" aria-label={f.badge === "M" ? "modified" : `${f.badge} failing`}>{f.badge}</span>;
               return f.open ? (
@@ -56,7 +63,7 @@ export default function CodeApp() {
               hidden={view.file !== n}
               className={css.code}
             >
-              {SOURCE[n].map((parts, i) => {
+              {source[n].map((parts, i) => {
                 const hot = view.file === n && view.line === i + 1;
                 return (
                   <div key={i} className={`${css.line} ${hot ? (warn ? css.hotWarn : css.hot) : ""}`} aria-current={hot ? "location" : undefined}>
@@ -69,19 +76,19 @@ export default function CodeApp() {
               })}
             </div>
           ))}
-          <div className={css.banner}>
+          <div className={css.banner} data-passed={passed || undefined}>
             <div className={css.bannerText}>
-              <strong>{BANNER.text}</strong>
-              <span>{BANNER.detail}</span>
+              <strong>{banner.text}</strong>
+              <span>{banner.detail}</span>
             </div>
             <button type="button" className={css.go} onClick={() => setView(goToBanner())}>Go to line</button>
           </div>
         </div>
       </div>
       <div className={css.status}>
-        <span className={css.branch}>{BRANCH}</span>
-        <span>{CHANGED}</span>
-        <span className={css.fail}>{FAILING}</span>
+        <span className={css.branch}>{branch}</span>
+        <span>{changed}</span>
+        <span className={passed ? css.pass : css.fail}>{tests}</span>
         <span className={css.grow} />
         <span>TypeScript</span>
         <span>UTF-8</span>

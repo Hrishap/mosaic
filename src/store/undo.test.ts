@@ -5,6 +5,7 @@ import { activeApp } from '../shell/engine'
 import { sceneFromSearch, initialShell } from '../shell/scenes'
 import type { Win } from '../shell/types'
 import { createManualScheduler } from '../sim/scheduler'
+import { useProject } from './project'
 import { createShellStore, swapScheduler, useShell } from './shell'
 import { undoEntry } from './undo'
 
@@ -65,6 +66,16 @@ describe('undoEntry', () => {
     expect(undoEntry('AH-0424')).toEqual({ ok: true })
     expect(entry('AH-0424').undone).toBe(true)
     expect(useShell.getState().sets).toBe(sets)
+  })
+  it('undoes the test fix, once', () => {
+    useProject.getState().setFixed(true)
+    const id = useHistory.getState().record({ ...base, cat: 'AI', data: { kind: 'fix' } })
+    expect(undoEntry(id)).toEqual({ ok: true })
+    expect(useProject.getState().fixed).toBe(false)
+    expect(entry(id).undone).toBe(true)
+    useProject.getState().setFixed(true)
+    expect(undoEntry(id).ok).toBe(false)
+    expect(useProject.getState().fixed).toBe(true)
   })
   it('refuses unknown and final entries with a reason', () => {
     expect(undoEntry('AH-9999').ok).toBe(false)
