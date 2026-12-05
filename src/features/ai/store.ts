@@ -54,13 +54,13 @@ type Actions = {
 
 // What each plan was drawn up from, shown under the answer that introduces it.
 const PLANNED_FROM: Record<TaskId, string[]> = {
-  prepare: ['Snapshots: DevPulse 14:12'],
+  prepare: ['Snapshots: DevPulse 14:12', 'Notes: standup-2026-11-27.md'],
   organize: ['Files: ~/Downloads'],
   fixtest: ['Code: tests/pulse.test.ts, src/api/pulse.ts'],
 }
 
-// The window a plan is drawn from: hidden on the left, it may be neither cited nor planned from.
-const PLAN_SOURCE: Partial<Record<TaskId, AppId>> = { organize: 'files', fixtest: 'code' }
+// The app a plan is drawn from: once the person hid it, it may be neither cited nor planned from.
+const PLAN_SOURCE: Record<TaskId, AppId> = { prepare: 'notes', organize: 'files', fixtest: 'code' }
 
 export const chipsOf = (wins: Win[], off: AIState['off']): Chip[] =>
   wins.filter((w) => !w.min).map((w) => ({ app: w.app, name: APPS[w.app].name, sub: APPS[w.app].title, on: !off[w.app] }))
@@ -127,9 +127,14 @@ export function createAIStore(scheduler: Scheduler) {
 
     const planNow = (task: TaskId, asked?: string) => {
       const you: Message[] = asked ? [{ you: true, text: asked }] : []
-      const shell = useShell.getState()
-      const unseen = chipsOf(shell.sets[shell.current], get().off).find((c) => c.app === PLAN_SOURCE[task] && !c.on)
-      if (unseen) return say(...you, { you: false, ...missing(hidden([unseen.name])) })
+      const source = PLAN_SOURCE[task]
+      if (get().off[source]) {
+        // The choice outlives the chip: a minimized window or another space has none to press.
+        const shell = useShell.getState()
+        const { name } = APPS[source]
+        const chip = chipsOf(shell.sets[shell.current], get().off).some((c) => c.app === source)
+        return say(...you, { you: false, ...missing(chip ? hidden([name]) : `You hid ${name} from MOSAIC. Open ${name} so it shows on the left, include it and ask again.`) })
+      }
       const plan = planFor(task, useFiles.getState().fs, useProject.getState().fixed)
       if (!plan) {
         const none = task === 'organize'

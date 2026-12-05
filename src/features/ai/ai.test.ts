@@ -375,9 +375,30 @@ describe('honest messages', () => {
 })
 
 describe('plans never cite a hidden window', () => {
+  it('prepare names the note and still plans with Notes minimized when nothing was hidden', () => {
+    expect(shell().sets.dev.find((w) => w.app === 'notes')?.min).toBe(true)
+    ai.getState().submit('prepare my devpulse workspace')
+    sched.step(READ_MS)
+    expect(ai.getState().phase).toBe('planned')
+    expect(last()).toMatchObject({ from: ['Snapshots: DevPulse 14:12', 'Notes: standup-2026-11-27.md'] })
+  })
+  const gone = [
+    ['minimized', () => shell().minimize('code')],
+    ['left behind in another space', () => (shell().setSpace('study'), shell().setLayer('command'))],
+  ] as const
+  for (const [how, leave] of gone) {
+    it(`stays blocked after the hidden window is ${how}, and says how to include it`, () => {
+      ai.getState().toggleChip('code')
+      leave()
+      plan('fixtest')
+      expect(ai.getState().plan).toBeNull()
+      expect(last()).toMatchObject({ text: 'You hid Code from MOSAIC. Open Code so it shows on the left, include it and ask again.', from: [], warn: true })
+    })
+  }
   const cases = [
     ['code', 'Code', 'fix the failing test', 'fixtest'],
     ['files', 'Files', 'organize my downloads', 'organize'],
+    ['notes', 'Notes', 'prepare my devpulse workspace', 'prepare'],
   ] as const
   for (const [app, name, text, task] of cases) {
     it(`${name} hidden: asking or choosing ${task} says so and makes no plan`, () => {
