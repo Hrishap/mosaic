@@ -267,3 +267,105 @@ for (const theme of ["dark", "light"]) {
     await check("thread");
   });
 }
+
+const panel = (page: Page) => dialog(page).getByTestId("panel");
+const aura = (page: Page) => page.locator("[data-aura]:visible");
+const css = (page: Page, selector: string, prop: string, pseudo?: string) =>
+  dialog(page).locator(selector).first().evaluate((el, [p, ps]) => getComputedStyle(el, ps || null).getPropertyValue(p!), [prop, pseudo]);
+// Endless animations still playing anywhere in the panel.
+const looping = (page: Page) =>
+  page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getTiming().iterations === Infinity && !!(a.effect as KeyframeEffect).target?.closest("[role=dialog]")).length);
+
+const REDUCED = [
+  { name: "default" },
+  { name: "motion setting", attr: "motion" },
+  { name: "transparency setting", attr: "transparency" },
+  { name: "OS reduced motion", media: "prefers-reduced-motion" },
+  { name: "OS reduced transparency", media: "prefers-reduced-transparency" },
+];
+
+for (const mode of REDUCED) {
+  test(`ai state effects, every phase (${mode.name})`, async ({ page }) => {
+    const calm = mode.name !== "default";
+    // emulateMedia has no reduced-transparency option, so both queries go through the protocol.
+    if (mode.media) await (await page.context().newCDPSession(page)).send("Emulation.setEmulatedMedia", { features: [{ name: mode.media, value: "reduce" }] });
+    await boot(page);
+    if (mode.media) expect(await page.evaluate((m) => matchMedia(`(${m}: reduce)`).matches, mode.media)).toBe(true);
+    if (mode.attr) await page.evaluate((a) => (document.documentElement.dataset[a] = "off"), mode.attr);
+    await openAI(page);
+    const desktop = page.getByTestId("desktop");
+    const phase = async (ai: string, auras: number, loops: boolean) => {
+      await expect(panel(page)).toHaveAttribute("data-ai", ai);
+      await expect(aura(page)).toHaveCount(calm ? 0 : auras);
+      await expect(desktop).toHaveCSS("filter", calm ? "none" : "blur(24px)");
+      if (!calm && loops) await expect.poll(() => looping(page)).toBeGreaterThan(0);
+      else await expect.poll(() => looping(page)).toBe(0);
+    };
+    const edge = () => css(page, "[data-testid=panel] > div", "box-shadow");
+    const width = calm ? "2px" : "0px";
+
+    await phase("idle", 0, false);
+    await field(page).fill("fix the failing test");
+    await field(page).press("Enter");
+    await expect(dialog(page)).toContainText("Reading what is included");
+    await phase("reading", 1, true);
+    expect(await edge()).toContain(`0px 0px 0px ${width} inset`);
+    await expect(dialog(page).locator("[data-scan]:visible")).toHaveCount(calm ? 0 : await dialog(page).locator("button[aria-pressed=true][title]").count());
+
+    await step(page, 1200);
+    await expect(dialog(page)).toContainText("Your approval");
+    await expect(below(page).first()).toContainText("Needs approval");
+    await phase("waiting", 1, false);
+    expect(await edge()).toContain(`0px 0px 0px ${width} inset`);
+    if (!calm) await expect(aura(page)).toHaveCSS("opacity", "0.8");
+    expect(await css(page, "[data-gate-line]", "height")).toBe(calm ? "3px" : "5px");
+    expect(await css(page, "[data-gate-line]", "filter")).toMatch(calm ? /^none$/ : /^drop-shadow/);
+
+    await button(page, "Approve and run 3 steps").click();
+    await step(page, 700);
+    await expect(dialog(page)).toContainText("Step 2 of 3");
+    await expect(below(page).first()).toContainText("Running");
+    await phase("running", 0, true);
+    // The finished step's stamp: its name must reach a real @keyframes, or nothing plays.
+    const stamp = await above(page).first().getByText("Done", { exact: true }).evaluate((el) => {
+      const { animationName: name, animationDuration: time } = getComputedStyle(el);
+      const real = [...document.styleSheets].some((sheet) => [...sheet.cssRules].some((r) => r instanceof CSSKeyframesRule && r.name === name));
+      return { time, real, name };
+    });
+    if (mode.attr === "motion" || mode.media === "prefers-reduced-motion") expect(stamp.name).toBe("none");
+    else expect(stamp).toMatchObject({ real: true, time: calm ? "0.15s" : "0.24s" });
+    const running = "li[data-state=Running]";
+    expect(await css(page, running, "outline-width")).toBe(width);
+    expect(await css(page, running, "content", "::after")).toBe(calm ? "none" : '""');
+    expect(await css(page, `${running} > span`, "content", "::after")).toBe(calm ? "none" : '""');
+
+    await step(page, 1400);
+    await expect(dialog(page)).toContainText("Finished at 14:20");
+    await expect(dialog(page)).toContainText("pulse.test.ts updated");
+    await phase("done", 0, false);
+    const bar = await css(page, "[data-tone=done]", "box-shadow");
+    if (calm) expect(bar).toMatch(/0px 0px 0px 2px inset$/);
+    else expect(bar).toMatch(/4px 0px 0px 0px inset, .*0px 0px 18px 0px$/);
+
+    await ask(page, "organize my downloads");
+    await button(page, "Approve 4 moves").click();
+    await step(page, 700);
+    await button(page, "Stop").click();
+    await expect(dialog(page)).toContainText("Stopped part way");
+    await phase("idle", 0, false);
+    expect(await css(page, "[data-tone=stopped]", "box-shadow")).toBe("none");
+  });
+}
+
+test("a run with a failed step does not glow", async ({ page }) => {
+  await boot(page);
+  await openAI(page);
+  await ask(page, "fix the failing test");
+  await page.evaluate(() => (window as unknown as Hooks).__project.getState().setFixed(true));
+  await button(page, "Approve and run 3 steps").click();
+  await step(page, 2100);
+  await expect(below(page).first()).toContainText("Failed");
+  await expect(panel(page)).toHaveAttribute("data-ai", "idle");
+  await expect(aura(page)).toHaveCount(0);
+  expect(await css(page, "[data-tone=done]", "box-shadow")).toMatch(/4px 0px 0px 0px inset$/);
+});

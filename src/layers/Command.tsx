@@ -55,6 +55,8 @@ export function Command() {
       : null;
   const row = !plan ? null : running ? "running" : awaiting ? "planned" : ended;
   const chips = chipsOf(wins, s.off);
+  // Only a clean finish glows: a failed step is an error, and neither that nor stopped has a glow.
+  const glow = s.phase === "planned" ? "waiting" : s.phase === "stopped" || (s.phase === "done" && list.some((r) => r.state === "Failed")) ? "idle" : s.phase;
   const changes = included.filter((r) => r.kind === "change");
   const reads = list.filter((r) => r.kind === "read");
   const moving = plan?.task === "organize";
@@ -125,7 +127,7 @@ export function Command() {
   };
 
   return (
-    <Layer label="Ask MOSAIC" variant="panel" onClose={close}>
+    <Layer label="Ask MOSAIC" variant="panel" ai={glow} onClose={close}>
       <div className={css.root} onKeyDownCapture={noRepeat}>
         <div className={css.top}>
           <form className={css.head} onSubmit={submit}>
@@ -149,13 +151,16 @@ export function Command() {
           </form>
           <div role="group" aria-label="What MOSAIC can see" className={css.chips}>
             <span className={css.sees}>MOSAIC sees</span>
-            {chips.map((c) => (
+            {chips.map((c, i) => (
               <button key={c.app} type="button" className={css.chip} aria-pressed={c.on} title={c.sub} onClick={() => ai().toggleChip(c.app)}>
                 <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true">
                   <path d="M0 0H23L32 9V32H0Z" style={{ fill: `var(${APPS[c.app].color})` }} />
                   <path d={APPS[c.app].glyph} fill="var(--on-mint)" />
                 </svg>
                 <span className={css.chipName}>{c.name}</span> <span className={css.chipState}>{c.on ? "Included" : "Hidden"}</span>
+                {s.phase === "reading" && c.on && (
+                  <span className={css.scan} data-scan aria-hidden="true"><span style={{ animationDelay: `${i * 0.3}s` }} /></span>
+                )}
               </button>
             ))}
             {!chips.length && <span className={css.muted}>No windows are open in {SPACES[current].name}</span>}
@@ -180,7 +185,7 @@ export function Command() {
               ),
             )}
           </div>
-          {s.phase === "reading" && <p role="status" className={css.muted}>Reading…</p>}
+          {s.phase === "reading" && <p role="status" className={css.muted}>Reading what is included</p>}
 
           {!plan && s.phase === "idle" && (
             <>
@@ -221,7 +226,7 @@ export function Command() {
                 )}
                 <div className={css.gate}>
                   <span className={css.gateTab}>{running ? "Approved" : finished ? "Approved by you" : "Your approval"}</span>
-                  <span className={css.gateLine} aria-hidden="true" />
+                  <span className={css.gateLine} data-gate-line aria-hidden="true" />
                   <span className={css.gateNote}>Changes below this line</span>
                 </div>
                 <ol aria-label="Changes below your approval" className={`${css.list} ${css.changes}`}>{list.filter((r) => r.kind === "change").map(step)}</ol>

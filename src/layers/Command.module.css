@@ -72,6 +72,9 @@
 .progress div { height: 100%; background: var(--mint); transition: width var(--t-arrange) linear; }
 .bar { composes: l from "../ui/CutCorner.module.css"; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) 20px; background: var(--mint); color: var(--on-mint); --bar-bg: var(--mint); --bar-fg: var(--on-mint); }
 .bar[data-tone="stopped"] { background: var(--amb); color: var(--on-amb); --bar-bg: var(--amb); --bar-fg: var(--on-amb); }
+/* Done is a solid surface with a mint edge, and no cut corner: the clip would swallow the glow. Amber edge: a step failed. */
+.bar[data-tone="done"] { clip-path: none; background: var(--win2); color: var(--tx); box-shadow: inset 4px 0 0 var(--amb); --bar-bg: var(--win2); --bar-fg: var(--tx); }
+[data-ai="done"] .bar[data-tone="done"] { box-shadow: var(--ai-done-shadow); }
 .barTitle { font-size: 15px; font-weight: 700; }
 .barActions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .barActions button { height: 40px; padding: 0 var(--space-4); border: 0; font: 600 13px var(--font-ui); cursor: pointer; }
@@ -82,3 +85,21 @@
 
 .chip:focus-visible, .suggestion:focus-visible, .body:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* AI state effects (docs/03 section 2). The Reduce values live in tokens.css. */
+.chip { position: relative; }
+.scan { display: var(--ai-fx); position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; }
+.scan span { position: absolute; top: 0; left: -40%; width: 40%; height: 2px; background: var(--mintx); animation: scan 1.2s linear infinite backwards; }
+[data-ai="waiting"] .gateLine { height: var(--ai-line-h); filter: var(--ai-line-glow); }
+.step[data-state="Running"] { position: relative; isolation: isolate; overflow: hidden; outline: var(--ai-run-edge) solid var(--mint); outline-offset: -2px; }
+.step[data-state="Running"] .num { position: relative; isolation: isolate; overflow: hidden; }
+/* The light passes behind the digit and the text, which turn --tx to stay readable under it. */
+.step[data-kind][data-state="Running"] .num, .step[data-state="Running"] .state { color: var(--tx); }
+.step[data-state="Running"] .num::after { content: var(--ai-pseudo); position: absolute; z-index: -1; left: 0; top: -45%; width: 100%; height: 45%; background: linear-gradient(transparent, var(--ai-flow), transparent); animation: flow 1s linear infinite; }
+.step[data-state="Running"]::after { content: var(--ai-pseudo); position: absolute; z-index: -1; left: 46px; top: 0; bottom: 0; width: 38%; background: linear-gradient(90deg, transparent, var(--ai-sweep), transparent); animation: sweep 1.3s linear infinite; }
+/* Reduce transparency alone keeps animations, so there the stamp is a plain 150 ms fade. */
+.step[data-state="Done"] .state { animation: stamp var(--ai-stamp-t) ease-out; }
+@keyframes scan { from { left: -40%; } to { left: 100%; } }
+@keyframes flow { from { top: -45%; } to { top: 100%; } }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+@keyframes stamp { from { opacity: 0; transform: scale(var(--ai-stamp-scale)); } to { opacity: 1; transform: none; } }
