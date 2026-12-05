@@ -65,7 +65,7 @@ export function rows(s: AIState, history: History): (Step & { state: RowState; i
         ? r.error ? 'Failed' : history.entries.some((e) => e.id === r.entry && e.undone) ? 'Undone' : 'Done'
         : s.phase === 'running'
           ? s.current === step.id ? 'Running' : 'Waiting'
-          : s.phase === 'stopped' || s.phase === 'done' ? 'Not run' : step.kind === 'read' ? 'Read only' : 'Needs approval'
+          : s.phase === 'stopped' || s.phase === 'done' || Object.keys(s.results).length ? 'Not run' : step.kind === 'read' ? 'Read only' : 'Needs approval'
     return { ...step, state, included, error: r?.error }
   })
 }

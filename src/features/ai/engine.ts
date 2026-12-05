@@ -35,6 +35,8 @@ export function answer(text: string, chips: Chip[], fixed: boolean, ran = false)
       const there = ['Code', 'Terminal'].filter(open)
       return missing(there.length ? hidden(there) : 'No editor or terminal is open in this space, so I have no test results to read.')
     }
+    // Both answers below quote the code, so the editor itself must be included.
+    if (!on('Code')) return missing(open('Code') ? hidden(['Code']) : 'No editor is open in this space, so I cannot read the code.')
     if (fixed)
       return { text: `Line 18 of pulse.test.ts now expects the /v2 path (changed at 14:20), ${ran ? 'and all 48 tests pass.' : 'so both failing tests should pass. Run npm test to confirm.'} The edit can still be undone from Action History.`, from: src }
     return {

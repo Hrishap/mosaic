@@ -187,6 +187,13 @@ describe('stopping', () => {
     ['switching workspace', () => shell().setSpace('study')],
     ['restoring a snapshot', () => shell().restore('dev', 1)],
   ])('stops on %s', (_, leave) => { half(); leave(); frozen() })
+  it('unrun steps stay Not run while a later question is read', () => {
+    half()
+    ai.getState().stop()
+    ai.getState().submit('what is open?')
+    expect(ai.getState().phase).toBe('reading')
+    expect(states()).toEqual(['Done', 'Done', 'Not run', 'Not run'])
+  })
   it('stopped with nothing run can be approved again, or cancelled', () => {
     plan('organize')
     ai.getState().approve()
@@ -322,6 +329,11 @@ describe('thread', () => {
     ai.getState().submit('why is the test failing?')
     sched.step(READ_MS)
     expect(last()).toMatchObject({ from: ['pulse.ts, pulse.test.ts', 'Terminal: npm test'], offer: 'fixtest' })
+  })
+  it.each([false, true])('says nothing about the code when only Terminal is included (fixed: %s)', (fixed) => {
+    const chips: Chip[] = chipsOf(shell().sets.dev, { code: true })
+    expect(answer('why is the test failing?', chips, fixed)).toEqual({ text: 'I cannot see Code right now because it is hidden on the left. Include it and ask again.', from: [], warn: true })
+    expect(answer('why is the test failing?', chips.filter((c) => c.app !== 'code'), fixed)).toEqual({ text: 'No editor is open in this space, so I cannot read the code.', from: [], warn: true })
   })
   it('never calls a passed run pending', () => {
     const chips: Chip[] = chipsOf(shell().sets.dev, {})
