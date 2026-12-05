@@ -315,7 +315,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
 
 // The app store runs on a scheduler that tests may swap for a manual one (non-production hook in page.tsx).
 let active: Scheduler = browserScheduler
-const swappable: Scheduler = { after: (ms, fn) => active.after(ms, fn), cancel: (id) => active.cancel(id), step: (ms) => active.step(ms) }
+export const appScheduler: Scheduler = { after: (ms, fn) => active.after(ms, fn), cancel: (id) => active.cancel(id), step: (ms) => active.step(ms) }
 export const swapScheduler = (s: Scheduler) => { active = s }
 
-export const useShell = createShellStore(swappable, initialShell())
+export const useShell = createShellStore(appScheduler, initialShell())

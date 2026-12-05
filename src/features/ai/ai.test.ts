@@ -1,0 +1,341 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { INITIAL } from '../../apps/files/fixtures'
+import { move, rename, trash } from '../../apps/files/filesEngine'
+import { initialShell } from '../../shell/scenes'
+import { createManualScheduler, type Scheduler } from '../../sim/scheduler'
+import { useFiles } from '../../store/files'
+import { useIntent } from '../../store/intent'
+import { useProject } from '../../store/project'
+import { swapScheduler, useShell } from '../../store/shell'
+import { undoEntry } from '../../store/undo'
+import { useHistory } from '../history/store'
+import { answer, route, type Chip } from './engine'
+import { planFor } from './plans'
+import { chipsOf, createAIStore, READ_MS, rows, STEP_MS } from './store'
+
+const initial = { history: useHistory.getState(), files: useFiles.getState(), project: useProject.getState() }
+let sched: Scheduler
+let ai: ReturnType<typeof createAIStore>
+const shell = () => useShell.getState()
+const fs = () => useFiles.getState().fs
+const entries = () => useHistory.getState().entries
+const added = () => entries().slice(0, entries().length - initial.history.entries.length)
+const view = () => rows(ai.getState(), useHistory.getState())
+const states = () => view().map((r) => r.state)
+const plan = (task: 'prepare' | 'organize' | 'fixtest') => {
+  ai.getState().choose(task)
+  sched.step(READ_MS)
+}
+const FOUR = ['f4', 'f5', 'f6', 'f7']
+const parents = () => FOUR.map((id) => fs().nodes[id].parent)
+const last = () => ai.getState().thread.at(-1)!
+
+beforeEach(() => {
+  swapScheduler((sched = createManualScheduler()))
+  useHistory.setState(initial.history, true)
+  useFiles.setState(initial.files, true)
+  useProject.setState(initial.project, true)
+  useIntent.setState({ intent: null })
+  shell().applyScene({ ...initialShell(), layer: 'command' })
+  ai = createAIStore(sched)
+})
+
+describe('route', () => {
+  it('sends commands to plans or search and questions to answers', () => {
+    expect(route('organize my downloads')).toEqual({ type: 'plan', task: 'organize' })
+    expect(route('fix the failing test')).toEqual({ type: 'plan', task: 'fixtest' })
+    expect(route('Prepare my DevPulse workspace')).toEqual({ type: 'plan', task: 'prepare' })
+    expect(route('what is failing?')).toEqual({ type: 'answer' })
+    expect(route('find the login screenshot')).toEqual({ type: 'search' })
+    expect(route('hello there')).toEqual({ type: 'answer' })
+  })
+})
+
+describe('planFor', () => {
+  it('lists only the files still in Downloads, and nothing when there is nothing to do', () => {
+    expect(planFor('organize', INITIAL, false)!.title).toBe('Move four files to where their kind already lives')
+    const o = trash(INITIAL, 'f4')
+    if (!o.ok) throw new Error(o.error)
+    expect(planFor('organize', o.state, false)!.steps.map((s) => s.id)).toEqual(['f5', 'f6', 'f7'])
+    expect(planFor('organize', o.state, false)!.title).toBe('Move three files to where their kind already lives')
+    const none = FOUR.reduce((s, id) => { const t = trash(s, id); return t.ok ? t.state : s }, INITIAL)
+    expect(planFor('organize', none, false)).toBeNull()
+    expect(planFor('fixtest', INITIAL, true)).toBeNull()
+    expect(planFor('prepare', INITIAL, true)!.note).not.toContain('failing')
+  })
+})
+
+describe('gate', () => {
+  it('changes nothing until approved, then runs once however often Approve is pressed', () => {
+    ai.getState().choose('organize')
+    expect(ai.getState().phase).toBe('reading')
+    sched.step(READ_MS)
+    expect(ai.getState().phase).toBe('planned')
+    expect(states()).toEqual(Array(4).fill('Needs approval'))
+    sched.step(60000)
+    expect(fs()).toBe(INITIAL)
+    expect(added()).toEqual([])
+    ai.getState().approve()
+    ai.getState().approve()
+    expect(states()).toEqual(['Running', 'Waiting', 'Waiting', 'Waiting'])
+    sched.step(STEP_MS - 1)
+    expect(fs()).toBe(INITIAL)
+    ai.getState().approve()
+    sched.step(1 + 3 * STEP_MS)
+    expect(ai.getState().phase).toBe('done')
+    expect(added().map((e) => e.cat)).toEqual(Array(4).fill('File'))
+    expect(parents()).toEqual(['design', 'docs', 'finance', 'meetings'])
+    ai.getState().approve()
+    sched.step(60000)
+    expect(added()).toHaveLength(4)
+    ai.getState().undoRun()
+    ai.getState().undoRun()
+    expect(parents()).toEqual(Array(4).fill('downloads'))
+    expect(states()).toEqual(Array(4).fill('Undone'))
+    expect(ai.getState().refused).toEqual([])
+  })
+  it('does not approve with every step excluded, and skips an excluded one', () => {
+    plan('organize')
+    FOUR.forEach((id) => ai.getState().toggleStep(id))
+    ai.getState().approve()
+    expect(ai.getState().phase).toBe('planned')
+    ;['f4', 'f5', 'f7'].forEach((id) => ai.getState().toggleStep(id))
+    ai.getState().approve()
+    sched.step(60000)
+    expect(states()).toEqual(['Done', 'Done', 'Skipped', 'Done'])
+    expect(fs().nodes.f6.parent).toBe('downloads')
+  })
+  it('ignores approve with no plan or while reading', () => {
+    ai.getState().approve()
+    ai.getState().choose('organize')
+    ai.getState().approve()
+    sched.step(60000)
+    expect(ai.getState().phase).toBe('planned')
+    expect(fs()).toBe(INITIAL)
+  })
+  it('loads a plan with no reading stage', () => {
+    ai.getState().load('prepare')
+    expect(ai.getState().phase).toBe('planned')
+    expect(states()).toEqual(['Read only', 'Read only', 'Needs approval', 'Needs approval'])
+    ai.getState().approve()
+    useProject.getState().setFixed(true)
+    ai.getState().load('fixtest')
+    sched.step(60000)
+    expect(ai.getState()).toMatchObject({ phase: 'idle', plan: null })
+    expect(added()).toEqual([])
+  })
+})
+
+describe('Downloads changed after planning', () => {
+  const run = (change: () => void) => {
+    plan('organize')
+    change()
+    ai.getState().approve()
+    sched.step(60000)
+    expect(states()).toEqual(['Done', 'Failed', 'Done', 'Done'])
+    expect(ai.getState().phase).toBe('done')
+    return view()[1].error
+  }
+  it('fails a trashed file with the reason', () => {
+    expect(run(() => useFiles.getState().apply(trash(fs(), 'f5')))).toBe('This item cannot be moved.')
+    expect(fs().nodes.f5.parent).toBe('trash')
+  })
+  it('fails a renamed file and leaves it', () => {
+    expect(run(() => useFiles.getState().apply(rename(fs(), 'f5', 'mine.md')))).toContain('renamed to “mine.md”')
+    expect(fs().nodes.f5.parent).toBe('downloads')
+  })
+  it('fails a file moved elsewhere and leaves it', () => {
+    expect(run(() => useFiles.getState().apply(move(fs(), 'f5', 'documents')))).toContain('no longer in Downloads')
+    expect(fs().nodes.f5.parent).toBe('documents')
+  })
+  it('fails when the destination was renamed', () => {
+    expect(run(() => useFiles.getState().apply(rename(fs(), 'docs', 'old')))).toContain('destination folder changed')
+    expect(fs().nodes.f5.parent).toBe('downloads')
+  })
+  it('never overwrites a taken name', () => {
+    const taken = { ...fs().nodes.f5, id: 'other', parent: 'docs' }
+    expect(run(() => useFiles.setState({ fs: { ...fs(), nodes: { ...fs().nodes, other: taken } } }))).toBe('There is already something called “pulse-api-notes.md” in docs.')
+    expect(fs().nodes.other.parent).toBe('docs')
+    expect(fs().nodes.f5.parent).toBe('downloads')
+  })
+})
+
+describe('stopping', () => {
+  const half = () => {
+    plan('organize')
+    ai.getState().approve()
+    sched.step(2 * STEP_MS)
+  }
+  const frozen = () => {
+    const tree = fs()
+    sched.step(60000)
+    expect(fs()).toBe(tree)
+    expect(added().filter((e) => e.cat === 'File')).toHaveLength(2)
+    expect(ai.getState().phase).toBe('stopped')
+    expect(states()).toEqual(['Done', 'Done', 'Not run', 'Not run'])
+    ai.getState().approve()
+    sched.step(60000)
+    expect(added().filter((e) => e.cat === 'File')).toHaveLength(2)
+  }
+  it('keeps what ran', () => { half(); ai.getState().stop(); frozen() })
+  it('interrupt then a workspace switch', () => { half(); ai.getState().interrupt(); shell().setSpace('study'); frozen() })
+  it.each([
+    ['closing the layer', () => shell().setLayer(null)],
+    ['another layer', () => shell().setLayer('search')],
+    ['opening an app', () => shell().open('files')],
+    ['a side panel', () => shell().setPanel('arrange')],
+    ['switching workspace', () => shell().setSpace('study')],
+    ['restoring a snapshot', () => shell().restore('dev', 1)],
+  ])('stops on %s', (_, leave) => { half(); leave(); frozen() })
+  it('stopped with nothing run can be approved again, or cancelled', () => {
+    plan('organize')
+    ai.getState().approve()
+    ai.getState().stop()
+    expect(states()).toEqual(Array(4).fill('Not run'))
+    ai.getState().approve()
+    expect(ai.getState().phase).toBe('running')
+    ai.getState().stop()
+    ai.getState().cancel()
+    expect(ai.getState()).toMatchObject({ phase: 'idle', plan: null, message: 'Cancelled. Nothing was changed.' })
+  })
+  it('dismissing after a change points at History', () => {
+    half()
+    ai.getState().stop()
+    ai.getState().cancel()
+    expect(ai.getState().message).toBe('Dismissed. What ran is in Action History.')
+  })
+  it('interrupted reading adds nothing and returns to the previous phase', () => {
+    ai.getState().choose('organize')
+    shell().setLayer(null)
+    sched.step(60000)
+    expect(ai.getState()).toMatchObject({ phase: 'idle', plan: null, thread: [] })
+    shell().setLayer('command')
+    plan('organize')
+    ai.getState().submit('what is failing?')
+    ai.getState().interrupt()
+    sched.step(60000)
+    expect(ai.getState()).toMatchObject({ phase: 'planned', thread: [] })
+  })
+})
+
+describe('undo', () => {
+  it('reverses each change once when History got there first', () => {
+    plan('organize')
+    ai.getState().approve()
+    sched.step(60000)
+    expect(undoEntry(ai.getState().results.f4.entry!).ok).toBe(true)
+    expect(states()).toEqual(['Undone', 'Done', 'Done', 'Done'])
+    ai.getState().undoRun()
+    expect(ai.getState().refused).toEqual([])
+    expect(states()).toEqual(Array(4).fill('Undone'))
+    expect(parents()).toEqual(Array(4).fill('downloads'))
+  })
+  it('reports a refusal and leaves that row Done', () => {
+    plan('organize')
+    ai.getState().approve()
+    sched.step(60000)
+    useFiles.getState().apply(rename(fs(), 'f5', 'mine.md'))
+    ai.getState().undoRun()
+    expect(states()).toEqual(['Undone', 'Done', 'Undone', 'Undone'])
+    expect(ai.getState().refused).toEqual(['“mine.md” has changed since. Nothing was undone.'])
+  })
+})
+
+describe('fixtest', () => {
+  it('edits after approval; the test run cannot be undone', () => {
+    plan('fixtest')
+    sched.step(60000)
+    expect(useProject.getState().fixed).toBe(false)
+    ai.getState().approve()
+    sched.step(60000)
+    expect(useProject.getState()).toMatchObject({ fixed: true, ran: true })
+    const [tests, edit] = added()
+    expect(tests).toMatchObject({ cat: 'AI', title: 'Ran the project tests', detail: 'Tests: 48 passed', can: false, why: 'A test run cannot be undone.' })
+    expect(edit).toMatchObject({ title: 'Edited pulse.test.ts', data: { kind: 'fix' } })
+    ai.getState().undoRun()
+    expect(useProject.getState().fixed).toBe(false)
+    expect(states()).toEqual(['Done', 'Undone', 'Done'])
+    expect(added().find((e) => e.id === tests.id)!.undone).toBe(false)
+  })
+  it('does not record an edit that is already there', () => {
+    plan('fixtest')
+    useProject.getState().setFixed(true)
+    ai.getState().approve()
+    sched.step(60000)
+    expect(states()).toEqual(['Done', 'Failed', 'Done'])
+    expect(added()).toHaveLength(1)
+  })
+  it('says there is nothing to do', () => {
+    useProject.getState().setFixed(true)
+    ai.getState().submit('fix the pulse test')
+    sched.step(READ_MS)
+    expect(last()).toMatchObject({ you: false, text: 'pulse.test.ts already expects the /v2 path.' })
+    expect(ai.getState()).toMatchObject({ phase: 'idle', plan: null })
+  })
+})
+
+describe('prepare', () => {
+  it('opens Code, applies Build in DevPulse without closing the panel, runs tests; layout undoes', () => {
+    shell().setSpace('study')
+    shell().setLayer('command')
+    const dev = shell().sets.dev
+    plan('prepare')
+    ai.getState().approve()
+    sched.step(STEP_MS)
+    expect(shell().sets.dev).toBe(dev)
+    sched.step(STEP_MS)
+    expect(useIntent.getState().intent).toEqual({ space: 'dev', app: 'code', file: 'pulse.test.ts' })
+    expect(shell().current).toBe('study')
+    expect(added()).toEqual([])
+    sched.step(2 * STEP_MS)
+    expect(ai.getState().phase).toBe('done')
+    expect(shell()).toMatchObject({ current: 'dev', layer: 'command' })
+    expect(shell().sets.dev.find((w) => w.app === 'code')).toMatchObject({ x: 16, w: 808 })
+    expect(added().map((e) => [e.title, e.detail, e.can])).toEqual([
+      ['Ran the project tests', 'Tests: 46 passed, 2 failed', false],
+      ['Applied the Build layout', 'DevPulse', true],
+    ])
+    ai.getState().undoRun()
+    expect(shell().sets.dev.find((w) => w.app === 'code')).toMatchObject({ x: 36, w: 756 })
+    expect(states()).toEqual(['Done', 'Done', 'Undone', 'Done'])
+  })
+})
+
+describe('thread', () => {
+  it('derives chips from the visible windows of the current workspace', () => {
+    expect(chipsOf(shell().sets.dev, {}).map((c) => c.name)).toEqual(['Browser', 'Terminal', 'Code'])
+    ai.getState().only('term')
+    expect(chipsOf(shell().sets.dev, ai.getState().off).filter((c) => c.on).map((c) => c.app)).toEqual(['term'])
+    ai.getState().toggleChip('term')
+    expect(chipsOf(shell().sets.dev, ai.getState().off).some((c) => c.on)).toBe(false)
+  })
+  it.each(['why is the test failing?', 'what does getPulse do?', 'how are you?'])('with every chip hidden, "%s" names what is hidden', (q) => {
+    chipsOf(shell().sets.dev, {}).forEach((c) => ai.getState().toggleChip(c.app))
+    ai.getState().submit(q)
+    sched.step(READ_MS)
+    expect(last()).toMatchObject({ you: false, from: [], warn: true })
+    expect(last().text).toContain('hidden')
+    expect(last()).not.toHaveProperty('offer')
+    expect(ai.getState()).toMatchObject({ phase: 'idle', plan: null })
+  })
+  it('answers with sources and offers the fix', () => {
+    ai.getState().submit('why is the test failing?')
+    sched.step(READ_MS)
+    expect(last()).toMatchObject({ from: ['pulse.ts, pulse.test.ts', 'Terminal: npm test'], offer: 'fixtest' })
+  })
+  it('never calls a passed run pending', () => {
+    const chips: Chip[] = chipsOf(shell().sets.dev, {})
+    expect(answer('did the tests pass?', chips, true).text).toContain('Run npm test to confirm')
+    expect(answer('did the tests pass?', chips, true, true).text).toContain('all 48 tests pass')
+  })
+  it('plans from a typed command, keeps eight messages, and opens Search for find', () => {
+    ai.getState().submit('organize my downloads')
+    sched.step(READ_MS)
+    expect(ai.getState().phase).toBe('planned')
+    expect(last().text).toBe('Here is a plan for Downloads. Skip any move you do not want.')
+    for (let i = 0; i < 5; i++) { ai.getState().submit('what is open?'); sched.step(READ_MS) }
+    expect(ai.getState().thread).toHaveLength(8)
+    ai.getState().submit('find the login screenshot')
+    expect(shell().layer).toBe('search')
+  })
+})
