@@ -1,0 +1,11 @@
+/* Always the containing block, so adding the blur never moves a window. */
+.desktop { position: absolute; inset: 0; }
+@supports (filter: blur(1px)) {
+  .desktop { transition: filter var(--t-layer) var(--ease); }
+  .desktop[data-blur] { filter: blur(var(--blur-layer)); }
+}
+/* docs/03 section 4: no blur with either Reduce setting, ours or the operating system's. The veil stays. */
+:global(html[data-motion="off"]) .desktop, :global(html[data-transparency="off"]) .desktop { filter: none; transition: none; }
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce) {
+  .desktop.desktop { filter: none; transition: none; }
+}

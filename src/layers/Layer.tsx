@@ -5,8 +5,9 @@ import css from "./Layer.module.css";
 
 const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select, textarea, a[href], [tabindex="0"]';
 
-// A full layer right of the Spine: one at a time, focus in on open and back to the origin on close.
-export function Layer({ label, onClose, children }: { label: string; onClose(): void; children: ReactNode }) {
+// A layer right of the Spine: one at a time, focus in on open and back to the origin on close.
+// `panel` puts the content in the cut-corner panel over the blurred desktop.
+export function Layer({ label, variant = "full", onClose, children }: { label: string; variant?: "full" | "panel"; onClose(): void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   // Read during render: by effect time the desktop is already inert and may have dropped focus.
   const [origin] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
@@ -60,7 +61,13 @@ export function Layer({ label, onClose, children }: { label: string; onClose(): 
     <div ref={ref} className={css.layer} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
       {/* Pointer only: the keyboard closes with Esc. */}
       <button type="button" className={css.veil} tabIndex={-1} aria-label={`Close ${label}`} onClick={onClose} />
-      {children}
+      {variant === "panel" ? (
+        <div className={css.panel} data-testid="panel">
+          <div className={css.cut}>{children}</div>
+        </div>
+      ) : (
+        children
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useShell } from "../store/shell";
 import { APPS } from "./apps";
 import { activeApp, MAX_FRAME, tabWidth } from "./engine";
@@ -26,6 +26,10 @@ const reducedMotion = () =>
 
 // One drag exists at a time (the store refuses a second), so one module-level capture record serves every window.
 let live: { id: number; el: HTMLElement } | null = null;
+
+const SpaceContext = createContext<SpaceId>("dev");
+// The workspace holding the window an app body is drawn in; it changes when the window is moved.
+export const useWindowSpace = () => useContext(SpaceContext);
 
 // The layer is the tabpanel the workspace tabs control.
 export function WindowLayer({ id, labelledBy, children }: { id?: string; labelledBy?: string; children: ReactNode }) {
@@ -206,7 +210,7 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
           </button>
         </div>
         <div className={css.body} data-active={active} data-linked={linked}>
-          {children}
+          <SpaceContext.Provider value={space}>{children}</SpaceContext.Provider>
         </div>
         <div className={`${css.handle} ${css.e}`} data-handle="e" aria-hidden="true" {...handle("e")} />
         <div className={`${css.handle} ${css.s}`} data-handle="s" aria-hidden="true" {...handle("s")} />

@@ -26,6 +26,7 @@ export function DesktopEvents() {
       closeLayer: () => st().setLayer(null),
       closePanel: () => st().setPanel(null),
       closeToast: () => runKeepingFocus({ run: st().closeToast }),
+      toggleSearch: () => st().setLayer(st().layer === "search" ? null : "search"),
       openWindowMenu() {
         const wins = st().sets[st().current];
         const app = activeApp(wins);

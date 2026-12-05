@@ -90,7 +90,7 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
       { label: `Save a snapshot of ${space.name}`, run: () => st.saveSnapshot(st.current) },
       "sep",
       { label: "Ask MOSAIC AI", run: later("MOSAIC AI", 2) },
-      { label: "Search", run: later("Search", 2) },
+      { label: "Search", key: "Ctrl K", run: () => st.setLayer("search") },
       { label: "Clipboard history", run: later("Clipboard history", 2) },
       "sep",
       { label: "Wallpaper and appearance…", run: later("Appearance settings", 2) },

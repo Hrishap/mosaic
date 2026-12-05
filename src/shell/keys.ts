@@ -6,6 +6,7 @@ export type KeyDispatch = {
   closePanel(): void;
   closeToast(): void;
   openWindowMenu(): void;
+  toggleSearch(): void;
 };
 
 // Anything the user types into keeps its keys (and its native context menu).
@@ -14,9 +15,16 @@ export const EDITABLE = 'input, textarea, select, [contenteditable]:not([content
 export function attachDesktopKeys(root: HTMLElement, d: KeyDispatch): () => void {
   const onKey = (e: KeyboardEvent) => {
     const t = e.target as Element | null;
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (!t || !root.contains(t) || t.closest?.(EDITABLE)) return;
-    if (e.key === "Escape") {
+    if (e.defaultPrevented || e.altKey || e.metaKey || !t || !root.contains(t)) return;
+    const typing = !!t.closest?.(EDITABLE);
+    if (e.ctrlKey) {
+      // A window's text field (Terminal, Notes) keeps Ctrl K; a layer's field does not.
+      if (e.shiftKey || e.key.toLowerCase() !== "k" || (typing && !t.closest("[role=dialog]"))) return;
+      e.preventDefault();
+      d.toggleSearch();
+    } else if (typing) {
+      return;
+    } else if (e.key === "Escape") {
       const l = d.layers();
       if (l.dragging) return; // the window cancels its own drag
       const close = l.menu ? d.closeMenu : l.layer ? d.closeLayer : l.panel ? d.closePanel : l.toast ? d.closeToast : null;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createShellStore } from '../store/shell'
 import { createManualScheduler } from '../sim/scheduler'
-import { effectiveTheme, initialShell, sceneFromSearch } from './scenes'
+import { effectiveTheme, initialShell, isPanelLayer, sceneFromSearch } from './scenes'
 import { snapshots } from './fixtures'
 
 describe('sceneFromSearch', () => {
@@ -19,6 +19,13 @@ describe('sceneFromSearch', () => {
       expect(state.panel).toBe('arrange')
       expect(state.sets.dev.find((w) => w.app === 'code')).toMatchObject({ x: 16, y: 16, w: 808, h: 868 })
     }
+  })
+  it('search: the Search panel is open', () => {
+    const { id, state } = sceneFromSearch('?scene=search')
+    expect(id).toBe('search')
+    expect(state.layer).toBe('search')
+    expect(isPanelLayer(state.layer)).toBe(true)
+    expect(([null, 'launcher', 'spaces'] as const).map(isPanelLayer)).toEqual([false, false, false])
   })
   it('light sets the override only; work has none', () => {
     expect(sceneFromSearch('?scene=light').state.themeOverride).toBe('light')

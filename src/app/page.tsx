@@ -7,9 +7,11 @@ import { ArrangePanel } from "../shell/ArrangePanel";
 import { SPACE_IDS } from "../shell/fixtures";
 import { DesktopEvents } from "../shell/DesktopEvents";
 import { Launcher } from "../layers/Launcher";
+import { Search } from "../layers/Search";
 import { Spaces } from "../layers/Spaces";
 import { Menu } from "../shell/Menu";
-import { sceneFromSearch } from "../shell/scenes";
+import { isPanelLayer, sceneFromSearch } from "../shell/scenes";
+import desktop from "../shell/Desktop.module.css";
 import { MIN_DESKTOP_W } from "../shell/stageMath";
 import { SmallScreen } from "../shell/SmallScreen";
 import { Stage, useViewport } from "../shell/Stage";
@@ -50,7 +52,7 @@ export default function Home() {
           <Spine />
           <main aria-label="Desktop" style={{ position: "absolute", inset: 0 }}>
             {/* Inert behind a layer: no key or focus reaches the desktop under it. */}
-            <div inert={layer !== null}>
+            <div className={desktop.desktop} data-testid="desktop" data-blur={isPanelLayer(layer) || undefined} inert={layer !== null}>
               <Wallpaper />
               <WorkspaceTabs />
               <p style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-3)", color: "var(--mu)" }}>Simulated prototype</p>
@@ -72,6 +74,7 @@ export default function Home() {
           <ArrangePanel />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
+          {layer === "search" && <Search />}
           <DesktopEvents />
         </Stage>
       )}

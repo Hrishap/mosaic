@@ -187,10 +187,10 @@ for (const [scene, dialog] of SCENES) {
   }
 }
 
-test("spine and hint no longer advertise shortcuts that do not exist", async ({ page }) => {
+test("spine and hint advertise no shortcut that does not exist", async ({ page }) => {
   await openDesktop(page);
-  await expect(page.getByText(/Ctrl (K|Space|Alt)/)).toHaveCount(0);
-  await expect(spine(page).getByRole("button", { name: /Ctrl/ })).toHaveCount(0);
+  await expect(page.getByText(/Ctrl (Space|Alt)/)).toHaveCount(0);
+  await expect(spine(page).getByRole("button", { name: /Ctrl/ })).toHaveAccessibleName("Search · Ctrl K"); // the only one built
 });
 
 for (const theme of ["dark", "light"] as const) {

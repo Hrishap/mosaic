@@ -3,7 +3,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../ui/Button";
 import { useHistory } from "../../features/history/store";
+import { useWindowSpace } from "../../shell/Window";
 import { useFiles } from "../../store/files";
+import { takeIntent } from "../../store/intent";
 import { undoEntry } from "../../store/undo";
 import { PLACES } from "./fixtures";
 import { children, HOME, inTrash, newFolder, pathOf, rename, restore, trash, TRASH, type FilesState, type Outcome } from "./filesEngine";
@@ -24,6 +26,22 @@ export default function FilesApp() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const refocus = useRef(false);
+  const space = useWindowSpace();
+
+  // "Show in Files": open the item's folder with the item selected.
+  useEffect(
+    () =>
+      takeIntent("files", space, ({ id }) => {
+        const parent = useFiles.getState().fs.nodes[id]?.parent;
+        if (!parent) return;
+        setFolder(parent);
+        setSel(id);
+        setEditing(null);
+        setErr("");
+        setNote(null);
+      }),
+    [space],
+  );
 
   const items = children(fs, folder);
   const inBin = folder === TRASH;

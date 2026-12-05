@@ -1,7 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Tab, TabList } from "../../ui/Tab";
+import { useWindowSpace } from "../../shell/Window";
+import { takeIntent } from "../../store/intent";
 import { useProject } from "../../store/project";
 import { CRUMB, SOURCE, project, type FileName } from "./fixtures";
 import { goToBanner, openFile, type View } from "./highlight";
@@ -15,6 +17,8 @@ export default function CodeApp() {
   const uid = useId();
   const id = (n: string, kind: string) => `${uid}${kind}-${n.replace(/\W/g, "-")}`;
   const { fixed, ran } = useProject();
+  const space = useWindowSpace();
+  useEffect(() => takeIntent("code", space, (i) => setView(openFile(i.file))), [space]);
   const { source, files, banner, status, passed } = project(fixed, ran);
   const warn = view.file === "pulse.test.ts" && !passed;
   const [branch, changed, tests] = status.split(" · ");
