@@ -131,21 +131,25 @@ export function createAIStore(scheduler: Scheduler) {
       })
     }
 
-    const planNow = (task: TaskId, asked?: string) => {
-      const you: Message[] = asked ? [{ you: true, text: asked }] : []
+    // Why the task's source may not be read right now, or null. Checked when planning, approving and before each step.
+    const blocked = (task: TaskId) => {
       const source = PLAN_SOURCE[task]
       const { off, sent } = get()
-      if (isOff(off, sent, source)) {
-        // The exclusion outlives the chip: a window not open, minimized or in another space has none to press.
-        const shell = useShell.getState()
-        const { name } = APPS[source]
-        const chip = chipsOf(shell.sets[shell.current], off, sent).find((c) => c.app === source)
-        const only = off[source] ? undefined : APPS[sent!].name
-        const why = chip ? hidden([name], only)
-          : only ? `I cannot plan from ${name} because ${sentOnly(only)}. ${name} has no chip on the left: close this panel, open ${name}, then open MOSAIC AI again.`
-          : `You hid ${name} from MOSAIC. Open ${name} so it shows on the left, include it and ask again.`
-        return say(...you, { you: false, ...missing(why) })
-      }
+      if (!isOff(off, sent, source)) return null
+      // The exclusion outlives the chip: a window not open, minimized or in another space has none to press.
+      const shell = useShell.getState()
+      const { name } = APPS[source]
+      const chip = chipsOf(shell.sets[shell.current], off, sent).find((c) => c.app === source)
+      const only = off[source] ? undefined : APPS[sent!].name
+      return chip ? hidden([name], only)
+        : only ? `I cannot plan from ${name} because ${sentOnly(only)}. ${name} has no chip on the left: close this panel, open ${name}, then open MOSAIC AI again.`
+        : `You hid ${name} from MOSAIC. Open ${name} so it shows on the left, include it and ask again.`
+    }
+
+    const planNow = (task: TaskId, asked?: string) => {
+      const you: Message[] = asked ? [{ you: true, text: asked }] : []
+      const why = blocked(task)
+      if (why) return say(...you, { you: false, ...missing(why) })
       const plan = planFor(task, useFiles.getState().fs, useProject.getState().fixed)
       if (!plan) {
         const none = task === 'organize'
@@ -189,6 +193,12 @@ export function createAIStore(scheduler: Scheduler) {
       const [step, ...rest] = queue
       set({ current: step.id })
       timer = scheduler.after(STEP_MS, () => {
+        // A chip can be pressed mid-run.
+        const why = blocked(task)
+        if (why) {
+          set({ phase: 'stopped', current: null })
+          return say({ you: false, ...missing(why) })
+        }
         const result = effect(task, step)
         set((s) => ({ results: { ...s.results, [step.id]: result } }))
         if (rest.length) run(task, rest)
@@ -236,6 +246,8 @@ export function createAIStore(scheduler: Scheduler) {
         if (!s.plan || !awaiting(s)) return
         const queue = s.plan.steps.filter((x) => !s.excluded[x.id])
         if (!queue.length) return
+        const why = blocked(s.plan.task)
+        if (why) return say({ you: false, ...missing(why) })
         set({ phase: 'running', edit: false, review: false, refused: [] })
         run(s.plan.task, queue)
       },

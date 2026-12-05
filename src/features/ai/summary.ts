@@ -41,16 +41,19 @@ export function summary(task: TaskId, phase: 'stopped' | 'done', rows: SummaryRo
 
   const tests = ran('tests')
   const final = tests ? ' The test run cannot be undone.' : ''
-  if (undone)
-    return out('Undone', task === 'organize' ? 'The files are back in Downloads.' : (task === 'fixtest' ? 'Line 18 expects /v1 again.' : 'The previous layout is back.') + final)
+  const failed = count('Failed')
+  const back = count('Undone')
+  const notMoved = failed ? ` ${failed} not moved: the reason is on its step.` : ''
+  if (undone) {
+    const files = !failed ? 'The files are' : back === 1 ? 'The moved file is' : `The ${back} moved files are`
+    return out('Undone', task === 'organize' ? `${files} back in Downloads.${notMoved}` : (task === 'fixtest' ? 'Line 18 expects /v1 again.' : 'The previous layout is back.') + final)
+  }
   if (task === 'organize') {
     const moved = count('Done')
-    const failed = count('Failed')
-    const back = count('Undone')
     return out(
       moved ? `${plural(moved, 'file')} moved` : 'No files moved',
       (moved ? 'Each move is recorded. Undo them here or later from Action History.' : 'Nothing was moved.') +
-        (failed ? ` ${failed} not moved: the reason is on its step.` : '') +
+        notMoved +
         (back ? ` ${back} undone: back in Downloads.` : ''),
     )
   }

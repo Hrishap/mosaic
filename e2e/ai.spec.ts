@@ -513,6 +513,23 @@ test("send: the window menu does the same by keyboard, and Esc returns to where 
   expect(await page.getByTestId("win-term").boundingBox()).toEqual(frame);
 });
 
+test("send: a waiting plan cannot be approved once its source is left out", async ({ page }) => {
+  await boot(page, "?scene=command");
+  const before = await entries(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await termTitle(page).focus();
+  await page.keyboard.press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Ask MOSAIC AI about Terminal" }).click();
+  await button(page, "Approve and run 4 steps").click();
+  await expect(log(page)).toContainText("only Terminal was included when you sent it here");
+  await step(page, 5000);
+  for (const li of await above(page).all()) await expect(li).toContainText("Read only");
+  for (const li of await below(page).all()) await expect(li).toContainText("Needs approval");
+  await expect(button(page, "Approve and run 4 steps")).toBeVisible();
+  expect(await entries(page)).toBe(before);
+});
+
 test("send: Esc mid-drag over the MOSAIC AI target opens nothing", async ({ page }) => {
   await boot(page);
   const frame = (await page.getByTestId("win-term").boundingBox())!;

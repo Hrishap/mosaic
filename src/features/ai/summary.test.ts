@@ -28,6 +28,11 @@ describe('summary', () => {
     expect(summary('organize', 'done', [row('f4', 'Failed')])).toMatchObject({ title: 'No files moved', undo: null })
     expect(summary('organize', 'done', [row('f4', 'Undone')])).toMatchObject({ title: 'Undone', undone: true, undo: null })
   })
+  it('after undoing a partial run, does not say every file is back', () => {
+    expect(summary('organize', 'done', [row('f4', 'Undone'), row('f5', 'Failed'), row('f6', 'Undone')]).body).toBe('The 2 moved files are back in Downloads. 1 not moved: the reason is on its step.')
+    expect(summary('organize', 'done', [row('f4', 'Undone'), row('f5', 'Failed'), row('f6', 'Failed')]).body).toBe('The moved file is back in Downloads. 2 not moved: the reason is on its step.')
+    expect(summary('organize', 'done', [row('f4', 'Undone')]).body).toBe('The files are back in Downloads.')
+  })
   it('never offers undo for a test run, and reports what the run found', () => {
     const tests = row('tests', 'Done', false, 'Tests: 46 passed, 2 failed')
     const s = summary('prepare', 'done', [row('layout', 'Skipped'), tests])

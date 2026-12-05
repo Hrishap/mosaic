@@ -48,7 +48,7 @@ export function answer(text: string, chips: Chip[], fixed: boolean, ran = false)
     // Both answers below quote the code, so the editor itself must be included.
     if (!on('Code')) return open('Code') ? unseen(['Code']) : missing('No editor is open in this space, so I cannot read the code.')
     if (fixed)
-      return { text: `Line 18 of pulse.test.ts now expects the /v2 path (changed at 14:20), ${ran ? 'and all 48 tests pass.' : 'so both failing tests should pass. Run npm test to confirm.'} The edit can still be undone from Action History.`, from: src }
+      return { text: `Line 18 of pulse.test.ts now expects the /v2 path (changed at 14:20), ${ran ? 'and all 48 tests pass.' : 'so both failing tests should pass. Run npm test to confirm.'} The edit can still be undone from Action History.`, from: ['Code'] } // an AI run never shows in Terminal
     return {
       text: '2 tests fail in pulse.test.ts. Line 18 still expects /v1/repos/r1/pulse, but getPulse in pulse.ts has called /v2 since 19 Nov. Changing the expected path in the test should fix both.',
       from: src.map((n) => (n === 'Code' ? 'pulse.ts, pulse.test.ts' : 'Terminal: npm test')),

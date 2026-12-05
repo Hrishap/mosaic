@@ -348,6 +348,15 @@ describe('thread', () => {
     expect(answer('did the tests pass?', chips, true).text).toContain('Run npm test to confirm')
     expect(answer('did the tests pass?', chips, true, true).text).toContain('all 48 tests pass')
   })
+  it('cites only Code after the fix: a run the AI made never shows in Terminal', () => {
+    plan('fixtest')
+    ai.getState().approve()
+    sched.step(60000)
+    ai.getState().submit('did the tests pass?')
+    sched.step(READ_MS)
+    expect(last()).toMatchObject({ from: ['Code'] })
+    expect((last() as { text: string }).text).toContain('all 48 tests pass')
+  })
   it('plans from a typed command, keeps eight messages, and opens Search for find', () => {
     ai.getState().submit('organize my downloads')
     sched.step(READ_MS)
@@ -425,6 +434,59 @@ describe('plans never cite a hidden window', () => {
       expect(ai.getState().phase).toBe('planned')
     })
   }
+})
+
+describe('approval rechecks the source', () => {
+  const nothingRan = () => {
+    sched.step(60000)
+    expect(added()).toEqual([])
+    expect(ai.getState().results).toEqual({})
+    expect(useProject.getState()).toMatchObject({ fixed: false, ran: false })
+  }
+  it.each([['prepare', 'notes', 'Notes'], ['fixtest', 'code', 'Code']] as const)('%s is not approved after its chip is pressed', (task, app, name) => {
+    shell().open(app)
+    shell().setLayer('command')
+    plan(task)
+    const held = ai.getState().plan
+    ai.getState().toggleChip(app)
+    ai.getState().approve()
+    expect(ai.getState()).toMatchObject({ phase: 'planned', plan: held })
+    expect(last()).toEqual({ you: false, text: `I cannot see ${name} right now because it is hidden on the left. Include it and ask again.`, from: [], warn: true })
+    nothingRan()
+    ai.getState().toggleChip(app)
+    ai.getState().approve()
+    expect(ai.getState().phase).toBe('running')
+  })
+  it.each(['prepare', 'fixtest'] as const)('%s is not approved after another window is sent', (task) => {
+    plan(task)
+    const held = ai.getState().plan
+    send('term')
+    ai.getState().approve()
+    expect(ai.getState()).toMatchObject({ phase: 'planned', plan: held })
+    expect((last() as { text: string }).text).toContain('only Terminal was included when you sent it here')
+    nothingRan()
+  })
+  it('a stopped plan with nothing run is not re-approved', () => {
+    plan('fixtest')
+    ai.getState().approve()
+    ai.getState().stop()
+    ai.getState().toggleChip('code')
+    ai.getState().approve()
+    expect(ai.getState().phase).toBe('stopped')
+    nothingRan()
+  })
+  it('hiding the source mid-run stops before the next step', () => {
+    plan('fixtest')
+    ai.getState().approve()
+    sched.step(STEP_MS)
+    ai.getState().toggleChip('code')
+    sched.step(60000)
+    expect(states()).toEqual(['Done', 'Not run', 'Not run'])
+    expect(ai.getState().phase).toBe('stopped')
+    expect((last() as { text: string }).text).toContain('I cannot see Code')
+    expect(added()).toEqual([])
+    expect(useProject.getState().fixed).toBe(false)
+  })
 })
 
 describe('a window sent to MOSAIC AI', () => {
