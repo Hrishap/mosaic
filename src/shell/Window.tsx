@@ -210,7 +210,10 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
           </button>
         </div>
         <div className={css.body} data-active={active} data-linked={linked}>
-          <SpaceContext.Provider value={space}>{children}</SpaceContext.Provider>
+          {/* Interface scale zooms the content only. Always present, so changing it never remounts an app. */}
+          <div className={css.content} data-wincontent="">
+            <SpaceContext.Provider value={space}>{children}</SpaceContext.Provider>
+          </div>
         </div>
         <div className={`${css.handle} ${css.e}`} data-handle="e" aria-hidden="true" {...handle("e")} />
         <div className={`${css.handle} ${css.s}`} data-handle="s" aria-hidden="true" {...handle("s")} />

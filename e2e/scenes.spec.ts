@@ -217,3 +217,22 @@ test("work: the MOSAIC hint sits beside the workspaces and opening it changes no
   await page.getByRole("tab", { name: /^Thesis/ }).click();
   await expect(page.getByRole("button", { name: /Summarize the open paper.*Ask MOSAIC/ })).toBeVisible();
 });
+
+// A reload with every stored 2c preference: the server markup carries defaults, so a mismatch would log a hydration error.
+test("stored wallpaper, contrast and scale apply on load without console errors", async ({ page }) => {
+  await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify({ v: 1, theme: "light", wallpaper: "reel", contrast: "on", scale: 125 })]);
+  await page.goto("/?scene=work");
+  const win = page.getByTestId("win-code");
+  await expect(win).toBeVisible();
+  await expect(page.getByTestId("wallpaper")).toHaveAttribute("data-wall", "reel");
+  await expect(page.getByTestId("wallpaper")).toHaveAttribute("data-space", "dev");
+  await expect(page.locator("html")).toHaveAttribute("data-contrast", "on");
+  const content = win.locator("[data-wincontent]");
+  await expect(content).toHaveCSS("zoom", "1.25");
+  await expect(win.locator("[data-wintab]")).toHaveCSS("font-size", "13px");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("16px");
+  // The zoomed content still fills the window body (3 px top edge).
+  const [c, b] = await content.evaluate((e) => [e, e.parentElement!].map((n) => n.getBoundingClientRect().toJSON() as DOMRect));
+  expect(Math.abs(c.width - b.width)).toBeLessThan(1);
+  expect(Math.abs(c.bottom - b.bottom)).toBeLessThan(1);
+});

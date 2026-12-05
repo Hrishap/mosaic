@@ -31,6 +31,13 @@
   --wall-reel-1:#DFD4D2; --wall-reel-2:#D3C3C0; --wall-reel-3:#C7B0AC; --wall-reel-a:#D99486; --wall-reel-b:#E9AD69;
   --ai-aura-size:64px 16px; --ai-aura-mix:100%;
 }
+/* Higher contrast (source `hc`). Nested data-theme surfaces redefine --mu and --line, so they are named too. */
+html[data-contrast="on"], html[data-contrast="on"] [data-theme="dark"] {
+  --mu:#DCE5E8; --line:rgba(241,244,242,.4);
+}
+html[data-contrast="on"][data-theme="light"], html[data-contrast="on"] [data-theme="light"] {
+  --mu:#1F2C33; --line:rgba(21,26,32,.45);
+}
 :root {
   --font-ui:'Geist',system-ui,sans-serif; --font-mono:'JetBrains Mono',ui-monospace,monospace;
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;

@@ -128,6 +128,7 @@
   filter: var(--inactive-filter);
   transition: box-shadow var(--t-focus) var(--ease), filter var(--t-focus) var(--ease);
 }
+.content { position: absolute; inset: 0; zoom: var(--ui-scale, 1); }
 .body[data-linked="true"] { --edge: var(--mint); }
 .body[data-linked="true"]::before {
   content: "";

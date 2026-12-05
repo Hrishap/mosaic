@@ -1,16 +1,21 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
+import { DEFAULT_PREFS } from "../features/preferences/engine";
+import { usePreferences } from "../store/preferences";
 import { useShell } from "../store/shell";
 import css from "./Wallpaper.module.css";
 
-// Source: Desktop.dc.html wallpaper svg. Solid fills only; the palette follows the current space and theme through tokens.
+// Source: Desktop.dc.html wallpaper svg. Solid fills only; the palette follows the chosen wallpaper (or the current space) and theme through tokens.
 export function Wallpaper() {
   const space = useShell((s) => s.current);
-  const v = (k: string) => `var(--wall-${space}-${k})`;
+  // The server renders the default: the stored choice may only appear after hydration.
+  const choice = useSyncExternalStore(usePreferences.subscribe, () => usePreferences.getState().wallpaper, () => DEFAULT_PREFS.wallpaper);
+  const wall = choice === "space" ? space : choice;
+  const v = (k: string) => `var(--wall-${wall}-${k})`;
   const style = { "--w1": v("1"), "--w2": v("2"), "--w3": v("3"), "--wa": v("a"), "--wb": v("b") } as CSSProperties;
   return (
-    <svg className={css.wall} width="1372" height="900" viewBox="0 0 1372 900" aria-hidden="true" style={style} data-testid="wallpaper" data-space={space}>
+    <svg className={css.wall} width="1372" height="900" viewBox="0 0 1372 900" aria-hidden="true" style={style} data-testid="wallpaper" data-space={space} data-wall={wall}>
       <path d="M0 0H1372V900H0Z" fill="var(--ink)" />
       <path d="M868 0H1372V612L1244 740H868Z" fill="var(--w1)" />
       <path d="M868 0H1060V196A192 192 0 0 1 868 388Z" fill="var(--w2)" />

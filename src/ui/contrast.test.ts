@@ -172,3 +172,31 @@ describe("focus ring contrast >= 3:1 (derived from the CSS)", () => {
     }
   }
 });
+
+describe("higher contrast text >= 4.5:1", () => {
+  const selectors = {
+    dark: 'html[data-contrast="on"], html[data-contrast="on"] [data-theme="dark"]',
+    light: 'html[data-contrast="on"][data-theme="light"], html[data-contrast="on"] [data-theme="light"]',
+  };
+  for (const theme of ["dark", "light"] as const) {
+    for (const bg of ["--win", "--win2", "--win3"]) {
+      it(`${theme}: --mu on ${bg}`, () => {
+        expect(css).toContain(selectors[theme] + " {");
+        expect(ratio(block(selectors[theme])["--mu"], themes[theme][bg])).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
+// CSS cannot join the three Reduce conditions, so the copies are held together here.
+describe("the three Reduce rules in tokens.css", () => {
+  const copies = css
+    .split("\n")
+    .filter((l) => l.includes("--ai-fx:none"))
+    .map((l) => [...l.matchAll(/(--ai-[\w-]+):\s*([^;}]+)/g)].map((m) => `${m[1]}:${m[2].trim()}`));
+  it("declare the same --ai-* values", () => {
+    expect(copies).toHaveLength(3);
+    expect(copies[1]).toEqual(copies[0]);
+    expect(copies[2]).toEqual(copies[0]);
+  });
+});

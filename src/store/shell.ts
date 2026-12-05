@@ -8,6 +8,7 @@ import { initialShell, type DragState, type MenuState, type ShellState, type Toa
 import { APPS } from '../shell/apps'
 import { SPACE_IDS, SPACES, type SpaceId } from '../shell/fixtures'
 import type { AppId, Win } from '../shell/types'
+import { usePreferences } from './preferences'
 import { undoEntry } from './undo' // a cycle, safe because neither side calls the other while loading
 
 type Pointer = { x: number; y: number }
@@ -172,7 +173,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         const px = (p.x - d.rl) / d.scale - 68
         const py = (p.y - d.rt) / d.scale
         const over = single && go ? dropTargetAt(get().current, px, py) : null
-        setWins(next, { drag: { ...d, go, over }, ghost: single && !over ? snapGhost(px, py) : null })
+        setWins(next, { drag: { ...d, go, over }, ghost: single && !over && usePreferences.getState().snap === 'on' ? snapGhost(px, py) : null })
       },
       endDrag() {
         const { drag, ghost } = get()
