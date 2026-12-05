@@ -594,7 +594,7 @@ for (const theme of ["dark", "light"] as const) {
 
 // ---- Moving windows between workspaces (Task 5). ----
 const tabOf = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name} .* window:`) });
-const targets = (page: Page, name: string) => page.getByRole("group", { name: `Drop ${name} on a workspace to move it there` });
+const targets = (page: Page, name: string) => page.getByRole("group", { name: `Drop ${name} on a target: move it, or ask MOSAIC AI` });
 const toThesis = (page: Page, name: string) => targets(page, name).locator('[data-drop="study"]');
 const middle = async (l: Locator) => {
   const b = (await l.boundingBox())!;

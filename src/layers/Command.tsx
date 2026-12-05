@@ -54,7 +54,7 @@ export function Command() {
       ? summary(plan.task, ended, list.map((r) => ({ ...r, recorded: history.entries.find((e) => e.id === s.results[r.id]?.entry)?.detail })))
       : null;
   const row = !plan ? null : running ? "running" : awaiting ? "planned" : ended;
-  const chips = chipsOf(wins, s.off);
+  const chips = chipsOf(wins, s.off, s.sent);
   // Only a clean finish glows: a failed step or a refused undo is an error, and neither that nor stopped has a glow.
   const glow = s.phase === "planned" ? "waiting" : s.phase === "stopped" || (s.phase === "done" && (s.refused.length > 0 || list.some((r) => r.state === "Failed"))) ? "idle" : s.phase;
   const changes = included.filter((r) => r.kind === "change");

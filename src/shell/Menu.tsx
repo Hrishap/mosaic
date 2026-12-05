@@ -64,6 +64,14 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
         ...(Object.keys(SPACES) as (keyof typeof SPACES)[])
           .filter((id) => id !== st.current)
           .map((id) => ({ label: `Move to ${SPACES[id].name}`, key: SPACES[id].num, run: () => st.moveWindow(app, id) })),
+        {
+          label: `Ask MOSAIC AI about ${APPS[app].name}`,
+          run() {
+            // The panel returns focus to whatever holds it as it opens, and this menu is about to vanish.
+            if (origin instanceof HTMLElement) origin.focus({ preventScroll: true });
+            st.askAI(app);
+          },
+        },
         "sep",
         { label: "Close window", danger: true, run: () => st.close(app) },
       ],

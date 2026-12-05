@@ -12,7 +12,7 @@ import { appScheduler, useShell } from '../../store/shell'
 import { undoEntry } from '../../store/undo'
 import { LAYOUT_UNDO_NOTE, type History, type NewEntry } from '../history/engine'
 import { useHistory } from '../history/store'
-import { answer, hidden, missing, route, type Answer, type Chip } from './engine'
+import { answer, hidden, missing, route, sentOnly, type Answer, type Chip } from './engine'
 import { DESTINATIONS, moveDetail, planFor, type Plan, type Step, type TaskId } from './plans'
 
 export const READ_MS = 1200
@@ -29,7 +29,8 @@ export type AIState = {
   excluded: Record<string, boolean> // by step id
   results: Record<string, Result> // only steps whose time elapsed
   current: string | null // the running step
-  off: Partial<Record<AppId, boolean>> // chips hidden by the person
+  off: Partial<Record<AppId, boolean>> // chips the person pressed: true hidden, false included
+  sent: AppId | null // the window sent here: until the panel closes, only it is included unless a chip is pressed
   thread: Message[]
   edit: boolean
   review: boolean
@@ -62,8 +63,13 @@ const PLANNED_FROM: Record<TaskId, string[]> = {
 // The app a plan is drawn from: once the person hid it, it may be neither cited nor planned from.
 const PLAN_SOURCE: Record<TaskId, AppId> = { prepare: 'notes', organize: 'files', fixtest: 'code' }
 
-export const chipsOf = (wins: Win[], off: AIState['off']): Chip[] =>
-  wins.filter((w) => !w.min).map((w) => ({ app: w.app, name: APPS[w.app].name, sub: APPS[w.app].title, on: !off[w.app] }))
+const isOff = (off: AIState['off'], sent: AIState['sent'], app: AppId) => off[app] ?? (sent !== null && app !== sent)
+
+export const chipsOf = (wins: Win[], off: AIState['off'], sent: AIState['sent'] = null): Chip[] =>
+  wins.filter((w) => !w.min).map((w) => {
+    const hide = isOff(off, sent, w.app)
+    return { app: w.app, name: APPS[w.app].name, sub: APPS[w.app].title, on: !hide, only: hide && !off[w.app] ? APPS[sent!].name : undefined }
+  })
 
 export function rows(s: AIState, history: History): (Step & { state: RowState; included: boolean; error?: string })[] {
   return (s.plan?.steps ?? []).map((step) => {
@@ -128,12 +134,17 @@ export function createAIStore(scheduler: Scheduler) {
     const planNow = (task: TaskId, asked?: string) => {
       const you: Message[] = asked ? [{ you: true, text: asked }] : []
       const source = PLAN_SOURCE[task]
-      if (get().off[source]) {
-        // The choice outlives the chip: a minimized window or another space has none to press.
+      const { off, sent } = get()
+      if (isOff(off, sent, source)) {
+        // The exclusion outlives the chip: a window not open, minimized or in another space has none to press.
         const shell = useShell.getState()
         const { name } = APPS[source]
-        const chip = chipsOf(shell.sets[shell.current], get().off).some((c) => c.app === source)
-        return say(...you, { you: false, ...missing(chip ? hidden([name]) : `You hid ${name} from MOSAIC. Open ${name} so it shows on the left, include it and ask again.`) })
+        const chip = chipsOf(shell.sets[shell.current], off, sent).find((c) => c.app === source)
+        const only = off[source] ? undefined : APPS[sent!].name
+        const why = chip ? hidden([name], only)
+          : only ? `I cannot plan from ${name} because ${sentOnly(only)}. ${name} has no chip on the left: close this panel, open ${name}, then open MOSAIC AI again.`
+          : `You hid ${name} from MOSAIC. Open ${name} so it shows on the left, include it and ask again.`
+        return say(...you, { you: false, ...missing(why) })
       }
       const plan = planFor(task, useFiles.getState().fs, useProject.getState().fixed)
       if (!plan) {
@@ -190,6 +201,7 @@ export function createAIStore(scheduler: Scheduler) {
       phase: 'idle',
       plan: null,
       off: {},
+      sent: null,
       thread: [],
       submit(text) {
         const raw = text.trim()
@@ -200,7 +212,7 @@ export function createAIStore(scheduler: Scheduler) {
         read(() => {
           const shell = useShell.getState()
           const { fixed, ran } = useProject.getState()
-          say({ you: true, text: raw }, { you: false, ...answer(raw, chipsOf(shell.sets[shell.current], get().off), fixed, ran) })
+          say({ you: true, text: raw }, { you: false, ...answer(raw, chipsOf(shell.sets[shell.current], get().off, get().sent), fixed, ran) })
         })
       },
       choose(task) {
@@ -214,8 +226,9 @@ export function createAIStore(scheduler: Scheduler) {
       toggleStep(id) {
         if (awaiting(get())) set((s) => ({ excluded: { ...s.excluded, [id]: !s.excluded[id] } }))
       },
-      toggleChip: (app) => set((s) => ({ off: { ...s.off, [app]: !s.off[app] } })),
-      only: (app) => set({ off: Object.fromEntries(Object.keys(APPS).map((a) => [a, a !== app])) }),
+      toggleChip: (app) => set((s) => ({ off: { ...s.off, [app]: !isOff(s.off, s.sent, app) } })),
+      // The person's hides are kept for later visits; sending a window is asking for it, so its own hide goes.
+      only: (app) => set((s) => ({ sent: app, off: Object.fromEntries(Object.entries(s.off).filter(([a, hid]) => hid && a !== app)) })),
       toggleEdit: () => set((s) => ({ edit: !s.edit })),
       toggleReview: () => set((s) => ({ review: !s.review })),
       approve() {
@@ -263,7 +276,10 @@ export function createAIStore(scheduler: Scheduler) {
 
   // Every route away from the panel or the workspace goes through the shell store, so it is watched here once.
   useShell.subscribe((s, p) => {
-    if ((p.layer === 'command' && s.layer !== 'command') || (s.current !== p.current && !switching)) store.getState().interrupt()
+    const closed = p.layer === 'command' && s.layer !== 'command'
+    if (closed || (s.current !== p.current && !switching)) store.getState().interrupt()
+    if (closed) store.setState({ sent: null })
+    if (s.asked && s.asked !== p.asked) store.getState().only(s.asked.app)
   })
   return store
 }

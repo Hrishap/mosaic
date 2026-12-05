@@ -10,7 +10,7 @@ export type DragState = {
   ids: AppId[]
   orig: Partial<Record<AppId, Rect & { max: boolean }>>
   go: boolean // moved far enough to be a drag: only then do workspace drop targets exist
-  over: SpaceId | null // the drop target under the pointer
+  over: SpaceId | 'ai' | null // the drop target under the pointer
   sx: number
   sy: number
   scale: number

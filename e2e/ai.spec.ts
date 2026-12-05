@@ -451,3 +451,88 @@ test("a refused undo stops the glow", async ({ page }) => {
   await expect(panel(page)).toHaveAttribute("data-ai", "idle");
   expect(await css(page, "[data-tone=done]", "box-shadow")).toMatch(/4px 0px 0px 0px inset$/);
 });
+
+// ---- Sending a window to MOSAIC AI. ----
+const termTitle = (page: Page) => page.getByTestId("win-term").getByRole("button", { name: /window: use Alt/ });
+const dropGroup = (page: Page) => page.getByRole("group", { name: "Drop Terminal on a target: move it, or ask MOSAIC AI" });
+const aiTarget = (page: Page) => dropGroup(page).locator('[data-drop="ai"]');
+const chipsOn = (page: Page) => dialog(page).getByRole("group", { name: "What MOSAIC can see" }).locator('button[aria-pressed="true"]');
+async function dragToAI(page: Page) {
+  const from = (await termTitle(page).boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, from.y + 60, { steps: 3 });
+  const to = (await aiTarget(page).boundingBox())!;
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
+  await expect(aiTarget(page)).toHaveAttribute("data-over", "true");
+}
+
+for (const [w, h] of [[1440, 900], [1800, 1125]] as const) {
+  test(`send: dragging a tab onto the MOSAIC AI target includes only that window at ${w}x${h}`, async ({ page }) => {
+    await boot(page);
+    await page.setViewportSize({ width: w, height: h });
+    await expect.poll(async () => (await spine(page).boundingBox())!.width).toBeCloseTo(68 * (w / 1440), 0);
+    const before = [await sets(page), await entries(page)];
+    const frame = (await page.getByTestId("win-term").boundingBox())!;
+    await dragToAI(page);
+    await expect(aiTarget(page)).toContainText("Ask MOSAIC AI about it");
+    await expect(aiTarget(page)).toContainText("Included as read-only context");
+    const box = (await aiTarget(page).boundingBox())!;
+    expect([box.width, box.height].map(Math.round)).toEqual([236, 64].map((n) => Math.round(n * (w / 1440))));
+    await page.mouse.up();
+    await expect(field(page)).toBeFocused();
+    await expect(chipsOn(page)).toHaveCount(1);
+    await expect(chipsOn(page)).toContainText("Terminal");
+    await ask(page, "fix the failing test");
+    await expect(log(page)).toContainText("I cannot see Code because only Terminal was included when you sent it here.");
+    await expect(log(page)).not.toContainText("You hid");
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect.poll(() => page.getByTestId("win-term").boundingBox()).toEqual(frame);
+    expect(await entries(page)).toBe(before[1]);
+    await openAI(page);
+    await expect(chipsOn(page)).toHaveCount(3);
+  });
+}
+
+test("send: the window menu does the same by keyboard, and Esc returns to where the menu was opened", async ({ page }) => {
+  await boot(page);
+  const frame = (await page.getByTestId("win-term").boundingBox())!;
+  await termTitle(page).focus();
+  await page.keyboard.press("Shift+F10");
+  const item = page.getByRole("menuitem", { name: "Ask MOSAIC AI about Terminal" });
+  for (let i = 0; i < 8 && !(await item.evaluate((n) => n === document.activeElement)); i++) await page.keyboard.press("ArrowDown");
+  await expect(item).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toBeFocused();
+  await expect(chipsOn(page)).toHaveCount(1);
+  await expect(chipsOn(page)).toContainText("Terminal");
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(termTitle(page)).toBeFocused();
+  expect(await page.getByTestId("win-term").boundingBox()).toEqual(frame);
+});
+
+test("send: Esc mid-drag over the MOSAIC AI target opens nothing", async ({ page }) => {
+  await boot(page);
+  const frame = (await page.getByTestId("win-term").boundingBox())!;
+  await dragToAI(page);
+  await page.keyboard.press("Escape");
+  await expect(dropGroup(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect.poll(() => page.getByTestId("win-term").boundingBox()).toEqual(frame);
+});
+
+for (const theme of ["dark", "light"]) {
+  test(`axe: clean with the MOSAIC AI target under the pointer (${theme})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await boot(page);
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
+    await dragToAI(page);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: `test-results/send-${theme}.png` });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+  });
+}

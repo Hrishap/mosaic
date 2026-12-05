@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useHistory } from '../features/history/store'
 import { dropRects } from '../shell/dropRects'
-import { linkFront, moveToSpace } from '../shell/engine'
+import { linkFront, MAX_FRAME, moveToSpace } from '../shell/engine'
 import { initialSets, type SpaceId } from '../shell/fixtures'
 import { initialShell } from '../shell/scenes'
 import type { AppId } from '../shell/types'
@@ -177,8 +177,11 @@ const over = (index: number, scale = 1) => {
 const grab = (app: AppId, scale = 1) => st().startDrag(app, 'move', { x: 300, y: 100, rl: 0, rt: 0 }, scale)
 
 describe('drop targets', () => {
-  it('offers one 236x64 target per other workspace', () => {
-    expect(dropRects('dev').map((r) => [r.id, r.w, r.h])).toEqual([['study', 236, 64], ['reel', 236, 64]])
+  it('offers one 236x64 target per other workspace and one for MOSAIC AI, centred as one row', () => {
+    expect(dropRects('dev').map((r) => [r.id, r.w, r.h])).toEqual([['study', 236, 64], ['reel', 236, 64], ['ai', 236, 64]])
+    const [a, b, c] = dropRects('dev')
+    expect([b.x - a.x, c.x - b.x, new Set([a.y, b.y, c.y]).size]).toEqual([248, 248, 1])
+    expect(a.x).toBe(MAX_FRAME.w - c.x - c.w)
   })
 
   it('releasing over one moves the window with its original frame and no snap', () => {

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { INITIAL } from '../../apps/files/fixtures'
 import { move, rename, trash } from '../../apps/files/filesEngine'
+import { dropRects } from '../../shell/dropRects'
 import { initialShell } from '../../shell/scenes'
+import type { AppId } from '../../shell/types'
 import { createManualScheduler, type Scheduler } from '../../sim/scheduler'
 import { useFiles } from '../../store/files'
 import { useIntent } from '../../store/intent'
@@ -29,6 +31,12 @@ const plan = (task: 'prepare' | 'organize' | 'fixtest') => {
 const FOUR = ['f4', 'f5', 'f6', 'f7']
 const parents = () => FOUR.map((id) => fs().nodes[id].parent)
 const last = () => ai.getState().thread.at(-1)!
+const seen = () => chipsOf(shell().sets.dev, ai.getState().off, ai.getState().sent)
+const included = () => seen().filter((c) => c.on).map((c) => c.app)
+const send = (app: AppId) => {
+  shell().setLayer(null)
+  shell().askAI(app)
+}
 
 beforeEach(() => {
   swapScheduler((sched = createManualScheduler()))
@@ -312,9 +320,9 @@ describe('thread', () => {
   it('derives chips from the visible windows of the current workspace', () => {
     expect(chipsOf(shell().sets.dev, {}).map((c) => c.name)).toEqual(['Browser', 'Terminal', 'Code'])
     ai.getState().only('term')
-    expect(chipsOf(shell().sets.dev, ai.getState().off).filter((c) => c.on).map((c) => c.app)).toEqual(['term'])
+    expect(seen().filter((c) => c.on).map((c) => c.app)).toEqual(['term'])
     ai.getState().toggleChip('term')
-    expect(chipsOf(shell().sets.dev, ai.getState().off).some((c) => c.on)).toBe(false)
+    expect(seen().some((c) => c.on)).toBe(false)
   })
   it.each(['why is the test failing?', 'what does getPulse do?', 'how are you?'])('with every chip hidden, "%s" names what is hidden', (q) => {
     chipsOf(shell().sets.dev, {}).forEach((c) => ai.getState().toggleChip(c.app))
@@ -417,4 +425,110 @@ describe('plans never cite a hidden window', () => {
       expect(ai.getState().phase).toBe('planned')
     })
   }
+})
+
+describe('a window sent to MOSAIC AI', () => {
+  const frames = () => shell().sets.dev.map(({ app, x, y, w, h, max, min }) => ({ app, x, y, w, h, max, min }))
+  const dragToAI = () => {
+    shell().setLayer(null)
+    const r = dropRects('dev').find((t) => t.id === 'ai')!
+    shell().startDrag('term', 'move', { x: 300, y: 100, rl: 0, rt: 0 }, 1.25)
+    shell().moveDrag({ x: (r.x + r.w / 2 + 68) * 1.25, y: (r.y + r.h / 2) * 1.25 })
+    expect(shell().drag!.over).toBe('ai')
+    expect(shell().ghost).toBeNull()
+  }
+
+  it('releasing over the target moves nothing, opens the panel and includes only that window', () => {
+    const before = frames()
+    dragToAI()
+    shell().endDrag()
+    expect(frames()).toEqual(before)
+    expect(shell()).toMatchObject({ drag: null, ghost: null, layer: 'command', toast: null })
+    expect(included()).toEqual(['term'])
+    expect(ai.getState()).toMatchObject({ phase: 'idle', plan: null })
+  })
+
+  it('cancelling over the target opens nothing and includes everything still', () => {
+    const before = frames()
+    dragToAI()
+    shell().cancelDrag()
+    expect(frames()).toEqual(before)
+    expect(shell().layer).toBeNull()
+    expect(included()).toEqual(['web', 'term', 'code'])
+  })
+
+  const only = 'only Terminal was included when you sent it here'
+
+  it('never says the person hid a window they did not hide', () => {
+    send('term')
+    plan('fixtest')
+    expect(ai.getState().plan).toBeNull()
+    expect(last()).toEqual({ you: false, text: `I cannot see Code because ${only}. Include it on the left and ask again.`, from: [], warn: true })
+    ai.getState().submit('why is the test failing?')
+    sched.step(READ_MS)
+    expect(last().text).toBe(`I cannot see Code because ${only}. Include it on the left and ask again.`)
+    ai.getState().toggleChip('code')
+    plan('fixtest')
+    expect(ai.getState().phase).toBe('planned')
+  })
+
+  it.each([['organize', 'Files'], ['prepare', 'Notes']] as const)('%s with no chip to press says how to include %s, and that works', (task, name) => {
+    send('term')
+    plan(task)
+    expect(ai.getState().plan).toBeNull()
+    expect(last().text).toBe(`I cannot plan from ${name} because ${only}. ${name} has no chip on the left: close this panel, open ${name}, then open MOSAIC AI again.`)
+    shell().setLayer(null)
+    shell().open(name.toLowerCase() as AppId)
+    shell().setLayer('command')
+    plan(task)
+    expect(ai.getState().phase).toBe('planned')
+  })
+
+  it('says "you hid" only for the app whose chip the person pressed', () => {
+    send('term')
+    ai.getState().toggleChip('code') // include
+    ai.getState().toggleChip('code') // hide again: now their own choice
+    shell().minimize('code')
+    plan('fixtest')
+    expect(last().text).toBe('You hid Code from MOSAIC. Open Code so it shows on the left, include it and ask again.')
+    plan('organize')
+    expect(last().text).toContain(only)
+    expect(last().text).not.toContain('You hid')
+  })
+
+  it('ends with the visit: the next opening keeps only the choices the person made', () => {
+    ai.getState().toggleChip('web')
+    send('term')
+    expect(included()).toEqual(['term'])
+    shell().setLayer(null)
+    shell().setLayer('command')
+    expect(included()).toEqual(['term', 'code'])
+    plan('organize')
+    expect(ai.getState().phase).toBe('planned')
+  })
+
+  it('includes a window the person had hidden, because they sent it', () => {
+    ai.getState().toggleChip('term')
+    send('term')
+    expect(included()).toEqual(['term'])
+  })
+
+  it('does not blame the send once the sent chip itself is hidden by the person', () => {
+    send('term')
+    ai.getState().toggleChip('term')
+    ai.getState().submit('why is the test failing?')
+    sched.step(READ_MS)
+    expect(last().text).toBe('I cannot see Code or Terminal right now because they are hidden on the left. Include one of them and ask again.')
+  })
+
+  it('leaves a plan and thread from earlier as they were, unapproved', () => {
+    ai.getState().submit('organize my downloads')
+    sched.step(READ_MS)
+    const { plan: held, thread } = ai.getState()
+    const before = parents()
+    send('term')
+    sched.step(60000)
+    expect(ai.getState()).toMatchObject({ phase: 'planned', plan: held, thread })
+    expect(parents()).toEqual(before)
+  })
 })

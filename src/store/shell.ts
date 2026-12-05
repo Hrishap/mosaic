@@ -14,6 +14,7 @@ type Pointer = { x: number; y: number }
 type Actions = {
   open(app: AppId): void
   moveWindow(app: AppId, to: SpaceId): void
+  askAI(app: AppId): void
   focus(app: AppId): void
   minimize(app: AppId, space?: SpaceId): void
   close(app: AppId, space?: SpaceId): void
@@ -51,10 +52,13 @@ const copy = (w: Win[]): Win[] => w.map((x) => ({ ...x }))
 // Stacking order aside: a click only raises a window, and that must not cost the move its Undo.
 const unchanged = (a: Win[], b: Win[]) => a.length === b.length && a.every((w, i) => (Object.keys(w) as (keyof Win)[]).every((k) => k === 'z' || w[k] === b[i][k]))
 
+// The last window sent to MOSAIC AI. The AI store watches it: importing that store here would be a load-order cycle.
+type Asked = { asked: { app: AppId } | null }
+
 export function createShellStore(scheduler: Scheduler, initial: ShellState) {
   let toastTimer = 0
   let pending: { ids: number[]; finish: () => void } | null = null // a restore still placing windows
-  return create<ShellState & Actions>()((set, get) => {
+  return create<ShellState & Asked & Actions>()((set, get) => {
     // Every action reads the windows through here, so a pending restore lands whole first and its timers cannot revert the action.
     const wins = (space = get().current) => {
       endRestore(true)
@@ -84,6 +88,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
     }
     return {
       ...initial,
+      asked: null,
       // Opening a new window, closing, moving and switching drop the arrangement undo: it would otherwise drop or resurrect windows unseen.
       open(app) {
         const before = wins()
@@ -111,6 +116,11 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         } else if (to !== current && sets[to].some((w) => w.app === app)) {
           get().say(`${APPS[app].name} is already open in ${SPACES[to].name}`, 'A workspace keeps one window per app. Close the other one first.', 'amb')
         }
+      },
+      // Read-only context: setLayer puts a dragged window back on its original frame, so nothing moves.
+      askAI(app) {
+        get().setLayer('command')
+        set({ asked: { app } })
       },
       focus: (app) => setWins(focusApp(wins(), app)),
       minimize: (app, space) => setWins(wins(space).map((w) => (w.app === app ? { ...w, min: true } : w)), {}, space),
@@ -167,6 +177,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
       endDrag() {
         const { drag, ghost } = get()
         if (!drag) return
+        if (drag.over === 'ai') return get().askAI(drag.app)
         if (drag.over) return get().moveWindow(drag.app, drag.over)
         setWins(wins().map((w) => (ghost && w.app === drag.app ? { ...w, ...ghost } : w)), clearDrag)
       },
