@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { TaskId } from "../features/ai/plans";
 import { chipsOf, rows, useAI } from "../features/ai/store";
-import { summary } from "../features/ai/summary";
+import { details, summary } from "../features/ai/summary";
 import { useHistory } from "../features/history/store";
 import { APPS } from "../shell/apps";
 import { SPACES } from "../shell/fixtures";
@@ -229,11 +229,11 @@ export function Command() {
               {s.review && awaiting && (
                 <dl className={css.review}>
                   <dt>Reads</dt>
-                  <dd>{moving ? "Names and types of files in Downloads" : plan.task === "fixtest" ? "pulse.test.ts and pulse.ts" : "Workspace snapshot, today’s note, two source files"}</dd>
+                  <dd>{details(plan.task, included).reads}</dd>
                   <dt>Changes</dt>
                   <dd>{!changes.length ? "None" : moving ? `${changes.length === 1 ? "1 file moves" : `${changes.length} files move`}. None are deleted or overwritten.` : changes.map((r) => r.title).join(". ")}</dd>
                   <dt>Undo</dt>
-                  <dd>{moving ? "Each move can be undone while the file is unchanged" : plan.task === "fixtest" ? "The edit can be undone while the file is unchanged. A test run cannot." : "Layout can be restored. A test run cannot be undone."}</dd>
+                  <dd>{details(plan.task, included).undo}</dd>
                   <dt>Leaves this device</dt>
                   <dd>Nothing</dd>
                 </dl>

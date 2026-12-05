@@ -19,9 +19,9 @@ export function route(text: string): Route {
   return { type: 'answer' }
 }
 
-const hidden = (names: string[]) =>
+export const hidden = (names: string[]) =>
   `I cannot see ${names.join(' or ')} right now because ${names.length > 1 ? 'they are' : 'it is'} hidden on the left. Include ${names.length > 1 ? 'one of them' : 'it'} and ask again.`
-const missing = (text: string): Answer => ({ text, from: [], warn: true })
+export const missing = (text: string): Answer => ({ text, from: [], warn: true })
 
 // Answers come only from included chips.
 export function answer(text: string, chips: Chip[], fixed: boolean, ran = false): Answer {

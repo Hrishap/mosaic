@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import type { RowState } from './store'
-import { summary, type SummaryRow } from './summary'
+import { planFor, type TaskId } from './plans'
+import { INITIAL } from '../../apps/files/fixtures'
+import { details, summary, type SummaryRow } from './summary'
 
 const row = (id: string, state: RowState, reversible = true, detail?: string): SummaryRow => ({ id, state, reversible, recorded: state === 'Done' || state === 'Undone' ? detail ?? id : undefined, included: state !== 'Skipped' })
+
+describe('details', () => {
+  const of = (task: TaskId, ...skip: string[]) => details(task, planFor(task, INITIAL, false)!.steps.filter((s) => !skip.includes(s.id)))
+  it('lists only what the included steps read and can undo', () => {
+    expect(of('prepare', 'snapshot', 'layout')).toEqual({ reads: 'Open pulse.ts and pulse.test.ts', undo: 'A test run cannot be undone.' })
+    expect(of('prepare', 'snapshot', 'open', 'tests')).toEqual({ reads: 'None', undo: 'Layout can be restored.' })
+    expect(of('prepare', 'snapshot', 'open', 'layout', 'tests')).toEqual({ reads: 'None', undo: 'Nothing to undo.' })
+    expect(of('fixtest', 'edit')).toEqual({ reads: 'Read pulse.test.ts and pulse.ts', undo: 'A test run cannot be undone.' })
+    expect(of('fixtest', 'tests').undo).toBe('The edit can be undone while the file is unchanged.')
+    expect(of('organize')).toEqual({ reads: 'Names and types of files in Downloads', undo: 'Each move can be undone while the file is unchanged.' })
+    expect(of('organize', 'f4', 'f5', 'f6', 'f7')).toEqual({ reads: 'None', undo: 'Nothing to undo.' })
+  })
+})
 
 describe('summary', () => {
   it('counts only moves that happened and offers undo only for those still done', () => {
@@ -22,6 +37,9 @@ describe('summary', () => {
     const fix = summary('fixtest', 'done', [row('edit', 'Undone'), row('tests', 'Done', false, 'Tests: 48 passed')])
     expect(fix).toMatchObject({ title: 'Undone', body: 'Line 18 expects /v1 again. The test run cannot be undone.', undo: null })
     expect(summary('fixtest', 'done', [row('edit', 'Skipped'), tests]).title).toBe('pulse.test.ts not changed')
+  })
+  it('claims Action History only for changes below the line', () => {
+    expect(summary('organize', 'stopped', [row('f4', 'Done'), row('f5', 'Not run')]).body).toBe('The changes marked Done below the approval line are in Action History. The rest did not run.')
   })
   it('says what a stopped run did, including a window it opened', () => {
     const opened = { ...row('open', 'Done', false), recorded: undefined }

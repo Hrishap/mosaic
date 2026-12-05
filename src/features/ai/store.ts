@@ -12,7 +12,7 @@ import { appScheduler, useShell } from '../../store/shell'
 import { undoEntry } from '../../store/undo'
 import { LAYOUT_UNDO_NOTE, type History, type NewEntry } from '../history/engine'
 import { useHistory } from '../history/store'
-import { answer, route, type Answer, type Chip } from './engine'
+import { answer, hidden, missing, route, type Answer, type Chip } from './engine'
 import { DESTINATIONS, moveDetail, planFor, type Plan, type Step, type TaskId } from './plans'
 
 export const READ_MS = 1200
@@ -58,6 +58,9 @@ const PLANNED_FROM: Record<TaskId, string[]> = {
   organize: ['Files: ~/Downloads'],
   fixtest: ['Code: tests/pulse.test.ts, src/api/pulse.ts'],
 }
+
+// The window a plan is drawn from: hidden on the left, it may be neither cited nor planned from.
+const PLAN_SOURCE: Partial<Record<TaskId, AppId>> = { organize: 'files', fixtest: 'code' }
 
 export const chipsOf = (wins: Win[], off: AIState['off']): Chip[] =>
   wins.filter((w) => !w.min).map((w) => ({ app: w.app, name: APPS[w.app].name, sub: APPS[w.app].title, on: !off[w.app] }))
@@ -123,8 +126,11 @@ export function createAIStore(scheduler: Scheduler) {
     }
 
     const planNow = (task: TaskId, asked?: string) => {
-      const plan = planFor(task, useFiles.getState().fs, useProject.getState().fixed)
       const you: Message[] = asked ? [{ you: true, text: asked }] : []
+      const shell = useShell.getState()
+      const unseen = chipsOf(shell.sets[shell.current], get().off).find((c) => c.app === PLAN_SOURCE[task] && !c.on)
+      if (unseen) return say(...you, { you: false, ...missing(hidden([unseen.name])) })
+      const plan = planFor(task, useFiles.getState().fs, useProject.getState().fixed)
       if (!plan) {
         const none = task === 'organize'
           ? { text: 'Downloads has none of those four files any more, so there is nothing to move.', from: ['Files: ~/Downloads'] }

@@ -373,3 +373,27 @@ describe('honest messages', () => {
     }
   })
 })
+
+describe('plans never cite a hidden window', () => {
+  const cases = [
+    ['code', 'Code', 'fix the failing test', 'fixtest'],
+    ['files', 'Files', 'organize my downloads', 'organize'],
+  ] as const
+  for (const [app, name, text, task] of cases) {
+    it(`${name} hidden: asking or choosing ${task} says so and makes no plan`, () => {
+      shell().open(app)
+      shell().setLayer('command')
+      ai.getState().toggleChip(app)
+      const missing = { you: false, text: `I cannot see ${name} right now because it is hidden on the left. Include it and ask again.`, from: [], warn: true }
+      for (const go of [() => ai.getState().submit(text), () => ai.getState().choose(task)]) {
+        go()
+        sched.step(READ_MS)
+        expect(ai.getState()).toMatchObject({ plan: null, phase: 'idle' })
+        expect(last()).toEqual(missing)
+      }
+      ai.getState().toggleChip(app)
+      plan(task)
+      expect(ai.getState().phase).toBe('planned')
+    })
+  }
+})

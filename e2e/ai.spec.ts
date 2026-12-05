@@ -65,7 +65,14 @@ test("?scene=command: a plan waits at the approval line and nothing changes", as
   await button(page, "Review details").click();
   await expect(dialog(page)).toContainText("Leaves this device");
   await button(page, "Edit steps").click();
-  for (let n = 1; n <= 4; n++) await button(page, `Included step ${n}`).click();
+  await button(page, "Included step 1").click();
+  await button(page, "Included step 3").click();
+  const review = dialog(page).locator("dl");
+  await expect(review).not.toContainText("Read the workspace snapshot");
+  await expect(review).not.toContainText("Layout can be restored.");
+  await expect(review).toContainText("A test run cannot be undone.");
+  for (const n of [2, 4]) await button(page, `Included step ${n}`).click();
+  await expect(review).toContainText("Nothing to undo.");
   await expect(button(page, "Nothing selected")).toBeDisabled();
   await button(page, "Cancel").focus();
   await page.keyboard.press("Enter");
@@ -172,6 +179,10 @@ test("questions: sources, hidden chips, nothing to fix, suggestions", async ({ p
   await expect(chip).toContainText("Hidden");
   await ask(page, "what is failing?");
   await expect(log(page)).toContainText("I cannot see Code right now because it is hidden on the left.");
+  await button(page, "Make a plan to fix it").click();
+  await step(page, 1200);
+  await expect(below(page)).toHaveCount(0);
+  await chip.click();
   await button(page, "Make a plan to fix it").focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[role=dialog]"))).toBe(true);

@@ -1,5 +1,5 @@
 // The words on the stopped and done bars. Source: design/source/LayerCommand.dc.html, but counted from what actually ran.
-import type { TaskId } from './plans'
+import type { Step, TaskId } from './plans'
 import type { RowState } from './store'
 
 // recorded: the detail of the step's Action History entry, if it made one.
@@ -7,6 +7,20 @@ export type SummaryRow = { id: string; state: RowState; included: boolean; rever
 export type Summary = { title: string; body: string; undone: boolean; undo: string | null }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+// The Reads and Undo lines of Review details, for the included steps only.
+export function details(task: TaskId, included: Pick<Step, 'id' | 'kind' | 'title'>[]) {
+  const has = (id: string) => included.some((s) => s.id === id)
+  if (task === 'organize')
+    return included.length
+      ? { reads: 'Names and types of files in Downloads', undo: 'Each move can be undone while the file is unchanged.' }
+      : { reads: 'None', undo: 'Nothing to undo.' }
+  const undo = [has('layout') && 'Layout can be restored.', has('edit') && 'The edit can be undone while the file is unchanged.', has('tests') && 'A test run cannot be undone.']
+  return {
+    reads: included.filter((s) => s.kind === 'read').map((s) => s.title).join('. ') || 'None',
+    undo: undo.filter(Boolean).join(' ') || 'Nothing to undo.',
+  }
+}
 
 export function summary(task: TaskId, phase: 'stopped' | 'done', rows: SummaryRow[]): Summary {
   const ran = (id: string) => rows.find((r) => r.id === id && r.state === 'Done')
@@ -19,7 +33,7 @@ export function summary(task: TaskId, phase: 'stopped' | 'done', rows: SummaryRo
 
   if (phase === 'stopped') {
     const body = undone ? 'What ran has been undone where possible.'
-      : rows.some((r) => r.recorded !== undefined) ? 'The steps marked Done happened and are in Action History. The rest did not run.'
+      : rows.some((r) => r.recorded !== undefined) ? 'The changes marked Done below the approval line are in Action History. The rest did not run.'
       : ran('open') ? 'Code was opened. No file or layout changed and no test ran.'
       : 'Only reading happened. Nothing on this computer changed.'
     return out(`Stopped after ${count('Done') + count('Undone')} of ${plural(rows.filter((r) => r.included).length, 'step')}`, body)
