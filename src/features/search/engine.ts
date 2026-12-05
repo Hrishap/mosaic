@@ -30,7 +30,7 @@ export type Live = { fixed: boolean; ran: boolean; snaps: Record<SpaceId, Snapsh
 export const EMPTY_HEADING = "Close to what you are doing in DevPulse";
 
 export const strength = (score: Result["score"], hasQuery: boolean) =>
-  score === 4 ? "Strong: the name matches" : score === 2 ? "Possible: partial match" : hasQuery ? "Related: contents match" : "Related to what you are doing";
+  score === 4 ? "Strong: the name matches" : score === 2 ? "Possible: partial match" : hasQuery ? "Related: contents match" : "Related to DevPulse work";
 
 // Rewrites the sample text that the session can make false.
 function asNow(item: Item, { fixed, ran, snaps, sets }: Live): Item {

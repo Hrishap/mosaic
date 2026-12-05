@@ -76,7 +76,7 @@ describe("search", () => {
     expect(KINDS).toEqual(["All", "Code", "Documents", "Notes", "Screenshots", "Apps", "Spaces"]);
     expect(strength(4, true)).toBe("Strong: the name matches");
     expect(strength(3, true)).toBe("Related: contents match");
-    expect(strength(3, false)).toBe("Related to what you are doing");
+    expect(strength(3, false)).toBe("Related to DevPulse work");
     expect(strength(2, true)).toBe("Possible: partial match");
   });
 

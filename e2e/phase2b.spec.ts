@@ -96,6 +96,7 @@ test("search: one Tab stop for results with arrows, kinds filter, empty states a
   await openSearch(page, "");
   await expect(dialog(page).getByRole("status")).toHaveText("Close to what you are doing in DevPulse");
   await expect(dialog(page).getByRole("region", { name: "Preview" })).toContainText("Used with DevPulse recently");
+  await expect(dialog(page).getByRole("region", { name: "Preview" })).toContainText("Related to DevPulse work");
   await expect(dialog(page)).toContainText("Simulated: searches sample data only. Nothing leaves this computer.");
   const rows = dialog(page).getByRole("group", { name: /^Results/ }).getByRole("button");
   await rows.first().focus();
