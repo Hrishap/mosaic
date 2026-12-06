@@ -1,6 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
+import { DEFAULT_PREFS } from "../features/preferences/engine";
 import { Tab, TabList } from "../ui";
 import { usePreferences } from "../store/preferences";
 import { useProject } from "../store/project";
@@ -24,7 +25,8 @@ export function WorkspaceTabs() {
   const setSpace = useShell((s) => s.setSpace);
   const sp = SPACES[current];
   const { fixed, ran } = useProject();
-  const off = usePreferences((x) => x.ai) === "off";
+  // Server snapshot is the default so hydration matches; the stored value lands after.
+  const off = useSyncExternalStore(usePreferences.subscribe, () => usePreferences.getState().ai, () => DEFAULT_PREFS.ai) === "off";
   const { sub, hint: spaceHint } = spaceCopy(current, fixed, ran);
   const hint = off ? "AI is off · search still works" : spaceHint;
   return (

@@ -494,6 +494,15 @@ test("higher contrast, dark: a hovered control on an inactive tab uses the full 
   expect(c).toBe(probe);
 });
 
+test("AI off stored: reload hydrates with no console error", async ({ page }) => {
+  const problems = watch(page);
+  await prime(page, { ai: "off" });
+  await boot(page);
+  await page.reload();
+  await expect(page.getByText("AI is off · search still works")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 for (const scene of ["safe", "settings", "light"]) {
   test(`screenshot ${scene}, motion off, for the by-eye comparison`, async ({ page }) => {
     await prime(page, { motion: "off" });
