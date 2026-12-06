@@ -8,6 +8,7 @@ import type { AppId, Win } from '../../shell/types'
 import { useFiles } from '../../store/files'
 import { useIntent } from '../../store/intent'
 import { useProject } from '../../store/project'
+import { usePreferences } from '../../store/preferences'
 import { appScheduler, useShell } from '../../store/shell'
 import { undoEntry } from '../../store/undo'
 import { LAYOUT_UNDO_NOTE, type History, type NewEntry } from '../history/engine'
@@ -18,6 +19,8 @@ import { DESTINATIONS, moveDetail, planFor, type Plan, type Step, type TaskId } 
 export const READ_MS = 1200
 export const STEP_MS = 700
 const KEEP = 8 // thread messages
+const TASK_TEXT: Record<TaskId, string> = { prepare: 'Prepare my DevPulse workspace', organize: 'Organize my Downloads folder', fixtest: 'Fix the failing test' }
+const mode = () => usePreferences.getState().ai
 
 export type Phase = 'idle' | 'reading' | 'planned' | 'running' | 'stopped' | 'done'
 export type RowState = 'Read only' | 'Needs approval' | 'Skipped' | 'Waiting' | 'Running' | 'Done' | 'Failed' | 'Not run' | 'Undone'
@@ -36,6 +39,8 @@ export type AIState = {
   review: boolean
   message: string // after cancel or dismiss
   refused: string[] // undo refusals of this run
+  asking: { text: string; task?: TaskId; chosen?: true } | null // a cloud request waiting for permission to send; chosen: picked, not typed
+  sentOut: boolean // the current plan came through a send
 }
 type Actions = {
   submit(text: string): void
@@ -50,6 +55,8 @@ type Actions = {
   stop(): void
   cancel(): void
   interrupt(): void
+  allowSend(): void
+  refuseSend(): void
   undoRun(): void
 }
 
@@ -146,7 +153,7 @@ export function createAIStore(scheduler: Scheduler) {
         : `You hid ${name} from MOSAIC. Open ${name} so it shows on the left, include it and ask again.`
     }
 
-    const planNow = (task: TaskId, asked?: string) => {
+    const planNow = (task: TaskId, asked?: string, sent = false) => {
       const you: Message[] = asked ? [{ you: true, text: asked }] : []
       const why = blocked(task)
       if (why) return say(...you, { you: false, ...missing(why) })
@@ -163,8 +170,11 @@ export function createAIStore(scheduler: Scheduler) {
           : 'Here is a plan for DevPulse. Skip any step you do not want.'
         say(...you, { you: false, text, from: PLANNED_FROM[task] })
       }
-      set({ ...fresh, plan, phase: 'planned' })
+      set({ ...fresh, plan, phase: 'planned', sentOut: sent })
     }
+
+    // Cloud: nothing is read until the person allows it.
+    const ask = (a: NonNullable<AIState['asking']>) => set({ asking: a, message: '' })
 
     const effect = (task: TaskId, step: Step): Result => {
       if (step.id === 'tests') return testRun()
@@ -213,11 +223,20 @@ export function createAIStore(scheduler: Scheduler) {
       off: {},
       sent: null,
       thread: [],
+      asking: null,
+      sentOut: false,
       submit(text) {
         const raw = text.trim()
-        if (!raw || busy()) return
+        if (!raw || busy() || get().asking || mode() === 'off') return
         const r = route(raw)
         if (r.type === 'search') return useShell.getState().setLayer('search')
+        const cloud = mode() === 'cloud'
+        // A plan whose source is hidden is refused before asking.
+        if (cloud && r.type === 'plan') {
+          const why = blocked(r.task)
+          if (why) return say({ you: true, text: raw }, { you: false, ...missing(why) })
+        }
+        if (cloud) return ask({ text: raw, task: r.type === 'plan' ? r.task : undefined })
         if (r.type === 'plan') return read(() => planNow(r.task, raw))
         read(() => {
           const shell = useShell.getState()
@@ -226,11 +245,16 @@ export function createAIStore(scheduler: Scheduler) {
         })
       },
       choose(task) {
-        if (!busy()) read(() => planNow(task))
+        if (busy() || get().asking || mode() === 'off') return
+        if (mode() !== 'cloud') return read(() => planNow(task))
+        const why = blocked(task)
+        if (why) return say({ you: false, ...missing(why) })
+        ask({ text: TASK_TEXT[task], task, chosen: true })
       },
       load(task) {
+        if (mode() === 'off') return
         scheduler.cancel(timer)
-        set({ ...fresh, plan: null, phase: 'idle' })
+        set({ ...fresh, plan: null, phase: 'idle', sentOut: false })
         planNow(task)
       },
       toggleStep(id) {
@@ -243,7 +267,7 @@ export function createAIStore(scheduler: Scheduler) {
       toggleReview: () => set((s) => ({ review: !s.review })),
       approve() {
         const s = get()
-        if (!s.plan || !awaiting(s)) return
+        if (!s.plan || !awaiting(s) || s.asking || mode() === 'off') return
         const queue = s.plan.steps.filter((x) => !s.excluded[x.id])
         if (!queue.length) return
         const why = blocked(s.plan.task)
@@ -263,9 +287,27 @@ export function createAIStore(scheduler: Scheduler) {
         const message = Object.values(results).some((r) => r.entry) ? 'Dismissed. What ran is in Action History.'
           : results.open ? 'Dismissed. Code was opened; nothing else was changed.' // opening leaves no history entry
           : 'Cancelled. Nothing was changed.'
-        set({ ...fresh, phase: 'idle', plan: null, message })
+        set({ ...fresh, phase: 'idle', plan: null, message, sentOut: false })
+      },
+      allowSend() {
+        const a = get().asking
+        if (!a || mode() !== 'cloud' || busy()) return
+        const shell = useShell.getState()
+        const chips = chipsOf(shell.sets[shell.current], get().off, get().sent)
+        const detail = chips.filter((c) => c.on).map((c) => c.name).join(', ') || 'No windows'
+        useHistory.getState().record({ cat: 'AI', title: 'Sent a request to the cloud model (simulated)', detail, before: 'Request stayed on this computer', after: 'Simulated: nothing really left', can: false, why: 'Data that has left this computer cannot be recalled.' })
+        set({ asking: null })
+        if (a.task) return read(() => planNow(a.task!, a.chosen ? undefined : a.text, true))
+        read(() => {
+          const { fixed, ran } = useProject.getState()
+          say({ you: true, text: a.text }, { you: false, ...answer(a.text, chips, fixed, ran) })
+        })
+      },
+      refuseSend() {
+        if (get().asking) set({ asking: null, message: 'Not sent. Nothing left this computer.' })
       },
       interrupt() {
+        if (get().asking) set({ asking: null })
         if (get().phase === 'running') return get().stop()
         if (get().phase !== 'reading') return
         scheduler.cancel(timer)
@@ -286,6 +328,15 @@ export function createAIStore(scheduler: Scheduler) {
     }
   })
 
+  // Off drops whatever waits (a finished run keeps its Undo); leaving cloud drops a pending send.
+  usePreferences.subscribe((s, p) => {
+    if (s.ai === p.ai) return
+    if (s.ai !== 'off') return p.ai === 'cloud' ? store.setState({ asking: null }) : undefined
+    store.getState().interrupt()
+    store.setState({ asking: null })
+    const { plan, results } = store.getState()
+    if (plan && !Object.keys(results).length) store.setState({ plan: null, phase: 'idle', excluded: {}, edit: false, review: false, current: null, sentOut: false })
+  })
   // Every route away from the panel or the workspace goes through the shell store, so it is watched here once.
   useShell.subscribe((s, p) => {
     const closed = p.layer === 'command' && s.layer !== 'command'

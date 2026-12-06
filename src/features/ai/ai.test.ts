@@ -8,6 +8,7 @@ import { createManualScheduler, type Scheduler } from '../../sim/scheduler'
 import { useFiles } from '../../store/files'
 import { useIntent } from '../../store/intent'
 import { useProject } from '../../store/project'
+import { usePreferences } from '../../store/preferences'
 import { swapScheduler, useShell } from '../../store/shell'
 import { undoEntry } from '../../store/undo'
 import { useHistory } from '../history/store'
@@ -39,6 +40,7 @@ const send = (app: AppId) => {
 }
 
 beforeEach(() => {
+  usePreferences.getState().reset()
   swapScheduler((sched = createManualScheduler()))
   useHistory.setState(initial.history, true)
   useFiles.setState(initial.files, true)
@@ -597,5 +599,83 @@ describe('a window sent to MOSAIC AI', () => {
     sched.step(60000)
     expect(ai.getState()).toMatchObject({ phase: 'planned', plan: held, thread })
     expect(parents()).toEqual(before)
+  })
+})
+
+describe('cloud and disabled states', () => {
+  const setAi = (ai: 'local' | 'cloud' | 'off') => usePreferences.getState().set({ ai })
+  const sent = () => added().filter((e) => e.title.startsWith('Sent a request'))
+
+  it('cloud asks before reading; allowing twice records once and plans', () => {
+    setAi('cloud')
+    ai.getState().submit('organize my downloads')
+    expect(ai.getState().asking).toMatchObject({ text: 'organize my downloads', task: 'organize' })
+    sched.step(60000)
+    expect(ai.getState().plan).toBeNull()
+    expect(added()).toHaveLength(0)
+    ai.getState().allowSend()
+    ai.getState().allowSend()
+    sched.step(READ_MS)
+    expect(sent()).toHaveLength(1)
+    expect(sent()[0]).toMatchObject({ can: false, detail: 'Browser, Terminal, Code' })
+    expect(ai.getState()).toMatchObject({ phase: 'planned', sentOut: true, asking: null })
+    ai.getState().approve()
+    expect(added()).toHaveLength(1) // approving sends nothing more
+  })
+
+  it('answers after an allowed send, and refusing records nothing', () => {
+    setAi('cloud')
+    ai.getState().submit('why is the test failing?')
+    ai.getState().allowSend()
+    sched.step(READ_MS)
+    expect(sent()).toHaveLength(1)
+    expect(ai.getState().thread).toHaveLength(2)
+    ai.getState().submit('what is failing?')
+    ai.getState().refuseSend()
+    expect(ai.getState().asking).toBeNull()
+    expect(ai.getState().message).toBe('Not sent. Nothing left this computer.')
+    expect(sent()).toHaveLength(1)
+  })
+
+  it('searches without asking, refuses a hidden source before asking, drops asking on interrupt or leaving cloud', () => {
+    setAi('cloud')
+    ai.getState().submit('find the login screenshot')
+    expect(shell().layer).toBe('search')
+    expect(ai.getState().asking).toBeNull()
+    shell().setLayer('command')
+    ai.getState().toggleChip('files')
+    ai.getState().submit('organize my downloads')
+    expect(ai.getState().asking).toBeNull()
+    expect(last()).toMatchObject({ warn: true })
+    ai.getState().toggleChip('files')
+    ai.getState().choose('organize')
+    expect(ai.getState().asking).toMatchObject({ chosen: true })
+    ai.getState().interrupt()
+    expect(ai.getState().asking).toBeNull()
+    ai.getState().choose('organize')
+    setAi('local')
+    expect(ai.getState().asking).toBeNull()
+  })
+
+  it('off does nothing, drops a waiting plan, and keeps a finished run with its Undo', () => {
+    plan('organize')
+    setAi('off')
+    expect(ai.getState().plan).toBeNull()
+    ai.getState().approve()
+    ai.getState().submit('organize my downloads')
+    ai.getState().choose('organize')
+    ai.getState().load('organize')
+    sched.step(60000)
+    expect(added()).toHaveLength(0)
+    expect(ai.getState().plan).toBeNull()
+    setAi('local')
+    plan('organize')
+    ai.getState().approve()
+    sched.step(STEP_MS * 4)
+    expect(ai.getState().phase).toBe('done')
+    setAi('off')
+    expect(ai.getState().plan).not.toBeNull()
+    ai.getState().undoRun()
+    expect(parents()).toEqual(['downloads', 'downloads', 'downloads', 'downloads'])
   })
 })

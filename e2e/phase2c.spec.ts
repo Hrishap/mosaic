@@ -152,3 +152,87 @@ for (const scene of ["?scene=settings", "?scene=light"]) {
     }
   });
 }
+
+// AI model states
+type Hist = { __history: { getState(): { entries: { title: string }[] } } };
+const panel = (page: Page) => page.getByRole("dialog", { name: "Ask MOSAIC" });
+const askHint = (page: Page) => page.getByRole("button", { name: /Ask MOSAIC$/ });
+const sentCount = (page: Page) => page.evaluate(() => (window as unknown as Hist).__history.getState().entries.filter((e) => e.title.startsWith("Sent a request")).length);
+const chooseAi = async (page: Page, name: string) => {
+  await open(page);
+  await press(page, nav(page, "AI"));
+  await press(page, button(page, name));
+  await press(page, button(page, "Minimize Settings"));
+};
+
+test("cloud: the box lists the data and a held Enter on Send once records one entry", async ({ page }) => {
+  await boot(page);
+  await chooseAi(page, "Ask for cloud");
+  await press(page, askHint(page));
+  const field = panel(page).getByRole("textbox", { name: "Tell MOSAIC what to do" });
+  await expect(panel(page)).toContainText("Cloud model, ask first");
+  await field.fill("why is the test failing?");
+  await page.keyboard.press("Enter");
+  const box = panel(page).getByRole("group", { name: "Send this request?" });
+  await expect(box).toContainText("A cloud model provider. Simulated: none is connected.");
+  await expect(box).toContainText("why is the test failing?");
+  await expect(box).toContainText("Terminal");
+  await expect(box.getByRole("button", { name: "Do not send" })).toBeFocused();
+  await expect(page.getByTestId("panel")).toHaveAttribute("data-ai", "waiting");
+  expect(await sentCount(page)).toBe(0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(box.getByRole("button", { name: "Send once" })).toBeFocused();
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(box).toHaveCount(0);
+  expect(await sentCount(page)).toBe(1);
+  await expect(panel(page).getByRole("log")).toContainText("why is the test failing?");
+});
+
+test("cloud: Do not send leaves nothing behind", async ({ page }) => {
+  await boot(page);
+  await chooseAi(page, "Ask for cloud");
+  await press(page, askHint(page));
+  await panel(page).getByRole("textbox").fill("why is the test failing?");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter"); // focus is on Do not send
+  await expect(panel(page)).toContainText("Not sent. Nothing left this computer.");
+  expect(await sentCount(page)).toBe(0);
+});
+
+test("disabled: the panel says so, Open Settings lands in the AI section, the hint changes", async ({ page }) => {
+  await boot(page);
+  await chooseAi(page, "Disabled");
+  await expect(askHint(page)).toContainText("AI is off · search still works");
+  await press(page, askHint(page));
+  await expect(panel(page)).toContainText("AI is disabled");
+  await expect(panel(page)).toContainText("Turn it on in Settings");
+  await expect(panel(page)).toContainText("AI is disabled. Search and apps still work.");
+  await expect(panel(page).getByRole("textbox")).toHaveAttribute("aria-disabled", "true");
+  await expect(panel(page).getByRole("button", { name: "Send · Enter" })).toBeDisabled();
+  await expect(panel(page).getByRole("button", { name: /Prepare my DevPulse/ })).toHaveCount(0);
+  await press(page, panel(page).getByRole("button", { name: "Open Settings" }));
+  await expect(panel(page)).toHaveCount(0);
+  await expect(nav(page, "AI")).toHaveAttribute("aria-current", "true");
+  await expect(title(page)).toBeFocused();
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`axe: AI off and asking are clean (${theme})`, async ({ page }) => {
+    await boot(page, theme === "light" ? "?scene=light" : "");
+    await chooseAi(page, "Ask for cloud");
+    await press(page, askHint(page));
+    await panel(page).getByRole("textbox").fill("why is the test failing?");
+    await page.keyboard.press("Enter");
+    await expect(panel(page).getByRole("group", { name: "Send this request?" })).toBeVisible();
+    await page.waitForTimeout(400); // fades would skew contrast
+    expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+    await page.keyboard.press("Escape");
+    await chooseAi(page, "Disabled");
+    await press(page, askHint(page));
+    await page.waitForTimeout(400); // fades would skew contrast
+    expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
+  });
+}

@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { Tab, TabList } from "../ui";
+import { usePreferences } from "../store/preferences";
 import { useProject } from "../store/project";
 import { useShell } from "../store/shell";
 import { SPACE_IDS, SPACES, spaceCopy, type SpaceId } from "./fixtures";
@@ -23,7 +24,9 @@ export function WorkspaceTabs() {
   const setSpace = useShell((s) => s.setSpace);
   const sp = SPACES[current];
   const { fixed, ran } = useProject();
-  const { sub, hint } = spaceCopy(current, fixed, ran);
+  const off = usePreferences((x) => x.ai) === "off";
+  const { sub, hint: spaceHint } = spaceCopy(current, fixed, ran);
+  const hint = off ? "AI is off · search still works" : spaceHint;
   return (
     <div className={css.host}>
       <div className={css.head}>
