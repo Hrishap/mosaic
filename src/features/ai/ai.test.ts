@@ -620,7 +620,8 @@ describe('cloud and disabled states', () => {
     expect(sent()[0]).toMatchObject({ can: false, detail: 'Browser, Terminal, Code' })
     expect(ai.getState()).toMatchObject({ phase: 'planned', sentOut: true, asking: null })
     ai.getState().approve()
-    expect(added()).toHaveLength(1) // approving sends nothing more
+    sched.step(STEP_MS * 4)
+    expect(sent()).toHaveLength(1) // approving sends nothing more
   })
 
   it('allowing a send whose source was hidden meanwhile refuses and records nothing', () => {
