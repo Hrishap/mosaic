@@ -328,3 +328,177 @@ for (const theme of ["dark", "light"] as const) {
     await axe();
   });
 }
+
+// ---- Phase 2 acceptance (docs/09, docs/01 demo script). ----
+const watch = (page: Page) => {
+  const problems: string[] = [];
+  page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+  page.on("pageerror", (e) => problems.push(e.message));
+  return problems;
+};
+const prime = (page: Page, prefs: object) =>
+  page.addInitScript((v) => localStorage.setItem("mosaic.system.v1", JSON.stringify(v)), { v: 1, theme: "dark", motion: "on", transparency: "on", scale: 100, ...prefs });
+// Elements whose shadow still carries one of the two ambient layers (docs/03 section 3).
+const ambientCount = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => /0px (24px 48px|12px 28px)/.test(getComputedStyle(e).boxShadow)).length);
+const running = (page: Page) => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
+const emulate = async (page: Page, features: { name: string; value: string }[]) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia", { features });
+};
+
+const SCENES = ["launcher", "command", "search", "spaces", "history", "safe", "settings", "light"];
+const VARIANTS = [
+  { name: "effects on", prefs: {}, calm: false },
+  { name: "reduce motion", prefs: { motion: "off" }, calm: true },
+  { name: "reduce transparency", prefs: { transparency: "off" }, calm: true },
+  { name: "OS reduced motion", prefs: {}, calm: true, os: [{ name: "prefers-reduced-motion", value: "reduce" }] },
+  { name: "OS reduced transparency", prefs: {}, calm: true, os: [{ name: "prefers-reduced-transparency", value: "reduce" }] },
+];
+for (const scene of SCENES) {
+  for (const theme of ["dark", "light"]) {
+    for (const v of VARIANTS) {
+      test(`sweep ${scene} ${theme}, ${v.name}: no console errors, axe 0, calm means calm`, async ({ page }) => {
+        const problems = watch(page);
+        await prime(page, { theme, ...v.prefs });
+        if (v.os) await emulate(page, v.os);
+        await boot(page, `?scene=${scene}`);
+        await expect(html(page)).toHaveAttribute("data-theme", scene === "light" ? "light" : theme);
+        await page.waitForTimeout(700); // layer fades and mount animations settle before contrast is read
+        if (v.calm) {
+          await expect(page.getByTestId("desktop")).toHaveCSS("filter", "none");
+          await expect(page.locator("[data-aura]:visible")).toHaveCount(0);
+          expect(await ambientCount(page)).toBe(0);
+          expect(await running(page)).toBe(0);
+        }
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        expect(problems).toEqual([]);
+      });
+    }
+  }
+}
+for (const theme of ["dark", "light"]) {
+  test(`sweep: higher contrast on, ${theme}, every scene: axe 0`, async ({ page }) => {
+    test.slow();
+    const problems = watch(page);
+    await prime(page, { theme, contrast: "on" });
+    for (const scene of SCENES) {
+      await boot(page, `?scene=${scene}`);
+      await expect(html(page)).toHaveAttribute("data-contrast", "on");
+      await page.waitForTimeout(700);
+      expect((await new AxeBuilder({ page }).analyze()).violations, scene).toEqual([]);
+    }
+    expect(problems).toEqual([]);
+  });
+}
+
+// Reaches a control with Tab alone, so a control the keyboard cannot get to fails the run.
+const tabUntil = async (page: Page, target: Locator) => {
+  await expect(target).toBeVisible();
+  for (let i = 0; i < 200; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+    await page.keyboard.press("Tab");
+  }
+  await expect(target).toBeFocused();
+};
+
+for (const mode of ["keyboard", "pointer, both Reduce settings on"]) {
+  test(`demo steps 1 to 6, ${mode}`, async ({ page }) => {
+    test.slow(); // real step timers and many Tab presses
+    const kb = mode === "keyboard";
+    const problems = watch(page);
+    if (!kb) await prime(page, { motion: "off", transparency: "off" });
+    await boot(page); // step 1
+    const act = async (target: Locator) => {
+      if (kb) {
+        await tabUntil(page, target);
+        await page.keyboard.press("Enter");
+      } else await target.click();
+    };
+    const ai = page.getByRole("dialog", { name: "Ask MOSAIC" });
+    const prompt = ai.getByRole("textbox", { name: "Tell MOSAIC what to do" });
+    const aiBtn = (name: string) => ai.getByRole("button", { name, exact: true });
+    const openAI = async () => {
+      if (kb) await page.keyboard.press("Control+Space");
+      else await spine(page).getByRole("button", { name: /^MOSAIC AI/ }).click();
+      await expect(prompt).toBeFocused();
+    };
+    const tell = async (text: string) => {
+      if (kb) await tabUntil(page, prompt);
+      else await prompt.click();
+      await page.keyboard.press("Control+a");
+      await page.keyboard.type(text);
+      await page.keyboard.press("Enter");
+    };
+    const spaces = page.getByRole("dialog", { name: "Spaces" });
+
+    // 2. Spaces: restore a saved DevPulse layout.
+    await act(spine(page).getByRole("button", { name: "Spaces", exact: true }));
+    await act(spaces.getByRole("group", { name: "Saved layouts" }).getByRole("button", { name: /Friday standup/ }));
+    await act(spaces.getByRole("button", { name: "Restore this layout" }));
+    await expect(spaces).toHaveCount(0);
+
+    // 3. Prepare DevPulse, approve, then ask what is failing.
+    await openAI();
+    await tell("Prepare my DevPulse workspace");
+    await act(aiBtn("Approve and run 4 steps"));
+    await expect(ai).toContainText("Finished at 14:20");
+    await tell("what is failing?");
+    await expect(ai.getByRole("log", { name: "Conversation with MOSAIC" })).toContainText("From pulse.ts, pulse.test.ts · Terminal: npm test");
+    await page.keyboard.press("Escape");
+    await expect(ai).toHaveCount(0);
+    if (kb) await expect(spine(page).locator(":focus")).toHaveCount(1); // focus returns to the Spine button that opened it
+
+    // 4. Search: where the file is and why it matched.
+    const sdialog = page.getByRole("dialog", { name: "Universal search" });
+    const sfield = page.getByRole("textbox", { name: "Search files, apps, notes, screenshots and workspaces" });
+    if (kb) await page.keyboard.press("Control+k");
+    else await spine(page).getByRole("button", { name: /^Search/ }).click();
+    await expect(sfield).toBeFocused();
+    await page.keyboard.type("pulse.test.ts");
+    await act(sdialog.getByRole("button", { name: /pulse\.test\.ts/ }).first());
+    const preview = sdialog.getByRole("region", { name: "Preview" });
+    await expect(preview.locator("dt:text-is('Source') + dd")).toHaveText("~/Projects/devpulse/tests/pulse.test.ts");
+    await expect(preview.locator("dt:text-is('Why') + dd")).not.toBeEmpty();
+    await page.keyboard.press("Escape");
+    await expect(sdialog).toHaveCount(0);
+    if (kb) await expect(spine(page).locator(":focus")).toHaveCount(1); // focus returns to the Spine button that opened it
+
+    // 5. Organise Downloads: review, approve.
+    await openAI();
+    await tell("organize my downloads");
+    await act(aiBtn("Review details"));
+    await expect(ai.locator("dl")).toContainText("4 files move. None are deleted or overwritten.");
+    await act(aiBtn("Approve 4 moves"));
+    await expect(ai).toContainText("4 files moved");
+
+    // 6. Undo one move from Action History.
+    await act(aiBtn("Open Action History"));
+    const history = page.getByTestId("win-ledger");
+    const entry = history.getByRole("group", { name: "Actions" }).getByRole("button", { name: /login-flow-v3\.png/ });
+    await act(entry);
+    await act(history.getByRole("button", { name: "Undo this action" }));
+    await act(history.getByRole("button", { name: "Confirm undo" }));
+    await expect(entry).toContainText("Undone");
+    expect(problems).toEqual([]);
+  });
+}
+
+test("higher contrast, dark: a hovered control on an inactive tab uses the full text colour", async ({ page }) => {
+  await prime(page, { contrast: "on" });
+  await boot(page);
+  const tab = page.locator('[class*="tab"][data-active="false"]').first();
+  await tab.locator("button").last().hover();
+  const [c, tx] = await tab.locator("button").last().evaluate((e) => [getComputedStyle(e).color, getComputedStyle(document.documentElement).getPropertyValue("--tx")]);
+  const probe = await page.evaluate((v) => { const d = document.createElement("i"); d.style.color = v; document.body.append(d); const r = getComputedStyle(d).color; d.remove(); return r; }, tx.trim());
+  expect(c).toBe(probe);
+});
+
+for (const scene of ["safe", "settings", "light"]) {
+  test(`screenshot ${scene}, motion off, for the by-eye comparison`, async ({ page }) => {
+    await prime(page, { motion: "off" });
+    await boot(page, `?scene=${scene}`);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `test-results/2c-${scene}.png` });
+  });
+}

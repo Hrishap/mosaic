@@ -79,3 +79,12 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - In Search, the results are one Tab stop: arrows, `Home` and `End` move between them; Tab goes on to the preview and its buttons.
 - To send one window to MOSAIC AI as read-only context, drag its tab to the MOSAIC AI target, or use the window menu (`Shift F10`).
 - Answers are scripted: no model runs, and nothing leaves the computer.
+
+## Phase 2c: Safe Space, Settings, light theme (simulated)
+
+- Scenes: `/?scene=safe` (Safe Space, idle, all four permissions blocked), `/?scene=settings` and `/?scene=light`. The other scenes (`launcher`, `command`, `search`, `spaces`, `history`) work in both themes.
+- Settings (Spine, bottom): theme, wallpaper, window scale, Reduce motion, Reduce transparency, higher contrast, snapping and the AI mode. Choices are saved in this browser (`mosaic.system.v1`); Reset clears them. Network, Users, Notifications, Memory, Modes and Software only say which phase builds them.
+- AI modes: Local (default), Cloud (a box lists the data before anything is sent, and nothing really is) and Disabled (the panel says so and links to Settings).
+- Safe Space is simulated: no script runs, nothing is really isolated, nothing is sent. Run, Stop and Discard only change what the window shows and record Action History entries.
+- Reduce motion and Reduce transparency follow the operating system settings too.
+- Token proposals for docs/03, not yet adopted there: `--amb2` (`#DB9C55`, the amber second tone for Safe Space) and `--app-settings` (`#8EA1AD`, the Settings app colour).
