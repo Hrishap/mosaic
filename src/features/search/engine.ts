@@ -75,6 +75,7 @@ export function search(query: string, fs: FilesState, current: SpaceId, live: Li
       item.path = pathOf(fs, node.id);
     }
     if (!words.length) {
+      if (item.id === "safe") continue; // typed queries only, as in the source
       if (space !== "study") found.push({ ...item, why: "Used with DevPulse recently", score: 3 });
       continue;
     }

@@ -553,3 +553,18 @@ for (const theme of ["dark", "light"]) {
     await page.mouse.up();
   });
 }
+
+test("the prepare suggestion drops 'failing' once the fix is applied", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => (window as unknown as Hooks).__project.getState().setFixed(true));
+  await openAI(page);
+  await expect(button(page, /^Prepare my DevPulse workspace/)).toContainText("Open the test, apply the Build layout, run tests");
+});
+
+test("a long thread keeps the panel inside 812 px with the field and actions in view", async ({ page }) => {
+  await boot(page);
+  await openAI(page);
+  for (let i = 0; i < 8; i++) await ask(page, "what is failing?");
+  expect((await dialog(page).getByTestId("panel").boundingBox())!.height).toBeLessThanOrEqual(812);
+  await expect(field(page)).toBeInViewport();
+});

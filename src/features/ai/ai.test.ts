@@ -8,6 +8,7 @@ import { createManualScheduler, type Scheduler } from '../../sim/scheduler'
 import { useFiles } from '../../store/files'
 import { useIntent } from '../../store/intent'
 import { useProject } from '../../store/project'
+import { usePreferences } from '../../store/preferences'
 import { swapScheduler, useShell } from '../../store/shell'
 import { undoEntry } from '../../store/undo'
 import { useHistory } from '../history/store'
@@ -39,6 +40,7 @@ const send = (app: AppId) => {
 }
 
 beforeEach(() => {
+  usePreferences.getState().reset()
   swapScheduler((sched = createManualScheduler()))
   useHistory.setState(initial.history, true)
   useFiles.setState(initial.files, true)
@@ -317,6 +319,11 @@ describe('prepare', () => {
 })
 
 describe('thread', () => {
+  it('never offers Settings to the AI: no chip and no drop target', () => {
+    shell().openSettings()
+    expect(chipsOf(shell().sets.dev, {}).map((c) => c.app)).not.toContain('settings')
+    expect(dropRects('dev', 'settings').map((r) => r.id)).toEqual(['study', 'reel'])
+  })
   it('derives chips from the visible windows of the current workspace', () => {
     expect(chipsOf(shell().sets.dev, {}).map((c) => c.name)).toEqual(['Browser', 'Terminal', 'Code'])
     ai.getState().only('term')
@@ -493,7 +500,7 @@ describe('a window sent to MOSAIC AI', () => {
   const frames = () => shell().sets.dev.map(({ app, x, y, w, h, max, min }) => ({ app, x, y, w, h, max, min }))
   const dragToAI = () => {
     shell().setLayer(null)
-    const r = dropRects('dev').find((t) => t.id === 'ai')!
+    const r = dropRects('dev', 'code').find((t) => t.id === 'ai')!
     shell().startDrag('term', 'move', { x: 300, y: 100, rl: 0, rt: 0 }, 1.25)
     shell().moveDrag({ x: (r.x + r.w / 2 + 68) * 1.25, y: (r.y + r.h / 2) * 1.25 })
     expect(shell().drag!.over).toBe('ai')
@@ -592,5 +599,127 @@ describe('a window sent to MOSAIC AI', () => {
     sched.step(60000)
     expect(ai.getState()).toMatchObject({ phase: 'planned', plan: held, thread })
     expect(parents()).toEqual(before)
+  })
+})
+
+describe('cloud and disabled states', () => {
+  const setAi = (ai: 'local' | 'cloud' | 'off') => usePreferences.getState().set({ ai })
+  const sent = () => added().filter((e) => e.title.startsWith('Sent a request'))
+
+  it('cloud asks before reading; allowing twice records once and plans', () => {
+    setAi('cloud')
+    ai.getState().submit('organize my downloads')
+    expect(ai.getState().asking).toMatchObject({ text: 'organize my downloads', task: 'organize' })
+    sched.step(60000)
+    expect(ai.getState().plan).toBeNull()
+    expect(added()).toHaveLength(0)
+    ai.getState().allowSend()
+    ai.getState().allowSend()
+    sched.step(READ_MS)
+    expect(sent()).toHaveLength(1)
+    expect(sent()[0]).toMatchObject({ can: false, detail: 'Browser, Terminal, Code' })
+    expect(ai.getState()).toMatchObject({ phase: 'planned', sentOut: true, asking: null })
+    ai.getState().approve()
+    sched.step(STEP_MS * 4)
+    expect(sent()).toHaveLength(1) // approving sends nothing more
+  })
+
+  it('allowing a send whose source was hidden meanwhile refuses and records nothing', () => {
+    setAi('cloud')
+    ai.getState().choose('organize')
+    expect(ai.getState().asking).not.toBeNull()
+    ai.getState().toggleChip('files')
+    ai.getState().allowSend()
+    expect(sent()).toHaveLength(0)
+    expect(ai.getState().asking).toBeNull()
+    expect(last()).toMatchObject({ warn: true })
+  })
+
+  it('answers after an allowed send, and refusing records nothing', () => {
+    setAi('cloud')
+    ai.getState().submit('why is the test failing?')
+    ai.getState().allowSend()
+    sched.step(READ_MS)
+    expect(sent()).toHaveLength(1)
+    expect(ai.getState().thread).toHaveLength(2)
+    ai.getState().submit('what is failing?')
+    ai.getState().refuseSend()
+    expect(ai.getState().asking).toBeNull()
+    expect(ai.getState().message).toBe('Not sent. Nothing left this computer.')
+    expect(sent()).toHaveLength(1)
+  })
+
+  it('searches without asking, refuses a hidden source before asking, drops asking on interrupt or leaving cloud', () => {
+    setAi('cloud')
+    ai.getState().submit('find the login screenshot')
+    expect(shell().layer).toBe('search')
+    expect(ai.getState().asking).toBeNull()
+    shell().setLayer('command')
+    ai.getState().toggleChip('files')
+    ai.getState().submit('organize my downloads')
+    expect(ai.getState().asking).toBeNull()
+    expect(last()).toMatchObject({ warn: true })
+    ai.getState().toggleChip('files')
+    ai.getState().choose('organize')
+    expect(ai.getState().asking).toMatchObject({ chosen: true })
+    ai.getState().interrupt()
+    expect(ai.getState().asking).toBeNull()
+    ai.getState().choose('organize')
+    setAi('local')
+    expect(ai.getState().asking).toBeNull()
+  })
+
+  it('turning off while asking drops asking and records nothing', () => {
+    setAi('cloud')
+    ai.getState().submit('why is the test failing?')
+    expect(ai.getState().asking).not.toBeNull()
+    setAi('off')
+    expect(ai.getState().asking).toBeNull()
+    expect(sent()).toHaveLength(0)
+  })
+
+  it('turning off during a run stops it and keeps what ran with its Undo', () => {
+    plan('organize')
+    ai.getState().approve()
+    sched.step(STEP_MS)
+    expect(ai.getState().phase).toBe('running')
+    setAi('off')
+    expect(ai.getState().phase).toBe('stopped')
+    const ran = added().length
+    expect(ran).toBeGreaterThan(0)
+    sched.step(STEP_MS * 4)
+    expect(added()).toHaveLength(ran)
+    ai.getState().undoRun()
+    expect(parents().filter((p) => p === 'downloads')).toHaveLength(4)
+  })
+
+  it('load in cloud mode builds no plan without the ask', () => {
+    setAi('cloud')
+    ai.getState().load('organize')
+    sched.step(60000)
+    expect(ai.getState().plan).toBeNull()
+    expect(ai.getState().phase).toBe('idle')
+  })
+
+  it('off does nothing, drops a waiting plan, and keeps a finished run with its Undo', () => {
+    plan('organize')
+    setAi('off')
+    expect(ai.getState().plan).toBeNull()
+    ai.getState().approve()
+    ai.getState().submit('organize my downloads')
+    ai.getState().choose('organize')
+    ai.getState().load('organize')
+    sched.step(60000)
+    expect(added()).toHaveLength(0)
+    expect(ai.getState().plan).toBeNull()
+    setAi('local')
+    plan('organize')
+    ai.getState().approve()
+    sched.step(STEP_MS * 4)
+    expect(ai.getState().phase).toBe('done')
+    setAi('off')
+    expect(ai.getState().plan).not.toBeNull()
+    ai.getState().undoRun()
+    expect(parents()).toEqual(['downloads', 'downloads', 'downloads', 'downloads'])
   })
 })

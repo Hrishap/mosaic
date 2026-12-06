@@ -12,7 +12,7 @@ export function WorkspaceDrop() {
   const current = useShell((s) => s.current);
   const sets = useShell((s) => s.sets);
   if (!drag || drag.mode !== "move" || drag.ids.length !== 1 || !drag.go) return null;
-  const rects = dropRects(current);
+  const rects = dropRects(current, drag.app);
   const head = `Drop ${APPS[drag.app].name} on a target: move it, or ask MOSAIC AI`;
   return (
     <div role="group" aria-label={head} className={css.host}>

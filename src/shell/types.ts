@@ -1,4 +1,4 @@
-export type AppId = 'code' | 'web' | 'term' | 'files' | 'notes' | 'pdf' | 'ledger'
+export type AppId = 'code' | 'web' | 'term' | 'files' | 'notes' | 'pdf' | 'ledger' | 'settings' | 'safe'
 
 export type Rect = { x: number; y: number; w: number; h: number }
 

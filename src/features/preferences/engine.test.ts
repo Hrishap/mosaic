@@ -14,8 +14,14 @@ describe("preferences engine", () => {
     expect(parsePrefs(raw)).toEqual({ ...DEFAULT_PREFS, theme: "light" });
   });
 
+  it("fills the 2c fields into a 2b record and drops junk in them", () => {
+    expect(parsePrefs('{"v":1,"theme":"light","motion":"off","transparency":"on","scale":100}')).toEqual({ ...DEFAULT_PREFS, theme: "light", motion: "off" });
+    expect(parsePrefs('{"v":1,"wallpaper":"x","ai":true,"snap":0,"contrast":"on"}')).toEqual({ ...DEFAULT_PREFS, contrast: "on" });
+    expect(DEFAULT_PREFS).toMatchObject({ wallpaper: "space", contrast: "off", snap: "on", ai: "local" });
+  });
+
   it("round-trips", () => {
-    const p: Prefs = { theme: "light", motion: "off", transparency: "off", scale: 125 };
+    const p: Prefs = { theme: "light", motion: "off", transparency: "off", scale: 125, wallpaper: "reel", contrast: "on", snap: "off", ai: "cloud" };
     expect(parsePrefs(serializePrefs(p))).toEqual(p);
     expect(JSON.parse(serializePrefs(p)).v).toBe(1);
   });

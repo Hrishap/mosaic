@@ -3,15 +3,23 @@ export type Prefs = {
   motion: "on" | "off";
   transparency: "on" | "off";
   scale: 90 | 100 | 110 | 125;
+  wallpaper: "space" | "dev" | "study" | "reel";
+  contrast: "off" | "on";
+  snap: "on" | "off";
+  ai: "local" | "cloud" | "off";
 };
 
-export const DEFAULT_PREFS: Prefs = { theme: "dark", motion: "on", transparency: "on", scale: 100 };
+export const DEFAULT_PREFS: Prefs = { theme: "dark", motion: "on", transparency: "on", scale: 100, wallpaper: "space", contrast: "off", snap: "on", ai: "local" };
 
 const OPTIONS: { [K in keyof Prefs]: readonly Prefs[K][] } = {
   theme: ["dark", "light"],
   motion: ["on", "off"],
   transparency: ["on", "off"],
   scale: [90, 100, 110, 125],
+  wallpaper: ["space", "dev", "study", "reel"],
+  contrast: ["off", "on"],
+  snap: ["on", "off"],
+  ai: ["local", "cloud", "off"],
 };
 
 /** Stored data is untrusted: bad JSON or version gives defaults; bad fields fall back one by one. */

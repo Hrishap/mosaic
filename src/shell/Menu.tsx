@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useShell } from "../store/shell";
-import { APPS } from "./apps";
+import { AI_BLIND, APPS } from "./apps";
 import { activeApp } from "./engine";
+import { focusWindow } from "./Spine";
 import { SPACES } from "./fixtures";
 import type { MenuState } from "./scenes";
 import css from "./Menu.module.css";
@@ -64,14 +65,14 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
         ...(Object.keys(SPACES) as (keyof typeof SPACES)[])
           .filter((id) => id !== st.current)
           .map((id) => ({ label: `Move to ${SPACES[id].name}`, key: SPACES[id].num, run: () => st.moveWindow(app, id) })),
-        {
+        ...(AI_BLIND.includes(app) ? [] : [{
           label: `Ask MOSAIC AI about ${APPS[app].name}`,
           run() {
             // The panel returns focus to whatever holds it as it opens, and this menu is about to vanish.
             if (origin instanceof HTMLElement) origin.focus({ preventScroll: true });
             st.askAI(app);
           },
-        },
+        }]),
         "sep",
         { label: "Close window", danger: true, run: () => st.close(app) },
       ],
@@ -82,10 +83,10 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
       title: "Spine",
       sub: "Icons only",
       items: [
-        { label: "Show labels under icons", run: later("Spine labels", 2) },
+        { label: "Show labels under icons", run: later("Spine labels", 3) },
         "sep",
         { label: "Arrange this space…", run: () => st.setPanel("arrange") },
-        { label: "Settings", run: later("Settings", 2) },
+        { label: "Settings", run() { st.openSettings(); focusWindow("settings"); } },
       ],
     };
   }
@@ -99,9 +100,9 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
       "sep",
       { label: "Ask MOSAIC AI", key: "Ctrl Space", run: () => st.setLayer("command") },
       { label: "Search", key: "Ctrl K", run: () => st.setLayer("search") },
-      { label: "Clipboard history", run: later("Clipboard history", 2) },
+      { label: "Clipboard history", run: later("Clipboard history", 3) },
       "sep",
-      { label: "Wallpaper and appearance…", run: later("Appearance settings", 2) },
+      { label: "Wallpaper and appearance…", run() { st.openSettings("appearance"); focusWindow("settings"); } },
     ],
   };
 }

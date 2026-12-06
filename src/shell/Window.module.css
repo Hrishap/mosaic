@@ -93,6 +93,7 @@
   cursor: pointer;
 }
 .ctl:hover { background: var(--line); }
+.tab[data-active="false"] .ctl:hover { color: var(--tx); } /* higher contrast dark: the hover wash left the inherited label colour at about 2.9:1 */
 /* Mint ring outside, label-colour band inside: 3:1 against the tab and against the ring on both themes. */
 .title:focus-visible, .ctl:focus-visible {
   outline: 2px solid var(--focus);
@@ -128,6 +129,7 @@
   filter: var(--inactive-filter);
   transition: box-shadow var(--t-focus) var(--ease), filter var(--t-focus) var(--ease);
 }
+.content { position: absolute; inset: 0; zoom: var(--ui-scale, 1); }
 .body[data-linked="true"] { --edge: var(--mint); }
 .body[data-linked="true"]::before {
   content: "";
@@ -169,3 +171,10 @@ html[data-transparency="off"] .body, html[data-motion="off"] .body { --shadow-am
   transition: opacity var(--t-menu) var(--ease);
 }
 .ghost[data-on="true"] { opacity: 1; }
+
+/* Safe Space: striped tab and a 5 px amber body edge, active or not. */
+.frame[data-app="safe"] .tab, .frame[data-app="safe"] .tab[data-active="true"] {
+  background: repeating-linear-gradient(135deg, var(--amb) 0 14px, var(--amb2) 14px 28px);
+  color: var(--on-amb);
+}
+.frame[data-app="safe"] .body, .frame[data-app="safe"] .body[data-active="true"] { --edge: var(--amb); border: 5px solid var(--amb); border-top-width: 5px; }

@@ -35,6 +35,7 @@ export function summary(task: TaskId, phase: 'stopped' | 'done', rows: SummaryRo
     const body = undone ? 'What ran has been undone where possible.'
       : rows.some((r) => r.recorded !== undefined) ? 'The changes marked Done below the approval line are in Action History. The rest did not run.'
       : ran('open') ? 'Code was opened. No file or layout changed and no test ran.'
+      : task === 'organize' ? 'No file moved. Nothing on this computer changed.'
       : 'Only reading happened. Nothing on this computer changed.'
     return out(`Stopped after ${count('Done') + count('Undone')} of ${plural(rows.filter((r) => r.included).length, 'step')}`, body)
   }

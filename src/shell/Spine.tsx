@@ -18,7 +18,7 @@ const DESTS: { id: string; label: string; d: string; phase: number | null; app?:
   { id: "memory", label: "Memory", d: "M3 4H21V8H3ZM5 10H19V14H5ZM7 16H17V20H7Z", phase: 4 },
   { id: "modes", label: "Modes", d: "M2 2H13V13H2ZM15 2H22V9H15ZM15 11H22V22H15ZM2 15H13V22H2Z", phase: 4 },
   { id: "ledger", label: "Action History", d: "M4 3H8V21H4ZM11 5H21V9H11ZM11 15H18V19H11Z", phase: null, app: "ledger" },
-  { id: "safe", label: "Safe Space", d: "M3 3H9V6H6V9H3ZM15 3H21V9H18V6H15ZM3 15H6V18H9V21H3ZM18 15H21V21H15V18H18ZM9 9H15V15H9Z", phase: 2, tone: "amb" },
+  { id: "safe", label: "Safe Space", d: "M3 3H9V6H6V9H3ZM15 3H21V9H18V6H15ZM3 15H6V18H9V21H3ZM18 15H21V21H15V18H18ZM9 9H15V15H9Z", phase: null, app: "safe", tone: "amb" },
 ];
 const APP_ORDER = Object.keys(APPS) as AppId[];
 const UNREAD = 9; // simulated count
@@ -40,7 +40,7 @@ export function Spine() {
     focusWindow(app);
   };
   // History has its own button above, so it gets no second tile (Desktop.dc.html spineIds).
-  const running = APP_ORDER.filter((a) => a !== "ledger" && wins.some((w) => w.app === a));
+  const running = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && wins.some((w) => w.app === a));
   const rh = Math.min(44, Math.floor(288 / Math.max(1, running.length)));
   const { hh, mm, day } = formatClock(FICTIONAL_NOW);
 
@@ -105,7 +105,7 @@ export function Spine() {
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3H13V21H2ZM15 3H22V11H15ZM15 13H22V21H15Z" fill="currentColor" /></svg>
         <span className={css.tip} aria-hidden="true">Arrange windows</span>
       </button>
-      <button type="button" className={`${css.btn} ${css.small}`} aria-label="Settings" onClick={later("Settings", 2)}>
+      <button type="button" className={`${css.btn} ${css.small}`} aria-label="Settings" data-spine-app="settings" aria-current={act === "settings" && !layer ? "true" : undefined} onClick={() => openApp("settings")}>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5H12V3H17V5H22V8H17V10H12V8H2ZM2 16H6V14H11V16H22V19H11V21H6V19H2Z" fill="currentColor" /></svg>
         <span className={css.tip} aria-hidden="true">Settings</span>
       </button>

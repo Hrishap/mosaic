@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createShellStore } from '../store/shell'
 import { createManualScheduler } from '../sim/scheduler'
 import { effectiveTheme, initialShell, isPanelLayer, sceneFromSearch } from './scenes'
+import { activeApp } from './engine'
 import { snapshots } from './fixtures'
 
 describe('sceneFromSearch', () => {
@@ -31,6 +32,21 @@ describe('sceneFromSearch', () => {
     const { id, state } = sceneFromSearch('?scene=command')
     expect(id).toBe('command')
     expect(state.layer).toBe('command')
+  })
+  it('settings: the Settings window is in front on dev, with no layer or panel', () => {
+    const { id, state } = sceneFromSearch('?scene=settings')
+    expect(id).toBe('settings')
+    const w = state.sets.dev.find((q) => q.app === 'settings')!
+    expect(w).toMatchObject({ x: 220, y: 70, w: 960, h: 700, min: false })
+    expect(activeApp(state.sets.dev)).toBe('settings')
+    expect(state).toMatchObject({ layer: null, panel: null })
+  })
+  it('safe: the Safe Space window is in front on dev at 120, 56, 1130 by 780', () => {
+    const { id, state } = sceneFromSearch('?scene=safe')
+    expect(id).toBe('safe')
+    expect(state.sets.dev.find((q) => q.app === 'safe')).toMatchObject({ x: 120, y: 56, w: 1130, h: 780, min: false })
+    expect(activeApp(state.sets.dev)).toBe('safe')
+    expect(state).toMatchObject({ layer: null, panel: null })
   })
   it('light sets the override only; work has none', () => {
     expect(sceneFromSearch('?scene=light').state.themeOverride).toBe('light')

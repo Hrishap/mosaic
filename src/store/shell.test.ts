@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createManualScheduler } from '../sim/scheduler'
 import { initialShell } from '../shell/scenes'
+import { usePreferences } from './preferences'
 import { createShellStore } from './shell'
 
 const mk = () => {
@@ -11,6 +12,16 @@ type Store = ReturnType<typeof mk>['st']
 const win = (st: Store, app: string) => st.getState().sets.dev.find((w) => w.app === app)
 
 describe('shell store', () => {
+  it('openSettings sets the section and keeps one window; no section keeps the last one', () => {
+    const { st } = mk()
+    expect(st.getState().settings).toBe('appearance')
+    st.getState().openSettings('ai')
+    st.getState().openSettings('ai')
+    st.getState().openSettings()
+    expect(st.getState().settings).toBe('ai')
+    expect(st.getState().sets.dev.filter((w) => w.app === 'settings')).toHaveLength(1)
+  })
+
   it('close removes; minimize then open restores', () => {
     const { st } = mk()
     st.getState().close('web')
@@ -40,6 +51,21 @@ describe('shell store', () => {
     st.getState().endDrag()
     expect(win(st, 'code')).toMatchObject({ x: 16, y: 16, w: 808, h: 868 })
     expect(st.getState().ghost).toBeNull()
+  })
+
+  it('with edge snapping off a drag to the left edge shows no ghost and keeps the dragged frame', () => {
+    const { st } = mk()
+    usePreferences.getState().set({ snap: 'off' })
+    try {
+      st.getState().startDrag('code', 'move', { x: 500, y: 500, rl: 0, rt: 0 }, 1)
+      st.getState().moveDrag({ x: 10, y: 400 })
+      expect(st.getState().ghost).toBeNull()
+      const dragged = { ...win(st, 'code')! }
+      st.getState().endDrag()
+      expect(win(st, 'code')).toEqual(dragged)
+    } finally {
+      usePreferences.getState().set({ snap: 'on' })
+    }
   })
 
   it('cancelDrag restores original frames, clears ghost, stays in the workspace', () => {

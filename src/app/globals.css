@@ -17,7 +17,6 @@ html[data-transparency="off"] {
 
 html {
   height: 100%;
-  font-size: calc(100% * var(--ui-scale, 1));
 }
 
 html,
@@ -42,3 +41,5 @@ a {
 @media (prefers-reduced-transparency: reduce) {
   :root { --blur-layer: 0px; }
 }
+
+::selection { background: var(--mintbg); color: var(--tx); }
