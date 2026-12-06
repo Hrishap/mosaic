@@ -35,6 +35,7 @@ export default function Home() {
   const current = useShell((s) => s.current);
   const layer = useShell((s) => s.layer);
   const away = useSession((s) => s.phase !== "desktop");
+  const visit = useSession((s) => s.mode);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
@@ -70,6 +71,11 @@ export default function Home() {
               <p style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-3)", color: "var(--mu)" }}>Simulated prototype</p>
               {/* Developer route; not an app, so the launcher does not list it. */}
               <Link href="/design" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-6)", color: "var(--mintx)", textDecoration: "underline" }}>Design gallery</Link>
+              {visit && (
+                <p role="status" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "calc(var(--space-6) + var(--space-5))", color: "var(--ambx)" }}>
+                  {visit === "safe" ? "Safe startup mode · restart to leave it" : "Guest session · nothing is kept"}
+                </p>
+              )}
               <WindowLayer id={WORKSPACE_PANEL_ID} labelledBy={workspaceTabId(current)}>
                 {/* Keyed and ordered by uid, so a move between workspaces keeps the node where it is. */}
                 {SPACE_IDS.flatMap((space) => sets[space].map((w) => ({ ...w, space })))

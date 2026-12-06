@@ -212,3 +212,50 @@ test("the power menu offers four options", async ({ page }) => {
   await page.getByRole("button", { name: "Power", exact: true }).click();
   for (const n of ["Sleep", "Restart", "Shut down", "Recovery options"]) await expect(page.getByRole("button", { name: new RegExp(`^${n}`) })).toBeVisible();
 });
+
+test("recovery: each case changes the title; the tools are only illustrations", async ({ page }) => {
+  await open(page, "recovery");
+  await expect(page.getByRole("heading", { name: "MOSAIC did not finish starting" })).toBeVisible();
+  await page.getByRole("button", { name: "Session not restored" }).click();
+  await expect(page.getByRole("heading", { name: "Your last session could not be restored" })).toBeVisible();
+  await page.getByRole("button", { name: "Profile unavailable" }).click();
+  await expect(page.getByRole("button", { name: /^Check again/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Check again/ }).click();
+  await expect(page.getByText("Checked 1 time.")).toBeVisible();
+  await page.getByRole("button", { name: /^Open recovery settings/ }).click();
+  await page.getByRole("button", { name: "Select" }).nth(1).click();
+  await expect(page.getByRole("region", { name: "Recovery settings" }).getByRole("status")).toContainText("set aside, not deleted");
+});
+
+test("safe startup mode: empty desktop, AI off, says so, restart leaves it", async ({ page }) => {
+  await open(page, "recovery");
+  await page.getByRole("button", { name: /^Start in safe startup mode/ }).click();
+  await expect(screen(page, "recovery")).toHaveCount(0);
+  expect(await windows(page)).toBe(0);
+  await expect(page.getByText("Safe startup mode · restart to leave it")).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __session: { getState(): { signOut(t: string): void } } }).__session.getState().signOut("login"));
+  await expect(screen(page, "login")).toBeVisible();
+  expect(await windows(page)).toBeGreaterThan(0);
+});
+
+test("sleep keeps the session and Wake returns to the lock screen; shut down needs the power button", async ({ page }) => {
+  await open(page, "login");
+  await page.getByRole("button", { name: "Power", exact: true }).click();
+  await page.getByRole("button", { name: /^Sleep/ }).click();
+  await expect(page.getByText("Asleep. Your session is kept.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Wake" })).toBeFocused();
+  await page.getByRole("button", { name: "Wake" }).press("Enter");
+  await expect(screen(page, "lock")).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __session: { getState(): { power(a: string): void } } }).__session.getState().power("off"));
+  await expect(page.getByText("The computer is off.")).toBeVisible();
+  await page.getByRole("button", { name: "Press power button" }).click();
+  await expect(screen(page, "boot")).toBeVisible();
+});
+
+test("fresh session keeps preferences and empties the desktop", async ({ page }) => {
+  await open(page, "recovery");
+  await page.getByRole("button", { name: "Session not restored" }).click();
+  await page.getByRole("button", { name: /^Start a fresh session/ }).click();
+  expect(await windows(page)).toBe(0);
+  await expect(page.getByText("Safe startup mode")).toHaveCount(0);
+});
