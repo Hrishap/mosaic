@@ -623,6 +623,17 @@ describe('cloud and disabled states', () => {
     expect(added()).toHaveLength(1) // approving sends nothing more
   })
 
+  it('allowing a send whose source was hidden meanwhile refuses and records nothing', () => {
+    setAi('cloud')
+    ai.getState().choose('organize')
+    expect(ai.getState().asking).not.toBeNull()
+    ai.getState().toggleChip('files')
+    ai.getState().allowSend()
+    expect(sent()).toHaveLength(0)
+    expect(ai.getState().asking).toBeNull()
+    expect(last()).toMatchObject({ warn: true })
+  })
+
   it('answers after an allowed send, and refusing records nothing', () => {
     setAi('cloud')
     ai.getState().submit('why is the test failing?')

@@ -292,6 +292,9 @@ export function createAIStore(scheduler: Scheduler) {
       allowSend() {
         const a = get().asking
         if (!a || mode() !== 'cloud' || busy()) return
+        // A window hidden while the box was open: refuse before anything is recorded.
+        const why = a.task && blocked(a.task)
+        if (why) { set({ asking: null }); return say({ you: false, ...missing(why) }) }
         const shell = useShell.getState()
         const chips = chipsOf(shell.sets[shell.current], get().off, get().sent)
         const detail = chips.filter((c) => c.on).map((c) => c.name).join(', ') || 'No windows'
