@@ -1,0 +1,150 @@
+"use client";
+
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useAI } from "../features/ai/store";
+import { PAUSE_MS } from "../features/session/engine";
+import { OTHERS } from "../features/session/fixtures";
+import { useSafe } from "../features/safe/store";
+import { useSession } from "../features/session/store";
+import { formatClock, FICTIONAL_NOW } from "../sim/clock";
+import { usePreferences } from "../store/preferences";
+import { Button } from "../ui/Button";
+import css from "./Login.module.css";
+import { Access } from "./setupSteps/parts";
+import { Tile } from "./Tile";
+
+// Two fixed rows until Phase 3b feeds the real notification list. The tone bar never carries the meaning alone: the app name is printed.
+const SAMPLE_NOTES = [
+  { app: "Calendar", count: 1, body: "API review with Ananya at 15:00", tone: "amb" },
+  { app: "Terminal", count: 1, body: "DevPulse tests completed — 46 passed, 2 failed", tone: "mint" },
+];
+
+type Who = { id: string; name: string; hint: string; accent: string; shape: "cut" | "step" | "slant"; sub: string };
+
+export function Login({ mode }: { mode: "login" | "lock" }) {
+  const u = useSession((s) => s.profile);
+  const paused = useSession((s) => s.paused);
+  const preview = usePreferences((s) => s.lockPreview);
+  const st = useSession.getState;
+  const [pick, setPick] = useState("me");
+  const [secret, setSecret] = useState("");
+  const [error, setError] = useState("");
+  const [shown, setShown] = useState(false);
+  const [entering, setEntering] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [a11y, setA11y] = useState(false);
+  const [power, setPower] = useState(false);
+  const [confirm, setConfirm] = useState<null | "restart" | "off">(null);
+  const input = useRef<HTMLInputElement>(null);
+  const unlock = useRef<HTMLButtonElement>(null);
+  const me: Who = { id: "me", name: u.name || "Your profile", hint: "Local account", accent: u.accent, shape: u.shape, sub: `${u.username} · local account` };
+  const list: Who[] = [me, ...OTHERS];
+  const cur = mode === "lock" ? me : list.find((x) => x.id === pick) ?? me;
+  const pin = u.method === "pin";
+  const clock = formatClock(FICTIONAL_NOW);
+  const level = preview === "hidden" || hidden ? "hidden" : preview;
+  const running = (useAI.getState().phase === "running" ? 1 : 0) + (useSafe.getState().phase === "running" ? 1 : 0);
+
+  useEffect(() => { (input.current ?? unlock.current)?.focus({ preventScroll: true }); }, [pick, entering]);
+  // The pause ends by itself: its message goes with it.
+  const message = !paused && error.startsWith("Too many") ? "" : error;
+
+  const submit = () => {
+    const r = st().trySecret(secret);
+    if (r.ok) return;
+    setSecret("");
+    setError(r.message);
+  };
+  const onKey = (e: KeyboardEvent) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); submit(); } };
+  const act = (a: "sleep" | "restart" | "off" | "recovery") => () => { setPower(false); setConfirm(null); st().power(a); };
+  const ask = (a: "restart" | "off") => () => (running ? setConfirm(a) : act(a)());
+
+  const field = (
+    <div className={css.form} onKeyDown={onKey}>
+      <input ref={input} className={css.input} type={shown ? "text" : "password"} value={secret} aria-label={pin ? "PIN" : "Password"} aria-invalid={!!message} aria-describedby="login-err"
+        disabled={paused} autoComplete="off" onChange={(e) => { setSecret(e.target.value); if (!paused) setError(""); }} />
+      <button type="button" className={css.btn} aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</button>
+      <Button variant="primary" disabled={paused} onClick={submit}>{mode === "lock" ? "Unlock" : "Sign in"}</Button>
+    </div>
+  );
+  const errLine = <div id="login-err" className={css.error} role="alert">{message}</div>;
+  const demo = <p className={css.demo}>Demonstration sign-in, not real security. {pin ? "Any 6 digits unlock." : "Any 4 or more characters unlock."} Type “wrong” to see the error. After three failures entry pauses for {PAUSE_MS / 1000} seconds.</p>;
+
+  const bar = (
+    <div className={css.bar}>
+      <button type="button" className={css.btn} aria-expanded={a11y} onClick={() => { setA11y(!a11y); setPower(false); }}>Accessibility</button>
+      <button type="button" className={css.btn} aria-expanded={power} onClick={() => { setPower(!power); setA11y(false); setConfirm(null); }}>Power</button>
+    </div>
+  );
+  const powerPanel = power && (
+    <div role="dialog" aria-label="Power options" className={css.power} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setPower(false); } }}>
+      {confirm ? (
+        <div className={css.confirm} role="alertdialog" aria-label={confirm === "off" ? "Shut down now?" : "Restart now?"}>
+          <p><strong>{confirm === "off" ? "Shut down now?" : "Restart now?"}</strong><br />{running} run{running === 1 ? "" : "s"} will stop. Anything already recorded stays in Action History. This cannot be undone.</p>
+          <div className={css.row}><Button size={32} variant="danger" onClick={act(confirm)}>{confirm === "off" ? "Shut down" : "Restart"}</Button><Button size={32} autoFocus onClick={() => setConfirm(null)}>Cancel</Button></div>
+        </div>
+      ) : (
+        <>
+          <button type="button" className={css.item} autoFocus onClick={act("sleep")}><b>Sleep</b><span>Keeps your session</span></button>
+          <button type="button" className={css.item} onClick={ask("restart")}><b>Restart</b><span>Closes the session</span></button>
+          <button type="button" className={css.item} onClick={ask("off")}><b>Shut down</b><span>Turns the computer off</span></button>
+          <button type="button" className={css.item} onClick={act("recovery")}><b>Recovery options</b><span>If something is not starting</span></button>
+        </>
+      )}
+    </div>
+  );
+  const extras = <>{bar}{powerPanel}{a11y && <Access onClose={() => setA11y(false)} />}</>;
+
+  if (mode === "lock") {
+    return (
+      <div className={css.lock}>
+        <div>
+          <div className={css.clock}>{clock.hh}:{clock.mm}</div>
+          <div className={css.date}>Friday 27 November</div>
+        </div>
+        <div className={css.who}>
+          <Tile name={me.name} accent={me.accent} shape={me.shape} size={64} />
+          <div className={css.name}>{me.name}</div>
+          <div className={css.sub}>Locked · your session is kept</div>
+          {entering ? (<>{field}{errLine}{demo}</>) : <Button ref={unlock} variant="primary" onClick={() => setEntering(true)}>Unlock</Button>}
+          <div className={css.notes} aria-label="Notifications while locked">
+            <h2>{level === "hidden" ? "Notifications hidden" : `${SAMPLE_NOTES.length} notifications`}</h2>
+            {level !== "hidden" && SAMPLE_NOTES.map((n) => (
+              <div key={n.app} className={css.note} data-tone={n.tone}><span><b>{n.app}</b>{level === "full" ? n.body : `${n.count} new notification${n.count === 1 ? "" : "s"}`}</span></div>
+            ))}
+            <div className={css.sample}>Sample. {level === "hidden" ? "Contents hidden." : level === "names" ? "Showing app names only." : "Showing full previews."} Approvals are never answered from here.</div>
+            {preview !== "hidden" && <button type="button" className={css.btn} aria-pressed={hidden} onClick={() => setHidden(!hidden)}>{hidden ? "Show again" : "Hide for now"}</button>}
+          </div>
+        </div>
+        {extras}
+      </div>
+    );
+  }
+
+  return (
+    <div className={css.login}>
+      <nav className={css.list} aria-label="Accounts">
+        <div className={css.brand}>
+          <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M0 0H19V13H0Z" fill="var(--mint)" /><path d="M22 0H32V22H22ZM0 16H10V32H0Z" fill="var(--tx)" /><path d="M13 16H19V25H32V32H13Z" fill="var(--mu)" /><path d="M13 13H19L13 19Z" fill="var(--amb)" /></svg>
+          <span>MOSAIC</span>
+        </div>
+        <div className={css.lede}>Who is signing in?</div>
+        {list.map((x) => (
+          <button key={x.id} type="button" className={css.acct} aria-current={x.id === cur.id} onClick={() => { setPick(x.id); setSecret(""); setError(""); }}>
+            <Tile name={x.name} accent={x.accent} shape={x.shape} size={40} />
+            <span><b>{x.name}</b><span>{x.hint}</span></span>
+          </button>
+        ))}
+      </nav>
+      <div className={css.main}>
+        <Tile name={cur.name} accent={cur.accent} shape={cur.shape} size={64} />
+        <div className={css.name}>{cur.name}</div>
+        <div className={css.sub}>{cur.sub}</div>
+        {cur.id === "me" && <>{field}{errLine}{demo}</>}
+        {cur.id === "guest" && <><p className={css.demo}>A temporary session with an empty desktop. Nothing is kept after sign-out.</p><Button ref={unlock} variant="primary" onClick={() => st().guest()}>Start guest session</Button></>}
+        {cur.id === "studio" && <><p className={css.demo}>The home folder is on the drive “ASSETS”, which is not connected.</p><Button ref={unlock} variant="primary" onClick={() => st().toPhase("recovery", { reason: "profile" })}>See what is wrong</Button></>}
+      </div>
+      {extras}
+    </div>
+  );
+}

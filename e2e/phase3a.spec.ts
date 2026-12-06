@@ -118,3 +118,97 @@ test("review blocks finishing without a profile", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Save and return to review" })).toBeVisible();
 });
+
+type Hook = { __ai: { getState(): { phase: string; plan: unknown } }; __shell: { getState(): { sets: Record<string, unknown[]> } }; __scheduler: { manual(): void; step(ms: number): void } };
+const aiPhase = (page: Page) => page.evaluate(() => (window as unknown as Hook).__ai.getState().phase);
+const windows = (page: Page) => page.evaluate(() => Object.values((window as unknown as Hook).__shell.getState().sets).flat().length);
+
+test("Ctrl Alt L locks; nothing on the lock screen approves the waiting plan; unlock returns to it", async ({ page }) => {
+  await page.goto("/?scene=command");
+  await page.waitForFunction(() => "__ai" in window);
+  await expect.poll(() => aiPhase(page)).toBe("planned");
+  const before = await windows(page);
+  await page.keyboard.press("Control+Alt+l");
+  await expect(screen(page, "lock")).toBeVisible();
+  await expect(page.getByTestId("session-gate")).toHaveAttribute("inert", "");
+  for (const k of ["Enter", "Space", "Control+Enter", "Escape", "Control+k"]) await page.keyboard.press(k);
+  await expect(screen(page, "lock")).toBeVisible();
+  expect(await aiPhase(page)).toBe("planned");
+  await page.getByRole("button", { name: "Unlock" }).press("Enter");
+  await page.getByLabel("Password").fill("abcd");
+  await page.getByLabel("Password").press("Enter");
+  await expect(screen(page, "lock")).toHaveCount(0);
+  expect(await aiPhase(page)).toBe("planned");
+  expect(await windows(page)).toBe(before);
+});
+
+test("sign-in: wrong secret, three failures pause entry for 8 seconds, then a good one works", async ({ page }) => {
+  await open(page, "login");
+  await page.evaluate(() => (window as unknown as Hook).__scheduler.manual());
+  const pw = page.getByLabel("Password");
+  await expect(pw).toBeFocused();
+  await pw.fill("wrong");
+  await pw.press("Enter");
+  await expect(page.locator("#login-err")).toContainText("2 attempts before a short pause.");
+  await pw.fill("wrong"); await pw.press("Enter");
+  await pw.fill("wrong"); await pw.press("Enter");
+  await expect(page.locator("#login-err")).toContainText("Too many attempts. Wait 8 seconds.");
+  await expect(pw).toBeDisabled();
+  await page.evaluate(() => (window as unknown as Hook).__scheduler.step(8000));
+  await expect(pw).toBeEnabled();
+  await pw.fill("abcd");
+  await pw.press("Enter");
+  await expect(screen(page, "login")).toHaveCount(0);
+  await expect(page.getByTestId("desktop")).toBeVisible();
+});
+
+test("guest sees an empty desktop and sign out brings the person's windows back", async ({ page }) => {
+  await open(page, "login");
+  const before = await windows(page);
+  expect(before).toBeGreaterThan(0);
+  await page.getByRole("button", { name: /^Guest/ }).click();
+  await page.getByRole("button", { name: "Start guest session" }).click();
+  await expect(screen(page, "login")).toHaveCount(0);
+  expect(await windows(page)).toBe(0);
+  await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Applications" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(screen(page, "login")).toBeVisible();
+  expect(await windows(page)).toBe(before);
+});
+
+test("Studio opens the recovery screen for its profile", async ({ page }) => {
+  await open(page, "login");
+  await page.getByRole("button", { name: /^Studio/ }).click();
+  await page.getByRole("button", { name: "See what is wrong" }).click();
+  await expect(screen(page, "recovery")).toBeVisible();
+});
+
+test("Settings: Lock now locks, and Reset demo setup clears the saved setup", async ({ page }) => {
+  await open(page, "settings");
+  await page.evaluate(() => localStorage.setItem("mosaic.setup.v1", '{"v":1}'));
+  const win = page.getByTestId("win-settings");
+  await win.getByRole("navigation", { name: "Settings categories" }).getByRole("button", { name: /^Users and startup/ }).click();
+  await win.getByRole("button", { name: "Reset…" }).click();
+  await win.getByRole("button", { name: "Reset and reload" }).click();
+  await page.waitForURL((u) => u.search === "");
+  await page.waitForFunction(() => "__session" in window);
+  expect(await page.evaluate(() => localStorage.getItem("mosaic.setup.v1"))).toBeNull();
+  await open(page, "settings");
+  await page.getByTestId("win-settings").getByRole("navigation", { name: "Settings categories" }).getByRole("button", { name: /^Users and startup/ }).click();
+  await page.getByTestId("win-settings").getByRole("button", { name: "Lock now" }).click();
+  await expect(screen(page, "lock")).toBeVisible();
+});
+
+test("lock screen previews follow the setting", async ({ page }) => {
+  await open(page, "lock");
+  await expect(screen(page, "lock").getByText("1 new notification").first()).toBeVisible();
+  await expect(screen(page, "lock").getByText("API review with Ananya")).toHaveCount(0);
+  await page.getByRole("button", { name: "Hide for now" }).click();
+  await expect(page.getByText("Notifications hidden")).toBeVisible();
+});
+
+test("the power menu offers four options", async ({ page }) => {
+  await open(page, "login");
+  await page.getByRole("button", { name: "Power", exact: true }).click();
+  for (const n of ["Sleep", "Restart", "Shut down", "Recovery options"]) await expect(page.getByRole("button", { name: new RegExp(`^${n}`) })).toBeVisible();
+});

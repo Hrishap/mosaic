@@ -2,6 +2,7 @@
 
 import { useSession } from "../features/session/store";
 import { Boot } from "./Boot";
+import { Login } from "./Login";
 import { Setup } from "./Setup";
 import css from "./SessionLayer.module.css";
 
@@ -12,7 +13,7 @@ export function SessionLayer() {
   if (phase === "desktop") return null;
   return (
     <div className={css.layer} role="region" aria-label="Startup and sign-in" data-phase={phase} data-testid={`session-${phase}`} data-leaving={leaving || undefined}>
-      {phase === "boot" ? <Boot /> : phase === "setup" ? <div className={css.zoom}><Setup /></div> : null}
+      {phase === "boot" ? <Boot /> : phase === "setup" ? <div className={css.zoom}><Setup /></div> : phase === "login" || phase === "lock" ? <div className={css.zoom}><Login mode={phase} /></div> : null}
     </div>
   );
 }
