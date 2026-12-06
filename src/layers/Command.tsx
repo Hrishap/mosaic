@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import type { TaskId } from "../features/ai/plans";
 import { chipsOf, rows, useAI } from "../features/ai/store";
 import { details, summary } from "../features/ai/summary";
+import { useProject } from "../store/project";
 import { useHistory } from "../features/history/store";
 import { APPS } from "../shell/apps";
 import { SPACES } from "../shell/fixtures";
@@ -27,6 +28,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export function Command() {
   const s = useAI();
   const history = useHistory();
+  const fixed = useProject((x) => x.fixed);
   const current = useShell((x) => x.current);
   const wins = useShell((x) => x.sets[x.current]);
   const mode = usePreferences((x) => x.ai);
@@ -78,7 +80,7 @@ export function Command() {
   useEffect(() => {
     const a = document.activeElement;
     if (a && a !== document.body && !a.matches(":disabled")) return;
-    (foot.current?.querySelector<HTMLElement>("button:not([disabled])") ?? field.current)?.focus({ preventScroll: true });
+    ((ended && foot.current?.querySelector<HTMLElement>("[data-after-run]:not([disabled])")) || foot.current?.querySelector<HTMLElement>("button:not([disabled])") || field.current)?.focus({ preventScroll: true });
   });
   useEffect(() => {
     if (asking) body.current?.querySelector<HTMLElement>("[data-refuse]")?.focus({ preventScroll: true });
@@ -236,7 +238,7 @@ export function Command() {
                     >
                       <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d={g.d} fill="var(--mintx)" /></svg>
                       <span className={css.what}>
-                        <span className={css.sugTitle}>{g.title}</span> <span className={css.sugDesc}>{g.desc}</span>
+                        <span className={css.sugTitle}>{g.title}</span> <span className={css.sugDesc}>{fixed ? g.desc.replace("failing test", "test") : g.desc}</span>
                       </span>{" "}
                       <span className={css.tag}>{g.tag}</span>
                     </button>

@@ -46,6 +46,9 @@ describe('summary', () => {
   it('claims Action History only for changes below the line', () => {
     expect(summary('organize', 'stopped', [row('f4', 'Done'), row('f5', 'Not run')]).body).toBe('The changes marked Done below the approval line are in Action History. The rest did not run.')
   })
+  it('says no file moved when an organize run stopped with nothing recorded', () => {
+    expect(summary('organize', 'stopped', [row('f4', 'Not run')]).body).toBe('No file moved. Nothing on this computer changed.')
+  })
   it('says what a stopped run did, including a window it opened', () => {
     const opened = { ...row('open', 'Done', false), recorded: undefined }
     const s = summary('prepare', 'stopped', [{ ...opened, id: 'snapshot' }, opened, row('layout', 'Not run'), row('tests', 'Not run', false)])
