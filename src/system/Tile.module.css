@@ -1,0 +1,4 @@
+.tile { flex: none; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--hit); }
+.tile[data-shape="cut"] { clip-path: polygon(0 0, 72% 0, 100% 28%, 100% 100%, 0 100%); }
+.tile[data-shape="step"] { clip-path: polygon(0 0, 100% 0, 100% 66%, 66% 66%, 66% 100%, 0 100%); }
+.tile[data-shape="slant"] { clip-path: polygon(18% 0, 100% 0, 82% 100%, 0 100%); }

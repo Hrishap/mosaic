@@ -21,7 +21,7 @@ describe("preferences engine", () => {
   });
 
   it("round-trips", () => {
-    const p: Prefs = { theme: "light", motion: "off", transparency: "off", scale: 125, wallpaper: "reel", contrast: "on", snap: "off", ai: "cloud" };
+    const p: Prefs = { theme: "light", motion: "off", transparency: "off", scale: 125, wallpaper: "reel", contrast: "on", snap: "off", ai: "cloud", night: "on", bright: 75, keyboard: "dvorak", lockPreview: "full" };
     expect(parsePrefs(serializePrefs(p))).toEqual(p);
     expect(JSON.parse(serializePrefs(p)).v).toBe(1);
   });

@@ -1,0 +1,58 @@
+.root { position: absolute; inset: 0; }
+.art { position: absolute; inset: 0; }
+.list { position: absolute; left: 0; top: 0; bottom: 0; width: 272px; background: var(--spine); display: flex; flex-direction: column; padding: 28px 0; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 28px var(--space-4); font-weight: 600; letter-spacing: .2em; }
+.lede { padding: 0 28px var(--space-2); color: var(--mu); font-size: 12px; }
+.acct { display: flex; gap: 14px; align-items: center; padding: 12px 28px; border: 0; color: var(--tx); background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.acct[aria-current="true"] { background: var(--win2); box-shadow: inset 6px 0 0 var(--tx); }
+.acct:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.acct b { display: block; font-weight: 600; }
+.acct > span:last-child span { color: var(--mu); font-size: 12px; }
+.clock { position: absolute; left: 320px; top: 40px; }
+.time { font: 700 150px/1 var(--font-ui); letter-spacing: -.05em; }
+.date { font-size: 22px; color: var(--mu); margin-top: var(--space-2); }
+.card { position: absolute; left: 320px; bottom: 110px; width: 484px; box-sizing: border-box; background: var(--win); padding: 28px; }
+.who { display: flex; gap: var(--space-4); align-items: center; margin-bottom: var(--space-4); }
+.name { font-size: 28px; font-weight: 600; line-height: 1.1; }
+.sub { color: var(--mu); font: 12px var(--font-mono); margin-top: 2px; }
+.fieldLabel { font-weight: 600; margin-bottom: 4px; display: block; }
+.form { display: flex; gap: 2px; align-items: stretch; }
+.input { flex: 1; min-width: 0; height: 48px; box-sizing: border-box; background: var(--ink); color: var(--tx); border: 0; border-bottom: 3px solid var(--mu); padding: 0 var(--space-3); font: inherit; font-size: 18px; }
+.input[aria-invalid="true"] { border-bottom-color: var(--red); }
+.input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.error { color: var(--red); font-size: 13px; min-height: 18px; margin-top: 6px; }
+.error::before { content: "Problem · "; font-weight: 600; }
+.error:empty::before { content: ""; }
+.demo { font-size: 12px; color: var(--mu); margin: var(--space-3) 0 0; }
+.btn { height: 32px; padding: 0 12px; border: 0; background: var(--win3); color: var(--tx); font: inherit; cursor: pointer; }
+.btn:hover { background: var(--tab); }
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.btn[aria-pressed="true"] { background: var(--hi); color: var(--hit); }
+.bar { position: absolute; right: var(--space-6); bottom: 28px; display: flex; gap: var(--space-2); }
+.power { position: absolute; right: var(--space-6); bottom: 76px; z-index: 5; width: 300px; background: var(--win); box-shadow: var(--shadow-menu); border-top: 6px solid var(--tx); padding: var(--space-3) var(--space-4); }
+.power .item { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--tx); padding: 10px 0; font: inherit; cursor: pointer; }
+.power .item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.power .item b { display: block; font-weight: 600; }
+.power .item span { color: var(--mu); font-size: 12px; }
+.confirm { padding: var(--space-2) 0; }
+.confirm p { margin: 0 0 var(--space-3); }
+.row { display: flex; gap: var(--space-2); }
+.lockPanel { position: absolute; left: 0; top: 0; bottom: 0; width: 520px; background: var(--ink); }
+.accentBar { position: absolute; left: 0; top: 0; height: 14px; width: 605px; }
+.big { position: absolute; left: 72px; top: 56px; font: 700 250px/.78 var(--font-ui); letter-spacing: -.06em; }
+.big span { display: block; }
+.big span:last-child { color: var(--mintx); }
+.lockDate { position: absolute; left: 72px; top: 482px; font-size: 24px; }
+.lockCard { position: absolute; left: 72px; bottom: 103px; width: 676px; box-sizing: border-box; background: var(--win); padding: 18px 28px; display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
+.lockCard .grow { flex: 1; }
+.lockFoot { position: absolute; left: 72px; bottom: 28px; right: 340px; display: flex; gap: var(--space-4); align-items: center; font-size: 12px; color: var(--mu); }
+.notes { position: absolute; right: 28px; top: 40px; width: 400px; }
+.notesHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2); }
+.notesHead h2 { margin: 0; font-size: 14px; }
+.note { display: flex; gap: var(--space-3); background: var(--win); margin-bottom: 6px; padding: var(--space-3) var(--space-3) var(--space-3) 0; }
+.note::before { content: ""; width: 6px; flex: none; background: var(--mu); }
+.note[data-tone="amb"]::before { background: var(--amb); }
+.note[data-tone="mint"]::before { background: var(--mint); }
+.note b { display: block; font-weight: 600; }
+.note span { color: var(--mu); font-size: 13px; }
+.sample { background: var(--win); padding: var(--space-3); font-size: 12px; color: var(--mu); }

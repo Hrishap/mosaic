@@ -24,6 +24,8 @@ function setup(layers: Partial<ReturnType<KeyDispatch["layers"]>> = {}) {
     openWindowMenu: vi.fn(),
     toggleSearch: vi.fn(),
     toggleCommand: vi.fn(),
+    enabled: vi.fn(() => true),
+    lock: vi.fn(),
   };
   const off = attachDesktopKeys(root as unknown as HTMLElement, d);
   const press = (key: string, t: Fake = { inside: true, editable: false }, extra: object = {}) => {
@@ -122,5 +124,26 @@ describe("attachDesktopKeys", () => {
     const { root, off } = setup();
     off();
     expect(root.removeEventListener).toHaveBeenCalledWith("keydown", root.addEventListener.mock.calls[0][1]);
+  });
+});
+
+describe("session gate and lock key", () => {
+  it("nothing reaches the desktop while it is not the active phase", () => {
+    const { d, press } = setup({ menu: true });
+    (d.enabled as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    press("Escape");
+    press("k", undefined, { ctrlKey: true });
+    press("l", undefined, { ctrlKey: true, altKey: true });
+    expect(d.closeMenu).not.toHaveBeenCalled();
+    expect(d.toggleSearch).not.toHaveBeenCalled();
+    expect(d.lock).not.toHaveBeenCalled();
+  });
+  it("Ctrl Alt L locks once, even while typing, and Alt alone still does nothing", () => {
+    const { d, press } = setup();
+    expect(press("l", { inside: true, editable: true }, { ctrlKey: true, altKey: true }).preventDefault).toHaveBeenCalled();
+    press("l", undefined, { ctrlKey: true, altKey: true, repeat: true });
+    press("l", undefined, { altKey: true });
+    press("l", undefined, { ctrlKey: true, altKey: true, shiftKey: true });
+    expect(d.lock).toHaveBeenCalledTimes(1);
   });
 });

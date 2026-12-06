@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useSession } from "../features/session/store";
 import { useShell } from "../store/shell";
 import { AI_BLIND, APPS } from "./apps";
 import { activeApp } from "./engine";
@@ -87,6 +88,9 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
         "sep",
         { label: "Arrange this space…", run: () => st.setPanel("arrange") },
         { label: "Settings", run() { st.openSettings(); focusWindow("settings"); } },
+        "sep",
+        { label: "Lock screen", key: "Ctrl Alt L", run: () => useSession.getState().lock() },
+        { label: "Sign out", run: () => useSession.getState().signOut("login") },
       ],
     };
   }

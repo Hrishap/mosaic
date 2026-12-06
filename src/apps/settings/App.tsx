@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Prefs } from "../../features/preferences/engine";
 import { effectiveTheme } from "../../shell/scenes";
+import { useSession } from "../../features/session/store";
 import { usePreferences } from "../../store/preferences";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
@@ -188,21 +189,23 @@ function Session() {
     e.preventDefault(); // the desktop's Esc must not also close the toast or a panel
     keep();
   };
+  const profile = useSession((x) => x.profile);
   const reset = () => {
     usePreferences.getState().reset();
+    useSession.getState().reset();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload is the point: it re-reads the cleared storage
     window.location.assign(`${window.location.origin}/`);
   };
   return (
     <>
       <Group name="This profile">
-        <Value name="Hrishap" desc="/home/hrishap" value="Local account" />
-        <Action name="Lock screen" label="Lock now" run={later("Lock screen", 3)} />
-        <Action name="Sign out" desc="Stops agent sessions and returns to sign-in" label="Sign out" run={later("Sign out", 3)} />
+        <Value name={profile.name} desc={`/home/${profile.username}`} value="Local account" />
+        <Action name="Lock screen" label="Lock now" run={() => useSession.getState().lock()} />
+        <Action name="Sign out" desc="Stops agent sessions and returns to sign-in" label="Sign out" run={() => useSession.getState().signOut("login")} />
       </Group>
       <Group name="Startup">
-        <Action name="Restart" desc="Shows the startup screen again" label="Restart" run={later("Restart", 3)} />
-        <Action name="Startup recovery" desc="Preview startup failure screens" label="Recovery" run={later("Recovery", 3)} />
+        <Action name="Restart" desc="Shows the startup screen again" label="Restart" run={() => useSession.getState().power("restart")} />
+        <Action name="Startup recovery" desc="Preview startup failure screens" label="Recovery" run={() => useSession.getState().power("recovery")} />
       </Group>
       <Group name="Prototype testing">
         <Row name="Reset demo setup" desc="Clears the preferences saved in this browser">

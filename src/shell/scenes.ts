@@ -1,6 +1,7 @@
 import { applyPreset, nextUid, topZ } from './engine'
 import { initialSets, snapshots, type Snapshot, type SpaceId } from './fixtures'
 import type { SettingsSection } from '../apps/settings/sections'
+import { sceneSession, SESSION_SCENE_IDS, type SceneSession } from '../features/session/engine'
 import type { AppId, Rect, Win } from './types'
 
 export type MenuState = { kind: 'win' | 'desk' | 'spine'; app?: AppId; x: number; y: number; id: number } // x, y: stage pixels (0..1440, 0..900)
@@ -35,7 +36,7 @@ export type ShellState = {
   settings: SettingsSection // the open category of the Settings window
 }
 
-export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe'
+export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery'
 
 // Panel layers sit over a blurred desktop; the others cover it.
 export const isPanelLayer = (layer: ShellState['layer']) => layer === 'search' || layer === 'command'
@@ -48,6 +49,7 @@ export const effectiveTheme = (prefsTheme: 'dark' | 'light', override: 'dark' | 
   override ?? prefsTheme
 
 const SCENES: Record<SceneId, () => ShellState> = {
+  ...(Object.fromEntries(SESSION_SCENE_IDS.map((id) => [id, initialShell])) as Record<SceneId, () => ShellState>), // session scenes show the desktop under their screen
   work: initialShell,
   arrange() {
     const s = initialShell()
@@ -78,9 +80,9 @@ const SCENES: Record<SceneId, () => ShellState> = {
 }
 
 // Pure: reads only the given string, never preferences or storage.
-export function sceneFromSearch(search: string): { id: SceneId; state: ShellState } {
+export function sceneFromSearch(search: string): { id: SceneId; state: ShellState; session: SceneSession | null } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
-  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' || v === 'history' || v === 'spaces' || v === 'search' || v === 'command' || v === 'settings' || v === 'safe' ? v : 'work'
-  return { id, state: SCENES[id]() }
+  const id = (Object.hasOwn(SCENES, v) ? v : 'work') as SceneId
+  return { id, state: SCENES[id](), session: sceneSession(id) }
 }

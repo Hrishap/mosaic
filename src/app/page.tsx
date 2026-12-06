@@ -23,6 +23,8 @@ import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
 import { AppBody } from "../shell/appBody";
 import { useAI } from "../features/ai/store";
+import { useSession } from "../features/session/store";
+import { SessionLayer } from "../system/SessionLayer";
 import { useHistory } from "../features/history/store";
 import { useProject } from "../store/project";
 import { swapScheduler, useShell } from "../store/shell";
@@ -32,18 +34,23 @@ export default function Home() {
   const sets = useShell((s) => s.sets);
   const current = useShell((s) => s.current);
   const layer = useShell((s) => s.layer);
+  const away = useSession((s) => s.phase !== "desktop");
+  const visit = useSession((s) => s.mode);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __ai: typeof useAI; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
       w.__history = useHistory;
       w.__project = useProject;
+      w.__session = useSession;
+      w.__ai = useAI;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
     const scene = sceneFromSearch(window.location.search);
     useShell.getState().applyScene(scene.state);
+    useSession.getState().load(scene.session);
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
   return (
@@ -53,6 +60,8 @@ export default function Home() {
       ) : (
         <Stage viewport={viewport}>
           <Toast />
+          {/* Inert behind a session screen: no key, click or focus reaches the desktop, so nothing can be approved there. */}
+          <div inert={away} aria-hidden={away || undefined} style={{ position: "absolute", inset: 0 }} data-testid="session-gate">
           <Spine />
           <main aria-label="Desktop" style={{ position: "absolute", inset: 0 }}>
             {/* Inert behind a layer: no key or focus reaches the desktop under it. */}
@@ -62,6 +71,11 @@ export default function Home() {
               <p style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-3)", color: "var(--mu)" }}>Simulated prototype</p>
               {/* Developer route; not an app, so the launcher does not list it. */}
               <Link href="/design" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-6)", color: "var(--mintx)", textDecoration: "underline" }}>Design gallery</Link>
+              {visit && (
+                <p role="status" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "calc(var(--space-6) + var(--space-5))", color: "var(--ambx)" }}>
+                  {visit === "safe" ? "Safe startup mode · restart to leave it" : "Guest session · nothing is kept"}
+                </p>
+              )}
               <WindowLayer id={WORKSPACE_PANEL_ID} labelledBy={workspaceTabId(current)}>
                 {/* Keyed and ordered by uid, so a move between workspaces keeps the node where it is. */}
                 {SPACE_IDS.flatMap((space) => sets[space].map((w) => ({ ...w, space })))
@@ -80,7 +94,9 @@ export default function Home() {
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}
           {layer === "command" && <Command />}
+          </div>
           <DesktopEvents />
+          <SessionLayer />
         </Stage>
       )}
     </>

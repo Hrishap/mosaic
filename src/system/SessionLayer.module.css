@@ -1,0 +1,5 @@
+/* A full-stage screen over the inert desktop. z-index above windows (9000 while dragging), menus and toasts. */
+.layer { position: absolute; inset: 0; z-index: 9500; background: var(--spine); color: var(--tx); font-family: var(--font-ui); overflow: hidden; }
+.layer[data-phase="setup"], .layer[data-phase="login"], .layer[data-phase="lock"] { background: var(--ink); }
+.layer[data-leaving] { opacity: 0; pointer-events: none; transition: opacity 460ms var(--ease); }
+.zoom { position: absolute; left: 0; top: 0; width: calc(100% / var(--ui-scale, 1)); height: calc(100% / var(--ui-scale, 1)); zoom: var(--ui-scale, 1); }
