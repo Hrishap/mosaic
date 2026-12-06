@@ -80,7 +80,7 @@ export function Command() {
   useEffect(() => {
     const a = document.activeElement;
     if (a && a !== document.body && !a.matches(":disabled")) return;
-    ((ended && foot.current?.querySelector<HTMLElement>("[data-after-run]:not([disabled])")) || foot.current?.querySelector<HTMLElement>("button:not([disabled])") || field.current)?.focus({ preventScroll: true });
+    (foot.current?.querySelector<HTMLElement>("button:not([disabled])") || field.current)?.focus({ preventScroll: true });
   });
   useEffect(() => {
     if (asking) body.current?.querySelector<HTMLElement>("[data-refuse]")?.focus({ preventScroll: true });
