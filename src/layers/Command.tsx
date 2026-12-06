@@ -214,6 +214,7 @@ export function Command() {
                 <dd>
                   <span className={css.askReq}>{asking.text}</span>
                   {chips.filter((c) => c.on).map((c) => <span key={c.app} className={css.askWin}>{c.name}: {c.sub}</span>)}
+                  <span className={css.askNote}>Once sent, it cannot be recalled.</span>
                 </dd>
               </dl>
               <div className={css.actions}>

@@ -118,6 +118,7 @@ export default function SafeApp() {
           <div className={css.row}>
             <Button size={46} variant="amber" data-first="row" onClick={s.run}>Run inside Safe Space</Button>
             <span className={css.muted}>{open.length ? `Open: ${open.join(", ")}` : "Everything is blocked"}</span>
+            <span className={css.muted}>A run cannot be taken back. Discard removes what it made.</span>
           </div>
         )}
         {s.phase === "running" && (

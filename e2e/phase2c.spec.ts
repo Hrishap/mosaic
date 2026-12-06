@@ -176,6 +176,7 @@ test("cloud: the box lists the data and a held Enter on Send once records one en
   const box = panel(page).getByRole("group", { name: "Send this request?" });
   await expect(box).toContainText("A cloud model provider. Simulated: none is connected.");
   await expect(box).toContainText("why is the test failing?");
+  await expect(box).toContainText("Once sent, it cannot be recalled.");
   await expect(box).toContainText("Terminal");
   await expect(box.getByRole("button", { name: "Do not send" })).toBeFocused();
   await expect(page.getByTestId("panel")).toHaveAttribute("data-ai", "waiting");
@@ -267,6 +268,7 @@ test("safe: keyboard run with a held Enter, closed mid-run, reopened, then disca
   await page.keyboard.press("Enter");
   await expect(ask).toHaveCount(0);
   await expect(safe(page).getByRole("switch", { name: "Network" })).toHaveText("Blocked");
+  await expect(safe(page)).toContainText("A run cannot be taken back. Discard removes what it made.");
   await sbtn(page, "Run inside Safe Space").focus();
   await page.keyboard.down("Enter");
   for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");
