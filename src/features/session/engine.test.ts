@@ -47,7 +47,7 @@ describe("session engine", () => {
   });
 
   it("maps scene ids to session states", () => {
-    expect(sceneSession("boot")).toEqual({ phase: "boot" });
+    expect(sceneSession("boot")).toEqual({ phase: "boot", hold: true });
     expect(sceneSession("setupreview")).toEqual({ phase: "setup", step: "review" });
     expect(sceneSession("startup")).toEqual({ phase: "boot", fresh: true });
     expect(sceneSession("recovery")).toEqual({ phase: "recovery", reason: "startup" });

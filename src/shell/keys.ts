@@ -8,6 +8,8 @@ export type KeyDispatch = {
   openWindowMenu(): void;
   toggleSearch(): void;
   toggleCommand(): void;
+  enabled(): boolean; // false while a session screen (boot, setup, sign-in, lock, recovery) covers the desktop
+  lock(): void;
 };
 
 // Anything the user types into keeps its keys (and its native context menu).
@@ -16,7 +18,14 @@ export const EDITABLE = 'input, textarea, select, [contenteditable]:not([content
 export function attachDesktopKeys(root: HTMLElement, d: KeyDispatch): () => void {
   const onKey = (e: KeyboardEvent) => {
     const t = e.target as Element | null;
-    if (e.defaultPrevented || e.altKey || e.metaKey || !t || !root.contains(t)) return;
+    if (e.defaultPrevented || e.metaKey || !t || !root.contains(t) || !d.enabled()) return;
+    if (e.altKey) {
+      if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        if (!e.repeat) d.lock();
+      }
+      return;
+    }
     const typing = !!t.closest?.(EDITABLE);
     if (e.ctrlKey) {
       // A window's text field (Terminal, Notes) keeps Ctrl K and Ctrl Space; a layer's field does not.

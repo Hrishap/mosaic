@@ -23,6 +23,8 @@ import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
 import { AppBody } from "../shell/appBody";
 import { useAI } from "../features/ai/store";
+import { useSession } from "../features/session/store";
+import { SessionLayer } from "../system/SessionLayer";
 import { useHistory } from "../features/history/store";
 import { useProject } from "../store/project";
 import { swapScheduler, useShell } from "../store/shell";
@@ -32,18 +34,21 @@ export default function Home() {
   const sets = useShell((s) => s.sets);
   const current = useShell((s) => s.current);
   const layer = useShell((s) => s.layer);
+  const away = useSession((s) => s.phase !== "desktop");
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
       w.__history = useHistory;
       w.__project = useProject;
+      w.__session = useSession;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
     const scene = sceneFromSearch(window.location.search);
     useShell.getState().applyScene(scene.state);
+    useSession.getState().load(scene.session);
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
   return (
@@ -53,6 +58,8 @@ export default function Home() {
       ) : (
         <Stage viewport={viewport}>
           <Toast />
+          {/* Inert behind a session screen: no key, click or focus reaches the desktop, so nothing can be approved there. */}
+          <div inert={away} aria-hidden={away || undefined} style={{ position: "absolute", inset: 0 }} data-testid="session-gate">
           <Spine />
           <main aria-label="Desktop" style={{ position: "absolute", inset: 0 }}>
             {/* Inert behind a layer: no key or focus reaches the desktop under it. */}
@@ -80,7 +87,9 @@ export default function Home() {
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}
           {layer === "command" && <Command />}
+          </div>
           <DesktopEvents />
+          <SessionLayer />
         </Stage>
       )}
     </>

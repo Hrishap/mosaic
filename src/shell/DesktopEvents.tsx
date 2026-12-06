@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useSession } from "../features/session/store";
 import { useShell } from "../store/shell";
 import { activeApp } from "./engine";
 import { attachDesktopKeys, EDITABLE } from "./keys";
@@ -28,6 +29,8 @@ export function DesktopEvents() {
       closeToast: () => runKeepingFocus({ run: st().closeToast }),
       toggleSearch: () => st().setLayer(st().layer === "search" ? null : "search"),
       toggleCommand: () => st().setLayer(st().layer === "command" ? null : "command"),
+      enabled: () => useSession.getState().phase === "desktop",
+      lock: () => useSession.getState().lock(),
       openWindowMenu() {
         const wins = st().sets[st().current];
         const app = activeApp(wins);
@@ -40,7 +43,7 @@ export function DesktopEvents() {
     // Editable targets keep the native menu (copy, paste); everywhere else the browser menu stays out of the stage.
     const onContext = (e: MouseEvent) => {
       const t = e.target as Element;
-      if (e.defaultPrevented || t.closest(EDITABLE)) return;
+      if (e.defaultPrevented || t.closest(EDITABLE) || useSession.getState().phase !== "desktop") return;
       e.preventDefault();
       const r = getRect();
       const at = { x: Math.round((e.clientX - r.left) / scale), y: Math.round((e.clientY - r.top) / scale) };

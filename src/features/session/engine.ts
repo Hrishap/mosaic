@@ -3,7 +3,7 @@ export type Phase = 'boot' | 'setup' | 'login' | 'lock' | 'recovery' | 'asleep' 
 export type Step = 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'review'
 export type Reason = 'startup' | 'session' | 'profile'
 export type Profile = { name: string; username: string; userTouched: boolean; shape: 'cut' | 'step' | 'slant'; accent: string; method: 'password' | 'pin'; secretSet: boolean }
-export type SceneSession = { phase: Phase; step?: Step; reason?: Reason; fresh?: true }
+export type SceneSession = { phase: Phase; step?: Step; reason?: Reason; fresh?: true; hold?: true } // hold: boot stays on its third mark
 export type SetupSaved = { done: boolean; step: Step; reached: number; profile: Profile; grant: string[]; provider: string | null; aiSkipped: boolean }
 
 export const PAUSE_MS = 8000
@@ -78,7 +78,7 @@ export const serializeSetup = (s: SetupSaved) =>
   JSON.stringify({ v: 1, done: s.done, step: s.step, reached: s.reached, user: s.profile, grant: s.grant, provider: s.provider, aiSkipped: s.aiSkipped })
 
 const SCENES: Record<string, SceneSession> = {
-  startup: { phase: 'boot', fresh: true }, boot: { phase: 'boot' },
+  startup: { phase: 'boot', fresh: true }, boot: { phase: 'boot', hold: true },
   welcome: { phase: 'setup', step: 'welcome' }, profile: { phase: 'setup', step: 'profile' }, look: { phase: 'setup', step: 'look' },
   ai: { phase: 'setup', step: 'ai' }, perms: { phase: 'setup', step: 'perms' }, setupreview: { phase: 'setup', step: 'review' },
   login: { phase: 'login' }, lock: { phase: 'lock' }, recovery: { phase: 'recovery', reason: 'startup' },

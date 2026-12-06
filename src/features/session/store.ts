@@ -16,7 +16,7 @@ type Stash = { sets: ReturnType<typeof useShell.getState>['sets']; entries: Retu
 
 export type SessionState = {
   phase: Phase; step: Step; reached: number; done: boolean; profile: Profile; grant: string[]; provider: string | null; aiSkipped: boolean
-  mode: 'guest' | 'safe' | null; reason: Reason; leaving: boolean; own: boolean; paused: boolean
+  mode: 'guest' | 'safe' | null; reason: Reason; leaving: boolean; own: boolean; paused: boolean; hold: boolean
 }
 type Actions = {
   load(scene: SceneSession | null): void
@@ -86,11 +86,11 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
 
     return {
       phase: 'desktop', step: 'welcome', reached: 0, done: true, profile: { ...SAMPLE }, grant: [], provider: null, aiSkipped: false,
-      mode: null, reason: 'startup', leaving: false, own: false, paused: false,
+      mode: null, reason: 'startup', leaving: false, own: false, paused: false, hold: false,
 
       load(scene) {
         clearTimers(); entryPrefs = null; unhide()
-        const base = { step: 'welcome' as Step, reached: 0, grant: [] as string[], provider: null, aiSkipped: false, mode: null, leaving: false, paused: false, reason: 'startup' as Reason }
+        const base = { hold: false, step: 'welcome' as Step, reached: 0, grant: [] as string[], provider: null, aiSkipped: false, mode: null, leaving: false, paused: false, reason: 'startup' as Reason }
         if (!scene) return set({ ...base, phase: 'desktop', done: true, profile: { ...SAMPLE }, own: false })
         const saved = scene.fresh ? parseSetup((() => { try { return storage?.getItem(KEY) ?? null } catch { return null } })()) : null
         if (scene.fresh) {
@@ -100,7 +100,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         }
         const early = scene.phase === 'setup' && scene.step !== 'perms' && scene.step !== 'review'
         const idx = scene.step ? STEPS.indexOf(scene.step) : 0
-        set({ ...base, phase: scene.phase, step: scene.step ?? 'welcome', reached: Math.max(0, idx - 1), grant: scene.phase === 'setup' ? (early ? [] : ['~/Projects', '~/Notes']) : [], reason: scene.reason ?? 'startup', done: scene.phase !== 'setup' && scene.phase !== 'boot', profile: { ...SAMPLE }, own: false })
+        set({ ...base, phase: scene.phase, step: scene.step ?? 'welcome', reached: Math.max(0, idx - 1), grant: scene.phase === 'setup' ? (early ? [] : ['~/Projects', '~/Notes']) : [], reason: scene.reason ?? 'startup', hold: !!scene.hold, done: scene.phase !== 'setup', profile: { ...SAMPLE }, own: false })
         if (scene.phase === 'setup') enterSetup()
       },
       toPhase: (p, extra) => go(p, extra),

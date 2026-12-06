@@ -80,3 +80,21 @@ describe('sceneFromSearch', () => {
     expect(initialShell().sets.dev).not.toBe(initialShell().sets.dev)
   })
 })
+
+describe('session scenes', () => {
+  it('maps each session scene to a session state and the desktop state under it', () => {
+    expect(sceneFromSearch('?scene=boot')).toMatchObject({ id: 'boot', session: { phase: 'boot', hold: true } })
+    expect(sceneFromSearch('?scene=setupreview').session).toEqual({ phase: 'setup', step: 'review' })
+    expect(sceneFromSearch('?scene=work').session).toBeNull()
+    expect(sceneFromSearch('?scene=light').session).toBeNull()
+    expect(sceneFromSearch('?scene=constructor').id).toBe('work')
+  })
+  it('reading a scene never touches storage', () => {
+    const get = vi.fn(), set = vi.fn()
+    vi.stubGlobal('window', { localStorage: { getItem: get, setItem: set } })
+    sceneFromSearch('?scene=startup')
+    vi.unstubAllGlobals()
+    expect(get).not.toHaveBeenCalled()
+    expect(set).not.toHaveBeenCalled()
+  })
+})
