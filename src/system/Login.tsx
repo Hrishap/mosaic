@@ -10,13 +10,17 @@ import { formatClock, FICTIONAL_NOW } from "../sim/clock";
 import { usePreferences } from "../store/preferences";
 import { Button } from "../ui/Button";
 import css from "./Login.module.css";
+import { Wallpaper } from "../shell/Wallpaper";
 import { Access } from "./setupSteps/parts";
 import { Tile } from "./Tile";
 
 // Two fixed rows until Phase 3b feeds the real notification list. The tone bar never carries the meaning alone: the app name is printed.
 const SAMPLE_NOTES = [
+  { app: "Agent Hub", count: 1, body: "An agent is waiting for your approval", tone: "amb", ask: true },
+  { app: "MOSAIC AI", count: 2, body: "A plan is ready for review", tone: "amb", ask: true },
   { app: "Calendar", count: 1, body: "API review with Ananya at 15:00", tone: "amb" },
-  { app: "Terminal", count: 1, body: "DevPulse tests completed — 46 passed, 2 failed", tone: "mint" },
+  { app: "System", count: 2, body: "Index paused · update available", tone: "amb" },
+  { app: "3 more apps", count: 3, body: "Terminal, Files, Notes", tone: "mint" },
 ];
 
 type Who = { id: string; name: string; hint: string; accent: string; shape: "cut" | "step" | "slant"; sub: string };
@@ -60,11 +64,14 @@ export function Login({ mode }: { mode: "login" | "lock" }) {
   const ask = (a: "restart" | "off") => () => (running ? setConfirm(a) : act(a)());
 
   const field = (
-    <div className={css.form} onKeyDown={onKey}>
-      <input ref={input} className={css.input} type={shown ? "text" : "password"} value={secret} aria-label={pin ? "PIN" : "Password"} aria-invalid={!!message} aria-describedby="login-err"
+    <div onKeyDown={onKey}>
+      <label className={css.fieldLabel} htmlFor="login-secret">{pin ? "PIN" : "Password"}</label>
+      <div className={css.form}>
+      <input id="login-secret" ref={input} className={css.input} type={shown ? "text" : "password"} value={secret} aria-invalid={!!message} aria-describedby="login-err"
         disabled={paused} autoComplete="off" onChange={(e) => { setSecret(e.target.value); if (!paused) setError(""); }} />
       <button type="button" className={css.btn} aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</button>
       <Button variant="primary" disabled={paused} onClick={submit}>{mode === "lock" ? "Unlock" : "Sign in"}</Button>
+      </div>
     </div>
   );
   const errLine = <div id="login-err" className={css.error} role="alert">{message}</div>;
@@ -95,40 +102,53 @@ export function Login({ mode }: { mode: "login" | "lock" }) {
   );
   const extras = <>{bar}{powerPanel}{a11y && <Access onClose={() => setA11y(false)} />}</>;
 
+  const total = SAMPLE_NOTES.reduce((m, n) => m + n.count, 0);
+  const wall = <div className={css.art}><Wallpaper /></div>;
+
   if (mode === "lock") {
     return (
-      <div className={css.lock}>
-        <div>
-          <div className={css.clock}>{clock.hh}:{clock.mm}</div>
-          <div className={css.date}>Friday 27 November</div>
-        </div>
-        <div className={css.who}>
+      <div className={css.root}>
+        {wall}
+        <div className={css.lockPanel} />
+        <div className={css.accentBar} style={{ background: me.accent }} aria-hidden="true" />
+        <div className={css.big} aria-label={`${clock.hh}:${clock.mm}`} role="img"><span>{clock.hh}</span><span>{clock.mm}</span></div>
+        <div className={css.lockDate}>Friday, 27 November</div>
+        <div className={css.lockCard}>
           <Tile name={me.name} accent={me.accent} shape={me.shape} size={64} />
-          <div className={css.name}>{me.name}</div>
-          <div className={css.sub}>Locked · your session is kept</div>
-          {entering ? (<>{field}{errLine}{demo}</>) : <Button ref={unlock} variant="primary" onClick={() => setEntering(true)}>Unlock</Button>}
-          <div className={css.notes} aria-label="Notifications while locked">
-            <h2>{level === "hidden" ? "Notifications hidden" : `${SAMPLE_NOTES.length} notifications`}</h2>
-            {level !== "hidden" && SAMPLE_NOTES.map((n) => (
-              <div key={n.app} className={css.note} data-tone={n.tone}><span><b>{n.app}</b>{level === "full" ? n.body : `${n.count} new notification${n.count === 1 ? "" : "s"}`}</span></div>
-            ))}
-            <div className={css.sample}>Sample. {level === "hidden" ? "Contents hidden." : level === "names" ? "Showing app names only." : "Showing full previews."} Approvals are never answered from here.</div>
+          <div className={css.grow}><div className={css.name}>{me.name}</div><div className={css.sub}>Locked · your session is kept</div></div>
+          {!entering && <Button ref={unlock} variant="primary" onClick={() => setEntering(true)}>Unlock</Button>}
+          {entering && <div style={{ flexBasis: "100%" }}>{field}{errLine}</div>}
+        </div>
+        <div className={css.lockFoot}>
+          <button type="button" className={css.btn} onClick={() => st().signOut("login")}>Switch user</button>
+          {demo}
+        </div>
+        <section className={css.notes} aria-label="Notifications while locked">
+          <div className={css.notesHead}>
+            <h2>{level === "hidden" ? "Notifications hidden" : `${total} notifications`}</h2>
             {preview !== "hidden" && <button type="button" className={css.btn} aria-pressed={hidden} onClick={() => setHidden(!hidden)}>{hidden ? "Show again" : "Hide for now"}</button>}
           </div>
-        </div>
+          {level !== "hidden" && SAMPLE_NOTES.map((n) => (
+            <div key={n.app} className={css.note} data-tone={n.tone}>
+              <span><b>{n.app}</b>{level === "full" ? n.body : `${n.count} new notification${n.count === 1 ? "" : "s"}${n.ask ? " · unlock to review" : ""}`}</span>
+            </div>
+          ))}
+          <div className={css.sample}>Sample list. {level === "hidden" ? "Contents hidden." : level === "names" ? "Showing app names only." : "Showing full previews."} Previews can only be changed after unlocking. Approvals are never answered from the lock screen.</div>
+        </section>
         {extras}
       </div>
     );
   }
 
   return (
-    <div className={css.login}>
+    <div className={css.root}>
+      {wall}
       <nav className={css.list} aria-label="Accounts">
         <div className={css.brand}>
           <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M0 0H19V13H0Z" fill="var(--mint)" /><path d="M22 0H32V22H22ZM0 16H10V32H0Z" fill="var(--tx)" /><path d="M13 16H19V25H32V32H13Z" fill="var(--mu)" /><path d="M13 13H19L13 19Z" fill="var(--amb)" /></svg>
           <span>MOSAIC</span>
         </div>
-        <div className={css.lede}>Who is signing in?</div>
+        <div className={css.lede}>Who is working?</div>
         {list.map((x) => (
           <button key={x.id} type="button" className={css.acct} aria-current={x.id === cur.id} onClick={() => { setPick(x.id); setSecret(""); setError(""); }}>
             <Tile name={x.name} accent={x.accent} shape={x.shape} size={40} />
@@ -136,14 +156,19 @@ export function Login({ mode }: { mode: "login" | "lock" }) {
           </button>
         ))}
       </nav>
-      <div className={css.main}>
-        <Tile name={cur.name} accent={cur.accent} shape={cur.shape} size={64} />
-        <div className={css.name}>{cur.name}</div>
-        <div className={css.sub}>{cur.sub}</div>
-        {cur.id === "me" && <>{field}{errLine}{demo}</>}
-        {cur.id === "guest" && <><p className={css.demo}>A temporary session with an empty desktop. Nothing is kept after sign-out.</p><Button ref={unlock} variant="primary" onClick={() => st().guest()}>Start guest session</Button></>}
-        {cur.id === "studio" && <><p className={css.demo}>The home folder is on the drive “ASSETS”, which is not connected.</p><Button ref={unlock} variant="primary" onClick={() => st().toPhase("recovery", { reason: "profile" })}>See what is wrong</Button></>}
+      <div className={css.clock}>
+        <div className={css.time}>{clock.hh}:{clock.mm}</div>
+        <div className={css.date}>Friday, 27 November</div>
       </div>
+      <section className={css.card} aria-label={`Sign in as ${cur.name}`}>
+        <div className={css.who}>
+          <Tile name={cur.name} accent={cur.accent} shape={cur.shape} size={64} />
+          <div><div className={css.name}>{cur.name}</div><div className={css.sub}>{cur.sub}</div></div>
+        </div>
+        {cur.id === "me" && <>{field}{errLine}{demo}</>}
+        {cur.id === "guest" && <><p className={css.demo}>A temporary session with an empty desktop. Nothing is kept after sign-out.</p><div style={{ marginTop: 16 }}><Button ref={unlock} variant="primary" onClick={() => st().guest()}>Start guest session</Button></div></>}
+        {cur.id === "studio" && <><p className={css.demo}>The home folder is on the drive “ASSETS”, which is not connected.</p><div style={{ marginTop: 16 }}><Button ref={unlock} variant="primary" onClick={() => st().toPhase("recovery", { reason: "profile" })}>See what is wrong</Button></div></>}
+      </section>
       {extras}
     </div>
   );

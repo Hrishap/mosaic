@@ -2,7 +2,7 @@
 .darkText { font: 14px var(--font-mono); color: var(--mu); }
 .rec { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; }
 .panel { width: 1040px; }
-.kicker { font: 600 12px var(--font-mono); letter-spacing: .14em; color: var(--amb); text-transform: uppercase; }
+.kicker { font: 600 12px var(--font-mono); letter-spacing: .14em; color: var(--ambx); text-transform: uppercase; }
 .panel h1 { margin: var(--space-2) 0; font-size: 40px; }
 .body { margin: 0 0 var(--space-4); color: var(--mu); max-width: 640px; }
 .cases { display: flex; gap: 2px; align-items: center; margin-bottom: var(--space-5); flex-wrap: wrap; }

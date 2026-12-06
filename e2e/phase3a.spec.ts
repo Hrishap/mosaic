@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const open = async (page: Page, scene: string) => {
@@ -102,6 +103,19 @@ test("first boot to desktop by keyboard: setup previews live, finishes once, rel
   await page.goto("/?scene=startup");
   await page.waitForFunction(() => "__session" in window);
   await expect(screen(page, "login")).toBeVisible();
+  // Then keyboard only: sign in, lock, unlock.
+  await expect(page.getByLabel("Password")).toBeFocused();
+  await page.keyboard.type("abcdefgh");
+  await page.keyboard.press("Enter");
+  await expect(screen(page, "login")).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Applications" }).focus();
+  await page.keyboard.press("Control+Alt+l");
+  await expect(screen(page, "lock")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unlock" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("abcd");
+  await page.keyboard.press("Enter");
+  await expect(screen(page, "lock")).toHaveCount(0);
 });
 
 test("leaving setup unfinished puts the previewed look back", async ({ page }) => {
@@ -259,3 +273,25 @@ test("fresh session keeps preferences and empties the desktop", async ({ page })
   expect(await windows(page)).toBe(0);
   await expect(page.getByText("Safe startup mode")).toHaveCount(0);
 });
+
+// Every session scene, both themes, effects on / app reduce motion / OS reduced motion: axe 0, no console errors, no animation when calm.
+const SCENES = ["boot", "welcome", "profile", "look", "ai", "perms", "setupreview", "login", "lock", "recovery"];
+for (const scene of SCENES) {
+  for (const theme of ["dark", "light"] as const) {
+    for (const mode of ["effects on", "reduce motion", "OS reduced motion"] as const) {
+      test(`sweep ${scene} ${theme}, ${mode}`, async ({ page }) => {
+        const problems: string[] = [];
+        page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+        page.on("pageerror", (e) => problems.push(String(e)));
+        await page.addInitScript(([t, m]) => localStorage.setItem("mosaic.system.v1", JSON.stringify({ v: 1, theme: t, motion: m === "reduce motion" ? "off" : "on" })), [theme, mode]);
+        if (mode === "OS reduced motion") await page.emulateMedia({ reducedMotion: "reduce" });
+        await open(page, scene);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.locator('[data-testid^="session-"]').first()).toBeVisible();
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        if (mode !== "effects on") expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+        expect(problems).toEqual([]);
+      });
+    }
+  }
+}

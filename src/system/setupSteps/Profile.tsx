@@ -19,7 +19,7 @@ export function Profile({ pw, pw2, tried, touched, set, enter }: Props) {
   const F = (key: keyof typeof E, label: string, type: string, value: string, change: (v: string) => void, help: string, ph = "") => {
     const bad = (tried || touched[key]) && !!E[key];
     return (
-      <div key={key} className={css.label}>
+      <div key={key} className={key === "name" || key === "username" ? `${css.label} ${css.full}` : css.label}>
         <label htmlFor={`pi-${key}`}>{label}</label>
         <input id={`pi-${key}`} className={css.input} type={type} value={value} placeholder={ph} autoComplete="off" aria-invalid={bad} aria-describedby={`pf-${key}`}
           onChange={(e) => change(e.target.value)} onBlur={() => value && set({ touched: { ...touched, [key]: true } })} />
@@ -28,8 +28,8 @@ export function Profile({ pw, pw2, tried, touched, set, enter }: Props) {
     );
   };
   return (
-    <div className={css.stack} onKeyDown={enter}>
-      <div className={css.group}>
+    <div className={`${css.stack} ${css.pair}`} onKeyDown={enter}>
+      <div className={`${css.group} ${css.full}`}>
         <div>Sign in with</div>
         <div role="group" aria-label="Sign in with" className={css.seg}>
           {([["password", "Password"], ["pin", "6-digit PIN"]] as const).map(([v, name]) => (
@@ -41,7 +41,7 @@ export function Profile({ pw, pw2, tried, touched, set, enter }: Props) {
       {F("username", "Username", "text", u.username, (v) => st().setProfile({ username: v, userTouched: true }), u.username ? `Home folder: /home/${u.username}` : "Used for your home folder", "username")}
       {F("secret", pin ? "PIN" : "Password", "password", pw, (v) => { set({ pw: v }); if (u.secretSet) st().setProfile({ secretSet: false }); }, untouched ? "Already set for this setup. Type to replace it." : pin ? "6 digits" : "At least 8 characters")}
       {F("repeat", pin ? "Repeat PIN" : "Repeat password", "password", pw2, (v) => set({ pw2: v }), "")}
-      <div className={css.note}>Demonstration only. No Linux account is created and the password is never saved. Do not type a password you use anywhere.</div>
+      <div className={`${css.note} ${css.full}`}>Demonstration only. No Linux account is created and the password is never saved. Do not type a password you use anywhere.</div>
     </div>
   );
 }
@@ -61,7 +61,7 @@ export function ProfilePreview() {
       <div className={css.shapes}>
         {SHAPES.map(([v, name]) => (
           <button key={v} type="button" className={css.shapeBtn} aria-label={name} aria-pressed={u.shape === v} onClick={() => st().setProfile({ shape: v })}>
-            <Tile name="" accent="var(--tx)" shape={v} size={28} />
+            <Tile name="" accent="var(--tx)" shape={v} size={28} plain />
           </button>
         ))}
       </div>

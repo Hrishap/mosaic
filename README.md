@@ -88,3 +88,10 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Safe Space is simulated: no script runs, nothing is really isolated, nothing is sent. Run, Stop and Discard only change what the window shows and record Action History entries.
 - Reduce motion and Reduce transparency follow the operating system settings too.
 - Token proposals for docs/03, not yet adopted there: `--amb2` (`#DB9C55`, the amber second tone for Safe Space) and `--app-settings` (`#8EA1AD`, the Settings app colour).
+
+## Phase 3a: Session (simulated)
+
+- Screens: boot, first-time setup (welcome, profile, look, AI, permissions, review), sign-in, lock, guest, power menu, recovery (startup, session, profile), sleep and off. Scenes: `/?scene=startup` (full boot, fresh, saved), `boot`, `welcome`, `profile`, `look`, `ai`, `perms`, `setupreview`, `login`, `lock`, `recovery`. Other scenes still open on the desktop.
+- Sign-in is a demonstration, not security: a password of 4 or more characters or a 6-digit PIN unlocks, `wrong` always fails, and three failures pause entry for 8 seconds. Only whether a secret was set is saved (`mosaic.setup.v1`), never the secret.
+- Ctrl Alt L locks. Nothing on the desktop can be approved while locked or signed out. Guest and safe startup stash your windows and History and restore them on sign-out.
+- Settings, Session rows (Lock now, Sign out, Restart, Recovery) and Reset demo setup use the same session. Notifications on the lock screen are a fixed sample list until Phase 3b.
