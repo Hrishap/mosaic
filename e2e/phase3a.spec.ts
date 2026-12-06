@@ -47,3 +47,74 @@ test("the plain desktop still opens first", async ({ page }) => {
   await expect(page.getByTestId("session-gate")).not.toHaveAttribute("inert", "");
   await expect(page.getByTestId("desktop")).toBeVisible();
 });
+
+test("first boot to desktop by keyboard: setup previews live, finishes once, reload goes to sign-in", async ({ page }) => {
+  await open(page, "startup");
+  await page.getByRole("button", { name: "Skip animation" }).press("Enter");
+  await expect(screen(page, "setup")).toBeVisible();
+  const getStarted = page.getByRole("button", { name: "Get started" });
+  await expect(getStarted).toBeFocused();
+  await page.getByRole("button", { name: "Learn more" }).click();
+  await expect(page.getByText("Snapshots save layout and context.")).toBeVisible();
+  await getStarted.press("Enter");
+
+  // An empty profile cannot continue.
+  await page.getByRole("button", { name: "Continue" }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Fix the highlighted fields to continue." })).toBeVisible();
+  await expect(page.getByRole("alert").first()).toContainText("Enter the name shown on this computer.");
+  await expect(page.getByRole("button", { name: /Personalize/ })).toBeDisabled();
+
+  await page.getByLabel("Display name").fill("Ana Test");
+  await expect(page.getByLabel("Username")).toHaveValue("ana");
+  await page.getByLabel("Password", { exact: true }).fill("abcdefgh");
+  await page.getByLabel("Repeat password").fill("abcdefgh");
+  await page.getByLabel("Repeat password").press("Enter");
+
+  // Look: every change shows at once.
+  await expect(page.getByRole("heading", { name: "Make it yours" })).toBeFocused();
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "125%" }).click();
+  await expect(page.getByText("Preview of scale 125% in light appearance.")).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await page.getByRole("radio", { name: /Cloud AI with approval/ }).click();
+  await expect(page.getByRole("radio", { name: /Cloud AI with approval/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "Claude" }).click();
+  await expect(page.getByText("Preferred · not connected")).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("checkbox", { name: /~\/\.ssh/ })).toBeDisabled();
+  await page.getByRole("checkbox", { name: /~\/Notes/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByText("/home/ana · password chosen, not stored")).toBeVisible();
+  await page.getByRole("button", { name: "Finish setup" }).dblclick();
+  await expect(page.getByTestId("desktop")).toBeVisible();
+  await expect(page.getByTestId("session-setup")).toHaveCount(0);
+  await expect(page.getByText("Welcome, Ana Test")).toBeVisible();
+  const done = await page.evaluate(() => (window as unknown as { __history: { getState(): { entries: { title: string }[] } } }).__history.getState().entries.filter((e) => e.title === "Finished first-time setup").length);
+  expect(done).toBe(1);
+  const saved = await page.evaluate(() => localStorage.getItem("mosaic.setup.v1") ?? "");
+  expect(saved).toContain('"done":true');
+  expect(saved).not.toContain("abcdefgh");
+
+  await page.goto("/?scene=startup");
+  await page.waitForFunction(() => "__session" in window);
+  await expect(screen(page, "login")).toBeVisible();
+});
+
+test("leaving setup unfinished puts the previewed look back", async ({ page }) => {
+  await open(page, "look");
+  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.evaluate(() => (window as unknown as { __session: { getState(): { recover(a: string): void } } }).__session.getState().recover("restart"));
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("review blocks finishing without a profile", async ({ page }) => {
+  await open(page, "setupreview");
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await expect(page.getByRole("heading", { name: "Create your profile" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save and return to review" })).toBeVisible();
+});

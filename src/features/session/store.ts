@@ -16,7 +16,7 @@ type Stash = { sets: ReturnType<typeof useShell.getState>['sets']; entries: Retu
 
 export type SessionState = {
   phase: Phase; step: Step; reached: number; done: boolean; profile: Profile; grant: string[]; provider: string | null; aiSkipped: boolean
-  mode: 'guest' | 'safe' | null; reason: Reason; leaving: boolean; own: boolean; paused: boolean; hold: boolean
+  mode: 'guest' | 'safe' | null; reason: Reason; leaving: boolean; own: boolean; paused: boolean; hold: boolean; editing: boolean
 }
 type Actions = {
   load(scene: SceneSession | null): void
@@ -24,6 +24,7 @@ type Actions = {
   bootDone(): void
   go(step: Step): void
   setProfile(patch: Partial<Profile>): void
+  setEditing(on: boolean): void
   setGrant(paths: string[]): void
   setProvider(id: string | null): void
   skipAI(on: boolean): void
@@ -86,11 +87,11 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
 
     return {
       phase: 'desktop', step: 'welcome', reached: 0, done: true, profile: { ...SAMPLE }, grant: [], provider: null, aiSkipped: false,
-      mode: null, reason: 'startup', leaving: false, own: false, paused: false, hold: false,
+      mode: null, reason: 'startup', leaving: false, own: false, paused: false, hold: false, editing: false,
 
       load(scene) {
         clearTimers(); entryPrefs = null; unhide()
-        const base = { hold: false, step: 'welcome' as Step, reached: 0, grant: [] as string[], provider: null, aiSkipped: false, mode: null, leaving: false, paused: false, reason: 'startup' as Reason }
+        const base = { hold: false, editing: false, step: 'welcome' as Step, reached: 0, grant: [] as string[], provider: null, aiSkipped: false, mode: null, leaving: false, paused: false, reason: 'startup' as Reason }
         if (!scene) return set({ ...base, phase: 'desktop', done: true, profile: { ...SAMPLE }, own: false })
         const saved = scene.fresh ? parseSetup((() => { try { return storage?.getItem(KEY) ?? null } catch { return null } })()) : null
         if (scene.fresh) {
@@ -110,6 +111,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         patch({ step, reached: Math.max(get().reached, n) })
       },
       setProfile: (p) => patch({ profile: { ...get().profile, ...p } }),
+      setEditing: (editing) => set({ editing }),
       setGrant: (paths) => patch({ grant: paths.filter((x) => x !== PROTECTED) }),
       setProvider: (provider) => patch({ provider }),
       skipAI: (aiSkipped) => patch({ aiSkipped }),
@@ -120,7 +122,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         if (s.aiSkipped) usePreferences.getState().set({ ai: 'off' })
         entryPrefs = null // the previewed choices are now the person's
         useHistory.getState().record({ cat: 'System', title: 'Finished first-time setup', detail: `${u.name.trim()} · ${s.grant.length} folder${s.grant.length === 1 ? '' : 's'} selected`, before: 'New profile', after: 'Setup complete', can: false, why: 'Change any choice in Settings, or reset the demo setup there.' })
-        patch({ done: true })
+        patch({ done: true, editing: false })
         const arrive = () => {
           set({ phase: 'desktop', leaving: false })
           scheduler.after(60, () => useShell.getState().say(`Welcome, ${u.name.trim()}`, 'Your desktop is ready. It shows sample workspaces for this demo.', 'mint'))
@@ -179,7 +181,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         clearTimers()
         try { storage?.removeItem(KEY) } catch { /* nothing stored or blocked */ }
         entryPrefs = null; stash = null
-        set({ phase: 'desktop', step: 'welcome', reached: 0, done: true, profile: { ...SAMPLE }, grant: [], provider: null, aiSkipped: false, mode: null, own: false, leaving: false, paused: false })
+        set({ phase: 'desktop', step: 'welcome', reached: 0, done: true, profile: { ...SAMPLE }, grant: [], provider: null, aiSkipped: false, mode: null, own: false, leaving: false, paused: false, editing: false })
       },
     }
   })
