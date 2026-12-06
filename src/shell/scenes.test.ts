@@ -41,6 +41,13 @@ describe('sceneFromSearch', () => {
     expect(activeApp(state.sets.dev)).toBe('settings')
     expect(state).toMatchObject({ layer: null, panel: null })
   })
+  it('safe: the Safe Space window is in front on dev at 120, 56, 1130 by 780', () => {
+    const { id, state } = sceneFromSearch('?scene=safe')
+    expect(id).toBe('safe')
+    expect(state.sets.dev.find((q) => q.app === 'safe')).toMatchObject({ x: 120, y: 56, w: 1130, h: 780, min: false })
+    expect(activeApp(state.sets.dev)).toBe('safe')
+    expect(state).toMatchObject({ layer: null, panel: null })
+  })
   it('light sets the override only; work has none', () => {
     expect(sceneFromSearch('?scene=light').state.themeOverride).toBe('light')
     expect(sceneFromSearch('').state.themeOverride).toBeNull()

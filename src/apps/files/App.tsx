@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../ui/Button";
 import { useHistory } from "../../features/history/store";
+import { focusWindow } from "../../shell/Spine";
+import { useShell } from "../../store/shell";
 import { useWindowSpace } from "../../shell/Window";
 import { useFiles } from "../../store/files";
 import { takeIntent } from "../../store/intent";
@@ -48,6 +50,11 @@ export default function FilesApp() {
   const active = sel && items.some((n) => n.id === sel) ? sel : null;
   const tab = active ?? items[0]?.id; // roving tabindex: one stop in the list
   const cur = active ? fs.nodes[active] : null;
+  const runnable = cur?.id === "f1" && !inBin; // the one sample script
+  const toSafe = () => {
+    useShell.getState().open("safe"); // opens the window only: nothing runs until Run is pressed there
+    focusWindow("safe");
+  };
   const say = (text: string, warn = false, entry?: string) => setNote({ text, warn, entry });
 
   // After a change the focused row may be gone: put focus back inside Files, never on <body>.
@@ -134,7 +141,7 @@ export default function FilesApp() {
     }
     else if ((e.target as HTMLElement).getAttribute("role") === "option" && ["ArrowDown", "ArrowUp", "Home", "End", "Enter"].includes(e.key)) {
       e.preventDefault();
-      if (e.key === "Enter") return active && fs.nodes[active].kind === "dir" ? go(active) : undefined;
+      if (e.key === "Enter") return runnable ? toSafe() : active && fs.nodes[active].kind === "dir" ? go(active) : undefined;
       const at = items.findIndex((n) => n.id === tab);
       const i = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : Math.min(items.length - 1, Math.max(0, at + (e.key === "ArrowDown" ? 1 : -1)));
       setSel(items[i].id);
@@ -147,7 +154,7 @@ export default function FilesApp() {
   const title = PLACES.find((p) => p.id === folder)?.label ?? fs.nodes[folder].name;
   // A change undone from History no longer reads as done here.
   const undone = note?.entry && note.entry === lastEntry?.id && lastEntry.undone;
-  const status = undone ? { text: "Undone. Nothing else was touched.", warn: false } : note ?? { text: cur ? `${cur.name} selected · F2 rename · Delete moves to Trash (reversible)` : `${items.length} ${items.length === 1 ? "item" : "items"}`, warn: false };
+  const status = undone ? { text: "Undone. Nothing else was touched.", warn: false } : note ?? { text: runnable ? "Unverified script. Open runs it in Safe Space only." : cur ? `${cur.name} selected · F2 rename · Delete moves to Trash (reversible)` : `${items.length} ${items.length === 1 ? "item" : "items"}`, warn: false };
 
   return (
     // Keys are handled here on the Files root only, never on window or document.
@@ -171,6 +178,7 @@ export default function FilesApp() {
           <Button size={32} disabled={!parent} onClick={() => parent && go(parent)}>Up</Button>
           <Button size={32} disabled={inBin} onClick={makeFolder} title="Ctrl Shift N">New folder</Button>
           <Button size={32} disabled={!cur || inBin} onClick={startRename} title="F2">Rename</Button>
+          {runnable && <Button size={32} onClick={toSafe}>Run in Safe Space</Button>}
           {inBin ? (
             <Button size={32} disabled={!cur} onClick={doRestore}>Restore</Button>
           ) : (

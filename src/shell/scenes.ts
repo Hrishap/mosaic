@@ -35,7 +35,7 @@ export type ShellState = {
   settings: SettingsSection // the open category of the Settings window
 }
 
-export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings'
+export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe'
 
 // Panel layers sit over a blurred desktop; the others cover it.
 export const isPanelLayer = (layer: ShellState['layer']) => layer === 'search' || layer === 'command'
@@ -65,6 +65,11 @@ const SCENES: Record<SceneId, () => ShellState> = {
     s.sets.dev = [...s.sets.dev, { uid: nextUid(), app: 'settings', x: 220, y: 70, w: 960, h: 700, z: topZ(s.sets.dev), min: false, max: false, group: null }]
     return s
   },
+  safe() {
+    const s = initialShell()
+    s.sets.dev = [...s.sets.dev, { uid: nextUid(), app: 'safe', x: 120, y: 56, w: 1130, h: 780, z: topZ(s.sets.dev), min: false, max: false, group: null }]
+    return s
+  },
   history() {
     const s = initialShell()
     s.sets.dev = [...s.sets.dev, { uid: nextUid(), app: 'ledger', x: 150, y: 74, w: 1100, h: 740, z: topZ(s.sets.dev), min: false, max: false, group: null }]
@@ -76,6 +81,6 @@ const SCENES: Record<SceneId, () => ShellState> = {
 export function sceneFromSearch(search: string): { id: SceneId; state: ShellState } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
-  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' || v === 'history' || v === 'spaces' || v === 'search' || v === 'command' || v === 'settings' ? v : 'work'
+  const id: SceneId = v === 'arrange' || v === 'light' || v === 'launcher' || v === 'history' || v === 'spaces' || v === 'search' || v === 'command' || v === 'settings' || v === 'safe' ? v : 'work'
   return { id, state: SCENES[id]() }
 }

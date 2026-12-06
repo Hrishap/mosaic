@@ -200,3 +200,12 @@ describe("the three Reduce rules in tokens.css", () => {
     expect(copies[2]).toEqual(copies[0]);
   });
 });
+
+describe("Safe Space tab stripe", () => {
+  const amb2 = css.match(/--amb2:s*(#[0-9a-fA-F]{6})/)![1];
+  for (const theme of ["dark", "light"] as const) {
+    it(`${theme}: --on-amb on --amb2 is at least 4.5:1`, () => {
+      expect(ratio(themes[theme]["--on-amb"], amb2)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});

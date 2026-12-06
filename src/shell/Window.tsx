@@ -160,6 +160,7 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
       className={css.frame}
       role="group"
       aria-label={name}
+      data-app={app}
       data-testid={shown ? `win-${app}` : `away-${space}-${app}`}
       data-min={win.min}
       data-dragging={dragging}

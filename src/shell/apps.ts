@@ -1,7 +1,7 @@
 import type { AppId } from './types'
 
 // Windows the AI never sees: no chip, no drop target, no "Ask MOSAIC AI" menu item.
-export const AI_BLIND: AppId[] = ['settings']
+export const AI_BLIND: AppId[] = ['settings', 'safe']
 
 // Source: design/source/Desktop.dc.html apps(). `color` is a CSS custom property name, never hex.
 export const APPS: Record<
@@ -16,4 +16,5 @@ export const APPS: Record<
   pdf: { name: 'Reader', color: '--coral', glyph: 'M9 9H19L24 14V25H9ZM12 16V18H21V16ZM12 20V22H21V20Z', title: 'pulse-v2-design.pdf', w: 700, h: 760 },
   ledger: { name: 'History', color: '--app-ledger', glyph: 'M8 8H12V26H8ZM15 10H25V14H15ZM15 20H22V24H15Z', title: 'actions MOSAIC manages', w: 1040, h: 700 },
   settings: { name: 'Settings', color: '--app-settings', glyph: 'M6 11H18V9H22V11H26V14H22V16H18V14H6ZM6 20H10V18H14V20H26V23H14V25H10V23H6Z', title: 'system preferences', w: 940, h: 680 },
+  safe: { name: 'Safe Space', color: '--amb', glyph: 'M7 7H13V10H10V13H7ZM19 7H25V13H22V10H19ZM7 19H10V22H13V25H7ZM22 19H25V25H19V22H22ZM13 13H19V19H13Z', title: 'isolated · temporary', w: 1080, h: 740 },
 }

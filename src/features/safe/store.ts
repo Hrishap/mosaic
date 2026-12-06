@@ -9,7 +9,7 @@ import { PERMS, script, type Perm } from './script'
 
 export const LINE_MS = 450
 const BLOCKED: Record<Perm, boolean> = { net: false, files: false, device: false, clip: false }
-const OPEN_NAME: Record<Perm, string> = { net: 'network', files: 'Downloads (read only)', device: 'devices', clip: 'clipboard' }
+export const OPEN_NAME: Record<Perm, string> = { net: 'network', files: 'Downloads (read only)', device: 'devices', clip: 'clipboard' }
 const LINES = script(BLOCKED, 0).length
 const SCRIPT_ID = 'f1' // cleanup-tool.sh
 

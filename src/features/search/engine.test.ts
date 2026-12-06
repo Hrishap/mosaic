@@ -25,7 +25,7 @@ describe("search", () => {
     expect(search("snapshot", INITIAL, "dev")).toEqual([]);
     expect(search("code", INITIAL, "dev").map((r) => r.score)).toEqual([3, 3]);
     expect(search("docu", INITIAL, "dev").find((r) => r.name === "pulse-v2-design.pdf")?.score).toBe(3);
-    expect(search("apps", INITIAL, "dev").map((r) => r.score)).toEqual([2]);
+    expect(search("apps", INITIAL, "dev").map((r) => r.score)).toEqual([2, 2]);
     const scores = search("pulse", INITIAL, "dev").map((r) => r.score);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
   });
@@ -70,6 +70,13 @@ describe("search", () => {
       expect(r.why).not.toBe("");
     }
     expect(named("thesis")).toEqual(["Thesis"]);
+  });
+
+  it("finds Safe Space for a typed query only, never in the empty list or under a kind chip of its own", () => {
+    expect(search("sandbox", INITIAL, "dev")[0]).toMatchObject({ name: "Safe Space", kind: "Apps", path: "Application", context: "For untrusted files", target: { app: "safe" } });
+    expect(named("safe")).toContain("Safe Space");
+    expect(named("")).not.toContain("Safe Space");
+    expect(KINDS).not.toContain("Safe Space");
   });
 
   it("words the kinds and strength", () => {

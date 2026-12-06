@@ -236,3 +236,95 @@ for (const theme of ["dark", "light"] as const) {
     expect((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations).toEqual([]);
   });
 }
+
+// Safe Space
+type Sched = { __scheduler: { manual(): void; step(ms: number): void }; __history: { getState(): { entries: { title: string; can: boolean }[] } } };
+const safe = (page: Page) => page.getByTestId("win-safe");
+const sbtn = (page: Page, name: string) => safe(page).getByRole("button", { name, exact: true });
+const spineSafe = (page: Page) => spine(page).getByRole("button", { name: "Safe Space", exact: true });
+const entries = (page: Page, title: string) => page.evaluate((t) => (window as unknown as Sched).__history.getState().entries.filter((e) => e.title === t).length, title);
+
+test("safe: the scene is idle, all four blocked, and nothing happens by itself", async ({ page }) => {
+  await boot(page, "?scene=safe");
+  await page.waitForFunction(() => "__scheduler" in window);
+  await page.evaluate(() => (window as unknown as Sched).__scheduler.manual());
+  await expect(safe(page)).toContainText("Nothing has run yet.");
+  await expect(safe(page).getByRole("switch", { name: /./ })).toHaveCount(4);
+  for (const t of await safe(page).getByRole("switch").allTextContents()) expect(t).toBe("Blocked");
+  await page.evaluate(() => (window as unknown as Sched).__scheduler.step(60_000));
+  await expect(safe(page)).toContainText("Nothing has run yet.");
+  await expect(safe(page)).toContainText("Simulated: no script runs and nothing is really isolated or sent.");
+});
+
+test("safe: keyboard run with a held Enter, closed mid-run, reopened, then discard", async ({ page }) => {
+  await boot(page);
+  await press(page, spineSafe(page));
+  await expect(safe(page)).toBeVisible();
+  await press(page, safe(page).getByRole("switch", { name: "Network" }));
+  const ask = safe(page).getByRole("alertdialog", { name: "Confirm wider access" });
+  await expect(sbtn(page, "Keep blocked")).toBeFocused();
+  await expect(ask).toContainText("Allow network access?");
+  await page.keyboard.press("Enter");
+  await expect(ask).toHaveCount(0);
+  await expect(safe(page).getByRole("switch", { name: "Network" })).toHaveText("Blocked");
+  await sbtn(page, "Run inside Safe Space").focus();
+  await page.keyboard.down("Enter");
+  for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(sbtn(page, "Stop")).toBeFocused();
+  await expect(safe(page)).toContainText("Running in isolation…");
+  await press(page, page.getByRole("button", { name: "Close Safe Space" }));
+  await expect(safe(page)).toHaveCount(0);
+  await press(page, spineSafe(page));
+  await expect(safe(page)).toContainText("Run finished", { timeout: 10_000 });
+  expect(await entries(page, "Ran cleanup-tool.sh in Safe Space")).toBe(1);
+  await expect(sbtn(page, "Keep environment")).toBeFocused();
+  await press(page, sbtn(page, "Discard…"));
+  await expect(sbtn(page, "Cancel")).toBeFocused();
+  await press(page, sbtn(page, "Cancel"));
+  await expect(safe(page).getByRole("alertdialog")).toHaveCount(0);
+  await press(page, sbtn(page, "Discard…"));
+  await press(page, sbtn(page, "Discard"));
+  await expect(safe(page)).toContainText("Nothing left inside");
+  await expect(safe(page)).toContainText("Environment discarded. Its files no longer exist.");
+  expect(await entries(page, "Discarded Safe Space")).toBe(1);
+  const finals = await page.evaluate(() => (window as unknown as Sched).__history.getState().entries.filter((e) => /Safe Space/.test(e.title)).map((e) => e.can));
+  expect(finals.every((c) => !c)).toBe(true);
+});
+
+test("safe: Files and Search open it without running anything", async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => (window as unknown as { __shell: { getState(): { open(a: string): void } } }).__shell.getState().open("files"));
+  const files = page.getByTestId("win-files");
+  await files.getByRole("button", { name: /Downloads/ }).click();
+  await files.getByRole("option", { name: /cleanup-tool\.sh/ }).click();
+  await expect(files).toContainText("Unverified script. Open runs it in Safe Space only.");
+  await files.getByRole("button", { name: "Run in Safe Space" }).click();
+  await expect(safe(page)).toContainText("Nothing has run yet.");
+  expect(await entries(page, "Ran cleanup-tool.sh in Safe Space")).toBe(0);
+  await press(page, page.getByRole("button", { name: "Close Safe Space" }));
+  await page.keyboard.press("Control+k");
+  await page.getByRole("textbox", { name: /^Search files/ }).fill("sandbox");
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(safe(page)).toContainText("Nothing has run yet.");
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`safe: axe clean in every phase, ${theme}`, async ({ page }) => {
+    await boot(page, theme === "light" ? "?scene=light" : "?scene=safe");
+    if (theme === "light") await press(page, spineSafe(page));
+    const axe = async () => expect((await new AxeBuilder({ page }).include("[data-testid=win-safe]").analyze()).violations).toEqual([]);
+    await axe();
+    await press(page, safe(page).getByRole("switch", { name: "Your files" }));
+    await axe();
+    await press(page, sbtn(page, "Keep blocked"));
+    await press(page, sbtn(page, "Run inside Safe Space"));
+    await axe();
+    await expect(safe(page)).toContainText("Run finished", { timeout: 10_000 });
+    await axe();
+    await press(page, sbtn(page, "Discard…"));
+    await axe();
+    await press(page, sbtn(page, "Discard"));
+    await axe();
+  });
+}

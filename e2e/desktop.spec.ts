@@ -438,7 +438,7 @@ test("later-phase spine buttons show the toast and change nothing else", async (
   await openDesktop(page);
   const snap = () => page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
   const before = await snap();
-  const cases: [string, string][] = [["Agent Hub", "5"], ["Memory", "4"], ["Modes", "4"], ["Safe Space", "2"]];
+  const cases: [string, string][] = [["Agent Hub", "5"], ["Memory", "4"], ["Modes", "4"]];
   for (const [name, phase] of cases) {
     await spine(page).getByRole("button", { name: new RegExp(`^${name}`) }).click();
     await expect(page.getByRole("status")).toContainText(`Not built yet (Phase ${phase})`);
