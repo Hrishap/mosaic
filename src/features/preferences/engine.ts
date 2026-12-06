@@ -7,9 +7,13 @@ export type Prefs = {
   contrast: "off" | "on";
   snap: "on" | "off";
   ai: "local" | "cloud" | "off";
+  night: "off" | "on";
+  bright: 100 | 75;
+  keyboard: "us" | "in" | "uk" | "dvorak";
+  lockPreview: "hidden" | "names" | "full";
 };
 
-export const DEFAULT_PREFS: Prefs = { theme: "dark", motion: "on", transparency: "on", scale: 100, wallpaper: "space", contrast: "off", snap: "on", ai: "local" };
+export const DEFAULT_PREFS: Prefs = { theme: "dark", motion: "on", transparency: "on", scale: 100, wallpaper: "space", contrast: "off", snap: "on", ai: "local", night: "off", bright: 100, keyboard: "us", lockPreview: "names" };
 
 const OPTIONS: { [K in keyof Prefs]: readonly Prefs[K][] } = {
   theme: ["dark", "light"],
@@ -20,6 +24,10 @@ const OPTIONS: { [K in keyof Prefs]: readonly Prefs[K][] } = {
   contrast: ["off", "on"],
   snap: ["on", "off"],
   ai: ["local", "cloud", "off"],
+  night: ["off", "on"],
+  bright: [100, 75],
+  keyboard: ["us", "in", "uk", "dvorak"],
+  lockPreview: ["hidden", "names", "full"],
 };
 
 /** Stored data is untrusted: bad JSON or version gives defaults; bad fields fall back one by one. */
