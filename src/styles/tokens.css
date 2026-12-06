@@ -43,7 +43,7 @@ html[data-contrast="on"][data-theme="light"], html[data-contrast="on"] [data-the
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
   --cut-s:9px; --cut-m:14px; --cut-l:16px;
   --spine-w:68px; --tab-h:34px; --tab-slant:20px; --tab-min:300px; --win-min-w:340px; --win-min-h:220px; --menu-w:272px;
-  --app-web:#9CC3D4; --app-term:#C5D0D6; --app-files:#D9C39A; --app-notes:#EFE9DC; --app-ledger:#B4C4CD;
+  --app-web:#9CC3D4; --app-term:#C5D0D6; --app-files:#D9C39A; --app-notes:#EFE9DC; --app-ledger:#B4C4CD; --app-settings:#8EA1AD;
   --ease:cubic-bezier(.2,.8,.2,1);
   --t-open:240ms; --t-arrange:320ms; --t-minimize:190ms; --t-close:180ms; --t-layer:180ms; --t-menu:120ms; --t-focus:200ms; --t-stagger:55ms; --t-toast:7000ms;
   --blur-layer:24px;

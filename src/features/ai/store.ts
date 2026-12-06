@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { move, type Outcome } from '../../apps/files/filesEngine'
 import type { Scheduler } from '../../sim/scheduler'
 import { applyPreset, openApp } from '../../shell/engine'
-import { APPS } from '../../shell/apps'
+import { AI_BLIND, APPS } from '../../shell/apps'
 import type { AppId, Win } from '../../shell/types'
 import { useFiles } from '../../store/files'
 import { useIntent } from '../../store/intent'
@@ -66,7 +66,7 @@ const PLAN_SOURCE: Record<TaskId, AppId> = { prepare: 'notes', organize: 'files'
 const isOff = (off: AIState['off'], sent: AIState['sent'], app: AppId) => off[app] ?? (sent !== null && app !== sent)
 
 export const chipsOf = (wins: Win[], off: AIState['off'], sent: AIState['sent'] = null): Chip[] =>
-  wins.filter((w) => !w.min).map((w) => {
+  wins.filter((w) => !w.min && !AI_BLIND.includes(w.app)).map((w) => {
     const hide = isOff(off, sent, w.app)
     return { app: w.app, name: APPS[w.app].name, sub: APPS[w.app].title, on: !hide, only: hide && !off[w.app] ? APPS[sent!].name : undefined }
   })

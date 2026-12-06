@@ -12,6 +12,16 @@ type Store = ReturnType<typeof mk>['st']
 const win = (st: Store, app: string) => st.getState().sets.dev.find((w) => w.app === app)
 
 describe('shell store', () => {
+  it('openSettings sets the section and keeps one window; no section keeps the last one', () => {
+    const { st } = mk()
+    expect(st.getState().settings).toBe('appearance')
+    st.getState().openSettings('ai')
+    st.getState().openSettings('ai')
+    st.getState().openSettings()
+    expect(st.getState().settings).toBe('ai')
+    expect(st.getState().sets.dev.filter((w) => w.app === 'settings')).toHaveLength(1)
+  })
+
   it('close removes; minimize then open restores', () => {
     const { st } = mk()
     st.getState().close('web')

@@ -171,15 +171,15 @@ describe('undoing a move', () => {
 
 // Stage = desktop + 68 px of Spine; the stage sits at the origin here.
 const over = (index: number, scale = 1) => {
-  const r = dropRects('dev')[index]
+  const r = dropRects('dev', 'code')[index]
   return { x: (r.x + r.w / 2 + 68) * scale, y: (r.y + r.h / 2) * scale }
 }
 const grab = (app: AppId, scale = 1) => st().startDrag(app, 'move', { x: 300, y: 100, rl: 0, rt: 0 }, scale)
 
 describe('drop targets', () => {
   it('offers one 236x64 target per other workspace and one for MOSAIC AI, centred as one row', () => {
-    expect(dropRects('dev').map((r) => [r.id, r.w, r.h])).toEqual([['study', 236, 64], ['reel', 236, 64], ['ai', 236, 64]])
-    const [a, b, c] = dropRects('dev')
+    expect(dropRects('dev', 'code').map((r) => [r.id, r.w, r.h])).toEqual([['study', 236, 64], ['reel', 236, 64], ['ai', 236, 64]])
+    const [a, b, c] = dropRects('dev', 'code')
     expect([b.x - a.x, c.x - b.x, new Set([a.y, b.y, c.y]).size]).toEqual([248, 248, 1])
     expect(a.x).toBe(MAX_FRAME.w - c.x - c.w)
   })

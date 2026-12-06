@@ -438,7 +438,7 @@ test("later-phase spine buttons show the toast and change nothing else", async (
   await openDesktop(page);
   const snap = () => page.evaluate(() => JSON.stringify((window as unknown as { __shell: Hook }).__shell.getState().sets));
   const before = await snap();
-  const cases: [string, string][] = [["Agent Hub", "5"], ["Memory", "4"], ["Modes", "4"], ["Safe Space", "2"], ["Settings", "2"]];
+  const cases: [string, string][] = [["Agent Hub", "5"], ["Memory", "4"], ["Modes", "4"], ["Safe Space", "2"]];
   for (const [name, phase] of cases) {
     await spine(page).getByRole("button", { name: new RegExp(`^${name}`) }).click();
     await expect(page.getByRole("status")).toContainText(`Not built yet (Phase ${phase})`);
@@ -864,7 +864,7 @@ test("menu: items without an effect say so", async ({ page }) => {
   await openDesktop(page);
   await rightClick(page);
   await menu(page).getByRole("menuitem", { name: /^Clipboard history/ }).click();
-  await expect(toast(page)).toContainText("Not built yet (Phase 2)");
+  await expect(toast(page)).toContainText("Not built yet (Phase 3)");
 });
 
 test("menu: spine right-click opens spine options", async ({ page }) => {
@@ -892,8 +892,8 @@ test("menu: native menu stays in editable targets and is blocked elsewhere", asy
 test("toast: closes after 7 s on the manual scheduler, not before", async ({ page }) => {
   await openDesktop(page);
   await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.manual());
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(toast(page)).toContainText("Not built yet (Phase 2)");
+  await spine(page).getByRole("button", { name: "Memory", exact: true }).click();
+  await expect(toast(page)).toContainText("Not built yet (Phase 4)");
   await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.step(6900));
   await expect(toast(page)).toBeVisible();
   await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.step(200));

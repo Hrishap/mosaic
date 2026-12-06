@@ -6,6 +6,7 @@ import FilesApp from "../apps/files/App";
 import BrowserApp from "../apps/browser/App"
 import NotesApp from '../apps/notes/App'
 import ReaderApp from '../apps/reader/App'
+import SettingsApp from '../apps/settings/App'
 import TerminalApp from '../apps/terminal/App'
 import type { AppId } from './types'
 
@@ -18,6 +19,7 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   pdf: ReaderApp,
   term: TerminalApp,
   ledger: HistoryApp,
+  settings: SettingsApp,
 };
 
 export function AppBody({ app }: { app: AppId }) {

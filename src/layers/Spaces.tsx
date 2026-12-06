@@ -18,6 +18,7 @@ const HOLDS: Record<AppId, string> = {
   notes: "One note",
   pdf: "pulse-v2-design.pdf",
   ledger: "Action History",
+  settings: "System preferences",
 };
 
 const visible = (wins: Win[]) => wins.filter((w) => !w.min).sort((a, b) => a.z - b.z);

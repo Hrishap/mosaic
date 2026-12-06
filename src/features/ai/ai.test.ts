@@ -317,6 +317,11 @@ describe('prepare', () => {
 })
 
 describe('thread', () => {
+  it('never offers Settings to the AI: no chip and no drop target', () => {
+    shell().openSettings()
+    expect(chipsOf(shell().sets.dev, {}).map((c) => c.app)).not.toContain('settings')
+    expect(dropRects('dev', 'settings').map((r) => r.id)).toEqual(['study', 'reel'])
+  })
   it('derives chips from the visible windows of the current workspace', () => {
     expect(chipsOf(shell().sets.dev, {}).map((c) => c.name)).toEqual(['Browser', 'Terminal', 'Code'])
     ai.getState().only('term')
@@ -493,7 +498,7 @@ describe('a window sent to MOSAIC AI', () => {
   const frames = () => shell().sets.dev.map(({ app, x, y, w, h, max, min }) => ({ app, x, y, w, h, max, min }))
   const dragToAI = () => {
     shell().setLayer(null)
-    const r = dropRects('dev').find((t) => t.id === 'ai')!
+    const r = dropRects('dev', 'code').find((t) => t.id === 'ai')!
     shell().startDrag('term', 'move', { x: 300, y: 100, rl: 0, rt: 0 }, 1.25)
     shell().moveDrag({ x: (r.x + r.w / 2 + 68) * 1.25, y: (r.y + r.h / 2) * 1.25 })
     expect(shell().drag!.over).toBe('ai')

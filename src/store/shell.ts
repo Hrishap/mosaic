@@ -7,6 +7,7 @@ import { activeApp, adoptUids, applyPreset, closeApp, focusApp, linkFront, moveT
 import { initialShell, type DragState, type MenuState, type ShellState, type Toast } from '../shell/scenes'
 import { APPS } from '../shell/apps'
 import { SPACE_IDS, SPACES, type SpaceId } from '../shell/fixtures'
+import type { SettingsSection } from '../apps/settings/sections'
 import type { AppId, Win } from '../shell/types'
 import { usePreferences } from './preferences'
 import { undoEntry } from './undo' // a cycle, safe because neither side calls the other while loading
@@ -14,6 +15,7 @@ import { undoEntry } from './undo' // a cycle, safe because neither side calls t
 type Pointer = { x: number; y: number }
 type Actions = {
   open(app: AppId): void
+  openSettings(section?: SettingsSection): void
   moveWindow(app: AppId, to: SpaceId): void
   askAI(app: AppId): void
   focus(app: AppId): void
@@ -95,6 +97,10 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         const before = wins()
         setWins(openApp(before, app), before.some((w) => w.app === app) ? { layer: null } : { undo: null, layer: null })
       },
+      openSettings(section) {
+        if (section) set({ settings: section })
+        get().open('settings')
+      },
       moveWindow(app, to) {
         get().cancelDrag() // puts a dragged window back on its original frame before it leaves
         endRestore(true)
@@ -172,7 +178,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         const go = d.go || Math.abs(dx) + Math.abs(dy) > DRAG_SLOP
         const px = (p.x - d.rl) / d.scale - 68
         const py = (p.y - d.rt) / d.scale
-        const over = single && go ? dropTargetAt(get().current, px, py) : null
+        const over = single && go ? dropTargetAt(get().current, d.app, px, py) : null
         setWins(next, { drag: { ...d, go, over }, ghost: single && !over && usePreferences.getState().snap === 'on' ? snapGhost(px, py) : null })
       },
       endDrag() {

@@ -40,7 +40,7 @@ export function Spine() {
     focusWindow(app);
   };
   // History has its own button above, so it gets no second tile (Desktop.dc.html spineIds).
-  const running = APP_ORDER.filter((a) => a !== "ledger" && wins.some((w) => w.app === a));
+  const running = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && wins.some((w) => w.app === a));
   const rh = Math.min(44, Math.floor(288 / Math.max(1, running.length)));
   const { hh, mm, day } = formatClock(FICTIONAL_NOW);
 
@@ -105,7 +105,7 @@ export function Spine() {
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3H13V21H2ZM15 3H22V11H15ZM15 13H22V21H15Z" fill="currentColor" /></svg>
         <span className={css.tip} aria-hidden="true">Arrange windows</span>
       </button>
-      <button type="button" className={`${css.btn} ${css.small}`} aria-label="Settings" onClick={later("Settings", 2)}>
+      <button type="button" className={`${css.btn} ${css.small}`} aria-label="Settings" data-spine-app="settings" aria-current={act === "settings" && !layer ? "true" : undefined} onClick={() => openApp("settings")}>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5H12V3H17V5H22V8H17V10H12V8H2ZM2 16H6V14H11V16H22V19H11V21H6V19H2Z" fill="currentColor" /></svg>
         <span className={css.tip} aria-hidden="true">Settings</span>
       </button>
