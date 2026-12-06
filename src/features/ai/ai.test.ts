@@ -693,6 +693,14 @@ describe('cloud and disabled states', () => {
     expect(parents().filter((p) => p === 'downloads')).toHaveLength(4)
   })
 
+  it('load in cloud mode builds no plan without the ask', () => {
+    setAi('cloud')
+    ai.getState().load('organize')
+    sched.step(60000)
+    expect(ai.getState().plan).toBeNull()
+    expect(ai.getState().phase).toBe('idle')
+  })
+
   it('off does nothing, drops a waiting plan, and keeps a finished run with its Undo', () => {
     plan('organize')
     setAi('off')

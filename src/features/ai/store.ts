@@ -252,7 +252,7 @@ export function createAIStore(scheduler: Scheduler) {
         ask({ text: TASK_TEXT[task], task, chosen: true })
       },
       load(task) {
-        if (mode() === 'off') return
+        if (mode() !== 'local') return // off, or cloud: a scene load must not plan without the ask
         scheduler.cancel(timer)
         set({ ...fresh, plan: null, phase: 'idle', sentOut: false })
         planNow(task)
