@@ -1,0 +1,17 @@
+.host { position: absolute; right: var(--space-5); top: 20px; z-index: 500; width: 400px; font-size: 13px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.banner { display: flex; background: var(--win2); color: var(--tx); box-shadow: var(--shadow-menu); pointer-events: auto; animation: rise var(--t-layer) var(--ease); }
+.bar { width: 8px; flex: none; background: var(--mu); }
+.bar[data-tone="amb"] { background: var(--amb); }
+.bar[data-tone="red"] { background: var(--red); }
+.bar[data-tone="mint"] { background: var(--mint); }
+.text { flex: 1; min-width: 0; padding: 11px 14px; }
+.meta { display: flex; gap: 8px; font: 500 11px var(--font-mono); color: var(--mu); }
+.grow { flex: 1; }
+.title { font-weight: 600; margin-top: 3px; line-height: 1.35; }
+.body { margin-top: 3px; color: var(--mu); line-height: 1.45; }
+.acts { display: flex; gap: 6px; margin-top: 9px; }
+.go { height: 28px; padding: 0 12px; border: 0; font: inherit; font-weight: 600; background: var(--win3); color: var(--tx); cursor: pointer; }
+.go[data-ask] { background: var(--amb); color: var(--on-amb); }
+.hide { height: 28px; border: 0; padding: 0 8px; background: transparent; color: var(--mu); font: inherit; cursor: pointer; }
+.go:focus-visible, .hide:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@keyframes rise { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }

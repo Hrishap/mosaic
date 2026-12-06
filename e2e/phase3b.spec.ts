@@ -1,0 +1,105 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const open = async (page: Page, scene = "work") => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/?scene=${scene}`);
+  await page.waitForFunction(() => "__notify" in window);
+};
+const centre = (page: Page) => page.getByRole("dialog", { name: "Notification Center" });
+const clock = (page: Page) => page.getByRole("button", { name: /unread notifications/ });
+const note = (page: Page, id: string) => page.locator(`[data-note="${id}"]`);
+const deliver = (page: Page, spec: object) => page.evaluate((s) => (window as unknown as { __notify: { getState(): { deliver(s: object): string } } }).__notify.getState().deliver(s), spec);
+
+test("notify scene: the Spine badge matches the list; Esc closes and focus returns to the clock", async ({ page }) => {
+  await open(page, "notify");
+  await expect(centre(page)).toBeVisible();
+  await expect(centre(page)).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "9 unread" })).toBeVisible();
+  await expect(page.getByTestId("spine-badge")).toHaveText("9");
+  await page.keyboard.press("Escape");
+  await expect(centre(page)).toHaveCount(0);
+  await expect(clock(page)).toBeFocused();
+});
+
+test("banner scene: two banners; the approval says so in words; Hide removes one; nothing took focus", async ({ page }) => {
+  await open(page, "banner");
+  const host = page.getByLabel("Banners");
+  await expect(host.getByRole("status")).toHaveCount(2);
+  await expect(host.getByText("Agent Hub · Approval")).toBeVisible();
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[aria-label="Banners"]'))).toBe(false);
+  await host.getByRole("button", { name: /^Hide banner: Claude Code/ }).click();
+  await expect(host.getByRole("status")).toHaveCount(1);
+});
+
+test("Ctrl+Alt+N toggles; Mark all read, Clear all keeps the approvals, Restore brings the rest back", async ({ page }) => {
+  await open(page);
+  await clock(page).focus();
+  await page.keyboard.press("Control+Alt+n");
+  await expect(centre(page)).toBeVisible();
+  await centre(page).getByRole("button", { name: "Mark all read" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "All read" })).toBeVisible();
+  await centre(page).getByRole("button", { name: "Clear all" }).click();
+  await expect(centre(page).getByText(/cleared · unanswered approvals were kept/)).toBeVisible();
+  await expect(note(page, "ag-folder")).toBeVisible();
+  await expect(note(page, "ai-plan")).toBeVisible();
+  await expect(note(page, "dl-invoice")).toHaveCount(0);
+  await centre(page).getByRole("button", { name: "Restore" }).click();
+  await expect(note(page, "dl-invoice")).toBeAttached();
+  await page.keyboard.press("Control+Alt+n");
+  await expect(centre(page)).toHaveCount(0);
+});
+
+test("an unanswered approval has no Dismiss and no Snooze; an info note has both", async ({ page }) => {
+  await open(page, "notify");
+  await expect(note(page, "ag-folder").getByRole("button", { name: /Dismiss|Snooze/ })).toHaveCount(0);
+  await expect(note(page, "ag-folder").getByRole("button", { name: "Review request" })).toBeVisible();
+  await expect(note(page, "cal-review").getByRole("button", { name: "Snooze" })).toBeVisible();
+});
+
+test("snooze moves a note to Snoozed; Show now brings it back", async ({ page }) => {
+  await open(page, "notify");
+  await page.evaluate(() => (window as unknown as { __notify: { getState(): { group(k: string, o: boolean): void } } }).__notify.getState().group("a-downloads", true));
+  await note(page, "dl-invoice").getByRole("button", { name: "Snooze" }).click();
+  await note(page, "dl-invoice").getByRole("button", { name: "1 hour" }).click();
+  await expect(note(page, "dl-invoice")).toHaveCount(0);
+  const z = centre(page).getByLabel("Snoozed");
+  await expect(z).toContainText("Until 15:20 (demo clock)");
+  await z.getByRole("button", { name: "Show now" }).click();
+  await expect(note(page, "dl-invoice")).toBeAttached();
+});
+
+test("opening a note marks it read and leads to its app, or says which phase builds it", async ({ page }) => {
+  await open(page, "notify");
+  await note(page, "term-tests").getByRole("button", { name: "Open terminal" }).click();
+  await expect(centre(page)).toHaveCount(0);
+  await expect(page.getByTestId("win-term")).toBeVisible();
+  await open(page, "notify");
+  await note(page, "ag-folder").getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Not built yet (Phase 6)" })).toBeVisible();
+});
+
+test("noteprefs: banners off shows no banner; previews off hides the text", async ({ page }) => {
+  await open(page, "noteprefs");
+  const prefs = centre(page);
+  await prefs.getByRole("switch", { name: "Banners" }).click();
+  await deliver(page, { app: "terminal", title: "Quiet one", body: "b" });
+  await expect(page.getByLabel("Banners").getByRole("status")).toHaveCount(0);
+  await prefs.getByRole("switch", { name: "Banners" }).click();
+  await prefs.getByRole("switch", { name: "Show previews" }).click();
+  await prefs.getByRole("button", { name: "Back to list" }).click();
+  await expect(centre(page).getByText("Preview hidden. Select to read.").first()).toBeVisible();
+});
+
+test("noteempty and noteexpanded", async ({ page }) => {
+  await open(page, "noteempty");
+  await expect(centre(page).getByText("Nothing waiting.")).toBeVisible();
+  await open(page, "noteexpanded");
+  await expect(note(page, "term-tests").getByText(/tests\/pulse\.test\.ts:18/)).toBeVisible();
+});
+
+test("Settings, Notifications row, opens the notification settings", async ({ page }) => {
+  await open(page, "settings");
+  await page.getByTestId("win-settings").getByRole("navigation", { name: "Settings categories" }).getByRole("button", { name: /^Notifications/ }).click();
+  await page.getByRole("button", { name: "Open Notifications" }).click();
+  await expect(centre(page).getByRole("group", { name: "Settings sections" })).toBeVisible();
+});

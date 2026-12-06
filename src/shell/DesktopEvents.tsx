@@ -31,6 +31,8 @@ export function DesktopEvents() {
       toggleCommand: () => st().setLayer(st().layer === "command" ? null : "command"),
       enabled: () => useSession.getState().phase === "desktop",
       lock: () => useSession.getState().lock(),
+      notify: () => st().setPanel(st().panel === "notify" ? null : "notify"),
+      quick: () => st().setPanel(st().panel === "control" ? null : "control"),
       openWindowMenu() {
         const wins = st().sets[st().current];
         const app = activeApp(wins);

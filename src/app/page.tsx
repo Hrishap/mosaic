@@ -18,6 +18,9 @@ import { SmallScreen } from "../shell/SmallScreen";
 import { Stage, useViewport } from "../shell/Stage";
 import { Window, WindowLayer } from "../shell/Window";
 import { Spine } from "../shell/Spine";
+import { Banners } from "../panels/Banners";
+import { Notifications } from "../panels/Notifications";
+import { useNotify } from "../features/notify/store";
 import { Toast } from "../shell/Toast";
 import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
@@ -39,18 +42,20 @@ export default function Home() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __ai: typeof useAI; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
       w.__history = useHistory;
       w.__project = useProject;
       w.__session = useSession;
       w.__ai = useAI;
+      w.__notify = useNotify;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
     const scene = sceneFromSearch(window.location.search);
     useShell.getState().applyScene(scene.state);
     useSession.getState().load(scene.session);
+    useNotify.getState().load(scene.notify);
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
   return (
@@ -90,6 +95,8 @@ export default function Home() {
             <Menu />
           </main>
           <ArrangePanel />
+          <Notifications />
+          <Banners />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import type { Prefs } from "../../features/preferences/engine";
 import { effectiveTheme } from "../../shell/scenes";
 import { useSession } from "../../features/session/store";
+import { useNotify } from "../../features/notify/store";
 import { usePreferences } from "../../store/preferences";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
@@ -258,7 +259,7 @@ const PAGES: Record<SettingsSection, () => ReactNode> = {
   ),
   notify: () => (
     <Group name="Notifications">
-      <Action name="Delivery and lock screen" desc="Banners, sound, previews, grouping" label="Open Notifications" run={later("Notifications", 3)} />
+      <Action name="Delivery and lock screen" desc="Banners, sound, previews, grouping" label="Open Notifications" run={() => { useNotify.getState().setView("prefs", "general"); useShell.getState().setPanel("notify"); }} />
     </Group>
   ),
   session: Session,

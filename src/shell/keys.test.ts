@@ -26,6 +26,8 @@ function setup(layers: Partial<ReturnType<KeyDispatch["layers"]>> = {}) {
     toggleCommand: vi.fn(),
     enabled: vi.fn(() => true),
     lock: vi.fn(),
+    notify: vi.fn(),
+    quick: vi.fn(),
   };
   const off = attachDesktopKeys(root as unknown as HTMLElement, d);
   const press = (key: string, t: Fake = { inside: true, editable: false }, extra: object = {}) => {
@@ -145,5 +147,23 @@ describe("session gate and lock key", () => {
     press("l", undefined, { altKey: true });
     press("l", undefined, { ctrlKey: true, altKey: true, shiftKey: true });
     expect(d.lock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("panel keys", () => {
+  it("Ctrl Alt N and Ctrl Alt Q open the panels once, also while typing, and not without Ctrl", () => {
+    const { d, press } = setup();
+    expect(press("n", { inside: true, editable: true }, { ctrlKey: true, altKey: true }).preventDefault).toHaveBeenCalled();
+    press("q", undefined, { ctrlKey: true, altKey: true });
+    press("n", undefined, { ctrlKey: true, altKey: true, repeat: true });
+    press("q", undefined, { altKey: true });
+    expect(d.notify).toHaveBeenCalledTimes(1);
+    expect(d.quick).toHaveBeenCalledTimes(1);
+  });
+  it("are ignored while a session screen covers the desktop", () => {
+    const { d, press } = setup();
+    (d.enabled as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    press("n", undefined, { ctrlKey: true, altKey: true });
+    expect(d.notify).not.toHaveBeenCalled();
   });
 });
