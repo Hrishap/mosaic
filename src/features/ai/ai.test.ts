@@ -669,6 +669,30 @@ describe('cloud and disabled states', () => {
     expect(ai.getState().asking).toBeNull()
   })
 
+  it('turning off while asking drops asking and records nothing', () => {
+    setAi('cloud')
+    ai.getState().submit('why is the test failing?')
+    expect(ai.getState().asking).not.toBeNull()
+    setAi('off')
+    expect(ai.getState().asking).toBeNull()
+    expect(sent()).toHaveLength(0)
+  })
+
+  it('turning off during a run stops it and keeps what ran with its Undo', () => {
+    plan('organize')
+    ai.getState().approve()
+    sched.step(STEP_MS)
+    expect(ai.getState().phase).toBe('running')
+    setAi('off')
+    expect(ai.getState().phase).toBe('stopped')
+    const ran = added().length
+    expect(ran).toBeGreaterThan(0)
+    sched.step(STEP_MS * 4)
+    expect(added()).toHaveLength(ran)
+    ai.getState().undoRun()
+    expect(parents().filter((p) => p === 'downloads')).toHaveLength(4)
+  })
+
   it('off does nothing, drops a waiting plan, and keeps a finished run with its Undo', () => {
     plan('organize')
     setAi('off')

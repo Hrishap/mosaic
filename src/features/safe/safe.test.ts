@@ -86,6 +86,15 @@ describe('safe space', () => {
     expect(s()).toMatchObject({ phase: 'ready', shown: 0, open: { net: false, files: false, device: false, clip: false } })
   })
 
+  it('reset is refused outside gone', () => {
+    s().flip('device')
+    s().reset()
+    expect(s().open.device).toBe(true)
+    s().run(); sched.step(7 * LINE_MS)
+    s().reset()
+    expect(s().phase).toBe('done')
+  })
+
   it('refuses to run a trashed script, then clears the error on the next action', () => {
     trashFile('f1')
     s().run()
