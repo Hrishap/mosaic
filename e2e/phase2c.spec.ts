@@ -83,7 +83,7 @@ test("wallpaper and scale apply; the window frame does not grow; reload logs no 
 test("unbuilt entry points say their phase; the AI is never offered Settings", async ({ page }) => {
   await boot(page);
   await open(page);
-  const cases = [["Memory", "Open Memory", 4], ["Modes", "Open Adaptive Modes", 4], ["Software", "Open Software Center", 4], ["Network", "Quick controls", 3]] as const;
+  const cases = [["Memory", "Open Memory", 4], ["Modes", "Open Adaptive Modes", 4], ["Software", "Open Software Center", 4]] as const;
   for (const [section, name, phase] of cases) {
     await press(page, nav(page, section));
     await expect(nav(page, section)).toHaveAttribute("aria-current", "true");

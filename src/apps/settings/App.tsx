@@ -248,7 +248,7 @@ const PAGES: Record<SettingsSection, () => ReactNode> = {
         <Value name="Shared automatically" desc="Clipboard, files and notifications" value="Nothing" />
       </Group>
       <Group name="Connections">
-        <Action name="Network, sound and power" label="Quick controls" run={later("Quick settings", 3)} />
+        <Action name="Network, sound and power" label="Quick controls" run={() => useShell.getState().setPanel("control")} />
       </Group>
     </>
   ),

@@ -21,6 +21,9 @@ import { Spine } from "../shell/Spine";
 import { Banners } from "../panels/Banners";
 import { Notifications } from "../panels/Notifications";
 import { useNotify } from "../features/notify/store";
+import { Quick } from "../panels/Quick";
+import { Screen } from "../panels/Screen";
+import { useQuick } from "../features/quick/store";
 import { Toast } from "../shell/Toast";
 import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
@@ -56,6 +59,7 @@ export default function Home() {
     useShell.getState().applyScene(scene.state);
     useSession.getState().load(scene.session);
     useNotify.getState().load(scene.notify);
+    useQuick.getState().load(scene.notify);
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
   return (
@@ -96,6 +100,7 @@ export default function Home() {
           </main>
           <ArrangePanel />
           <Notifications />
+          <Quick />
           <Banners />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
@@ -104,6 +109,7 @@ export default function Home() {
           </div>
           <DesktopEvents />
           <SessionLayer />
+          <Screen />
         </Stage>
       )}
     </>

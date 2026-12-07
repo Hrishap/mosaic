@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { FICTIONAL_NOW, formatClock } from "../sim/clock";
 import { unreadCount, useNotify } from "../features/notify/store";
+import { online, useQuick } from "../features/quick/store";
 import { useShell } from "../store/shell";
 import { APPS } from "./apps";
 import { activeApp } from "./engine";
@@ -33,6 +34,9 @@ export function Spine() {
   const layer = useShell((s) => s.layer);
   const UNREAD = useNotify(unreadCount);
   const act = activeApp(wins);
+  const q = useQuick();
+  const net = q.airplane ? "airplane mode" : online(q) ? "Wi-Fi connected" : "Wi-Fi off or not connected";
+  const status = `${net}, ${q.muted ? "sound muted" : "sound on"}${q.focus ? ", Focus on" : ""}, battery 82 percent`;
   const st = useShell.getState;
   const later = (label: string, phase: number) => () =>
     st().say(`Not built yet (Phase ${phase})`, `${label} arrives in Phase ${phase}. This prototype is simulated.`, "neutral");
@@ -110,13 +114,16 @@ export function Spine() {
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5H12V3H17V5H22V8H17V10H12V8H2ZM2 16H6V14H11V16H22V19H11V21H6V19H2Z" fill="currentColor" /></svg>
         <span className={css.tip} aria-hidden="true">Settings</span>
       </button>
-      <button type="button" className={`${css.btn} ${css.status}`} aria-label="System status and quick settings: Wi-Fi connected, sound on, battery 82 percent (simulated)" onClick={later("Quick settings", 3)}>
-        <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M0 8H3V12H0ZM5 4H8V12H5ZM10 0H13V12H10Z" fill="currentColor" /></svg>
+      <button type="button" className={`${css.btn} ${css.status}`} aria-label={`System status and quick settings: ${status} (simulated)`} aria-expanded={panel === "control"} onClick={() => st().setPanel(panel === "control" ? null : "control")}>
+        {q.airplane
+          ? <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M0 5H5L8 0H10L9 5H14V7H9L10 12H8L5 7H0Z" fill="currentColor" /></svg>
+          : <svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d={online(q) ? "M0 8H3V12H0ZM5 4H8V12H5ZM10 0H13V12H10Z" : "M0 8H3V12H0ZM5 10H8V12H5ZM10 10H13V12H10Z"} fill="currentColor" /></svg>}
         <svg width="22" height="12" viewBox="0 0 22 12" aria-hidden="true">
           <path d="M0 0H19V12H0ZM2 2V10H17V2ZM20 4H22V8H20Z" fill="currentColor" fillRule="evenodd" />
           <path d="M3 3H14V9H3Z" fill="var(--mint)" />
         </svg>
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M0 4H3L6 1V11L3 8H0ZM8 3H9.500V9H8ZM10.500 1H12V11H10.500Z" fill="currentColor" /></svg>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d={q.muted ? "M0 4H3L6 1V11L3 8H0ZM7 4L8 3L12 8L11 9ZM11 3L12 4L8 9L7 8Z" : "M0 4H3L6 1V11L3 8H0ZM8 3H9.500V9H8ZM10.500 1H12V11H10.500Z"} fill="currentColor" /></svg>
+        {q.focus && <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M0 0H8L12 4V12H0ZM3 5V7H9V5Z" fill="var(--mint)" fillRule="evenodd" /></svg>}
       </button>
       <button type="button" className={`${css.btn} ${css.clock}`} aria-label={`${hh} ${mm} ${day} ${UNREAD} unread notifications. Friday 27 November, ${hh}:${mm} (simulated)`} onClick={() => st().setPanel(panel === "notify" ? null : "notify")}>
         <span className={css.time}><span>{hh}</span>{" "}<span className={css.mm}>{mm}</span></span>

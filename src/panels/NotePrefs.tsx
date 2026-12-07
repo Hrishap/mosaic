@@ -4,6 +4,7 @@ import { APP_KEYS } from "../features/notify/engine";
 import { APPS } from "../features/notify/fixtures";
 import { SAMPLE_KINDS, sendSample } from "../features/notify/samples";
 import { useNotify } from "../features/notify/store";
+import { useQuick } from "../features/quick/store";
 import { usePreferences } from "../store/preferences";
 import { useShell } from "../store/shell";
 import { Rows, type GroupDef } from "./Rows";
@@ -32,7 +33,7 @@ export function NotePrefs() {
         { name: "Visibility", sub: lock === "hidden" ? "Nothing about notifications is shown" : lock === "full" ? "App names and message previews" : "Only which apps have something", options: [["hidden", "Hide all"], ["names", "App names"], ["full", "Previews"]].map(([v, l]) => ({ name: l, on: lock === v, go: () => usePreferences.getState().set({ lockPreview: v as "hidden" | "names" | "full" }) })) },
         { name: "Agent approvals", sub: "Always require unlocking. They cannot be allowed or denied from the lock screen." },
       ] },
-      { name: "Try it · demo", rows: [{ name: "Send a sample", sub: "Follows your settings and Focus", buttons: SAMPLE_KINDS.map(([k, label]) => ({ label, aria: `Send sample: ${label}`, go: () => sendSample(k, () => document.dispatchEvent(new CustomEvent("mosaic:device-dropped"))) })) }] },
+      { name: "Try it · demo", rows: [{ name: "Send a sample", sub: "Follows your settings and Focus", buttons: SAMPLE_KINDS.map(([k, label]) => ({ label, aria: `Send sample: ${label}`, go: () => sendSample(k, () => useQuick.getState().dropHeadphones()) })) }] },
     ];
   } else if (tab === "apps") {
     groups = APP_KEYS.map((id) => {
@@ -48,9 +49,9 @@ export function NotePrefs() {
       { name: "Quiet hours", rows: [{ name: "Scheduled quiet hours", sub: q.on ? (now ? "Active now (demo time 14:20)" : "Not active at 14:20") : "Off", on: q.on, flip: () => n.setRule({ quiet: { ...q, on: !q.on } }) }, hours("Starts", "from"), hours("Ends", "to")] },
       { name: "Allowed during Focus and quiet hours", rows: [
         { name: "Important system notifications", sub: "Critical and important alerts from System", on: r.important, flip: () => n.setRule({ important: !r.important }) },
-        ...APP_KEYS.map((id) => ({ name: APPS[id].name, label: `Allow ${APPS[id].name} during Focus`, on: !!r.allow[id], flip: () => n.setRule({ allow: { ...r.allow, [id]: !r.allow[id] } }) })),
+        ...APP_KEYS.map((id) => ({ name: APPS[id].name, label: `Allow ${APPS[id].name} during Focus`, on: !!r.allow[id], flip: () => useQuick.getState().allow(id, !r.allow[id]) })),
       ] },
-      { name: "Session", rows: [{ name: n.focus ? "Focus is on" : "Focus is off", sub: "Presets and duration are in Quick Settings", buttons: [{ label: "Open Focus", primary: true, go: () => { useShell.getState().setPanel("control"); document.dispatchEvent(new CustomEvent("mosaic:quick-view", { detail: "focus" })); } }] }] },
+      { name: "Session", rows: [{ name: n.focus ? "Focus is on" : "Focus is off", sub: "Presets and duration are in Quick Settings", buttons: [{ label: "Open Focus", primary: true, go: () => { useShell.getState().setPanel("control"); useQuick.getState().setView("focus"); } }] }] },
     ];
   }
   return (

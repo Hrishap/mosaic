@@ -103,3 +103,57 @@ test("Settings, Notifications row, opens the notification settings", async ({ pa
   await page.getByRole("button", { name: "Open Notifications" }).click();
   await expect(centre(page).getByRole("group", { name: "Settings sections" })).toBeVisible();
 });
+
+const quick = (page: Page) => page.getByRole("dialog", { name: "Quick settings" });
+const status = (page: Page) => page.getByRole("button", { name: /^System status/ });
+
+test("quick scene: tiles are switches that say their state in words", async ({ page }) => {
+  await open(page, "quick");
+  await expect(quick(page).getByRole("switch", { name: "Wi-Fi" })).toBeChecked();
+  await expect(quick(page).getByRole("switch", { name: "Wi-Fi" })).toHaveAccessibleDescription("Studio-5G");
+  await expect(quick(page).getByRole("switch", { name: "VPN" })).toHaveAccessibleDescription("Off");
+});
+
+test("wifi flyout: a failing network says why; another connects", async ({ page }) => {
+  await open(page, "wifi");
+  await quick(page).getByRole("button", { name: "Connect to Cafe Guest" }).click();
+  await expect(quick(page).getByRole("alert")).toContainText("sign-in page did not load");
+  await quick(page).getByRole("button", { name: "Connect to Home-Fibre" }).click();
+  await expect(quick(page).getByText("Connected · sample signal")).toBeVisible();
+  await expect(quick(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("Focus holds a normal note, shows in the Spine, and says how many on exit", async ({ page }) => {
+  await open(page, "focus");
+  await quick(page).getByRole("button", { name: "Start Deep Work" }).click();
+  await expect(status(page)).toHaveAccessibleName(/Focus on/);
+  await deliver(page, { app: "terminal", title: "Held one", body: "b" });
+  await expect(page.getByLabel("Banners")).toHaveCount(0);
+  await quick(page).getByRole("button", { name: "Exit Focus" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "1 notification was held" })).toBeVisible();
+});
+
+test("Ctrl+Alt+Q toggles; Esc closes and focus returns; brightness steps by 5", async ({ page }) => {
+  await open(page);
+  await status(page).focus();
+  await page.keyboard.press("Control+Alt+q");
+  await expect(quick(page)).toBeFocused();
+  await quick(page).getByRole("slider", { name: "Brightness" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(quick(page).getByRole("button", { name: "Display details" })).toHaveText("95%");
+  await expect(page.getByTestId("screen")).toBeAttached();
+  await quick(page).focus();
+  await page.keyboard.press("Escape");
+  await expect(quick(page)).toHaveCount(0);
+  await expect(status(page)).toBeFocused();
+});
+
+for (const [scene, title] of [["bluetooth", "Bluetooth"], ["sound", "Sound"], ["display", "Display"]] as const) {
+  test(`${scene} flyout opens and Back returns to Quick Settings`, async ({ page }) => {
+    await open(page, scene);
+    await expect(quick(page).getByText(title, { exact: true }).first()).toBeVisible();
+    await quick(page).getByRole("button", { name: "Back to quick settings" }).click();
+    await expect(quick(page).getByRole("switch", { name: "Airplane mode" })).toBeVisible();
+    await expect(quick(page)).toBeFocused();
+  });
+}

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { appScheduler, useShell } from '../../store/shell'
 import type { Scheduler } from '../../sim/scheduler'
 import { useAI } from '../ai/store'
+import { useQuick } from '../quick/store'
 import { useSession } from '../session/store'
 import { add, BANNER_MS, BANNERS, canSnooze, CAP, clear, DEFAULT_RULES, held, isAsk, parseNotify, quietNow, restore, serializeNotify, SNOOZE_MS, unread, type AppKey, type AppRule, type Dest, type Note, type Rules, type Snooze } from './engine'
 import { samples } from './fixtures'
@@ -127,7 +128,7 @@ export function createNotifyStore(scheduler: Scheduler, storage?: Storage_, phas
         }
         const later = (what: string, phase: number) => sh.say(`Not built yet (Phase ${phase})`, `${what} arrives in Phase ${phase}. This prototype is simulated.`, 'neutral')
         if (d.store) return later('Software Center', 4)
-        if (d.quick) return useShell.getState().setPanel('control')
+        if (d.quick) { useQuick.getState().setView('bt'); return sh.setPanel('control') }
         if (d.app === 'hub') return later('Agent Hub', 6)
         if (d.app === 'memory') return later('Memory', 4)
         if (d.app) sh.open(d.app)

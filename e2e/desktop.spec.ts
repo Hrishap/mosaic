@@ -444,14 +444,6 @@ test("later-phase spine buttons show the toast and change nothing else", async (
     await expect(page.getByRole("status")).toContainText(`Not built yet (Phase ${phase})`);
     expect(await snap()).toBe(before);
   }
-  // The Next dev indicator overlays the bottom-left corner, so these two use the keyboard.
-  await spine(page).getByRole("button", { name: /^System status/ }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("Not built yet (Phase 3)");
-  await spine(page).getByRole("button", { name: /unread notifications/ }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("Not built yet (Phase 3)");
-  expect(await snap()).toBe(before);
 });
 
 test("spine buttons show a visible focus ring", async ({ page }) => {

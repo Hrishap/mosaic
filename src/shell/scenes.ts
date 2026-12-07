@@ -36,7 +36,8 @@ export type ShellState = {
   settings: SettingsSection // the open category of the Settings window
 }
 
-export const NOTE_SCENES = ['notify', 'banner', 'noteprefs', 'noteempty', 'noteexpanded'] as const
+const QUICK_SCENES = ['quick', 'wifi', 'focus', 'bluetooth', 'sound', 'display'] as const
+export const NOTE_SCENES = ['notify', 'banner', 'noteprefs', 'noteempty', 'noteexpanded', ...QUICK_SCENES] as const
 export type NoteScene = (typeof NOTE_SCENES)[number]
 export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | NoteScene
 
@@ -59,7 +60,7 @@ const SCENES: Record<SceneId, () => ShellState> = {
     s.panel = 'arrange'
     return s
   },
-  ...(Object.fromEntries(NOTE_SCENES.map((id) => [id, () => ({ ...initialShell(), panel: id === 'banner' ? null : 'notify' })])) as Record<NoteScene, () => ShellState>), // banner has no panel: its cards sit over the desktop
+  ...(Object.fromEntries(NOTE_SCENES.map((id) => [id, () => ({ ...initialShell(), panel: id === 'banner' ? null : (QUICK_SCENES as readonly string[]).includes(id) ? 'control' : 'notify' })])) as Record<NoteScene, () => ShellState>), // banner has no panel: its cards sit over the desktop
   light: () => ({ ...initialShell(), themeOverride: 'light' }),
   launcher: () => ({ ...initialShell(), layer: 'launcher' }),
   spaces: () => ({ ...initialShell(), layer: 'spaces' }),
