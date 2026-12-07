@@ -29,6 +29,7 @@ type Actions = {
   uninstall(id: SoftId): void
   open(id: SoftId): void
   reopen(id: SoftId): void
+  close(id: SoftId): void
   pin(id: SoftId): void
   launcherPin(id: SoftId): void
   perm(id: SoftId, key: PermKey): void
@@ -54,7 +55,8 @@ const SCENES: Record<string, Partial<View>> = {
 
 const browserStorage = (): Storage_ | undefined => { try { return typeof window !== 'undefined' ? window.localStorage : undefined } catch { return undefined } }
 const without = <T>(map: Partial<Record<SoftId, T>>, id: SoftId) => { const out = { ...map }; delete out[id]; return out }
-const running = (id: SoftId) => Object.values(useShell.getState().sets).some((l) => l.some((w) => w.app === `x-${id}`))
+export const isRunning = (sets: ReturnType<typeof useShell.getState>['sets'], id: SoftId) => Object.values(sets).some((l) => l.some((w) => w.app === `x-${id}`))
+const running = (id: SoftId) => isRunning(useShell.getState().sets, id)
 const record = (title: string, detail: string, before: string, after: string, why: string) =>
   useHistory.getState().record({ cat: 'Software', title, detail, before, after, can: false, why })
 const say = (title: string, body: string, tone: 'mint' | 'amb') => useShell.getState().say(title, body, tone)
@@ -163,6 +165,10 @@ export function createSoftwareStore(
       reopen(id) {
         put({ stale: without(get().stale, id) })
         say(`${CATALOG[id].name} reopened`, 'Simulated restart of the application.', 'mint')
+      },
+      close(id) {
+        put({ stale: without(get().stale, id) })
+        closeWindows((x) => x === id)
       },
       pin(id) {
         const next = togglePin(get(), id)

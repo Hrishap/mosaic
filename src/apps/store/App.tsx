@@ -8,8 +8,12 @@ import { useSoftware, type Tab } from "../../features/software/store";
 import { Button } from "../../ui/Button";
 import { Detail } from "./Detail";
 import { CategoryPage, Home, Results } from "./Discover";
+import { Library } from "./Library";
+import { Permissions } from "./Permissions";
 import { Sheet } from "./Sheet";
+import { Sources } from "./Sources";
 import css from "./Store.module.css";
+import { Updates } from "./Updates";
 
 const TABS: [Tab, string][] = [["discover", "Discover"], ["installed", "Installed"], ["updates", "Updates"], ["permissions", "Permissions"], ["sources", "Sources"]];
 
@@ -34,8 +38,19 @@ export default function StoreApp() {
     if (!a || a === document.body) scroller.current!.focus({ preventScroll: true });
   }, [page]);
 
+  // A button that goes away or turns disabled under the keys (cancel, close, a finished update) must not drop focus.
+  const held = useRef<Element | null>(null);
+  useEffect(() => {
+    const el = held.current;
+    if (!el || (el.isConnected && !el.matches(":disabled"))) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && a !== el) return;
+    held.current = null;
+    scroller.current!.focus({ preventScroll: true });
+  });
+
   return (
-    <div className={css.root}>
+    <div className={css.root} onFocus={(e) => { held.current = e.target; }}>
       <div className={css.frame} inert={!!sheet}>
         <div className={css.head}>
           <nav aria-label="Software Center sections" className={css.tabs}>
@@ -55,7 +70,10 @@ export default function StoreApp() {
           {app ? <Detail key={app} id={app} />
             : searching ? <Results />
             : tab === "discover" ? (cat ? <CategoryPage name={cat} /> : <Home />)
-            : null /* Installed, Updates, Permissions and Sources are the next task. */}
+            : tab === "installed" ? <Library />
+            : tab === "updates" ? <Updates />
+            : tab === "permissions" ? <Permissions />
+            : <Sources />}
         </div>
         <div className={css.foot}>
           <span aria-hidden="true" />

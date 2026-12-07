@@ -48,7 +48,8 @@
 .pitch p { max-width: 380px; margin: var(--space-2) 0 14px; line-height: 1.45; }
 .side { flex: 1; min-width: 330px; display: flex; flex-direction: column; gap: 10px; }
 .second, .third, .lead, .cat { overflow: hidden; text-align: left; }
-.second:hover, .third:hover, .lead:hover, .cat:hover, .thumb:hover, .rowText:hover { filter: brightness(1.12); }
+.second:hover, .third:hover, .lead:hover, .cat:hover, .thumb:hover, .rowText:hover, .tab:hover, .pick:hover, .switch:hover, .permApp:hover, .builtin:hover, .link:hover, .allCats:hover, .otherCat:hover { filter: brightness(1.12); }
+.name:hover { text-decoration: underline; }
 .second { height: 148px; display: flex; }
 .root .second, .root .lead { background: var(--win2); }
 .secondArt { flex: none; width: 44%; }
@@ -171,3 +172,80 @@
 .sheetBody { margin-top: 6px; line-height: 1.5; color: var(--mu); }
 .sheetPerms { min-height: 0; overflow: auto; padding: 0 28px; }
 .sheetActions { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: var(--space-4) 28px 20px; }
+
+/* Installed, Updates, Permissions, Sources */
+.h30 { font-size: 30px; font-weight: 600; letter-spacing: -.035em; }
+.h28 { font-size: 28px; font-weight: 600; letter-spacing: -.035em; }
+.sub { margin-top: var(--space-1); color: var(--mu); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.badge { padding: 2px 7px; font-size: 11px; font-weight: 700; background: var(--mint); color: var(--on-mint); }
+
+.libHead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 28px; }
+.storage { flex: 1; min-width: 300px; }
+.storageHead { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 12px; }
+.bars { display: flex; height: 18px; gap: 2px; background: var(--win3); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; font-size: 11px; color: var(--mu); }
+.legend span span { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
+.show { margin-top: 18px; }
+.list { margin-top: 10px; }
+.item { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.list .item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.who { flex: 1; min-width: 190px; }
+.name { margin-right: var(--space-2); padding: 0; font-size: 15px; font-weight: 600; }
+.meta { margin-top: 2px; font-size: 11px; color: var(--mu); }
+.used { width: 150px; font-size: 12px; }
+.itemActions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-1); width: 520px; }
+.root .itemActions button { height: 30px; padding: 0 var(--space-3); }
+.empty { padding: 28px 0; color: var(--mu); }
+.builtinsHead { margin: 26px 0 var(--space-2); font-size: 15px; }
+.builtins { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--space-2); }
+.builtin { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 14px 0 10px; font-weight: 600; }
+.root .builtin { background: var(--win2); }
+.builtin span { width: 14px; height: 14px; }
+
+.upHead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-5); margin-bottom: 18px; }
+.upHead .grow { min-width: 220px; }
+.big { font-size: 84px; font-weight: 700; line-height: .8; letter-spacing: -.06em; color: var(--ambx); }
+.restart { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: 14px 18px; line-height: 1.5; background: var(--ambbg); box-shadow: inset 6px 0 0 var(--amb); }
+.restart .grow { min-width: 240px; }
+.pending { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.versions { margin-top: 3px; font: 500 12px var(--font-mono); }
+.versions span { color: var(--mintx); }
+.state { width: 280px; }
+.failed { line-height: 1.4; color: var(--red); }
+.go { width: 84px; }
+.log { margin: 10px 0 0 52px; padding: 10px 14px; line-height: 1.6; background: var(--win2); }
+.upToDate { padding: 28px 0; font-size: 16px; }
+.doneHead { margin: var(--space-5) 0 var(--space-1); font-size: 15px; }
+.doneRow { display: flex; align-items: center; gap: var(--space-3); padding: 9px 0; border-bottom: 1px solid var(--line); }
+
+.permView { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.permApps { flex: none; width: 290px; padding: var(--space-4) 0; }
+.permAppsHead { padding: 0 24px var(--space-2); font-size: 12px; color: var(--mu); }
+.permApp { width: 100%; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 24px; text-align: left; }
+.root .permApp[aria-pressed="true"] { background: var(--win2); box-shadow: inset 6px 0 0 var(--tx); }
+.permName { display: block; font-weight: 600; }
+.permSum { display: block; font-size: 11px; color: var(--mu); }
+.permMain { flex: 1; min-width: 380px; padding: 20px 28px 28px; }
+.permTitle { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+.stale { display: flex; align-items: center; gap: var(--space-3); margin-top: 10px; padding: var(--space-2) var(--space-3); background: var(--ambbg); }
+.permList { margin-top: var(--space-3); }
+.enforce { margin-top: 18px; padding: 14px var(--space-4); font-size: 12px; line-height: 1.6; background: var(--win2); }
+.enforce strong { font-size: 13px; }
+.sandboxWord { color: var(--mintx); }
+.nativeWord { color: var(--ambx); }
+
+.intro { max-width: 792px; margin-top: 10px; padding: var(--space-3) var(--space-4); line-height: 1.55; background: var(--win2); box-shadow: inset 6px 0 0 var(--tx); }
+.groupHead { margin-top: var(--space-5); font-size: 15px; }
+.groupNote { margin: 3px 0 var(--space-2); font-size: 12px; color: var(--mu); }
+.source { display: flex; flex-wrap: wrap; align-items: center; column-gap: 18px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.sourceId { flex: 1.4; min-width: 260px; }
+.sourceName { font-size: 15px; font-weight: 600; }
+.url { margin-top: 3px; font: 400 12px var(--font-mono); color: var(--mu); overflow-wrap: anywhere; user-select: text; }
+.trust { flex: 1; min-width: 220px; line-height: 1.5; }
+.uses { width: 110px; font-size: 12px; color: var(--mu); }
+.sourceSwitch { width: 96px; height: 32px; }
+.sourceNote { width: 100%; line-height: 1.5; color: var(--ambx); }
+.sourceNote:not(:empty) { margin-top: var(--space-4); }
+.sourcesFine { max-width: 760px; margin-top: var(--space-4); font-size: 12px; line-height: 1.6; color: var(--mu); }
+.reset { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 22px; }

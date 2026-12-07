@@ -58,6 +58,14 @@ export function permRows(id: SoftId, installed?: Installed): PermRow[] {
   return out
 }
 
+/** One line for the permissions list: what stands out about an app's access. */
+export function permSummary(id: SoftId, installed?: Installed): string {
+  if (!sandboxed(id)) return 'Not sandboxed'
+  const rows = permRows(id, installed).filter((r) => r.key !== 'none')
+  const blocked = rows.filter((r) => !r.on).length
+  return blocked ? `${blocked} blocked` : rows.some((r) => r.broad) ? 'Broad access' : 'Limited access'
+}
+
 export function hasUpdate(d: SwData, id: SoftId): boolean {
   const st = d.apps[id], next = CATALOG[id].next
   return !!st && !!next && st.ver !== next

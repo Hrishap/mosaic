@@ -2,13 +2,26 @@
 
 // Source: design/source/SoftDetail.dc.html.
 import { useState } from "react";
-import { hasUpdate, permRows, sizeText } from "../../features/software/engine";
+import { hasUpdate, permRows, sizeText, type Job } from "../../features/software/engine";
 import { CATALOG, SOURCES, type SoftId } from "../../features/software/fixtures";
 import { useSoftware } from "../../features/software/store";
 import { Button } from "../../ui/Button";
 import { AppTile, Art } from "./Art";
 import { PermRows } from "./PermRows";
 import css from "./Store.module.css";
+
+/** Only the phase is live: a percentage in the region would be announced on every tick. */
+export function Progress({ job }: { job: Job }) {
+  const label = job.phase === "download" ? "Downloading" : job.type === "update" ? "Applying update" : "Installing";
+  return (
+    <>
+      <div className={css.jobLabel}><span role="status">{label}</span> · {job.pct}%</div>
+      <div role="progressbar" aria-label={label} aria-valuenow={job.pct} aria-valuemin={0} aria-valuemax={100} className={css.track}>
+        <div className={css.fill} data-phase={job.phase} style={{ width: `${job.pct}%` }} />
+      </div>
+    </>
+  );
+}
 
 export function Detail({ id }: { id: SoftId }) {
   const [alt, setAlt] = useState(false);
@@ -17,7 +30,6 @@ export function Detail({ id }: { id: SoftId }) {
   const source = SOURCES.find((x) => x.id === c.source)!;
   const off = !s.src[c.source], update = hasUpdate(s, id);
   const version = installed?.ver ?? c.ver;
-  const jobLabel = !job ? "" : job.phase === "download" ? "Downloading" : job.type === "update" ? "Applying update" : "Installing";
   const facts = [
     ["Version", update ? `${version} (update ${c.next} available)` : version],
     ["Publisher", c.by],
@@ -79,10 +91,7 @@ export function Detail({ id }: { id: SoftId }) {
             )}
             {job && (
               <>
-                <div role="status" className={css.jobLabel}>{jobLabel} · {job.pct}%</div>
-                <div role="progressbar" aria-label={jobLabel} aria-valuenow={job.pct} aria-valuemin={0} aria-valuemax={100} className={css.track}>
-                  <div className={css.fill} data-phase={job.phase} style={{ width: `${job.pct}%` }} />
-                </div>
+                <Progress job={job} />
                 <div className={css.jobFoot}>
                   <span>Step {job.phase === "install" ? 2 : 1} of 2 · simulated</span>
                   <Button size={32} onClick={() => s.cancel(id)}>Cancel</Button>
@@ -92,7 +101,7 @@ export function Detail({ id }: { id: SoftId }) {
             {fail && (
               <>
                 <div role="alert" className={css.fail}>{fail}</div>
-                <Button variant="primary" onClick={() => (installed ? s.update(id) : s.install(id))}>Try again</Button>
+                <Button variant="primary" disabled={off} onClick={() => (installed ? s.update(id) : s.install(id))}>Try again</Button>
               </>
             )}
             {installed && (

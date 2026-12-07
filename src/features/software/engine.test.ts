@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cancel, defaultData, hasUpdate, parseSoftware, permRows, serializeSoftware, start, tick, toggleLauncherPin, togglePerm, togglePin, toggleSource, uninstall, type SwData } from './engine'
+import { cancel, defaultData, hasUpdate, parseSoftware, permRows, permSummary, serializeSoftware, start, tick, toggleLauncherPin, togglePerm, togglePin, toggleSource, uninstall, type SwData } from './engine'
 import { SOFT_IDS, type SoftId } from './fixtures'
 
 const run = (d: SwData, id: SoftId, online = true) => { for (let i = 0; i < 200 && d.jobs[id]; i++) { const r = tick(d, id, online); d = r.data; if (r.result) return { d, result: r.result } } return { d, result: undefined } }
@@ -10,6 +10,13 @@ describe('software rules', () => {
     expect(Object.keys(d.apps)).toEqual(['firefox','libreoffice','vlc','gimp','git','kernel'])
     expect(SOFT_IDS.filter((id) => hasUpdate(d, id))).toEqual(['vlc','gimp','git','kernel'])
     expect(d.apps.firefox!.lpin).toBe(true)
+  })
+  it('sums up access in words: unsandboxed, blocked, broad, limited', () => {
+    const d = defaultData()
+    expect(permSummary('git', d.apps.git)).toBe('Not sandboxed')
+    expect(permSummary('firefox', d.apps.firefox)).toBe('Broad access')
+    expect(permSummary('firefox', togglePerm(d, 'firefox', 'network').apps.firefox)).toBe('1 blocked')
+    expect(permSummary('anki')).toBe('Limited access')
   })
   it('installs through download then install', () => {
     const { d, result } = run(start(defaultData(), 'obsidian', 'install', true), 'obsidian')

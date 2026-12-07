@@ -79,7 +79,113 @@ test("a category opens from Discover and an app page from the category", async (
   await expect(store(page).getByRole("heading", { name: "Education" })).toBeVisible();
 });
 
-for (const scene of ["store", "storeDetail", "storeInstall"])
+type Hooks = {
+  __shell: { getState(): { open(a: string): void; focus(a: string): void } };
+  __scheduler: { manual(): void; step(ms: number): void };
+};
+const shell = (page: Page, action: "open" | "focus", app: string) =>
+  page.evaluate(([a, v]) => (window as unknown as Hooks).__shell.getState()[a as "open"](v), [action, app] as const);
+const history = (page: Page) => page.getByTestId("win-ledger");
+const entry = (page: Page, title: string) => history(page).getByRole("group", { name: "Actions" }).getByRole("button", { name: new RegExp(title) });
+const item = (page: Page, id: string) => store(page).locator(`[data-app="${id}"]`);
+
+test("uninstall asks first, closes the window and says it is final in History", async ({ page }) => {
+  await open(page, "storeInstalled");
+  await item(page, "vlc").getByRole("button", { name: "Open" }).click();
+  await expect(page.getByTestId("win-x-vlc")).toBeVisible();
+  await shell(page, "focus", "store");
+  await expect(store(page).getByText("6 applications and packages · 1 running")).toBeVisible();
+  await item(page, "vlc").getByRole("button", { name: "Uninstall" }).click();
+  const sheet = page.getByRole("alertdialog", { name: "Uninstall VLC?" });
+  await expect(sheet).toContainText("It is running and will be closed.");
+  await sheet.getByRole("button", { name: "Uninstall" }).click();
+  await expect(page.getByTestId("win-x-vlc")).toHaveCount(0);
+  await expect(item(page, "vlc")).toHaveCount(0);
+  await expect(store(page).locator("[data-view]")).toBeFocused();
+  await shell(page, "open", "ledger");
+  await expect(entry(page, "Uninstalled VLC")).toContainText("Final");
+});
+
+test("a running app can be closed from Installed without losing focus", async ({ page }) => {
+  await open(page, "storeInstalled");
+  await item(page, "vlc").getByRole("button", { name: "Open" }).click();
+  await shell(page, "focus", "store");
+  await item(page, "vlc").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("win-x-vlc")).toHaveCount(0);
+  await expect(store(page).locator("[data-view]")).toBeFocused();
+  await store(page).getByRole("button", { name: "Running", exact: true }).click();
+  await expect(store(page).getByText("Nothing from this list is running.", { exact: false })).toBeVisible();
+  await store(page).getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByTestId("win-settings")).toBeVisible();
+});
+
+test("updates: GIMP fails once then succeeds; kernel asks for a restart behind a sheet", async ({ page }) => {
+  await open(page, "storeUpdates");
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+  const step = async (n: number) => {
+    for (let i = 0; i < n; i++) await page.evaluate(() => (window as unknown as Hooks).__scheduler.step(260));
+  };
+  const all = store(page).getByRole("button", { name: "Update all" });
+  await all.click();
+  await expect(all).toBeDisabled();
+  await expect(store(page).locator("[data-view]")).toBeFocused();
+  // The announced text is the phase; the percentage sits outside the live region.
+  await step(1);
+  await expect(item(page, "vlc").getByRole("status")).toHaveText("Downloading");
+  await step(40);
+  await expect(item(page, "gimp").getByRole("alert")).toContainText("did not match its checksum");
+  await item(page, "gimp").getByRole("button", { name: "Retry GIMP" }).click();
+  await expect(item(page, "gimp").getByRole("button", { name: "Cancel GIMP" })).toBeFocused();
+  await step(40);
+  await expect(item(page, "gimp")).toHaveCount(0);
+  await expect(store(page).locator("[data-view]")).toBeFocused();
+  await expect(store(page).getByText("Everything in this demo is up to date.")).toBeVisible();
+  await expect(store(page).getByText("Restart needed to finish")).toBeVisible();
+  const restart = store(page).getByRole("button", { name: "Restart…" });
+  await restart.click();
+  const sheet = page.getByRole("alertdialog", { name: "Restart to finish updating?" });
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(restart).toBeFocused();
+  await expect(store(page)).toBeVisible();
+});
+
+test("a permission switch shows its state in words and is undone from History", async ({ page }) => {
+  await open(page, "storePerms");
+  const network = store(page).getByRole("switch", { name: "Network access" });
+  await expect(network).toHaveText("Allowed");
+  await network.click();
+  await expect(network).toHaveText("Blocked");
+  await expect(store(page).getByRole("button", { name: /^Firefox/ })).toContainText("1 blocked");
+  await shell(page, "open", "ledger");
+  await entry(page, "Blocked network for Firefox").click();
+  await history(page).getByRole("button", { name: "Undo this action" }).click();
+  await history(page).getByRole("alertdialog", { name: "Confirm undo" }).getByRole("button", { name: "Confirm undo" }).click();
+  await expect(network).toHaveText("Allowed");
+});
+
+test("disabling Flathub disables its updates; reset demo data asks first and restores", async ({ page }) => {
+  await open(page, "storeSources");
+  const flathub = store(page).getByRole("switch", { name: "Flathub source" });
+  await expect(flathub).toHaveText("Enabled");
+  await flathub.click();
+  await expect(flathub).toHaveText("Disabled");
+  await expect(store(page).getByText("its applications cannot be installed or updated here.", { exact: false })).toBeVisible();
+  await store(page).getByRole("button", { name: /^Updates/ }).click();
+  await expect(item(page, "vlc").getByRole("button", { name: "Update VLC" })).toBeDisabled();
+  await expect(item(page, "vlc")).toContainText("Its source is disabled");
+  await store(page).getByRole("button", { name: "Sources" }).click();
+  const reset = store(page).getByRole("button", { name: "Reset demo data…" });
+  await reset.click();
+  const sheet = page.getByRole("alertdialog", { name: "Reset Software Center?" });
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(flathub).toHaveText("Disabled");
+  await expect(reset).toBeFocused();
+  await reset.click();
+  await sheet.getByRole("button", { name: "Reset demo data" }).click();
+  await expect(flathub).toHaveText("Enabled");
+});
+
+for (const scene of ["store", "storeDetail", "storeInstall", "storeInstalled", "storeUpdates", "storePerms", "storeSources"])
   for (const theme of ["dark", "light"])
     test(`axe: ${scene}, ${theme}`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });

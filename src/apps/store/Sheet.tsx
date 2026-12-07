@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useSession } from "../../features/session/store";
 import { permRows, sizeText } from "../../features/software/engine";
 import { CATALOG, SOURCES } from "../../features/software/fixtures";
-import { useSoftware, type Sheet as SheetView } from "../../features/software/store";
+import { isRunning, useSoftware, type Sheet as SheetView } from "../../features/software/store";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
 import { PermRows } from "./PermRows";
@@ -22,7 +22,7 @@ function copy(sheet: NonNullable<SheetView>) {
     const source = SOURCES.find((x) => x.id === c.source)!.name;
     return { kind: "Review before installing", title: `Install ${c.name}?`, body: `${c.ver} · ${sizeText(c.mb)} download · ${sizeText(c.disk)} on disk · from ${source}. These are the permissions it asks for.`, confirm: "Confirm install (simulated)", yes: () => { s.show({ sheet: null }); s.install(id); } };
   }
-  const running = Object.values(useShell.getState().sets).some((l) => l.some((w) => w.app === `x-${id}`));
+  const running = isRunning(useShell.getState().sets, id);
   return { kind: "Uninstall · simulated", title: `Uninstall ${c.name}?`, body: `${running ? "It is running and will be closed. " : ""}The application and its pins are removed from this demo. Your documents stay where they are.${c.source === "flathub" ? "" : " On a real system, removing a distribution package needs administrator approval."}`, confirm: "Uninstall", yes: () => s.uninstall(id) };
 }
 

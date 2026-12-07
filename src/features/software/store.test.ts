@@ -82,6 +82,15 @@ describe('jobs', () => {
 })
 
 describe('apps', () => {
+  it('close shuts the app window and drops its reopen note', () => {
+    s.getState().open('vlc')
+    s.getState().update('vlc')
+    for (let i = 0; i < 40; i++) (sched as ReturnType<typeof createManualScheduler>).step(260)
+    expect(s.getState().stale.vlc).toBeDefined()
+    s.getState().close('vlc')
+    expect(running('x-vlc')).toBe(false)
+    expect(s.getState().stale.vlc).toBeUndefined()
+  })
   it('open marks the app as used, and opens the window', () => {
     s.getState().install('obsidian'); sched.step(20_000); s.getState().open('obsidian')
     expect(s.getState().apps.obsidian).toMatchObject({ used: 'Just now', recent: 11 })
