@@ -32,7 +32,7 @@ import { AppBody } from "../shell/appBody";
 import { useAI } from "../features/ai/store";
 import { usePreferences } from "../store/preferences";
 import { useSession } from "../features/session/store";
-import { watchWindows } from "../features/software/store";
+import { useSoftware, watchWindows } from "../features/software/store";
 import { SessionLayer } from "../system/SessionLayer";
 import { useHistory } from "../features/history/store";
 import { useProject } from "../store/project";
@@ -53,13 +53,14 @@ export default function Home() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __software: typeof useSoftware; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
       w.__history = useHistory;
       w.__project = useProject;
       w.__session = useSession;
       w.__ai = useAI;
       w.__notify = useNotify;
+      w.__software = useSoftware;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
@@ -68,6 +69,7 @@ export default function Home() {
     useSession.getState().load(scene.session);
     useNotify.getState().load(scene.notify);
     useQuick.getState().load(scene.notify);
+    useSoftware.getState().load(scene.software);
     if (scene.id === "locknotes") usePreferences.setState({ lockPreview: "full" });
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);

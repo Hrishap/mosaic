@@ -11,6 +11,8 @@ const OFFLINE = 'No network connection. Turn Wi-Fi on and try again.'
 const CHECKSUM = 'The download did not match its checksum (simulated). Try again.'
 const PINS = 4
 
+export const sizeText = (mb: number) => (mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`)
+
 const sandboxed = (id: SoftId) => CATALOG[id].source === 'flathub'
 function drop<T>(map: ById<T>, id: SoftId): ById<T> {
   const out = { ...map }

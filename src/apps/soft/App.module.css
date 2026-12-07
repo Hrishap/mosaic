@@ -7,6 +7,5 @@
 .stale { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 14px; background: var(--ambbg); }
 .stale span { flex: 1; }
 .stage { flex: 1; min-height: 0; position: relative; background: var(--code); }
-.art { width: 100%; height: 100%; }
 .caption { position: absolute; left: 0; bottom: 0; max-width: 100%; box-sizing: border-box; padding: 10px 14px; background: var(--win); line-height: 1.5; }
 .limits { font-size: 12px; color: var(--mu); }

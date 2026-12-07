@@ -46,6 +46,10 @@ html[data-contrast="on"][data-theme="light"], html[data-contrast="on"] [data-the
   --spine-w:68px; --tab-h:34px; --tab-slant:20px; --tab-min:300px; --win-min-w:340px; --win-min-h:220px; --menu-w:272px;
   --app-web:#9CC3D4; --app-term:#C5D0D6; --app-files:#D9C39A; --app-notes:#EFE9DC; --app-ledger:#B4C4CD; --app-settings:#8EA1AD; --amb2:#DB9C55;
   --sw-sage:#A9CF9E; --sw-sand:#D3C7A5; --sw-lilac:#C7BDE2; --sw-clay:#D9B4A8; --sw-mauve:#B8AFD0; --sw-indigo:#8FA6D6;
+  /* Illustrative app previews and the Software Center sheet: the same in both themes. */
+  --art-bg:#141B22; --art-p1:#1F2A33; --art-p2:#2B3945; --art-mu:#5D7381; --art-hi:#E8EEEC; --art-deep:#0E1318; --art-black:#0B0F13; --art-night:#0A1119; --art-model:#1A232B; --art-track:#18222A; --art-screen:#24323B; --art-stage:#252F39; --art-ground:#1B2830;
+  --art-canvas:#D8DED9; --art-paper:#EEE9DD; --art-page:#F1F2EE; --art-ink:#8C9A9F; --art-ink2:#6E7F86; --art-hill:#3F6E66; --art-hill2:#2E524D; --art-hill3:#567F77;
+  --veil-sheet:rgba(6,9,12,.66); --shadow-sheet:20px 20px 0 rgba(6,9,12,.45);
   --ease:cubic-bezier(.2,.8,.2,1);
   --t-open:240ms; --t-arrange:320ms; --t-minimize:190ms; --t-close:180ms; --t-layer:180ms; --t-menu:120ms; --t-focus:200ms; --t-stagger:55ms; --t-toast:7000ms;
   --blur-layer:24px;

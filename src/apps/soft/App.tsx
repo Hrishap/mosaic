@@ -3,8 +3,8 @@
 import { permRows } from "../../features/software/engine";
 import { CATALOG, type SoftId } from "../../features/software/fixtures";
 import { useSoftware } from "../../features/software/store";
-import { APPS } from "../../shell/apps";
 import { Button } from "../../ui/Button";
+import { Art } from "../store/Art";
 import css from "./App.module.css";
 
 // Source: design/source/SoftApp.dc.html. The placeholder window of an installed catalogue app.
@@ -32,9 +32,7 @@ export default function SoftApp({ id }: { id: SoftId }) {
         </div>
       )}
       <div className={css.stage}>
-        <svg className={css.art} viewBox="0 0 32 32" role="img" aria-label="Illustrative preview, not a real screenshot">
-          <path d={APPS[`x-${id}`].glyph} style={{ fill: `var(${c.color})` }} />
-        </svg>
+        <Art kind={c.kind} color={c.color} />
         <div className={css.caption}>
           <strong>Illustrative preview</strong>
           <div className={css.limits}>{blocked.length ? `Blocked for this app: ${blocked.join(", ")}.` : "All requested permissions are currently allowed."}</div>

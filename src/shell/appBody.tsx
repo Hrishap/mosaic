@@ -8,6 +8,7 @@ import NotesApp from '../apps/notes/App'
 import ReaderApp from '../apps/reader/App'
 import SafeApp from '../apps/safe/App'
 import SoftApp from '../apps/soft/App'
+import StoreApp from '../apps/store/App'
 import SettingsApp from '../apps/settings/App'
 import TerminalApp from '../apps/terminal/App'
 import { perSoft } from './apps'
@@ -24,7 +25,7 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   ledger: HistoryApp,
   settings: SettingsApp,
   safe: SafeApp,
-  store: () => null, // the Software Center window arrives with its views
+  store: StoreApp,
   ...perSoft((id) => function SoftWindow() { return <SoftApp id={id} /> }),
 };
 
