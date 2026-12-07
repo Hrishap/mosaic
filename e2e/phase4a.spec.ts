@@ -35,6 +35,24 @@ test("install is reviewed first; Cancel installs nothing; confirm installs and c
   await expect(page.getByTestId("win-x-obsidian")).toBeVisible();
 });
 
+test("uninstall is reviewed first; Escape keeps the app and gives focus back; confirm removes it", async ({ page }) => {
+  await open(page, "store");
+  await page.evaluate(() => (window as unknown as { __software: { getState(): { show(p: object): void } } }).__software.getState().show({ app: "firefox" }));
+  const uninstall = store(page).getByRole("button", { name: "Uninstall", exact: true });
+  const sheet = page.getByRole("alertdialog", { name: "Uninstall Firefox?" });
+  await uninstall.click();
+  await expect(sheet.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(store(page).getByRole("button", { name: "Open application" })).toBeVisible();
+  await expect(uninstall).toBeFocused();
+  await uninstall.click();
+  await sheet.getByRole("button", { name: "Uninstall" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(store(page).locator("[data-view]")).toBeFocused();
+  await expect(store(page).getByRole("button", { name: "Install", exact: true })).toBeVisible();
+});
+
 test("search finds by task and says when nothing matches", async ({ page }) => {
   await open(page, "store");
   const field = store(page).getByRole("textbox", { name: "Search applications" });
