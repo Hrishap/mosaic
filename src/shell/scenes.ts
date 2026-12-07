@@ -24,7 +24,7 @@ export type ShellState = {
   current: SpaceId
   sets: Record<SpaceId, Win[]>
   snaps: Record<SpaceId, Snapshot[]> // session only
-  panel: null | 'arrange'
+  panel: null | 'arrange' | 'notify' | 'control'
   layer: null | 'launcher' | 'spaces' | 'search' | 'command' // at most one layer
   menu: MenuState | null
   toast: Toast | null
@@ -36,7 +36,10 @@ export type ShellState = {
   settings: SettingsSection // the open category of the Settings window
 }
 
-export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery'
+const QUICK_SCENES = ['quick', 'wifi', 'focus', 'bluetooth', 'sound', 'display'] as const
+export const NOTE_SCENES = ['notify', 'banner', 'noteprefs', 'noteempty', 'noteexpanded', 'modeoffer', ...QUICK_SCENES] as const
+export type NoteScene = (typeof NOTE_SCENES)[number]
+export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene
 
 // Panel layers sit over a blurred desktop; the others cover it.
 export const isPanelLayer = (layer: ShellState['layer']) => layer === 'search' || layer === 'command'
@@ -57,6 +60,7 @@ const SCENES: Record<SceneId, () => ShellState> = {
     s.panel = 'arrange'
     return s
   },
+  ...(Object.fromEntries(NOTE_SCENES.map((id) => [id, () => ({ ...initialShell(), panel: id === 'banner' || id === 'modeoffer' ? null : (QUICK_SCENES as readonly string[]).includes(id) ? 'control' : 'notify' })])) as Record<NoteScene, () => ShellState>), // banner has no panel: its cards sit over the desktop
   light: () => ({ ...initialShell(), themeOverride: 'light' }),
   launcher: () => ({ ...initialShell(), layer: 'launcher' }),
   spaces: () => ({ ...initialShell(), layer: 'spaces' }),
@@ -80,9 +84,9 @@ const SCENES: Record<SceneId, () => ShellState> = {
 }
 
 // Pure: reads only the given string, never preferences or storage.
-export function sceneFromSearch(search: string): { id: SceneId; state: ShellState; session: SceneSession | null } {
+export function sceneFromSearch(search: string): { id: SceneId; state: ShellState; session: SceneSession | null; notify: string | null } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
   const id = (Object.hasOwn(SCENES, v) ? v : 'work') as SceneId
-  return { id, state: SCENES[id](), session: sceneSession(id) }
+  return { id, state: SCENES[id](), session: sceneSession(id), notify: id === 'locknotes' || (NOTE_SCENES as readonly string[]).includes(id) ? id : null }
 }

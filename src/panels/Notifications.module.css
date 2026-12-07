@@ -1,0 +1,69 @@
+.backdrop { position: absolute; inset: 0; width: 100%; z-index: 540; border: 0; padding: 0; background: var(--veil); cursor: default; }
+/* The cut corner clips box-shadow, so the hard shadow is a filter on the wrapper. */
+.shadow { position: absolute; left: var(--spine-w); top: 0; width: 470px; height: 900px; z-index: 560; filter: drop-shadow(18px 0 0 var(--ambient-active)); animation: slide var(--t-layer) var(--ease); }
+.panel { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--win); color: var(--tx); font-size: 13px; outline: none; overflow: hidden; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 56px), calc(100% - 56px) 100%, 0 100%); }
+.head { flex: none; background: var(--win2); padding: 18px 22px 14px; }
+.date { display: flex; align-items: flex-end; gap: 14px; }
+.day { font-size: 64px; font-weight: 600; letter-spacing: -.06em; line-height: .8; }
+.dateText { flex: 1; min-width: 0; }
+.weekday { display: block; font-size: 18px; font-weight: 600; }
+.month { display: block; font: 400 11px var(--font-mono); color: var(--mu); }
+.tools { display: flex; align-items: center; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+.count { flex: 1; min-width: 110px; color: var(--mu); }
+.count[data-unread] { color: var(--mintx); }
+.btn, .primary, .ghost { height: 30px; padding: 0 10px; border: 0; background: var(--win3); color: var(--tx); font: inherit; cursor: pointer; }
+.btn:disabled { color: var(--mu); cursor: not-allowed; }
+.primary { background: var(--hi); color: var(--hit); font-weight: 600; padding: 0 12px; }
+.ghost { background: transparent; color: var(--mu); height: 28px; padding: 0 8px; }
+.strip { flex: none; display: flex; gap: 12px; align-items: center; padding: 9px 22px; background: var(--win3); }
+.strip[data-tone="mint"] { background: var(--mintbg); box-shadow: inset 6px 0 0 var(--mint); }
+.stripSub { display: block; font-size: 12px; color: var(--mu); }
+.scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 60px; }
+.pad { padding: 14px 22px; }
+.trash { display: flex; gap: 10px; align-items: center; padding: 8px 22px; border-bottom: 1px solid var(--line); color: var(--mu); }
+.trash span { flex: 1; }
+.link { border: 0; padding: 0; height: 26px; background: transparent; color: var(--mintx); font: inherit; font-weight: 600; cursor: pointer; }
+.empty { padding: 48px 22px; }
+.emptyTitle { font-size: 22px; font-weight: 600; letter-spacing: -.03em; }
+.sub { font-size: 11px; color: var(--mu); margin-top: 3px; line-height: 1.45; }
+.ghead { display: flex; align-items: center; gap: 10px; padding: 14px 22px 7px; border-bottom: 2px solid var(--line); }
+.ghead[data-tone="amb"] { border-bottom-color: var(--amb); }
+.ghead[data-tone="red"] { border-bottom-color: var(--red); }
+.mark { width: 22px; height: 22px; flex: none; display: flex; align-items: center; justify-content: center; font: 700 10px var(--font-mono); color: var(--win); background: var(--mu); clip-path: polygon(0 0, 70% 0, 100% 30%, 100% 100%, 0 100%); }
+.gname { flex: 1; min-width: 0; text-align: left; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.meta { font: 500 11px var(--font-mono); color: var(--mu); }
+.more { width: 100%; text-align: left; border: 0; padding: 6px 22px 8px 56px; background: transparent; color: var(--mintx); font: inherit; font-weight: 600; cursor: pointer; }
+.note { display: flex; gap: 12px; padding: 11px 22px; border-bottom: 1px solid var(--line); }
+.note:not([data-read]) { background: var(--win2); box-shadow: inset 4px 0 0 var(--mint); }
+.note[data-tone="amb"]:not([data-read]) { box-shadow: inset 4px 0 0 var(--amb); }
+.note[data-tone="red"]:not([data-read]) { box-shadow: inset 4px 0 0 var(--red); }
+.icon { flex: none; margin-top: 2px; color: var(--mu); }
+.note[data-tone="mint"] .icon { color: var(--mintx); }
+.note[data-tone="amb"] .icon { color: var(--ambx); }
+.note[data-tone="red"] .icon { color: var(--red); }
+.note[data-read] .icon { color: var(--mu); }
+.grow { flex: 1; min-width: 0; }
+.expand { width: 100%; text-align: left; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.line { display: flex; gap: 8px; align-items: baseline; }
+.title { flex: 1; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; font-weight: 700; }
+.note[data-read] .title { font-weight: 400; color: var(--mu); }
+.time { flex: none; font: 400 11px var(--font-mono); color: var(--mu); }
+.body { display: block; margin-top: 3px; line-height: 1.45; color: var(--mu); }
+.detail { margin-top: 8px; padding: 8px 10px; background: var(--win2); font: 400 11px/1.6 var(--font-mono); overflow-wrap: anywhere; }
+.acts { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+.acts .btn { height: 28px; }
+.go { height: 28px; padding: 0 12px; border: 0; font: inherit; font-weight: 600; background: var(--win3); color: var(--tx); cursor: pointer; }
+.go[data-ask] { background: var(--amb); color: var(--on-amb); }
+.snz { display: flex; gap: 2px; margin-top: 4px; flex-wrap: wrap; }
+.snz .primary { height: 28px; }
+.snoozed { padding: 14px 22px; }
+.zrow { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.zrow .sub { display: block; }
+.foot { flex: none; display: flex; gap: 10px; align-items: center; padding: 10px 70px 12px 22px; background: var(--win2); font-size: 11px; color: var(--mu); }
+.foot .btn { height: 28px; font-size: 12px; }
+.prefs { display: flex; flex-direction: column; gap: 16px; }
+.tabs { display: flex; gap: 2px; }
+.tab { height: 30px; padding: 0 14px; border: 0; background: var(--win2); color: var(--tx); font: inherit; cursor: pointer; }
+.tab[aria-pressed="true"] { background: var(--hi); color: var(--hit); font-weight: 600; }
+.btn:focus-visible, .primary:focus-visible, .ghost:focus-visible, .link:focus-visible, .gname:focus-visible, .more:focus-visible, .expand:focus-visible, .go:focus-visible, .tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@keyframes slide { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }

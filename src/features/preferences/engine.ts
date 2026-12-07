@@ -8,14 +8,14 @@ export type Prefs = {
   snap: "on" | "off";
   ai: "local" | "cloud" | "off";
   night: "off" | "on";
-  bright: 100 | 75;
+  bright: number; // 30 to 100
   keyboard: "us" | "in" | "uk" | "dvorak";
   lockPreview: "hidden" | "names" | "full";
 };
 
 export const DEFAULT_PREFS: Prefs = { theme: "dark", motion: "on", transparency: "on", scale: 100, wallpaper: "space", contrast: "off", snap: "on", ai: "local", night: "off", bright: 100, keyboard: "us", lockPreview: "names" };
 
-const OPTIONS: { [K in keyof Prefs]: readonly Prefs[K][] } = {
+const OPTIONS: { [K in Exclude<keyof Prefs, "bright">]: readonly Prefs[K][] } = {
   theme: ["dark", "light"],
   motion: ["on", "off"],
   transparency: ["on", "off"],
@@ -25,7 +25,6 @@ const OPTIONS: { [K in keyof Prefs]: readonly Prefs[K][] } = {
   snap: ["on", "off"],
   ai: ["local", "cloud", "off"],
   night: ["off", "on"],
-  bright: [100, 75],
   keyboard: ["us", "in", "uk", "dvorak"],
   lockPreview: ["hidden", "names", "full"],
 };
@@ -45,7 +44,9 @@ export function parsePrefs(raw: string | null): Prefs {
   const obj = data as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(DEFAULT_PREFS) as (keyof Prefs)[]) {
-    out[key] = (OPTIONS[key] as readonly unknown[]).includes(obj[key]) ? obj[key] : DEFAULT_PREFS[key];
+    const v = obj[key];
+    const ok = key === "bright" ? Number.isInteger(v) && (v as number) >= 30 && (v as number) <= 100 : (OPTIONS[key] as readonly unknown[]).includes(v);
+    out[key] = ok ? v : DEFAULT_PREFS[key];
   }
   return out as Prefs; // every field validated above
 }

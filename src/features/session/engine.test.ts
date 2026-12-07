@@ -55,7 +55,7 @@ describe("session engine", () => {
   });
 
   it("fills the new preference fields and drops junk in them", () => {
-    expect(parsePrefs('{"v":1,"lockPreview":"x","bright":50,"night":1,"keyboard":"zz"}')).toEqual(DEFAULT_PREFS);
+    expect(parsePrefs('{"v":1,"lockPreview":"x","bright":29,"night":1,"keyboard":"zz"}')).toEqual(DEFAULT_PREFS);
     expect(DEFAULT_PREFS).toMatchObject({ night: "off", bright: 100, keyboard: "us", lockPreview: "names" });
   });
 });

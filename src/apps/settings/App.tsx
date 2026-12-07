@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import type { Prefs } from "../../features/preferences/engine";
 import { effectiveTheme } from "../../shell/scenes";
 import { useSession } from "../../features/session/store";
+import { useNotify } from "../../features/notify/store";
+import { useQuick } from "../../features/quick/store";
 import { usePreferences } from "../../store/preferences";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
@@ -193,6 +195,8 @@ function Session() {
   const reset = () => {
     usePreferences.getState().reset();
     useSession.getState().reset();
+    useNotify.getState().reset();
+    useQuick.getState().reset();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload is the point: it re-reads the cleared storage
     window.location.assign(`${window.location.origin}/`);
   };
@@ -247,7 +251,7 @@ const PAGES: Record<SettingsSection, () => ReactNode> = {
         <Value name="Shared automatically" desc="Clipboard, files and notifications" value="Nothing" />
       </Group>
       <Group name="Connections">
-        <Action name="Network, sound and power" label="Quick controls" run={later("Quick settings", 3)} />
+        <Action name="Network, sound and power" label="Quick controls" run={() => useShell.getState().setPanel("control")} />
       </Group>
     </>
   ),
@@ -258,7 +262,7 @@ const PAGES: Record<SettingsSection, () => ReactNode> = {
   ),
   notify: () => (
     <Group name="Notifications">
-      <Action name="Delivery and lock screen" desc="Banners, sound, previews, grouping" label="Open Notifications" run={later("Notifications", 3)} />
+      <Action name="Delivery and lock screen" desc="Banners, sound, previews, grouping" label="Open Notifications" run={() => { useNotify.getState().setView("prefs", "general"); useShell.getState().setPanel("notify"); }} />
     </Group>
   ),
   session: Session,

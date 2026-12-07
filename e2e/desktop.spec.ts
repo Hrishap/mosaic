@@ -444,14 +444,6 @@ test("later-phase spine buttons show the toast and change nothing else", async (
     await expect(page.getByRole("status")).toContainText(`Not built yet (Phase ${phase})`);
     expect(await snap()).toBe(before);
   }
-  // The Next dev indicator overlays the bottom-left corner, so these two use the keyboard.
-  await spine(page).getByRole("button", { name: /^System status/ }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("Not built yet (Phase 3)");
-  await spine(page).getByRole("button", { name: /unread notifications/ }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toContainText("Not built yet (Phase 3)");
-  expect(await snap()).toBe(before);
 });
 
 test("spine buttons show a visible focus ring", async ({ page }) => {
@@ -1249,3 +1241,16 @@ test("arrange: undo is off after closing a window or switching workspace", async
   await shellDo(page, "setSpace", "dev");
   await undoOff();
 });
+
+for (const control of ["Minimize", "Close"] as const) {
+  test(`reopening a window during its ${control.toLowerCase()} animation keeps it open`, async ({ page }) => {
+    await openDesktop(page);
+    await page.evaluate(async (c) => {
+      document.querySelector<HTMLElement>(`[aria-label="${c} Terminal"]`)!.click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      (window as unknown as { __shell: { getState(): { open(a: string): void } } }).__shell.getState().open("term");
+    }, control);
+    await page.waitForTimeout(500); // longer than the 300 ms fallback
+    await expect(page.getByTestId("win-term")).toHaveAttribute("data-min", "false");
+  });
+}

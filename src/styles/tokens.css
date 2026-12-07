@@ -10,6 +10,7 @@
   --shadow-menu:12px 12px 0 rgba(6,9,12,.35);
   --inactive-filter:saturate(.6) brightness(.78);
   --veil:rgba(0,0,0,.35);
+  --night:rgba(255,140,40,.13);
   --wall-dev-1:#1B2830; --wall-dev-2:#243841; --wall-dev-3:#2D4A52; --wall-dev-a:#377F74; --wall-dev-b:#CF9A5E;
   --wall-study-1:#272522; --wall-study-2:#363027; --wall-study-3:#483D2E; --wall-study-a:#A67C4C; --wall-study-b:#5AAFA0;
   --wall-reel-1:#292128; --wall-reel-2:#372B32; --wall-reel-3:#48363E; --wall-reel-a:#A1655C; --wall-reel-b:#CF9A5E;
