@@ -123,14 +123,14 @@ function Panel() {
               <div className={css.levels}>
                 <span>Brightness</span>
                 <input type="range" aria-label="Brightness" min={30} max={100} step={5} value={bright} onChange={(e) => usePreferences.getState().set({ bright: Number(e.target.value) })} />
-                <button type="button" className={css.value} aria-label="Display details" onClick={() => q.setView("display")}>{bright}%</button>
+                <button type="button" className={css.value} aria-label={`${bright}% · Display details`} onClick={() => q.setView("display")}>{bright}%</button>
                 <span>Sound</span>
                 <input type="range" aria-label="Volume" min={0} max={100} step={5} value={q.volume} onChange={(e) => q.set({ volume: Number(e.target.value) })} />
-                <button type="button" className={css.value} aria-label="Sound details" onClick={() => q.setView("sound")}>{q.muted ? "Muted" : `${q.volume}%`}</button>
+                <button type="button" className={css.value} aria-label={`${q.muted ? "Muted" : `${q.volume}%`} · Sound details`} onClick={() => q.setView("sound")}>{q.muted ? "Muted" : `${q.volume}%`}</button>
                 <span />
                 <button type="button" className={css.mute} aria-pressed={q.muted} onClick={() => q.toggle("muted")}>{q.muted ? "Unmute" : "Mute"}</button>
               </div>
-              <button type="button" className={css.card} aria-label="Power details" onClick={() => q.setView("power")}>
+              <button type="button" className={css.card} onClick={() => q.setView("power")}>
                 <svg width="34" height="18" viewBox="0 0 34 18" aria-hidden="true"><path d="M0 0H30V18H0ZM2 2V16H28V2ZM31 6H34V12H31Z" fill="currentColor" fillRule="evenodd" /><path d="M4 4H25V14H4Z" fill="var(--mint)" /></svg>
                 <span className={css.grow}><span className={css.strong}>Battery 82%</span><span className={css.sub}>{q.power ? "About 6 h 10 min with power saver · sample" : "About 4 h 40 min · sample"}</span></span>
                 <span className={css.more}>Details</span>

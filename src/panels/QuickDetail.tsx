@@ -95,7 +95,8 @@ export function QuickDetail() {
       { name: "Do Not Disturb", rows: [sw("Do Not Disturb", "focus"), ...(q.focus ? [{ name: st.focus.text, sub: "Banners held. Approvals, errors and critical alerts still show.", tone: "ok" as const, buttons: [{ label: "Exit Focus", primary: true, go: () => q.endFocus(false) }, { label: "Finish timer (demo)", disabled: !q.focusMin, go: () => q.endFocus(true) }] }] : [])] },
       { name: "Preset", rows: (Object.keys(PRESET_NAME) as Preset[]).map((k) => {
         const cur = q.focusPreset === k, name = PRESET_NAME[k];
-        return { name, sub: PRESET_SUB[k], buttons: [{ label: cur ? (q.focus ? "Running" : "Selected") : "Select", aria: `Preset ${name}`, primary: cur, go: () => q.preset(k) }, { label: q.focus && cur ? "Restart" : "Start", aria: `Start ${name}`, go: () => q.startFocus(k) }] };
+        const label = cur ? (q.focus ? "Running" : "Selected") : "Select", go = q.focus && cur ? "Restart" : "Start";
+        return { name, sub: PRESET_SUB[k], buttons: [{ label, aria: `${label} preset ${name}`, primary: cur, go: () => q.preset(k) }, { label: go, aria: `${go} ${name}`, go: () => q.startFocus(k) }] };
       }) },
       { name: "Duration", rows: [{ name: "Length", sub: q.focusMin ? `${q.focusMin} minutes` : "Until you turn it off", options: DURATIONS.map((v) => ({ name: v ? `${v} m` : "No end", on: q.focusMin === v, go: () => q.duration(v) })) }] },
       { name: "What gets through", rows: [

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 const open = async (page: Page, scene = "work") => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -140,7 +141,7 @@ test("Ctrl+Alt+Q toggles; Esc closes and focus returns; brightness steps by 5", 
   await expect(quick(page)).toBeFocused();
   await quick(page).getByRole("slider", { name: "Brightness" }).focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(quick(page).getByRole("button", { name: "Display details" })).toHaveText("95%");
+  await expect(quick(page).getByRole("button", { name: /Display details/ })).toHaveText("95%");
   await expect(page.getByTestId("screen")).toBeAttached();
   await quick(page).focus();
   await page.keyboard.press("Escape");
@@ -212,4 +213,53 @@ test("approving the organize plan answers its notification", async ({ page }) =>
   await note(page, "ai-plan").getByRole("button", { name: "Review plan" }).click();
   await page.getByRole("button", { name: /^Approve/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __notify: { getState(): { list: { id: string; resolved?: string }[] } } }).__notify.getState().list.find((x) => x.id === "ai-plan")?.resolved)).toBe("Approved");
+});
+
+// Every 3b scene, both themes, effects on / app reduce motion / OS reduced motion: axe 0, no console errors, no animation when calm.
+const SCENES = ["notify", "banner", "noteprefs", "quick", "wifi", "focus", "modeoffer", "noteempty", "noteexpanded", "locknotes", "bluetooth", "sound", "display"];
+for (const scene of SCENES) {
+  for (const theme of ["dark", "light"] as const) {
+    for (const mode of ["effects on", "reduce motion", "OS reduced motion"] as const) {
+      test(`sweep ${scene} ${theme}, ${mode}`, async ({ page }) => {
+        const problems: string[] = [];
+        page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+        page.on("pageerror", (e) => problems.push(String(e)));
+        await page.addInitScript(([t, m]) => localStorage.setItem("mosaic.system.v1", JSON.stringify({ v: 1, theme: t, motion: m === "reduce motion" ? "off" : "on" })), [theme, mode]);
+        if (mode === "OS reduced motion") await page.emulateMedia({ reducedMotion: "reduce" });
+        await open(page, scene);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await page.waitForTimeout(mode === "effects on" ? 500 : 0); // the panel's entry fade would be read as low contrast
+        expect((await new AxeBuilder({ page }).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${n.html.replace(/class="[^"]*"/, "")}`))).toEqual([]);
+        if (mode !== "effects on") await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+        expect(problems).toEqual([]);
+        if (mode === "reduce motion" && theme === "dark" && process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${scene}.png` });
+      });
+    }
+  }
+}
+
+test("keyboard only: expand, snooze, open Quick Settings, Focus, a held note, lock and unlock", async ({ page }) => {
+  await open(page);
+  const press = async (name: string | RegExp, scope = page.locator("body")) => { await scope.getByRole("button", { name }).first().focus(); await page.keyboard.press("Enter"); };
+  await clock(page).focus();
+  await page.keyboard.press("Control+Alt+n");
+  await expect(centre(page)).toBeFocused();
+  const cal = note(page, "cal-review");
+  await cal.locator("button[aria-expanded]").first().focus();
+  await page.keyboard.press("Enter");
+  await press("Snooze", cal);
+  await press("1 hour", cal);
+  await expect(centre(page).getByLabel("Snoozed")).toBeVisible();
+  await page.keyboard.press("Control+Alt+q");
+  await expect(quick(page)).toBeFocused();
+  await press("Focus details", quick(page));
+  await press(/^(Re)?[Ss]tart Deep Work$/, quick(page));
+  await deliver(page, { app: "terminal", title: "Held by keyboard", body: "b" });
+  await press("Exit Focus", quick(page));
+  await expect(page.getByRole("status").filter({ hasText: "1 notification was held" })).toBeVisible();
+  await page.keyboard.press("Control+Alt+l");
+  await press("Unlock");
+  await page.keyboard.type("demo");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("session-lock")).toHaveCount(0);
 });

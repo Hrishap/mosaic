@@ -48,7 +48,7 @@ function Panel() {
             <div className={css.date}>
               <span className={css.day}>27</span>
               <span className={css.dateText}><span className={css.weekday}>Friday</span><span className={css.month}>NOVEMBER 2026 · {clock.hh}:{clock.mm}</span></span>
-              <button type="button" className={css.ghost} aria-label="Close Notification Center" onClick={close}>Esc</button>
+              <button type="button" className={css.ghost} aria-label="Esc: close Notification Center" onClick={close}>Esc</button>
             </div>
             <div className={css.tools}>
               <strong role="status" className={css.count} data-unread={un > 0 || undefined}>{un ? `${un} unread` : "All read"}</strong>
@@ -110,10 +110,10 @@ function Group({ s }: { s: Section }) {
     <section aria-label={name}>
       <div className={css.ghead} data-tone={s.tone}>
         {s.app && <span aria-hidden="true" className={css.mark}>{APPS[s.app].mark}</span>}
-        <button type="button" className={css.gname} aria-expanded={isOpen} aria-label={`${isOpen ? "Collapse" : "Expand"} ${name} group`} onClick={() => n.group(s.key, !isOpen)}>
+        <button type="button" className={css.gname} aria-expanded={isOpen} onClick={() => n.group(s.key, !isOpen)}>
           {name} <span className={css.meta}>{s.items.length}{un ? ` · ${un} unread` : ""}</span>
         </button>
-        {s.items.some((x) => !isAsk(x)) && <button type="button" className={css.ghost} aria-label={`Clear ${name} group`} onClick={() => n.clearGroup(s.items.map((x) => x.id))}>Clear group</button>}
+        {s.items.some((x) => !isAsk(x)) && <button type="button" className={css.ghost} aria-label={`Clear group: ${name}`} onClick={() => n.clearGroup(s.items.map((x) => x.id))}>Clear group</button>}
       </div>
       {s.items.slice(0, limit).map((x) => <Row key={x.id} n={x} />)}
       {more && <button type="button" className={css.more} onClick={() => n.group(s.key, !isOpen)}>{more}</button>}

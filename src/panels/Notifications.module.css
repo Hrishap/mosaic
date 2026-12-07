@@ -29,7 +29,7 @@
 .ghead { display: flex; align-items: center; gap: 10px; padding: 14px 22px 7px; border-bottom: 2px solid var(--line); }
 .ghead[data-tone="amb"] { border-bottom-color: var(--amb); }
 .ghead[data-tone="red"] { border-bottom-color: var(--red); }
-.mark { width: 22px; height: 22px; flex: none; display: flex; align-items: center; justify-content: center; font: 700 10px var(--font-mono); color: var(--on-mint); background: var(--mu); clip-path: polygon(0 0, 70% 0, 100% 30%, 100% 100%, 0 100%); }
+.mark { width: 22px; height: 22px; flex: none; display: flex; align-items: center; justify-content: center; font: 700 10px var(--font-mono); color: var(--win); background: var(--mu); clip-path: polygon(0 0, 70% 0, 100% 30%, 100% 100%, 0 100%); }
 .gname { flex: 1; min-width: 0; text-align: left; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .meta { font: 500 11px var(--font-mono); color: var(--mu); }
 .more { width: 100%; text-align: left; border: 0; padding: 6px 22px 8px 56px; background: transparent; color: var(--mintx); font: inherit; font-weight: 600; cursor: pointer; }

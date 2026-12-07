@@ -2,7 +2,7 @@
 .group { font-weight: 600; padding-bottom: 7px; border-bottom: 2px solid var(--tx); }
 .row { box-sizing: content-box; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 46px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .row[data-slider] { flex-direction: column; align-items: stretch; gap: 6px; }
-.row[data-off] { opacity: .75; }
+.row[data-off] { color: var(--mu); }
 .text { flex: 1; min-width: 120px; }
 .strong { font-weight: 600; }
 .sub { font-size: 12px; line-height: 1.45; margin-top: 1px; color: var(--mu); }

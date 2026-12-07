@@ -94,4 +94,11 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Screens: boot, first-time setup (welcome, profile, look, AI, permissions, review), sign-in, lock, guest, power menu, recovery (startup, session, profile), sleep and off. Scenes: `/?scene=startup` (full boot, fresh, saved), `boot`, `welcome`, `profile`, `look`, `ai`, `perms`, `setupreview`, `login`, `lock`, `recovery`. Other scenes still open on the desktop.
 - Sign-in is a demonstration, not security: a password of 4 or more characters or a 6-digit PIN unlocks, `wrong` always fails, and three failures pause entry for 8 seconds. Only whether a secret was set is saved (`mosaic.setup.v1`), never the secret.
 - Ctrl Alt L locks. Nothing on the desktop can be approved while locked or signed out. Guest and safe startup stash your windows and History and restore them on sign-out.
-- Settings, Session rows (Lock now, Sign out, Restart, Recovery) and Reset demo setup use the same session. Notifications on the lock screen are a fixed sample list until Phase 3b.
+- Settings, Session rows (Lock now, Sign out, Restart, Recovery) and Reset demo setup use the same session. The lock screen lists the same notifications as the desktop.
+
+## Phase 3b: Notifications and Quick Settings (simulated)
+
+- Notification Center (clock in the Spine, Ctrl Alt N), banners, notification settings, Focus, and Quick Settings (status button, Ctrl Alt Q) with Wi-Fi, Bluetooth, sound, display, power and Focus flyouts. Scenes: `notify`, `banner`, `noteprefs`, `noteempty`, `noteexpanded`, `quick`, `wifi`, `focus`, `bluetooth`, `sound`, `display`, `modeoffer`, `locknotes`.
+- Nothing touches real hardware or a live feed. Saved in this browser: `mosaic.notify.v1` and `mosaic.quick.v1`. `Cafe Guest`, `Office VPN` and `Old keyboard` fail on purpose.
+- Focus and quiet hours never hold an approval, an error or a critical note. Approvals are never answered from the lock screen.
+- Not built: Adaptive Modes (the offer card uses a fixed Developer profile), clipboard history, Wi-Fi passwords, and the Software Center, Memory and Agent Hub destinations.

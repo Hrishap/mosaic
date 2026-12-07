@@ -11,9 +11,9 @@ export function Banners() {
   const n = useNotify();
   const centre = useShell((s) => s.panel === "notify");
   const shown = centre ? [] : n.banners.map((id) => n.list.find((x) => x.id === id)).filter((x) => !!x);
-  if (!shown.length) return null; // an empty group would be an empty landmark
+  if (!shown.length) return null; // an empty region would be an empty landmark
   return (
-    <div className={css.host} role="group" aria-label="Banners">
+    <div className={css.host} role="region" aria-label="Banners">
       {shown.map((x) => {
         const ask = isAsk(x), hide = !n.rules.previews, app = APPS[x.app];
         const bar = x.priority === "critical" || x.type === "error" ? "red" : ask || x.type === "warning" ? "amb" : x.type === "success" ? "mint" : "mu";
