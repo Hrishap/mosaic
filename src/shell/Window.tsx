@@ -70,11 +70,19 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
   };
 
   // Fallback if animationend never comes (background tab, hidden ancestor, animation overridden): close duration + 100 ms.
+  // Anything that touches this window first (reopening it, above all) wins over the pending minimize or close.
   useEffect(() => {
     if (!leave) return;
     done.current = false;
+    const find = (s: ReturnType<typeof useShell.getState>) => s.sets[space].find((w) => w.app === app);
+    const from = find(useShell.getState());
+    const off = useShell.subscribe((s) => {
+      if (done.current || find(s) === from) return;
+      done.current = true;
+      setLeave(null);
+    });
     const t = window.setTimeout(() => finish(leave), 300);
-    return () => window.clearTimeout(t);
+    return () => { off(); window.clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- finish only reads refs, the store and a stable app id
   }, [leave]);
 
