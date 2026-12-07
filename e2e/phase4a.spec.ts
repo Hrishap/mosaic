@@ -149,6 +149,17 @@ test("updates: GIMP fails once then succeeds; kernel asks for a restart behind a
   await expect(store(page)).toBeVisible();
 });
 
+test("an update that ends in the background does not raise Software Center", async ({ page }) => {
+  await open(page, "storeUpdates");
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+  await item(page, "vlc").getByRole("button", { name: "Update VLC" }).click();
+  await shell(page, "open", "files");
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  for (let i = 0; i < 40; i++) await page.evaluate(() => (window as unknown as Hooks).__scheduler.step(260));
+  await expect(item(page, "vlc")).toHaveCount(0);
+  await expect(page.getByTestId("win-files").locator("[data-wintab]")).toHaveAttribute("data-active", "true");
+});
+
 test("a permission switch shows its state in words and is undone from History", async ({ page }) => {
   await open(page, "storePerms");
   const network = store(page).getByRole("switch", { name: "Network access" });

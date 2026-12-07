@@ -45,6 +45,8 @@ export default function StoreApp() {
     if (!el || (el.isConnected && !el.matches(":disabled"))) return;
     const a = document.activeElement;
     if (a && a !== document.body && a !== el) return;
+    // Focusing raises the window, and a job can end by itself: only the window in front may take it back.
+    if (!scroller.current!.closest('[data-active="true"]')) return;
     held.current = null;
     scroller.current!.focus({ preventScroll: true });
   });
