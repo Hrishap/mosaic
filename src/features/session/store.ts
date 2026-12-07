@@ -3,6 +3,8 @@ import { appScheduler, useShell } from '../../store/shell'
 import { usePreferences } from '../../store/preferences'
 import { SPACE_IDS } from '../../shell/fixtures'
 import type { Scheduler } from '../../sim/scheduler'
+import { useNotify } from '../notify/store'
+import { useQuick } from '../quick/store'
 import { useAI } from '../ai/store'
 import { useHistory } from '../history/store'
 import type { Prefs } from '../preferences/engine'
@@ -56,7 +58,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       try { storage.setItem(KEY, serializeSetup({ done: s.done, step: s.step, reached: s.reached, profile: s.profile, grant: s.grant, provider: s.provider, aiSkipped: s.aiSkipped })) } catch { /* storage blocked: still runs, unsaved */ }
     }
     const patch = (p: Partial<SessionState>) => { set(p); save() }
-    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop() }
+    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop(); useNotify.getState().idle(); useQuick.getState().idle() }
     const restoreEntryPrefs = () => {
       if (!entryPrefs) return
       usePreferences.getState().set(entryPrefs)
@@ -67,6 +69,8 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       stash ??= { sets: useShell.getState().sets, entries: useHistory.getState().entries, seq: useHistory.getState().seq, ai: usePreferences.getState().ai }
       useShell.setState({ sets: Object.fromEntries(SPACE_IDS.map((k) => [k, []])) as unknown as Stash['sets'], layer: null, panel: null, menu: null })
       useHistory.setState({ entries: [], seq: stash.seq })
+      useNotify.getState().visit()
+      useQuick.getState().visit()
       if (ai) usePreferences.setState({ ai }) // not persisted: a reload returns to the saved choice
     }
     const unhide = () => {
@@ -74,6 +78,8 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       useShell.setState({ sets: stash.sets })
       useHistory.setState({ entries: stash.entries, seq: stash.seq })
       usePreferences.setState({ ai: stash.ai })
+      useNotify.getState().leave()
+      useQuick.getState().leave()
       stash = null
     }
     const clearTimers = () => { scheduler.cancel(fade); scheduler.cancel(pause); tries = 0 }
@@ -162,6 +168,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         if (a === 'safe') { hide('off'); return go('desktop', { mode: 'safe' }) }
         hide() // fresh: empty windows; the preferences and History stay as they were
         if (stash) { usePreferences.setState({ ai: stash.ai }); useHistory.setState({ entries: stash.entries, seq: stash.seq }) }
+        useNotify.getState().leave(); useQuick.getState().leave()
         go('desktop', { mode: null })
         stash = null
       },

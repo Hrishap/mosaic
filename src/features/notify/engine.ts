@@ -65,6 +65,20 @@ export function sections(list: Note[], group: Rules['group']): Section[] {
   return out
 }
 
+export type LockRow = { app: AppKey | null; apps: AppKey[]; count: number; ask: boolean; warn: boolean; titles: string[] }
+/** What the lock screen may list: unread, not snoozed, from apps allowed there. Approvals first, five rows at most. */
+export function lockRows(list: Note[], r: Rules): LockRow[] {
+  if (!r.on) return []
+  const items = live(list).filter((n) => !n.read && r.apps[n.app]?.lock !== false && r.apps[n.app]?.on !== false).sort((a, b) => Number(isAsk(b)) - Number(isAsk(a)) || b.order - a.order)
+  const rows: LockRow[] = [...new Set(items.map((n) => n.app))].map((app) => {
+    const mine = items.filter((n) => n.app === app), ask = mine.some(isAsk)
+    return { app, apps: [app], count: mine.length, ask, warn: ask || mine.some((n) => n.type === 'warning' || n.priority === 'critical' || n.app === 'calendar'), titles: mine.map((n) => n.title) }
+  })
+  if (rows.length <= 5) return rows
+  const rest = rows.slice(4)
+  return [...rows.slice(0, 4), { app: null, apps: rest.flatMap((x) => x.apps), count: rest.reduce((m, x) => m + x.count, 0), ask: rest.some((x) => x.ask), warn: false, titles: [] }]
+}
+
 const TYPES: readonly Type[] = ['info', 'success', 'warning', 'error', 'task', 'approval', 'system']
 const PRIOS: readonly Priority[] = ['critical', 'important', 'normal', 'background']
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d)

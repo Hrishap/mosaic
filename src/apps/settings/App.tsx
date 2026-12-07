@@ -5,6 +5,7 @@ import type { Prefs } from "../../features/preferences/engine";
 import { effectiveTheme } from "../../shell/scenes";
 import { useSession } from "../../features/session/store";
 import { useNotify } from "../../features/notify/store";
+import { useQuick } from "../../features/quick/store";
 import { usePreferences } from "../../store/preferences";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
@@ -194,6 +195,8 @@ function Session() {
   const reset = () => {
     usePreferences.getState().reset();
     useSession.getState().reset();
+    useNotify.getState().reset();
+    useQuick.getState().reset();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload is the point: it re-reads the cleared storage
     window.location.assign(`${window.location.origin}/`);
   };

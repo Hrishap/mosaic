@@ -81,7 +81,7 @@ const SCENES: Record<string, SceneSession> = {
   startup: { phase: 'boot', fresh: true }, boot: { phase: 'boot', hold: true },
   welcome: { phase: 'setup', step: 'welcome' }, profile: { phase: 'setup', step: 'profile' }, look: { phase: 'setup', step: 'look' },
   ai: { phase: 'setup', step: 'ai' }, perms: { phase: 'setup', step: 'perms' }, setupreview: { phase: 'setup', step: 'review' },
-  login: { phase: 'login' }, lock: { phase: 'lock' }, recovery: { phase: 'recovery', reason: 'startup' },
+  login: { phase: 'login' }, lock: { phase: 'lock' }, locknotes: { phase: 'lock' }, recovery: { phase: 'recovery', reason: 'startup' },
 }
 export const sceneSession = (id: string): SceneSession | null => (Object.hasOwn(SCENES, id) ? SCENES[id] : null)
 export const SESSION_SCENE_IDS = Object.keys(SCENES)

@@ -157,3 +157,59 @@ for (const [scene, title] of [["bluetooth", "Bluetooth"], ["sound", "Sound"], ["
     await expect(quick(page)).toBeFocused();
   });
 }
+
+type Win = { __session: { getState(): { lock(): void; unlock(): void; signOut(to: string): void; guest(): void } } };
+const session = (page: Page, a: "lock" | "unlock" | "guest" | "signOut") => page.evaluate((k) => { const s = (window as unknown as Win).__session.getState(); if (k === "signOut") s.signOut("login"); else s[k](); }, a);
+const locked = (page: Page) => page.getByRole("region", { name: "Notifications while locked" });
+
+test("locknotes: full previews from the real list, no buttons on the notes, no key answers", async ({ page }) => {
+  await open(page, "locknotes");
+  await expect(locked(page)).toContainText("Claude Code requires permission");
+  await expect(locked(page).getByRole("button")).toHaveText(["Hide for now"]);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(locked(page)).toContainText("Unlock to review");
+});
+
+test("an approval that arrives while locked shows no banner; after unlock one banner and it still waits", async ({ page }) => {
+  await open(page);
+  await session(page, "lock");
+  await expect(locked(page).getByRole("heading")).toHaveText("9 notifications");
+  await deliver(page, { app: "agent", type: "approval", priority: "important", title: "Away ask", body: "b" });
+  await expect(locked(page).getByRole("heading")).toHaveText("10 notifications");
+  await expect(locked(page)).not.toContainText("Away ask"); // names only by default
+  await expect(page.getByLabel("Banners")).toHaveCount(0);
+  await session(page, "unlock");
+  await expect(page.getByLabel("Banners").getByText("Away ask")).toBeVisible();
+});
+
+test("modeoffer: the card takes no focus; Use this profile sets the allow list; Esc dismisses", async ({ page }) => {
+  await open(page, "modeoffer");
+  const card = page.getByRole("alertdialog", { name: "Notification profile" });
+  await expect(card).toBeVisible();
+  expect(await page.evaluate(() => !!document.activeElement?.closest("[role=alertdialog]"))).toBe(false);
+  await card.getByRole("button", { name: "Use this profile" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Developer notification profile in use" })).toBeVisible();
+  await open(page, "modeoffer");
+  await page.getByRole("button", { name: "Applications" }).focus();
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+});
+
+test("a guest sees an empty centre and the person's list returns", async ({ page }) => {
+  await open(page);
+  await session(page, "guest");
+  await expect(page.getByTestId("spine-badge")).toHaveCount(0);
+  await session(page, "signOut");
+  await expect(locked(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Show" }).waitFor();
+  expect(await page.evaluate(() => (window as unknown as { __notify: { getState(): { list: unknown[] } } }).__notify.getState().list.length)).toBeGreaterThan(10);
+});
+
+test("approving the organize plan answers its notification", async ({ page }) => {
+  await open(page, "notify");
+  await note(page, "ai-plan").getByRole("button", { name: "Review plan" }).click();
+  await page.getByRole("button", { name: /^Approve/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __notify: { getState(): { list: { id: string; resolved?: string }[] } } }).__notify.getState().list.find((x) => x.id === "ai-plan")?.resolved)).toBe("Approved");
+});

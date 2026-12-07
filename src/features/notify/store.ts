@@ -38,6 +38,8 @@ type Actions = {
   setApp(app: AppKey, patch: AppRule): void
   setFocus(on: boolean): number
   idle(): void
+  visit(): void
+  leave(): void
   reset(): void
 }
 
@@ -50,6 +52,7 @@ export function createNotifyStore(scheduler: Scheduler, storage?: Storage_, phas
   const timers = new Map<string, number>()
   const stop = (k: string) => { const t = timers.get(k); if (t !== undefined) scheduler.cancel(t); timers.delete(k) }
   let saved = ''
+  let own: Pick<NotifyState, 'list' | 'seq' | 'rules' | 'focus'> | null = null // the person's own, while a guest or safe visit lasts
   return create<NotifyState & Actions>()((set, get) => {
     const base = (() => {
       const r = parseNotify(storage?.getItem(KEY) ?? null)
@@ -186,7 +189,19 @@ export function createNotifyStore(scheduler: Scheduler, storage?: Storage_, phas
         timers.forEach((_, k) => stop(k))
         put({ snoozing: null, view: 'list', banners: [], list: get().list.map((n) => (n.snooze === 'moment' ? { ...n, snooze: '' as const } : n.type === 'approval' && !n.resolved && n.dest.sheet && n.dest.sheet !== 'grant' ? { ...n, resolved: 'Session ended', read: true } : n)) })
       },
+      // A guest or safe visit starts empty. set, not put: nothing from a visit is ever saved.
+      visit() {
+        const s = get()
+        own ??= { list: s.list, seq: s.seq, rules: s.rules, focus: s.focus }
+        set({ list: [], rules: DEFAULT_RULES, focus: false, banners: [], trash: [], offer: null })
+      },
+      leave() {
+        if (!own) return
+        set({ ...own, banners: [], trash: [], offer: null })
+        own = null
+      },
       reset() {
+        own = null
         timers.forEach((_, k) => stop(k))
         try { storage?.removeItem(KEY) } catch { /* blocked */ }
         saved = ''

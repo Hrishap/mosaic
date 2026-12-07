@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useNotify } from "../features/notify/store";
 import { useSession } from "../features/session/store";
 import { useShell } from "../store/shell";
 import { activeApp } from "./engine";
@@ -22,10 +23,10 @@ export function DesktopEvents() {
     const root = mark.current!.parentElement!;
     const st = useShell.getState;
     const off = attachDesktopKeys(root, {
-      layers: () => ({ menu: !!st().menu, layer: !!st().layer, panel: !!st().panel, toast: !!st().toast, dragging: !!st().drag }),
+      layers: () => ({ menu: !!st().menu, layer: !!st().layer, panel: !!st().panel || !!useNotify.getState().offer, toast: !!st().toast, dragging: !!st().drag }),
       closeMenu: () => st().closeMenu(),
       closeLayer: () => st().setLayer(null),
-      closePanel: () => st().setPanel(null),
+      closePanel: () => (st().panel ? st().setPanel(null) : useNotify.setState({ offer: null })),
       closeToast: () => runKeepingFocus({ run: st().closeToast }),
       toggleSearch: () => st().setLayer(st().layer === "search" ? null : "search"),
       toggleCommand: () => st().setLayer(st().layer === "command" ? null : "command"),

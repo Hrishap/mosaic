@@ -22,6 +22,7 @@ import { Banners } from "../panels/Banners";
 import { Notifications } from "../panels/Notifications";
 import { useNotify } from "../features/notify/store";
 import { Quick } from "../panels/Quick";
+import { OfferCard } from "../panels/OfferCard";
 import { Screen } from "../panels/Screen";
 import { useQuick } from "../features/quick/store";
 import { Toast } from "../shell/Toast";
@@ -29,6 +30,7 @@ import { Wallpaper } from "../shell/Wallpaper";
 import { WORKSPACE_PANEL_ID, WorkspaceTabs, workspaceTabId } from "../shell/WorkspaceTabs";
 import { AppBody } from "../shell/appBody";
 import { useAI } from "../features/ai/store";
+import { usePreferences } from "../store/preferences";
 import { useSession } from "../features/session/store";
 import { SessionLayer } from "../system/SessionLayer";
 import { useHistory } from "../features/history/store";
@@ -42,6 +44,10 @@ export default function Home() {
   const layer = useShell((s) => s.layer);
   const away = useSession((s) => s.phase !== "desktop");
   const visit = useSession((s) => s.mode);
+  // Back on the desktop: approvals that came in while away show once. They still wait for an answer.
+  useEffect(() => {
+    if (!away) useNotify.getState().arrive();
+  }, [away]);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
@@ -60,6 +66,7 @@ export default function Home() {
     useSession.getState().load(scene.session);
     useNotify.getState().load(scene.notify);
     useQuick.getState().load(scene.notify);
+    if (scene.id === "locknotes") usePreferences.setState({ lockPreview: "full" });
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
   return (
@@ -102,6 +109,7 @@ export default function Home() {
           <Notifications />
           <Quick />
           <Banners />
+          <OfferCard />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}

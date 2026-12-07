@@ -31,6 +31,9 @@ type Actions = {
   startFocus(k: Preset): void
   endFocus(finished: boolean): void
   idle(): void
+  visit(): void
+  leave(): void
+  useProfile(allow: Record<string, boolean>): void
   reset(): void
 }
 
@@ -50,6 +53,7 @@ export function createQuickStore(
   const stop = (...keys: string[]) => keys.forEach((k) => { const t = timers.get(k); if (t !== undefined) scheduler.cancel(t); timers.delete(k) })
   const stopAll = () => stop(...timers.keys())
   const later = (k: string, ms: number, run: () => void) => { stop(k); timers.set(k, scheduler.after(ms, () => { timers.delete(k); run() })) }
+  let own: QuickState | null = null // the person's own, while a guest or safe visit lasts
   const stored = () => { try { return parseQuick(storage?.getItem(KEY) ?? null) } catch { return null } }
 
   return create<QuickStore & Actions>()((set, get) => {
@@ -186,7 +190,20 @@ export function createQuickStore(
         stopAll()
         set({ view: 'main', link: {}, clipSent: false })
       },
+      visit() {
+        own ??= parseQuick(serializeQuick(get()))
+        set({ ...DEFAULT_QUICK })
+      },
+      leave() {
+        if (own) set(own)
+        own = null
+      },
+      useProfile(allow) {
+        notify().getState().setRule({ allow })
+        put({ focusPreset: 'custom', custom: { min: get().focusMin, allow: { ...allow } } })
+      },
       reset() {
+        own = null
         stopAll()
         try { storage?.removeItem(KEY) } catch { /* blocked */ }
         set({ ...DEFAULT_QUICK, view: 'main', link: {}, clipSent: false })

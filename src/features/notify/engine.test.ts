@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { add, clear, DEFAULT_RULES, held, parseNotify, quietNow, restore, sections, serializeNotify, type Note } from './engine'
+import { add, clear, DEFAULT_RULES, held, parseNotify, quietNow, restore, sections, serializeNotify, type Note, lockRows } from './engine'
 import { samples } from './fixtures'
 
 const note = (o: Partial<Note>): Note => ({ id: 'x', order: 1, app: 'terminal', type: 'info', priority: 'normal', time: '14:20', read: false, title: 't', body: 'b', detail: '', action: '', dest: {}, canSnooze: true, ...o })
@@ -96,5 +96,19 @@ describe('storage', () => {
     expect(r.rules.on).toBe(true)
     expect(r.rules.keep).toBe('until')
     expect(r.rules.quiet.from).toBe(22)
+  })
+})
+
+describe('lock screen', () => {
+  it('lists unread notes by app, approvals first, five rows at most', () => {
+    const rows = lockRows(samples(), DEFAULT_RULES)
+    expect(rows.length).toBeLessThanOrEqual(5)
+    expect(rows[0].ask).toBe(true)
+    expect(rows.reduce((m, r) => m + r.count, 0)).toBe(samples().filter((n) => !n.read && !n.snooze).length)
+  })
+  it('leaves out apps kept off the lock screen, and everything when notifications are off', () => {
+    const rows = lockRows(samples(), { ...DEFAULT_RULES, apps: { ai: { lock: false } } })
+    expect(rows.some((r) => r.apps.includes('ai'))).toBe(false)
+    expect(lockRows(samples(), { ...DEFAULT_RULES, on: false })).toEqual([])
   })
 })

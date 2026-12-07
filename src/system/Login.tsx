@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useAI } from "../features/ai/store";
+import { lockRows } from "../features/notify/engine";
+import { APPS } from "../features/notify/fixtures";
+import { useNotify } from "../features/notify/store";
 import { PAUSE_MS } from "../features/session/engine";
 import { OTHERS } from "../features/session/fixtures";
 import { useSafe } from "../features/safe/store";
@@ -14,21 +17,14 @@ import { Wallpaper } from "../shell/Wallpaper";
 import { Access } from "./setupSteps/parts";
 import { Tile } from "./Tile";
 
-// Two fixed rows until Phase 3b feeds the real notification list. The tone bar never carries the meaning alone: the app name is printed.
-const SAMPLE_NOTES = [
-  { app: "Agent Hub", count: 1, body: "An agent is waiting for your approval", tone: "amb", ask: true },
-  { app: "MOSAIC AI", count: 2, body: "A plan is ready for review", tone: "amb", ask: true },
-  { app: "Calendar", count: 1, body: "API review with Ananya at 15:00", tone: "amb" },
-  { app: "System", count: 2, body: "Index paused · update available", tone: "amb" },
-  { app: "3 more apps", count: 3, body: "Terminal, Files, Notes", tone: "mint" },
-];
-
 type Who = { id: string; name: string; hint: string; accent: string; shape: "cut" | "step" | "slant"; sub: string };
 
 export function Login({ mode }: { mode: "login" | "lock" }) {
   const u = useSession((s) => s.profile);
   const paused = useSession((s) => s.paused);
   const preview = usePreferences((s) => s.lockPreview);
+  const list_ = useNotify((s) => s.list);
+  const rules = useNotify((s) => s.rules);
   const st = useSession.getState;
   const [pick, setPick] = useState("me");
   const [secret, setSecret] = useState("");
@@ -102,7 +98,9 @@ export function Login({ mode }: { mode: "login" | "lock" }) {
   );
   const extras = <>{bar}{powerPanel}{a11y && <Access onClose={() => setA11y(false)} />}</>;
 
-  const total = SAMPLE_NOTES.reduce((m, n) => m + n.count, 0);
+  const rows = lockRows(list_, rules);
+  const total = rows.reduce((m, r) => m + r.count, 0);
+  const full = level === "full" && rules.previews;
   const wall = <div className={css.art}><Wallpaper /></div>;
 
   if (mode === "lock") {
@@ -125,15 +123,20 @@ export function Login({ mode }: { mode: "login" | "lock" }) {
         </div>
         <section className={css.notes} aria-label="Notifications while locked">
           <div className={css.notesHead}>
-            <h2>{level === "hidden" ? "Notifications hidden" : `${total} notifications`}</h2>
+            <h2>{level === "hidden" ? "Notifications hidden" : `${total} notification${total === 1 ? "" : "s"}`}</h2>
             {preview !== "hidden" && <button type="button" className={css.btn} aria-pressed={hidden} onClick={() => setHidden(!hidden)}>{hidden ? "Show again" : "Hide for now"}</button>}
           </div>
-          {level !== "hidden" && SAMPLE_NOTES.map((n) => (
-            <div key={n.app} className={css.note} data-tone={n.tone}>
-              <span><b>{n.app}</b>{level === "full" ? n.body : `${n.count} new notification${n.count === 1 ? "" : "s"}${n.ask ? " · unlock to review" : ""}`}</span>
-            </div>
-          ))}
-          <div className={css.sample}>Sample list. {level === "hidden" ? "Contents hidden." : level === "names" ? "Showing app names only." : "Showing full previews."} Previews can only be changed after unlocking. Approvals are never answered from the lock screen.</div>
+          {level !== "hidden" && rows.map((r) => {
+            const name = r.app ? APPS[r.app].name : `${r.apps.length} more apps`;
+            const more = r.titles.length - 2;
+            const body = !r.app ? r.apps.map((a) => APPS[a].name).join(", ") : `${r.titles.slice(0, 2).join(" · ")}${more > 0 ? ` · and ${more} more` : ""}${r.ask ? ". Unlock to review." : ""}`;
+            return (
+              <div key={name} className={css.note} data-tone={r.warn ? "amb" : "mint"}>
+                <span><b>{name}</b>{full ? body : `${r.count} new notification${r.count === 1 ? "" : "s"}${r.ask ? " · unlock to review" : ""}`}</span>
+              </div>
+            );
+          })}
+          <div className={css.sample}>Sample list. {level === "hidden" ? "Contents hidden." : !full ? "Showing app names only." : "Showing full previews."} Previews can only be changed after unlocking. Approvals are never answered from the lock screen.</div>
         </section>
         {extras}
       </div>

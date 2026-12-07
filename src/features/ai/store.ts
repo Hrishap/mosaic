@@ -1,4 +1,5 @@
 // The AI plan runner. Simulated: steps only change the prototype's own stores, and only after approve().
+import { useNotify } from '../notify/store'
 import { create } from 'zustand'
 import { move, type Outcome } from '../../apps/files/filesEngine'
 import type { Scheduler } from '../../sim/scheduler'
@@ -93,6 +94,11 @@ export function rows(s: AIState, history: History): (Step & { state: RowState; i
   })
 }
 
+// A notification that was asking about this plan is answered by what the person did here.
+function answerNote(task: string, answer: string) {
+  const n = useNotify.getState()
+  for (const x of n.list) if (x.dest.ai === task) n.resolve(x.id, answer)
+}
 // True while the plan can still be edited and approved.
 const awaiting = (s: AIState) => s.phase === 'planned' || (s.phase === 'stopped' && !Object.keys(s.results).length)
 
@@ -273,6 +279,7 @@ export function createAIStore(scheduler: Scheduler) {
         const why = blocked(s.plan.task)
         if (why) return say({ you: false, ...missing(why) })
         set({ phase: 'running', edit: false, review: false, refused: [] })
+        answerNote(s.plan.task, 'Approved')
         run(s.plan.task, queue)
       },
       stop() {
@@ -283,7 +290,8 @@ export function createAIStore(scheduler: Scheduler) {
       cancel() {
         if (get().phase === 'running') return
         scheduler.cancel(timer)
-        const { results } = get()
+        const { results, plan, phase } = get()
+        if (plan && phase === 'planned') answerNote(plan.task, 'Discarded')
         const message = Object.values(results).some((r) => r.entry) ? 'Dismissed. What ran is in Action History.'
           : results.open ? 'Dismissed. Code was opened; nothing else was changed.' // opening leaves no history entry
           : 'Cancelled. Nothing was changed.'
