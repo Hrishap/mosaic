@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useShell } from "../store/shell";
+import { useSoftware } from "../features/software/store";
 import { APPS } from "../shell/apps";
 import { SPACES } from "../shell/fixtures";
 import { focusWindow } from "../shell/Spine";
@@ -13,9 +14,10 @@ import css from "./Launcher.module.css";
 export function Launcher() {
   const current = useShell((s) => s.current);
   const wins = useShell((s) => s.sets[s.current]);
+  const installed = useSoftware((s) => s.apps);
   const [query, setQuery] = useState("");
   const st = useShell.getState;
-  const apps = launcherApps(wins, query);
+  const apps = launcherApps(wins, query, installed);
   // Without a query the first two tiles are large and the next two medium.
   const size = (i: number) => (query ? "s" : i < 2 ? "l" : i < 4 ? "m" : "s");
 

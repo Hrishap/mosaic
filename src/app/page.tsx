@@ -32,6 +32,7 @@ import { AppBody } from "../shell/appBody";
 import { useAI } from "../features/ai/store";
 import { usePreferences } from "../store/preferences";
 import { useSession } from "../features/session/store";
+import { watchWindows } from "../features/software/store";
 import { SessionLayer } from "../system/SessionLayer";
 import { useHistory } from "../features/history/store";
 import { useProject } from "../store/project";
@@ -48,6 +49,7 @@ export default function Home() {
   useEffect(() => {
     if (!away) useNotify.getState().arrive();
   }, [away]);
+  useEffect(() => watchWindows(), []);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.

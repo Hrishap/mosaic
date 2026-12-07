@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { defaultData } from '../features/software/engine'
 import { createManualScheduler } from '../sim/scheduler'
 import { initialShell, sceneFromSearch } from '../shell/scenes'
 import { createShellStore } from '../store/shell'
@@ -7,14 +8,22 @@ import { launcherApps } from './launcherApps'
 describe('launcherApps', () => {
   const wins = initialShell().sets.dev
   it('lists apps of this workspace first, front to back, then the rest', () => {
-    expect(launcherApps(wins, '').slice(0, 4).map((a) => a.state)).toEqual(Array(4).fill('Running here'))
+    expect(launcherApps(wins, '', {}).slice(0, 4).map((a) => a.state)).toEqual(Array(4).fill('Running here'))
     const front = [...wins].sort((a, b) => b.z - a.z).map((w) => w.app)
-    expect(launcherApps(wins, '').map((a) => a.app)).toEqual([...front, 'files', 'pdf', 'ledger', 'settings', 'safe'])
-    expect(launcherApps(wins, '').slice(4).map((a) => a.state)).toEqual(Array(5).fill('Open'))
+    expect(launcherApps(wins, '', {}).map((a) => a.app)).toEqual([...front, 'files', 'pdf', 'ledger', 'settings', 'safe'])
+    expect(launcherApps(wins, '', {}).slice(4).map((a) => a.state)).toEqual(Array(5).fill('Open'))
   })
   it('matches a trimmed, case-insensitive substring of the name', () => {
-    expect(launcherApps(wins, ' TERM ').map((a) => a.app)).toEqual(['term'])
-    expect(launcherApps(wins, 'zzz')).toEqual([])
+    expect(launcherApps(wins, ' TERM ', {}).map((a) => a.app)).toEqual(['term'])
+    expect(launcherApps(wins, 'zzz', {})).toEqual([])
+  })
+  it('lists installed apps with a window, pinned first, and the store only when searched for', () => {
+    const all = launcherApps(wins, '', defaultData().apps)
+    expect(all[0]).toEqual({ app: 'x-firefox', state: 'Pinned' })
+    const ids = all.map((a) => a.app)
+    expect(ids).toContain('x-vlc')
+    for (const hidden of ['x-blender', 'x-git', 'x-kernel', 'store']) expect(ids).not.toContain(hidden)
+    expect(launcherApps(wins, 'soft', {}).map((a) => a.app)).toEqual(['store'])
   })
 })
 

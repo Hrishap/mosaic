@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { APPS } from "../shell/apps";
+import { APPS, perSoft } from "../shell/apps";
 import { SPACE_IDS, SPACES, type SpaceId } from "../shell/fixtures";
 import type { AppId, Win } from "../shell/types";
 import { useShell } from "../store/shell";
@@ -20,6 +20,8 @@ const HOLDS: Record<AppId, string> = {
   ledger: "Action History",
   settings: "System preferences",
   safe: "Isolated · temporary",
+  store: "Applications · demo",
+  ...perSoft(() => "Simulated application"),
 };
 
 const visible = (wins: Win[]) => wins.filter((w) => !w.min).sort((a, b) => a.z - b.z);

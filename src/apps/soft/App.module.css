@@ -1,0 +1,12 @@
+.root { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--win); color: var(--tx); font-family: var(--font-ui); font-size: 13px; overflow: hidden; }
+.head { display: flex; align-items: center; gap: var(--space-3); padding: 10px 14px; background: var(--win2); }
+.tile { width: 38px; height: 38px; flex: none; display: flex; align-items: center; justify-content: center; font: 700 15px var(--font-mono); color: var(--on-mint); clip-path: polygon(0 0, calc(100% - var(--cut-s)) 0, 100% var(--cut-s), 100% 100%, 0 100%); }
+.title { flex: 1; min-width: 0; }
+.name { font-weight: 600; }
+.sim { font-size: 11px; color: var(--ambx); }
+.stale { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 14px; background: var(--ambbg); }
+.stale span { flex: 1; }
+.stage { flex: 1; min-height: 0; position: relative; background: var(--code); }
+.art { width: 100%; height: 100%; }
+.caption { position: absolute; left: 0; bottom: 0; max-width: 100%; box-sizing: border-box; padding: 10px 14px; background: var(--win); line-height: 1.5; }
+.limits { font-size: 12px; color: var(--mu); }
