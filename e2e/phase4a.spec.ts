@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const open = async (page: Page, scene: string) => {
@@ -199,11 +199,18 @@ test("disabling Flathub disables its updates; reset demo data asks first and res
 for (const scene of ["store", "storeDetail", "storeInstall", "storeInstalled", "storeUpdates", "storePerms", "storeSources"])
   for (const theme of ["dark", "light"])
     test(`axe: ${scene}, ${theme}`, async ({ page }) => {
+      const problems: string[] = [];
+      page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+      page.on("pageerror", (e) => problems.push(e.message));
       await page.emulateMedia({ reducedMotion: "reduce" });
       await open(page, scene);
       await expect(store(page).getByText(/Demo: sample catalog/)).toBeVisible();
+      if (scene === "storeInstall") await expect(page.getByRole("alertdialog", { name: "Install Obsidian?" })).toBeVisible();
       await page.evaluate((t) => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: t }), theme);
-      expect((await new AxeBuilder({ page }).include('[data-testid="win-store"]').analyze()).violations).toEqual([]);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      expect(problems).toEqual([]);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${scene}-${theme}.png` });
     });
 
 test("a pinned app stays on the Spine and its button reopens it", async ({ page }) => {
@@ -243,4 +250,95 @@ test("Settings, Software opens Software Center", async ({ page }) => {
   await page.getByTestId("win-settings").getByRole("button", { name: /^Software/ }).click();
   await page.getByTestId("win-settings").getByRole("button", { name: "Open Software Center" }).click();
   await expect(store(page)).toBeVisible();
+});
+
+test("keyboard only: Spine, Applications, Software Center, search, install, confirm, open", async ({ page }) => {
+  await open(page, "desktop");
+  const tabTo = async (target: Locator) => {
+    await expect(target).toBeVisible();
+    for (let i = 0; i < 150 && !(await target.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(target).toBeFocused();
+    expect(await target.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe("none");
+  };
+  const enter = async (target: Locator) => {
+    await tabTo(target);
+    await page.keyboard.press("Enter");
+  };
+  await enter(page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Applications" }));
+  await enter(page.getByRole("dialog", { name: "Applications" }).getByRole("button", { name: /^Software Center Discover/ }));
+  await tabTo(store(page).getByRole("textbox", { name: "Search applications" }));
+  await page.keyboard.type("Obsidian");
+  await enter(store(page).getByRole("button", { name: /^Obsidian/ }));
+  await enter(store(page).getByRole("button", { name: "Install", exact: true }));
+  const sheet = page.getByRole("alertdialog", { name: "Install Obsidian?" });
+  await expect(sheet.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await enter(sheet.getByRole("button", { name: "Confirm install (simulated)" }));
+  await expect(store(page).getByRole("button", { name: "Open" })).toBeVisible({ timeout: 15_000 });
+  await enter(store(page).getByRole("button", { name: "Open" }));
+  await expect(page.getByTestId("win-x-obsidian")).toBeVisible();
+});
+
+for (const mode of ["effects on", "reduce motion", "OS reduced motion", "reduce transparency"] as const)
+  test(`storeUpdates with a job running, ${mode}`, async ({ page }) => {
+    const prefs = { v: 1, motion: mode === "reduce motion" ? "off" : "on", transparency: mode === "reduce transparency" ? "off" : "on" };
+    await page.addInitScript((p) => localStorage.setItem("mosaic.system.v1", p), JSON.stringify(prefs));
+    if (mode === "OS reduced motion") await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "storeUpdates");
+    await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+    await item(page, "vlc").getByRole("button", { name: "Update VLC" }).click();
+    await page.evaluate(() => (window as unknown as Hooks).__scheduler.step(260));
+    const bar = item(page, "vlc").getByRole("progressbar");
+    await expect(bar).toBeVisible();
+    await expect(item(page, "vlc").getByRole("status")).toHaveText("Downloading"); // the state is in words
+    const calm = mode === "reduce motion" || mode === "OS reduced motion";
+    const slide = await bar.locator("div").evaluate((e) => parseFloat(getComputedStyle(e).transitionDuration));
+    expect(slide > 0).toBe(!calm);
+    if (calm) await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+    if (mode === "reduce transparency") {
+      await expect(page.locator("html")).toHaveAttribute("data-transparency", "off");
+      const blurred = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => {
+        const s = getComputedStyle(e);
+        return s.backdropFilter !== "none" || /blur\([1-9]/.test(s.filter);
+      }).length);
+      expect(blurred).toBe(0);
+    }
+  });
+
+type Soft = { __software: { getState(): { openStore(p?: object): void; jobs: object; apps: Record<string, unknown> } } };
+const openAt = (page: Page, patch: object) => page.evaluate((p) => (window as unknown as Soft).__software.getState().openStore(p), patch);
+// No scene: the desktop loads and saves the person's own data.
+const home = async (page: Page) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.waitForFunction(() => "__software" in window);
+};
+
+test("a reload during a job leaves nothing installed and no job", async ({ page }) => {
+  await home(page);
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+  await openAt(page, { app: "obsidian" });
+  await store(page).getByRole("button", { name: "Install", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm install (simulated)" }).click();
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.step(260));
+  await expect(store(page).getByRole("progressbar")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("mosaic.software.v1"))).not.toBeNull();
+  await page.reload();
+  await page.waitForFunction(() => "__software" in window);
+  await openAt(page, { app: "obsidian" });
+  await expect(store(page).getByRole("button", { name: "Install", exact: true })).toBeVisible();
+  await expect(store(page).getByRole("progressbar")).toHaveCount(0);
+  expect(await page.evaluate(() => {
+    const s = (window as unknown as Soft).__software.getState();
+    return { jobs: s.jobs, obsidian: "obsidian" in s.apps };
+  })).toEqual({ jobs: {}, obsidian: false });
+});
+
+test("unreadable saved data still loads the sample apps", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  await page.addInitScript(() => localStorage.setItem("mosaic.software.v1", "{"));
+  await home(page);
+  await openAt(page, { tab: "installed" });
+  await expect(item(page, "vlc")).toBeVisible();
+  expect(problems).toEqual([]);
 });

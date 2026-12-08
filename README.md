@@ -83,7 +83,7 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 ## Phase 2c: Safe Space, Settings, light theme (simulated)
 
 - Scenes: `/?scene=safe` (Safe Space, idle, all four permissions blocked), `/?scene=settings` and `/?scene=light`. The other scenes (`launcher`, `command`, `search`, `spaces`, `history`) work in both themes.
-- Settings (Spine, bottom): theme, wallpaper, window scale, Reduce motion, Reduce transparency, higher contrast, snapping and the AI mode. Choices are saved in this browser (`mosaic.system.v1`); Reset clears them. Network, Users, Notifications, Memory, Modes and Software only say which phase builds them.
+- Settings (Spine, bottom): theme, wallpaper, window scale, Reduce motion, Reduce transparency, higher contrast, snapping and the AI mode. Choices are saved in this browser (`mosaic.system.v1`); Reset clears them. Network, Users, Memory and Modes only say which phase builds them (Notifications and Software were built later, in 3b and 4a).
 - AI modes: Local (default), Cloud (a box lists the data before anything is sent, and nothing really is) and Disabled (the panel says so and links to Settings).
 - Safe Space is simulated: no script runs, nothing is really isolated, nothing is sent. Run, Stop and Discard only change what the window shows and record Action History entries.
 - Reduce motion and Reduce transparency follow the operating system settings too.
@@ -101,4 +101,11 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Notification Center (clock in the Spine, Ctrl Alt N), banners, notification settings, Focus, and Quick Settings (status button, Ctrl Alt Q) with Wi-Fi, Bluetooth, sound, display, power and Focus flyouts. Scenes: `notify`, `banner`, `noteprefs`, `noteempty`, `noteexpanded`, `quick`, `wifi`, `focus`, `bluetooth`, `sound`, `display`, `modeoffer`, `locknotes`.
 - Nothing touches real hardware or a live feed. Saved in this browser: `mosaic.notify.v1` and `mosaic.quick.v1`. `Cafe Guest`, `Office VPN` and `Old keyboard` fail on purpose.
 - Focus and quiet hours never hold an approval, an error or a critical note. Approvals are never answered from the lock screen.
-- Not built: Adaptive Modes (the offer card uses a fixed Developer profile), clipboard history, Wi-Fi passwords, and the Software Center, Memory and Agent Hub destinations.
+- Not built: Adaptive Modes (the offer card uses a fixed Developer profile), clipboard history, Wi-Fi passwords, and the Memory and Agent Hub destinations.
+
+## Phase 4a: Software Center (simulated)
+
+- Scenes: `/?scene=store`, `storeDetail`, `storeInstall`, `storeInstalled`, `storeUpdates`, `storePerms`, `storeSources`. Scenes save nothing.
+- Open it from the launcher or Settings, Software. Install, uninstall, restart and data reset ask first; permission switches can be undone from History. Installed apps can be pinned to the launcher and to the Spine (four at most).
+- Saved in this browser: `mosaic.software.v1` (installed apps, pins, permissions, sources, update state). Jobs in progress are not saved: a reload, sign-out or restart cancels them. Guest and safe startup save nothing.
+- Not real: the catalog is sample data, nothing is downloaded or installed, no permission is enforced, and an installed app opens a labelled placeholder window. GIMP's first update fails on purpose, and turning Wi-Fi off makes downloads fail.
