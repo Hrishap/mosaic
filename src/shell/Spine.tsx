@@ -4,6 +4,8 @@ import type { CSSProperties } from "react";
 import { FICTIONAL_NOW, formatClock } from "../sim/clock";
 import { unreadCount, useNotify } from "../features/notify/store";
 import { online, useQuick } from "../features/quick/store";
+import { CATALOG, type SoftId } from "../features/software/fixtures";
+import { useSoftware } from "../features/software/store";
 import { useShell } from "../store/shell";
 import { APPS } from "./apps";
 import { activeApp } from "./engine";
@@ -28,6 +30,13 @@ const APP_ORDER = Object.keys(APPS) as AppId[];
 export const focusWindow = (app: AppId) =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="win-${app}"] button`)?.focus());
 
+// A catalogue app opens through its store, which records the use. Opening focuses and restores; never closes or moves.
+export const launch = (app: AppId) => {
+  if (app.startsWith("x-")) useSoftware.getState().open(app.slice(2) as SoftId);
+  else useShell.getState().open(app);
+  focusWindow(app);
+};
+
 export function Spine() {
   const wins = useShell((s) => s.sets[s.current]);
   const panel = useShell((s) => s.panel);
@@ -40,13 +49,14 @@ export function Spine() {
   const st = useShell.getState;
   const later = (label: string, phase: number) => () =>
     st().say(`Not built yet (Phase ${phase})`, `${label} arrives in Phase ${phase}. This prototype is simulated.`, "neutral");
-  const openApp = (app: AppId) => {
-    st().open(app); // focuses and restores; never closes or moves
-    focusWindow(app);
-  };
   // History has its own button above, so it gets no second tile (Desktop.dc.html spineIds).
-  const running = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && wins.some((w) => w.app === a));
-  const rh = Math.min(44, Math.floor(288 / Math.max(1, running.length)));
+  const soft = useSoftware((s) => s.apps);
+  const pinned = (a: AppId) => {
+    const id = a.startsWith("x-") ? (a.slice(2) as SoftId) : null;
+    return !!id && !!soft[id]?.pin && !CATALOG[id].noOpen;
+  };
+  const tiles = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && (pinned(a) || wins.some((w) => w.app === a)));
+  const rh = Math.min(44, Math.floor(288 / Math.max(1, tiles.length)));
   const { hh, mm, day } = formatClock(FICTIONAL_NOW);
 
   return (
@@ -72,19 +82,19 @@ export function Spine() {
           aria-current={d.app && d.app === act && !layer ? "true" : undefined}
           aria-haspopup={d.layer ? "dialog" : undefined}
           aria-expanded={d.layer ? layer === d.layer : undefined}
-          onClick={d.layer ? () => st().setLayer(layer === d.layer ? null : d.layer!) : d.app ? () => openApp(d.app!) : d.phase ? later(d.label, d.phase) : () => { st().setLayer(null); wins.forEach((w) => st().minimize(w.app)); }}
+          onClick={d.layer ? () => st().setLayer(layer === d.layer ? null : d.layer!) : d.app ? () => launch(d.app!) : d.phase ? later(d.label, d.phase) : () => { st().setLayer(null); wins.forEach((w) => st().minimize(w.app)); }}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={d.d} fill="currentColor" fillRule="evenodd" /></svg>
           <span className={css.tip} aria-hidden="true">{d.label}</span>
         </button>
       ))}
       <div className={css.rule} aria-hidden="true" />
-      {running.map((app) => {
-        const w = wins.find((q) => q.app === app)!;
-        const on = app === act;
-        const state = w.min ? "minimized" : on ? "active" : "open";
-        const label = `${APPS[app].name}${w.min ? " · minimized" : on ? " · active" : ""}`;
-        const side = Math.min(on ? 32 : 26, rh - 8);
+      {tiles.map((app) => {
+        const w = wins.find((q) => q.app === app);
+        const on = !!w && app === act;
+        const state = !w ? "pinned" : w.min ? "minimized" : on ? "active" : "open";
+        const label = `${APPS[app].name}${state === "open" ? "" : ` · ${state}`}`;
+        const side = Math.min(on ? 32 : w ? 26 : 24, rh - 8);
         return (
           <button
             key={app}
@@ -94,13 +104,13 @@ export function Spine() {
             data-spine-app={app}
             aria-label={label}
             style={{ height: rh, "--rh": `${rh}px` } as CSSProperties}
-            onClick={() => openApp(app)}
+            onClick={() => launch(app)}
           >
             <svg width={side} height={side} viewBox="0 0 32 32" aria-hidden="true">
               <path d="M0 0H23L32 9V32H0Z" style={{ fill: `var(${APPS[app].color})` }} />
               <path d={APPS[app].glyph} fill="var(--on-mint)" />
             </svg>
-            <span className={css.mark} aria-hidden="true" />
+            {w && <span className={css.mark} aria-hidden="true" />}
             <span className={css.tip} aria-hidden="true">{label}</span>
           </button>
         );
@@ -110,7 +120,7 @@ export function Spine() {
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3H13V21H2ZM15 3H22V11H15ZM15 13H22V21H15Z" fill="currentColor" /></svg>
         <span className={css.tip} aria-hidden="true">Arrange windows</span>
       </button>
-      <button type="button" className={`${css.btn} ${css.small}`} aria-label="Settings" data-spine-app="settings" aria-current={act === "settings" && !layer ? "true" : undefined} onClick={() => openApp("settings")}>
+      <button type="button" className={`${css.btn} ${css.small}`} aria-label="Settings" data-spine-app="settings" aria-current={act === "settings" && !layer ? "true" : undefined} onClick={() => launch("settings")}>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5H12V3H17V5H22V8H17V10H12V8H2ZM2 16H6V14H11V16H22V19H11V21H6V19H2Z" fill="currentColor" /></svg>
         <span className={css.tip} aria-hidden="true">Settings</span>
       </button>

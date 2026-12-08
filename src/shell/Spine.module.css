@@ -12,7 +12,7 @@
 .rule { width: 28px; height: 2px; background: var(--line); margin: var(--space-2) 0; flex: none; }
 .run:hover, .run[data-state="active"] { background: var(--win2); }
 .run[data-state="minimized"] svg { opacity: .5; }
-/* The marker differs in shape, not just colour: tall bar = active, wide short bar = minimized, small notch = open. */
+/* The marker differs in shape, not just colour: tall bar = active, wide short bar = minimized, small notch = open, none = pinned and not running. */
 .mark { position: absolute; left: 0; top: calc(var(--rh) / 2 - 4px); width: 5px; height: 8px; background: var(--mu); }
 .run[data-state="active"] .mark { top: 4px; height: calc(var(--rh) - 8px); background: var(--hi); }
 .run[data-state="minimized"] .mark { top: calc(var(--rh) - 8px); width: 9px; height: 4px; }

@@ -1,12 +1,20 @@
+import { CATALOG, type SoftId } from '../features/software/fixtures'
 import { APPS } from '../shell/apps'
 import type { AppId, Win } from '../shell/types'
 
-// Apps of this workspace first (front to back), then the rest in APPS order.
-export function launcherApps(wins: Win[], query: string): { app: AppId; state: 'Running here' | 'Open' }[] {
+type Installed = Partial<Record<SoftId, { lpin: boolean }>>
+
+// Pinned apps first, then apps of this workspace (front to back), then the rest in APPS order.
+export function launcherApps(wins: Win[], query: string, installed: Installed): { app: AppId; state: 'Running here' | 'Pinned' | 'Open' }[] {
   const here = [...wins].sort((a, b) => b.z - a.z).map((w) => w.app)
   const rest = (Object.keys(APPS) as AppId[]).filter((a) => !here.includes(a))
   const q = query.trim().toLowerCase()
+  const soft = (a: AppId) => (a.startsWith('x-') ? (a.slice(2) as SoftId) : null)
+  const pinned = (a: AppId) => { const id = soft(a); return !!id && !!installed[id]?.lpin }
+  // A catalogue app is listed once installed, if it has a window; the Software Center only when searched for.
+  const listed = (a: AppId) => { const id = soft(a); return id ? !!installed[id] && !CATALOG[id].noOpen : a !== 'store' || !!q }
   return [...here, ...rest]
-    .filter((a) => APPS[a].name.toLowerCase().includes(q))
-    .map((app) => ({ app, state: here.includes(app) ? 'Running here' : 'Open' }))
+    .filter((a) => listed(a) && APPS[a].name.toLowerCase().includes(q))
+    .sort((a, b) => Number(pinned(b)) - Number(pinned(a)))
+    .map((app) => ({ app, state: here.includes(app) ? 'Running here' : pinned(app) ? 'Pinned' : 'Open' }))
 }

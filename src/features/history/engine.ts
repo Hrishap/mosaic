@@ -1,11 +1,12 @@
 import type { FilesEvent } from '../../apps/files/filesEngine'
+import type { PermKey, SoftId } from '../software/fixtures'
 import type { SpaceId } from '../../shell/fixtures'
 import type { Win } from '../../shell/types'
 
 export const CATEGORIES = ['File', 'AI', 'Agent', 'Software', 'Workspace', 'System'] as const
 export type Category = (typeof CATEGORIES)[number]
 // Data only, never closures: undoEntry applies it.
-export type UndoData = { kind: 'layout'; space: SpaceId; wins: Win[] } | { kind: 'files'; event: FilesEvent } | { kind: 'fix' }
+export type UndoData = { kind: 'layout'; space: SpaceId; wins: Win[] } | { kind: 'files'; event: FilesEvent } | { kind: 'fix' } | { kind: 'perm'; app: SoftId; key: PermKey; off: boolean }
 export type Entry = { id: string; time: string; cat: Category; title: string; detail: string; before: string; after: string; can: boolean; why: string; undone: boolean; data?: UndoData }
 export type NewEntry = Omit<Entry, 'id' | 'time' | 'undone'>
 export type History = { entries: Entry[]; seq: number }

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createManualScheduler, type Scheduler } from '../../sim/scheduler'
+import { useShell } from '../../store/shell'
+import { useSoftware } from '../software/store'
 import { createNotifyStore } from './store'
 
 let sched: Scheduler
@@ -133,6 +135,16 @@ describe('list actions', () => {
     expect(s().list.find((n) => n.id === 'cal-standup')?.snooze).toBeFalsy()
     expect(s().list.find((n) => n.dest.sheet === 'run')).toMatchObject({ resolved: 'Session ended' })
     expect(s().list.find((n) => n.id === 'ag-folder')?.resolved).toBeUndefined()
+  })
+})
+
+describe('destinations', () => {
+  it('a software notification opens Software Center on its tab', () => {
+    useShell.setState({ toast: null })
+    s().go('sw-updates')
+    expect(useSoftware.getState().view.tab).toBe('updates')
+    expect(useShell.getState().sets[useShell.getState().current].some((w) => w.app === 'store')).toBe(true)
+    expect(useShell.getState().toast).toBeNull()
   })
 })
 

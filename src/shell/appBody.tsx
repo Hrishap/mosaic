@@ -7,8 +7,11 @@ import BrowserApp from "../apps/browser/App"
 import NotesApp from '../apps/notes/App'
 import ReaderApp from '../apps/reader/App'
 import SafeApp from '../apps/safe/App'
+import SoftApp from '../apps/soft/App'
+import StoreApp from '../apps/store/App'
 import SettingsApp from '../apps/settings/App'
 import TerminalApp from '../apps/terminal/App'
+import { perSoft } from './apps'
 import type { AppId } from './types'
 
 // Window content per app.
@@ -22,6 +25,8 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   ledger: HistoryApp,
   settings: SettingsApp,
   safe: SafeApp,
+  store: StoreApp,
+  ...perSoft((id) => function SoftWindow() { return <SoftApp id={id} /> }),
 };
 
 export function AppBody({ app }: { app: AppId }) {

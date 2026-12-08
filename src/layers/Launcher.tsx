@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useShell } from "../store/shell";
+import { useSoftware } from "../features/software/store";
 import { APPS } from "../shell/apps";
 import { SPACES } from "../shell/fixtures";
-import { focusWindow } from "../shell/Spine";
+import { focusWindow, launch } from "../shell/Spine";
 import { Layer } from "./Layer";
 import { launcherApps } from "./launcherApps";
 import css from "./Launcher.module.css";
@@ -13,11 +14,16 @@ import css from "./Launcher.module.css";
 export function Launcher() {
   const current = useShell((s) => s.current);
   const wins = useShell((s) => s.sets[s.current]);
+  const installed = useSoftware((s) => s.apps);
   const [query, setQuery] = useState("");
   const st = useShell.getState;
-  const apps = launcherApps(wins, query);
+  const apps = launcherApps(wins, query, installed);
   // Without a query the first two tiles are large and the next two medium.
   const size = (i: number) => (query ? "s" : i < 2 ? "l" : i < 4 ? "m" : "s");
+  const toStore = (patch: Parameters<ReturnType<typeof useSoftware.getState>["openStore"]>[0]) => {
+    useSoftware.getState().openStore(patch);
+    focusWindow("store");
+  };
 
   return (
     <Layer label="Applications" onClose={() => st().setLayer(null)}>
@@ -35,10 +41,7 @@ export function Launcher() {
                   className={css.app}
                   data-size={size(i)}
                   data-here={state === "Running here" || undefined}
-                  onClick={() => {
-                    st().open(app); // closes the layer
-                    focusWindow(app);
-                  }}
+                  onClick={() => launch(app)} // opening closes the layer
                 >
                   <svg width={side} height={side} viewBox="0 0 32 32" aria-hidden="true">
                     <path d="M0 0H23L32 9V32H0Z" style={{ fill: `var(${APPS[app].color})` }} />
@@ -53,7 +56,8 @@ export function Launcher() {
             })}
           </div>
           <div role="status">{apps.length === 0 && <p className={css.empty}>No installed application matches. Press Esc to close.</p>}</div>
-          <button type="button" className={css.store} onClick={() => st().say("Not built yet (Phase 4)", "Software Center arrives in Phase 4. This prototype is simulated.", "neutral")}>
+          {query.trim() && <button type="button" className={css.search} onClick={() => toStore({ q: query })}>Search Software Center for “{query}”</button>}
+          <button type="button" className={css.store} onClick={() => toStore({ tab: "discover" })}>
             <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
               <path d="M4 4H15V15H4ZM4 17H15V28H4ZM17 4H28V15H22L17 10Z" fill="currentColor" />
               <path d="M17 21H21V17H24V21H28V24H24V28H21V24H17Z" fill="var(--mint)" />

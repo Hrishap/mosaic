@@ -4,6 +4,7 @@ import type { Scheduler } from '../../sim/scheduler'
 import { useAI } from '../ai/store'
 import { useQuick } from '../quick/store'
 import { useSession } from '../session/store'
+import { useSoftware, type Tab } from '../software/store'
 import { add, BANNER_MS, BANNERS, canSnooze, CAP, clear, DEFAULT_RULES, held, isAsk, parseNotify, quietNow, restore, serializeNotify, SNOOZE_MS, unread, type AppKey, type AppRule, type Dest, type Note, type Rules, type Snooze } from './engine'
 import { samples } from './fixtures'
 
@@ -130,7 +131,7 @@ export function createNotifyStore(scheduler: Scheduler, storage?: Storage_, phas
           return sh.setLayer('command')
         }
         const later = (what: string, phase: number) => sh.say(`Not built yet (Phase ${phase})`, `${what} arrives in Phase ${phase}. This prototype is simulated.`, 'neutral')
-        if (d.store) return later('Software Center', 4)
+        if (d.store) return useSoftware.getState().openStore({ tab: d.store as Tab }) // stored text: an unknown tab shows Sources
         if (d.quick) { useQuick.getState().setView('bt'); return sh.setPanel('control') }
         if (d.app === 'hub') return later('Agent Hub', 6)
         if (d.app === 'memory') return later('Memory', 4)

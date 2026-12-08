@@ -82,17 +82,13 @@ test("launcher: the dimmed desktop closes it; the Spine stays usable by pointer"
   await expect(page.getByTestId("win-term").locator("[data-wintab] button").first()).toBeFocused();
 });
 
-test("launcher: no match says so; Software Center is not built yet", async ({ page }) => {
+test("launcher: no match says so; Software Center still opens", async ({ page }) => {
   await openLauncher(page);
   await page.keyboard.type("zzz");
   await expect(launcher(page).getByText("No installed application matches. Press Esc to close.")).toBeVisible();
-  await launcher(page).getByRole("button", { name: /Software Center/ }).click();
-  await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 4)");
-  await page.getByRole("button", { name: "Dismiss" }).click(); // the toast sits above the layer
-  await expect(launcher(page)).toBeVisible();
-  await page.keyboard.press("Escape"); // focus fell to body with the toast; the layer still hears it
+  await launcher(page).getByRole("button", { name: /^Software Center/ }).click();
   await expect(launcher(page)).toHaveCount(0);
-  await expect(launchBtn(page)).toBeFocused();
+  await expect(page.getByTestId("win-store").locator("[data-wintab] button").first()).toBeFocused();
 });
 
 for (const how of ["Dismiss", "the timer"] as const) {
@@ -101,8 +97,8 @@ for (const how of ["Dismiss", "the timer"] as const) {
     await page.evaluate(() => (window as unknown as { __scheduler: { manual(): void } }).__scheduler.manual());
     const dismiss = page.getByRole("button", { name: "Dismiss" });
     const drop = async () => {
-      await launcher(page).getByRole("button", { name: /Software Center/ }).click();
-      await dismiss.focus();
+      await page.evaluate(() => (window as unknown as { __shell: { getState(): { say(t: string, b: string, c: string): void } } }).__shell.getState().say("Sample", "A toast over the layer.", "neutral"));
+      await dismiss.focus(); // the toast sits above the layer
       if (how === "Dismiss") await page.keyboard.press("Enter");
       else await page.evaluate(() => (window as unknown as { __scheduler: { step(ms: number): void } }).__scheduler.step(7000));
       await expect(dismiss).toHaveCount(0);
@@ -112,7 +108,7 @@ for (const how of ["Dismiss", "the timer"] as const) {
     await expect(field(page)).toBeFocused();
     await drop();
     await page.keyboard.press("Shift+Tab");
-    await expect(launcher(page).getByRole("button", { name: /Software Center/ })).toBeFocused();
+    await expect(launcher(page).getByRole("button", { name: /^Software Center/ })).toBeFocused();
     await drop();
     await page.keyboard.press("Escape");
     await expect(launcher(page)).toHaveCount(0);
@@ -456,6 +452,7 @@ test("spaces: three spaces, saved layouts, missing items in words, footer", asyn
   await expect(items.filter({ hasText: "Missing" })).toHaveCount(2);
   await expect(items.filter({ hasText: "Available" })).toHaveCount(4);
   await expect(spaces(page).getByText("2 items are unavailable")).toBeVisible();
+  await expect(spaces(page).getByText("reconnect or restart these, or install apps again from Software Center")).toBeVisible();
   await expect(spaces(page).getByRole("button", { name: "Restore 4 available windows" })).toBeVisible();
   await expect(spaces(page).getByRole("button", { name: "Keep working as is" })).toBeVisible();
   await expect(spaces(page).getByText(FOOTER)).toBeVisible();

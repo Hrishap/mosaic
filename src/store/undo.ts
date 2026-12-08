@@ -1,4 +1,5 @@
 import { revert } from '../apps/files/filesEngine'
+import type { UndoData } from '../features/history/engine'
 import { useHistory } from '../features/history/store'
 import { useFiles } from './files'
 import { useProject } from './project'
@@ -6,6 +7,13 @@ import { topZ } from '../shell/engine'
 import { useShell } from './shell'
 
 export type UndoResult = { ok: true } | { ok: false; error: string }
+
+type PermUndo = Extract<UndoData, { kind: 'perm' }>
+// Registered by the software store: importing it here would be a load-order cycle.
+let undoPerm: ((data: PermUndo) => UndoResult) | undefined
+export function registerUndo(kind: 'perm', fn: (data: PermUndo) => UndoResult) {
+  undoPerm = fn
+}
 
 // The one place a History entry is undone. A refusal changes nothing and leaves the entry not undone.
 export function undoEntry(id: string): UndoResult {
@@ -30,6 +38,11 @@ export function undoEntry(id: string): UndoResult {
     }
     case 'fix':
       useProject.getState().setFixed(false)
+      break
+    case 'perm': {
+      const r = undoPerm?.(e.data) ?? { ok: false, error: 'Software Center is not loaded.' }
+      if (!r.ok) return r
+    }
   }
   useHistory.getState().markUndone(id)
   return { ok: true }

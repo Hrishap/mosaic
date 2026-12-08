@@ -98,3 +98,13 @@ describe('session scenes', () => {
     expect(set).not.toHaveBeenCalled()
   })
 })
+
+describe('software scenes', () => {
+  it.each(['store', 'storeDetail', 'storeInstall', 'storeInstalled', 'storeUpdates', 'storePerms', 'storeSources'])('%s: one Software Center window in front on dev', (id) => {
+    const r = sceneFromSearch(`?scene=${id}`)
+    expect(r.software).toBe(id)
+    expect(r.state.sets.dev.filter((w) => w.app === 'store')).toEqual([expect.objectContaining({ x: 56, y: 36, w: 1260, h: 828, min: false })])
+    expect(activeApp(r.state.sets.dev)).toBe('store')
+  })
+  it('other scenes carry no software view', () => expect(sceneFromSearch('?scene=settings').software).toBeNull())
+})
