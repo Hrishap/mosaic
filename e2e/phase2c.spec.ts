@@ -83,7 +83,7 @@ test("wallpaper and scale apply; the window frame does not grow; reload logs no 
 test("unbuilt entry points say their phase; the AI is never offered Settings", async ({ page }) => {
   await boot(page);
   await open(page);
-  const cases = [["Memory", "Open Memory", 4], ["Modes", "Open Adaptive Modes", 4], ["Software", "Open Software Center", 4]] as const;
+  const cases = [["Memory", "Open Memory", 4], ["Modes", "Open Adaptive Modes", 4]] as const;
   for (const [section, name, phase] of cases) {
     await press(page, nav(page, section));
     await expect(nav(page, section)).toHaveAttribute("aria-current", "true");
@@ -439,6 +439,8 @@ for (const mode of ["keyboard", "pointer, both Reduce settings on"]) {
     await act(spaces.getByRole("group", { name: "Saved layouts" }).getByRole("button", { name: /Friday standup/ }));
     await act(spaces.getByRole("button", { name: "Restore this layout" }));
     await expect(spaces).toHaveCount(0);
+    // The closing layer returns focus a frame later; a key pressed from body is not heard.
+    if (kb) await expect(spine(page).locator(":focus")).toHaveCount(1);
 
     // 3. Prepare DevPulse, approve, then ask what is failing.
     await openAI();

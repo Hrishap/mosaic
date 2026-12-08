@@ -6,7 +6,7 @@ import { dropTargetAt } from '../shell/dropRects'
 import { activeApp, adoptUids, applyPreset, closeApp, focusApp, linkFront, moveTo, moveToSpace, openApp, pointerDelta, resizeTo, snapGhost, toggleMax, topZ } from '../shell/engine'
 import { initialShell, type DragState, type MenuState, type ShellState, type Toast } from '../shell/scenes'
 import { APPS } from '../shell/apps'
-import { SPACE_IDS, SPACES, type SpaceId } from '../shell/fixtures'
+import { SPACE_IDS, SPACES, type Snapshot, type SpaceId } from '../shell/fixtures'
 import type { SettingsSection } from '../apps/settings/sections'
 import type { AppId, Win } from '../shell/types'
 import { usePreferences } from './preferences'
@@ -57,6 +57,18 @@ const unchanged = (a: Win[], b: Win[]) => a.length === b.length && a.every((w, i
 
 // The last window sent to MOSAIC AI. The AI store watches it: importing that store here would be a load-order cycle.
 type Asked = { asked: { app: AppId } | null }
+
+// Registered by the software store (importing it here would be a load-order cycle): false for an uninstalled app.
+let canPlace: (app: AppId) => boolean = () => true
+export function registerPlaceable(fn: (app: AppId) => boolean) {
+  canPlace = fn
+}
+
+/** What a snapshot can put back now, and everything it cannot, by name. */
+export function placeable(snap: Snapshot): { wins: Win[]; missing: string[] } {
+  const gone = snap.wins.filter((w) => !canPlace(w.app))
+  return { wins: snap.wins.filter((w) => canPlace(w.app)), missing: [...snap.missing, ...gone.map((w) => APPS[w.app].name)] }
+}
 
 export function createShellStore(scheduler: Scheduler, initial: ShellState) {
   let toastTimer = 0
@@ -268,7 +280,8 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         if (!snap) return
         endRestore(true)
         const prev = copy(get().sets[space])
-        const final = adoptUids(snap.wins, space, get().sets)
+        const { wins: back, missing } = placeable(snap)
+        const final = adoptUids(back, space, get().sets)
         const ids: number[] = []
         const put = (n: number) =>
           set((s) => {
@@ -288,7 +301,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
           else ids.push(scheduler.after(n * STAGGER_MS, () => put(n)))
         })
         ids.push(scheduler.after(Math.max(0, final.length - 1) * STAGGER_MS, () => endRestore(true)))
-        const gap = snap.missing.length
+        const gap = missing.length
         const entry = useHistory.getState().record({
           cat: 'Workspace',
           title: `Restored “${snap.name}”`,
@@ -306,7 +319,7 @@ export function createShellStore(scheduler: Scheduler, initial: ShellState) {
         }
         get().say(
           gap ? `Restored with ${gap} missing: ${snap.name}` : `Workspace restored: ${snap.name}`,
-          gap ? `Not available: ${snap.missing.join(', ')}.` : `All ${final.length} windows are back.`,
+          gap ? `Not available: ${missing.join(', ')}.` : `All ${final.length} windows are back.`,
           gap ? 'amb' : 'mint',
           { label: 'Undo', run },
         )

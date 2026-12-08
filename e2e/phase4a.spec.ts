@@ -205,3 +205,42 @@ for (const scene of ["store", "storeDetail", "storeInstall", "storeInstalled", "
       await page.evaluate((t) => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: t }), theme);
       expect((await new AxeBuilder({ page }).include('[data-testid="win-store"]').analyze()).violations).toEqual([]);
     });
+
+test("a pinned app stays on the Spine and its button reopens it", async ({ page }) => {
+  await open(page, "storeInstalled");
+  const spine = page.getByRole("navigation", { name: "Spine" });
+  await item(page, "vlc").getByRole("button", { name: "Pin Spine" }).click();
+  const tile = spine.locator('[data-spine-app="x-vlc"]');
+  await expect(tile).toHaveAccessibleName("VLC · pinned");
+  await tile.click();
+  await expect(page.getByTestId("win-x-vlc")).toBeVisible();
+  await expect(tile).toHaveAccessibleName("VLC · active");
+  await shell(page, "focus", "store");
+  await item(page, "vlc").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("win-x-vlc")).toHaveCount(0);
+  await tile.click();
+  await expect(page.getByTestId("win-x-vlc")).toBeVisible();
+});
+
+test("the launcher lists installed apps and opens or searches Software Center", async ({ page }) => {
+  await open(page, "desktop");
+  const spine = page.getByRole("navigation", { name: "Spine" });
+  const launcher = page.getByRole("dialog", { name: "Applications" });
+  await spine.getByRole("button", { name: "Applications" }).click();
+  await expect(launcher.getByRole("button", { name: /^VLC/ })).toBeVisible();
+  await launcher.getByRole("button", { name: /^Software Center Discover/ }).click();
+  await expect(store(page)).toBeVisible();
+  await expect(launcher).toHaveCount(0);
+  await spine.getByRole("button", { name: "Applications" }).click();
+  await launcher.getByRole("textbox").fill("photo");
+  await launcher.getByRole("button", { name: "Search Software Center for “photo”" }).click();
+  await expect(store(page).getByRole("textbox", { name: "Search applications" })).toHaveValue("photo");
+});
+
+test("Settings, Software opens Software Center", async ({ page }) => {
+  await open(page, "desktop");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByTestId("win-settings").getByRole("button", { name: /^Software/ }).click();
+  await page.getByTestId("win-settings").getByRole("button", { name: "Open Software Center" }).click();
+  await expect(store(page)).toBeVisible();
+});

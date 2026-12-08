@@ -5,8 +5,9 @@ import { swapScheduler, useShell } from '../../store/shell'
 import { useAI } from '../ai/store'
 import { useHistory } from '../history/store'
 import { useSafe } from '../safe/store'
+import { useSoftware, watchWindows } from '../software/store'
 import { BLANK, SAMPLE } from './engine'
-import { createSessionStore } from './store'
+import { createSessionStore, useSession } from './store'
 
 const initial = { history: useHistory.getState(), shell: useShell.getState() }
 let sched: Scheduler
@@ -23,6 +24,8 @@ beforeEach(() => {
   mem = new Map()
   sched = createManualScheduler()
   swapScheduler(sched)
+  useSoftware.getState().reset()
+  useShell.setState(initial.shell, true) // the reset above leaves a toast
   ses = createSessionStore(sched, { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v), removeItem: (k) => void mem.delete(k) })
 })
 
@@ -129,6 +132,33 @@ describe('session store', () => {
     expect(Object.values(useShell.getState().sets).flat()).toHaveLength(0)
     expect(usePreferences.getState().ai).toBe('local')
     expect(s().mode).toBeNull()
+  })
+
+  it('a guest visit keeps their own installed windows', () => {
+    const stop = watchWindows() // the sweep is what would close them if the apps came back after the windows
+    useSoftware.getState().install('obsidian'); sched.step(20_000); useSoftware.getState().open('obsidian')
+    useSession.getState().guest(); expect(useSoftware.getState().apps.obsidian).toBeUndefined()
+    useSession.getState().signOut('login')
+    expect(useShell.getState().sets.dev.some((w) => w.app === 'x-obsidian')).toBe(true)
+    stop()
+  })
+
+  it('a download stops on sign out; a restart clears what waited for it', () => {
+    useSoftware.getState().install('obsidian'); useSoftware.setState({ restart: true, stale: { vlc: 'Reopen' } })
+    s().signOut('login')
+    expect(useSoftware.getState().jobs).toEqual({})
+    s().recover('restart')
+    expect(useSoftware.getState()).toMatchObject({ restart: false, stale: {} })
+  })
+
+  it('a fresh session and a reset give the person their own apps back', () => {
+    useSoftware.getState().pin('vlc')
+    s().recover('fresh')
+    expect(useSoftware.getState().apps.vlc!.pin).toBe(true)
+    s().guest()
+    expect(useSoftware.getState().apps.vlc!.pin).toBe(false)
+    s().reset()
+    expect(useSoftware.getState().apps.vlc!.pin).toBe(true)
   })
 
   it('retry stays in recovery with the profile reason', () => {

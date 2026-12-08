@@ -120,6 +120,11 @@ describe('what is kept', () => {
     expect(s.getState().apps).toEqual(apps)
     expect(storage.data.get('mosaic.software.v1')).toBe(kept)
   })
+  it('a pin made while visiting writes nothing', () => {
+    net.visiting = true; s.getState().pin('vlc')
+    expect(s.getState().apps.vlc!.pin).toBe(true)
+    expect(storage.data.size).toBe(0)
+  })
   it('a reset during a visit leaves the person’s own data alone', () => {
     s.getState().pin('vlc')
     const kept = storage.data.get('mosaic.software.v1')
@@ -161,6 +166,15 @@ describe('with the desktop', () => {
     expect(running('x-vlc')).toBe(false)
     useShell.getState().setLayout('dev', saved)
     expect(running('x-vlc')).toBe(false)
+  })
+  it('a snapshot window of an uninstalled app is named as missing, and no timer outlives the restore', () => {
+    const [a, b] = useShell.getState().snaps.dev[2].wins
+    useShell.setState({ snaps: { ...useShell.getState().snaps, dev: [{ name: 'Old', when: '', missing: [], wins: [{ ...a, app: 'x-obsidian' }, a, b] }] } })
+    useShell.getState().restore('dev', 0)
+    expect(useShell.getState().toast).toMatchObject({ title: 'Restored with 1 missing: Old', body: 'Not available: Obsidian.' })
+    useShell.getState().close(b.app) // lands the restore first; a stray stagger timer would bring the window back
+    sched.step(1000)
+    expect(useShell.getState().sets.dev.map((w) => w.app)).toEqual([a.app])
   })
   it('reset closes every installed-app window', () => {
     useSoftware.getState().open('vlc'); useSoftware.getState().reset()

@@ -9,6 +9,7 @@ import { useAI } from '../ai/store'
 import { useHistory } from '../history/store'
 import type { Prefs } from '../preferences/engine'
 import { useSafe } from '../safe/store'
+import { useSoftware } from '../software/store'
 import { attempt, BLANK, parseSetup, PAUSE_MS, PROTECTED, SAMPLE, serializeSetup, STEPS, type Attempt, type Phase, type Profile, type Reason, type SceneSession, type Step } from './engine'
 
 const KEY = 'mosaic.setup.v1'
@@ -58,7 +59,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       try { storage.setItem(KEY, serializeSetup({ done: s.done, step: s.step, reached: s.reached, profile: s.profile, grant: s.grant, provider: s.provider, aiSkipped: s.aiSkipped })) } catch { /* storage blocked: still runs, unsaved */ }
     }
     const patch = (p: Partial<SessionState>) => { set(p); save() }
-    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop(); useNotify.getState().idle(); useQuick.getState().idle() }
+    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop(); useNotify.getState().idle(); useQuick.getState().idle(); useSoftware.getState().idle() }
     const restoreEntryPrefs = () => {
       if (!entryPrefs) return
       usePreferences.getState().set(entryPrefs)
@@ -71,10 +72,12 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       useHistory.setState({ entries: [], seq: stash.seq })
       useNotify.getState().visit()
       useQuick.getState().visit()
+      useSoftware.getState().visit()
       if (ai) usePreferences.setState({ ai }) // not persisted: a reload returns to the saved choice
     }
     const unhide = () => {
       if (!stash) return
+      useSoftware.getState().leave() // before the windows: the sweep would close those of apps the visit lacks
       useShell.setState({ sets: stash.sets })
       useHistory.setState({ entries: stash.entries, seq: stash.seq })
       usePreferences.setState({ ai: stash.ai })
@@ -155,20 +158,20 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       },
       power(a) {
         if (a === 'sleep') return go('asleep')
-        if (a === 'restart') return get().signOut('boot')
+        if (a === 'restart') { get().signOut('boot'); return useSoftware.getState().restarted() } // after the visit is left, so it reaches the person's own
         if (a === 'off') return get().signOut('off')
         go('recovery', { reason: 'startup' })
       },
       recover(a) {
         if (a === 'wake') return go(get().done ? 'lock' : 'setup')
         if (a === 'retry') return go('recovery', { reason: 'profile' })
-        if (a === 'restart') return get().signOut('boot')
+        if (a === 'restart') return get().power('restart')
         if (a === 'login') return get().signOut(get().done ? 'login' : 'boot')
         stopWork()
         if (a === 'safe') { hide('off'); return go('desktop', { mode: 'safe' }) }
         hide() // fresh: empty windows; the preferences and History stay as they were
         if (stash) { usePreferences.setState({ ai: stash.ai }); useHistory.setState({ entries: stash.entries, seq: stash.seq }) }
-        useNotify.getState().leave(); useQuick.getState().leave()
+        useNotify.getState().leave(); useQuick.getState().leave(); useSoftware.getState().leave()
         go('desktop', { mode: null })
         stash = null
       },
@@ -188,6 +191,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         clearTimers()
         try { storage?.removeItem(KEY) } catch { /* nothing stored or blocked */ }
         entryPrefs = null; stash = null
+        useSoftware.getState().leave()
         set({ phase: 'desktop', step: 'welcome', reached: 0, done: true, profile: { ...SAMPLE }, grant: [], provider: null, aiSkipped: false, mode: null, own: false, leaving: false, paused: false, editing: false })
       },
     }

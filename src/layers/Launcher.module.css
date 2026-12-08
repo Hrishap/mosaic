@@ -16,6 +16,8 @@
 .state { font-size: 11px; color: var(--mu); }
 .empty { color: var(--mu); }
 .store { flex: none; height: 66px; margin-right: 76px; display: flex; align-items: center; gap: var(--space-4); padding: 0 18px; border: 0; background: var(--hi); color: var(--hit); font: inherit; text-align: left; cursor: pointer; }
+.search { flex: none; align-self: flex-start; min-height: 30px; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--mintx); font: 600 14px var(--font-ui); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.search:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .store:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .storeName { display: block; font-weight: 700; font-size: 16px; }
 .storeHint { display: block; font-size: 12px; opacity: .75; }

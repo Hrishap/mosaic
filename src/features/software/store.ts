@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Scheduler } from '../../sim/scheduler'
 import { SPACE_IDS } from '../../shell/fixtures'
-import { appScheduler, useShell } from '../../store/shell'
+import { appScheduler, registerPlaceable, useShell } from '../../store/shell'
 import { registerUndo, type UndoResult } from '../../store/undo'
 import { useHistory } from '../history/store'
 import { useNotify } from '../notify/store'
@@ -236,6 +236,7 @@ export function createSoftwareStore(
 export const useSoftware = createSoftwareStore(appScheduler, browserStorage())
 
 registerUndo('perm', (d) => useSoftware.getState().restorePerm(d.app, d.key, d.off))
+registerPlaceable((app) => !app.startsWith('x-') || !!useSoftware.getState().apps[app.slice(2) as SoftId])
 
 /** No window may outlive its app: a saved layout, snapshot or layout Undo can ask for one. Returns the unsubscribe. */
 export function watchWindows(): () => void {

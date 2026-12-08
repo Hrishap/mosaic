@@ -6,7 +6,9 @@ import { effectiveTheme } from "../../shell/scenes";
 import { useSession } from "../../features/session/store";
 import { useNotify } from "../../features/notify/store";
 import { useQuick } from "../../features/quick/store";
+import { useSoftware } from "../../features/software/store";
 import { usePreferences } from "../../store/preferences";
+import { focusWindow } from "../../shell/Spine";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
 import css from "./App.module.css";
@@ -197,6 +199,7 @@ function Session() {
     useSession.getState().reset();
     useNotify.getState().reset();
     useQuick.getState().reset();
+    useSoftware.getState().reset(); // after the session reset: a visit would keep the saved software data
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload is the point: it re-reads the cleared storage
     window.location.assign(`${window.location.origin}/`);
   };
@@ -257,7 +260,7 @@ const PAGES: Record<SettingsSection, () => ReactNode> = {
   ),
   software: () => (
     <Group name="Software Center">
-      <Action name="Applications" desc="Sources, permissions and updates" label="Open Software Center" run={later("Software Center", 4)} />
+      <Action name="Applications" desc="Sources, permissions and updates" label="Open Software Center" run={() => { useSoftware.getState().openStore(); focusWindow("store"); }} />
     </Group>
   ),
   notify: () => (

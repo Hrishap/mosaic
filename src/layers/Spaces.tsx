@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from "react";
 import { APPS, perSoft } from "../shell/apps";
 import { SPACE_IDS, SPACES, type SpaceId } from "../shell/fixtures";
 import type { AppId, Win } from "../shell/types";
-import { useShell } from "../store/shell";
+import { useShell, placeable } from "../store/shell";
 import { Button } from "../ui/Button";
 import { Layer } from "./Layer";
 import css from "./Spaces.module.css";
@@ -73,8 +73,9 @@ export function Spaces() {
   const list = snaps[id];
   const idx = sel?.idx ?? 0;
   const snap = list[idx] ?? list[0];
-  const gap = snap.missing.length;
-  const items = [...visible(snap.wins).reverse(), ...snap.wins.filter((w) => w.min)];
+  const { wins: ready, missing } = placeable(snap);
+  const gap = missing.length;
+  const items = [...visible(ready).reverse(), ...ready.filter((w) => w.min)];
   const close = () => st().setLayer(null);
 
   return (
@@ -97,7 +98,7 @@ export function Spaces() {
         </div>
 
         <div className={css.preview} data-space={id}>
-          <Mini wins={snap.wins} width={666} titles />
+          <Mini wins={ready} width={666} titles />
         </div>
 
         <div className={css.saved}>
@@ -119,7 +120,7 @@ export function Spaces() {
         <div className={css.side}>
           <div>
             <h3 className={css.title}>{SPACES[id].name} · {snap.name}</h3>
-            <p className={css.muted}>{snap.when} · {snap.wins.length} windows</p>
+            <p className={css.muted}>{snap.when} · {ready.length} windows</p>
           </div>
           <ul aria-label="In this layout" className={css.items} tabIndex={0}>
             {items.map((w) => (
@@ -132,7 +133,7 @@ export function Spaces() {
                 <span className={css.tag}>Available</span>
               </li>
             ))}
-            {snap.missing.map((m) => (
+            {missing.map((m) => (
               <li key={m} className={css.item} data-missing="">
                 <span className={css.mark} aria-hidden="true" />
                 <span className={css.what}>
@@ -152,7 +153,7 @@ export function Spaces() {
           )}
           <div className={css.actions}>
             <Button size={46} variant="primary" onClick={() => st().restore(id, list.indexOf(snap))}>
-              {gap ? `Restore ${snap.wins.length} available windows` : "Restore this layout"}
+              {gap ? `Restore ${ready.length} available windows` : "Restore this layout"}
             </Button>
             <Button className={css.quiet} onClick={() => (id === current ? close() : st().setSpace(id))}>
               {id === current ? "Keep working as is" : `Switch to ${SPACES[id].name} as it is`}
