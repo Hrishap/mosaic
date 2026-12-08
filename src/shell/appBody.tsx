@@ -4,6 +4,7 @@ import CodeApp from '../apps/code/App'
 import HistoryApp from '../apps/history/App'
 import FilesApp from "../apps/files/App";
 import BrowserApp from "../apps/browser/App"
+import MemoryApp from '../apps/memory/App'
 import NotesApp from '../apps/notes/App'
 import ReaderApp from '../apps/reader/App'
 import SafeApp from '../apps/safe/App'
@@ -26,8 +27,8 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   settings: SettingsApp,
   safe: SafeApp,
   store: StoreApp,
-  // Placeholders until the Memory window and the viewer are built.
-  memory: function MemoryWindow() { return <p>Memory is not built yet. Simulated.</p> },
+  memory: MemoryApp,
+  // Placeholder until the viewer is built.
   viewer: function ViewerWindow() { return <p>Preview is not built yet. Simulated.</p> },
   ...perSoft((id) => function SoftWindow() { return <SoftApp id={id} /> }),
 };

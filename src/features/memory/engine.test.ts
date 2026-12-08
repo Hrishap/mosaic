@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ask, canRead, cleanPath, defaultData, exclusionError, exclusionValue, folderError, index, NO_FILTERS, parseMemory, related, scanStep, searchMemory, serializeMemory, sources, type MemData , visibleActivity } from './engine'
+import { ask, canRead, cleanPath, defaultData, exclusionError, exclusionValue, folderError, index, NO_FILTERS, parseMemory, related, scanStep, searchMemory, serializeMemory, sources, summary, type MemData , visibleActivity } from './engine'
 
 const d = defaultData()
 const withMd: MemData = { ...d, excl: [...d.excl, { id: 'e9', kind: 'File type', value: '*.md', n: 0, src: '' }] }
@@ -172,5 +172,21 @@ describe('visibleActivity', () => {
     const rows = [{ id: 30, file: 'Memory index', path: '—', op: 'Scan' as const, time: '14:20', result: '' }]
     expect(visibleActivity({ ...d, deleted: true, act: rows })).toEqual(rows)
     expect(names({ ...d, deleted: true })).not.toContain('standup-2026-11-27.md')
+  })
+})
+
+describe('summary', () => {
+  it('counts the sample index and names what needs attention', () => {
+    const s = summary(d)
+    expect(s).toMatchObject({ total: 1591, single: 3, folderCount: 3, used: 184, percent: 64, health: 'Needs attention', banner: null, last: '14:12' })
+    expect(s.attention.map((a) => a.path)).toEqual(['~/Documents', '/media/ASSETS'])
+  })
+  it('gives each problem its own banner, and the empty states theirs', () => {
+    const act = (change: Partial<MemData>) => summary({ ...d, ...change }).banner?.act
+    expect([act({ demo: 'corrupt' }), act({ demo: 'service' }), act({ demo: 'storage' })]).toEqual(['rebuild', 'fix', 'fix'])
+    expect(act({ deleted: true })).toBe('rebuild')
+    expect(act({ indexing: false })).toBe('resumeAll')
+    expect(act({ rebuilding: true })).toBe('activity')
+    expect(summary(defaultData(true))).toMatchObject({ total: 0, health: 'Nothing selected', last: 'Never', banner: { act: 'add' } })
   })
 })

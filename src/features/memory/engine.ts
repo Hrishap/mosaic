@@ -249,6 +249,43 @@ export function scanStep(d: MemData): MemData {
   return { ...out, src, last: out === d ? d.last : '14:20', rebuilding: d.rebuilding && still }
 }
 
+/* ---------- the window's summary ---------- */
+
+export type Banner = { tone: 'red' | 'amb' | 'mint'; title: string; body: string; label: string; act: 'rebuild' | 'fix' | 'add' | 'resumeAll' | 'activity' }
+
+const NEXT: Partial<Record<Status, string>> = { 'Permission required': 'Allow access or remove it.', 'File unavailable': 'Connect the drive, then scan again.', 'Indexing failed': 'Scan it again.' }
+const B = (tone: Banner['tone'], title: string, body: string, label: string, act: Banner['act']): Banner => ({ tone, title, body, label, act })
+
+function bannerOf(d: MemData, count: number): Banner | null {
+  if (d.demo === 'corrupt') return B('red', 'The memory index is damaged (simulated)', 'Search is off so you do not get wrong results. Your files are not affected. Rebuild the index.', 'Rebuild index', 'rebuild')
+  if (d.demo === 'service') return B('red', 'The search service is not responding (simulated)', 'Folders and settings still work. Restart the service, or try again in a moment.', 'Restart service', 'fix')
+  if (d.demo === 'storage') return B('amb', 'Not enough space for the index (simulated)', '1,988 MB of 2,048 MB used, so indexing stopped. Existing entries still search. Free space or exclude large folders.', 'Free space', 'fix')
+  if (d.deleted) return B('amb', 'The memory index is deleted', 'Nothing is searchable by content. Your original files, collections and exclusions are still here.', 'Rebuild index', 'rebuild')
+  if (!count) return B('amb', 'No folders selected', 'MOSAIC remembers nothing until you choose a folder.', 'Add a folder', 'add')
+  if (d.rebuilding) return B('mint', 'Rebuilding the index (simulated)', 'Results return folder by folder as each scan finishes.', d.indexing ? 'View activity' : 'Resume', d.indexing ? 'activity' : 'resumeAll')
+  if (!d.indexing) return B('amb', 'All indexing is paused', 'Existing entries stay searchable. New and changed files are not read.', 'Resume indexing', 'resumeAll')
+  return null
+}
+
+export function summary(d: MemData) {
+  const list = sources(d)
+  const sum = (some: SourceView[]) => some.reduce((a, x) => a + x.count, 0)
+  const total = sum(list.filter((x) => !x.files)), single = sum(list.filter((x) => x.files))
+  const attention = list.flatMap((x) => { const next = NEXT[x.status]; return next ? [{ id: x.id, path: x.path, status: x.status, next }] : [] })
+  const scanning = list.filter((x) => x.status === 'Scanning files')
+  const failed = visibleActivity(d).filter((a) => a.op === 'Failed' && a.retry).length
+  const health = d.demo === 'corrupt' ? 'Index damaged' : d.demo === 'service' ? 'Search unavailable' : d.demo === 'storage' ? 'Out of index space' : d.deleted ? 'Index deleted' : !list.length ? 'Nothing selected' : !total && !single ? (scanning.length ? 'Building' : 'Empty') : attention.length || failed ? 'Needs attention' : 'Good'
+  return {
+    sources: list, total, single, attention, failed, health, banner: bannerOf(d, list.length),
+    folderCount: list.filter((x) => x.searchable && !x.files).length,
+    scanning: scanning.map((x) => x.path),
+    paused: list.filter((x) => x.status === 'Index paused').map((x) => x.path),
+    percent: scanning.length ? Math.round(scanning.reduce((a, x) => a + x.scan, 0) / scanning.length) : 100,
+    used: d.deleted ? 0 : d.demo === 'storage' ? 1988 : Math.round((184 * (total + single)) / 1594), // sample megabytes
+    last: d.deleted || !list.length ? 'Never' : d.last,
+  }
+}
+
 /* ---------- storage ---------- */
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)

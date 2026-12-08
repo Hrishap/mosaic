@@ -41,7 +41,9 @@ export const NOTE_SCENES = ['notify', 'banner', 'noteprefs', 'noteempty', 'notee
 export type NoteScene = (typeof NOTE_SCENES)[number]
 export const SW_SCENES = ['store', 'storeDetail', 'storeInstall', 'storeInstalled', 'storeUpdates', 'storePerms', 'storeSources'] as const
 export type SwScene = (typeof SW_SCENES)[number]
-export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene | SwScene
+export const MEM_SCENES = ['memory', 'memorySources', 'memorySearch', 'memoryAsk', 'memoryContext', 'memoryCollections', 'memoryActivity', 'memoryPrivacy', 'memoryDelete', 'memoryEmpty'] as const
+export type MemScene = (typeof MEM_SCENES)[number]
+export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene | SwScene | MemScene
 
 // Panel layers sit over a blurred desktop; the others cover it.
 export const isPanelLayer = (layer: ShellState['layer']) => layer === 'search' || layer === 'command'
@@ -53,9 +55,10 @@ export const initialShell = (): ShellState => ({
 export const effectiveTheme = (prefsTheme: 'dark' | 'light', override: 'dark' | 'light' | null) =>
   override ?? prefsTheme
 
-function storeScene(): ShellState {
+// The large app windows, both at the same place.
+function bigScene(app: 'store' | 'memory'): ShellState {
   const s = initialShell()
-  s.sets.dev = [...s.sets.dev, { uid: nextUid(), app: 'store', x: 56, y: 36, w: 1260, h: 828, z: topZ(s.sets.dev), min: false, max: false, group: null }]
+  s.sets.dev = [...s.sets.dev, { uid: nextUid(), app, x: 56, y: 36, w: 1260, h: 828, z: topZ(s.sets.dev), min: false, max: false, group: null }]
   return s
 }
 
@@ -70,7 +73,8 @@ const SCENES: Record<SceneId, () => ShellState> = {
   },
   ...(Object.fromEntries(NOTE_SCENES.map((id) => [id, () => ({ ...initialShell(), panel: id === 'banner' || id === 'modeoffer' ? null : (QUICK_SCENES as readonly string[]).includes(id) ? 'control' : 'notify' })])) as Record<NoteScene, () => ShellState>), // banner has no panel: its cards sit over the desktop
   light: () => ({ ...initialShell(), themeOverride: 'light' }),
-  ...(Object.fromEntries(SW_SCENES.map((id) => [id, storeScene])) as Record<SwScene, () => ShellState>), // the view inside the window is the software store's
+  ...(Object.fromEntries(SW_SCENES.map((id) => [id, () => bigScene('store')])) as Record<SwScene, () => ShellState>), // the view inside the window is the software store's
+  ...(Object.fromEntries(MEM_SCENES.map((id) => [id, () => bigScene('memory')])) as Record<MemScene, () => ShellState>), // likewise Memory's
   launcher: () => ({ ...initialShell(), layer: 'launcher' }),
   spaces: () => ({ ...initialShell(), layer: 'spaces' }),
   search: () => ({ ...initialShell(), layer: 'search' }),
@@ -93,9 +97,9 @@ const SCENES: Record<SceneId, () => ShellState> = {
 }
 
 // Pure: reads only the given string, never preferences or storage.
-export function sceneFromSearch(search: string): { id: SceneId; state: ShellState; session: SceneSession | null; notify: string | null; software: string | null } {
+export function sceneFromSearch(search: string): { id: SceneId; state: ShellState; session: SceneSession | null; notify: string | null; software: string | null; memory: SceneId | null } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
   const id = (Object.hasOwn(SCENES, v) ? v : 'work') as SceneId
-  return { id, state: SCENES[id](), session: sceneSession(id), notify: id === 'locknotes' || (NOTE_SCENES as readonly string[]).includes(id) ? id : null, software: (SW_SCENES as readonly string[]).includes(id) ? id : null }
+  return { id, state: SCENES[id](), session: sceneSession(id), notify: id === 'locknotes' || (NOTE_SCENES as readonly string[]).includes(id) ? id : null, software: (SW_SCENES as readonly string[]).includes(id) ? id : null, memory: Object.hasOwn(SCENES, v) ? id : null } // null only without a scene: no scene writes Memory data
 }
