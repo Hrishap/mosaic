@@ -5,7 +5,7 @@ import { Button } from "../../ui/Button";
 import { Ask } from "./Ask";
 import { nav, query } from "./go";
 import css from "./Memory.module.css";
-import { Preview } from "./Preview";
+import { Excluded, Preview } from "./Preview";
 
 const FILTERS: [keyof Filters, string][] = [["type", "File type"], ["date", "Date modified"], ["source", "Source folder"], ["ws", "Workspace"], ["project", "Project"], ["cat", "Category"]];
 const DATES = ["Today", "Yesterday", "This week", "Last week", "This month", "Last month"];
@@ -64,6 +64,7 @@ export function Search() {
       {mode === "ask" ? <Ask /> : (
         <div className={css.searchBody}>
           <div className={css.results}>
+            <div role="status">{s.excl.some((e) => e.id === s.ui.undo) && <Excluded id={s.ui.undo!} />}</div>
             <div role="status">
               <strong>{empty ? "" : found.idle ? `Searches ${files.length} sample entries from folders you allowed` : `${n} ${n === 1 ? "result" : "results"} · from permitted folders only`}</strong>
             </div>

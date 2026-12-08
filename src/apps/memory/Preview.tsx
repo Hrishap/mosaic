@@ -1,22 +1,37 @@
 // Source: design/source/MemPreview.dc.html. The Search pane and the file viewer both show a file through this.
 import { dayLabel, index, sources, type Hit } from "../../features/memory/engine";
+import { FILES } from "../../features/memory/fixtures";
 import { useMemory } from "../../features/memory/store";
 import { Button } from "../../ui/Button";
 import { copy, openSpace } from "./go";
 import css from "./Memory.module.css";
 import { Shot } from "./Shot";
 
+/** Sits where the excluded file was. It never names the file. */
+export function Excluded({ id }: { id: string }) {
+  return (
+    <div className={css.between}>
+      <strong>File excluded from Memory</strong>
+      <Button size={32} onClick={() => useMemory.getState().include(id)}>Undo</Button>
+    </div>
+  );
+}
+
 export function Preview({ id, hit, meta, onMeta, tall }: { id: string; hit?: Hit; meta: boolean; onMeta: (show: boolean) => void; tall?: boolean }) {
   const s = useMemory();
   // Looked up again on every render: a revoked or excluded file must go at once.
   const r = index(s).find((x) => x.id === id);
-  if (!r)
+  if (!r) {
+    const path = FILES.find((x) => x.id === id)?.path;
+    const own = s.excl.find((e) => e.kind === "File" && e.value === path);
     return (
       <div className={css.missing}>
+        <div role="status">{own && <Excluded id={own.id} />}</div>
         <h3 className={css.lead}>File unavailable</h3>
         <p className={css.soft}>It is not in the permitted index now. Check the folder permission and exclusions in Memory.</p>
       </div>
     );
+  }
   const source = sources(s).find((x) => x.id === r.src)?.path ?? "—";
   const facts = [
     ["Name", r.name], ["Full path", r.path], ["Category", r.cat], ["Modified", dayLabel(r.day)], ["Last opened", dayLabel(r.opened)], ["Indexed from", source],

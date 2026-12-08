@@ -3,7 +3,7 @@ import { index, NO_FILTERS } from "../../features/memory/engine";
 import { useMemory, type Ui } from "../../features/memory/store";
 import { useShell } from "../../store/shell";
 
-export const nav = (section: Ui["section"], patch?: Partial<Ui>) => useMemory.getState().go({ section, confirm: null, inspect: null, msg: "", ...patch });
+export const nav = (section: Ui["section"], patch?: Partial<Ui>) => useMemory.getState().go({ section, confirm: null, inspect: null, msg: "", undo: null, ...patch });
 
 export const query = (q: string, patch?: Partial<Ui>) => nav("search", { mode: "find", q, sel: null, meta: false, f: NO_FILTERS, ...patch });
 

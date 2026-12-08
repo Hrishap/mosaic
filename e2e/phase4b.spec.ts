@@ -222,6 +222,40 @@ test("an excluded file type appears in no list and no export", async ({ page }) 
   await expect(memory(page)).not.toContainText("standup-2026-11-27.md");
 });
 
+test("a previewed file's name leaves the search box when its folder is revoked", async ({ page }) => {
+  await open(page, "memorySources");
+  await memory(page).getByRole("button", { name: "Inspect items ~/Downloads" }).click();
+  await memory(page).getByRole("button", { name: /^login-flow-v3.png/ }).click();
+  const box = memory(page).getByRole("textbox", { name: "Describe what you are looking for" });
+  await expect(box).toHaveValue("login-flow-v3.png");
+  await call(page, "revoke", "downloads");
+  await expect(box).toHaveValue("");
+  expect(await memory(page).innerHTML()).not.toContain("login-flow-v3");
+});
+
+test("excluding from the search preview offers Undo without naming the file", async ({ page }) => {
+  await open(page, "memorySearch");
+  const hit = memory(page).locator('[data-result="login-flow-v3.png"]');
+  await memory(page).getByRole("button", { name: "Exclude this file" }).click();
+  await expect(hit).toHaveCount(0);
+  const done = memory(page).getByRole("status").filter({ hasText: "File excluded from Memory" });
+  await expect(done).not.toContainText("login-flow");
+  await done.getByRole("button", { name: "Undo" }).click();
+  await expect(done).toHaveCount(0);
+  await expect(hit).toBeVisible();
+});
+
+test("excluding from the viewer offers Undo without naming the file", async ({ page }) => {
+  await open(page, "memory");
+  await call(page, "openFile", "login3");
+  await viewer(page).getByRole("button", { name: "Exclude this file" }).click();
+  const done = viewer(page).getByRole("status");
+  await expect(done).toContainText("File excluded from Memory");
+  expect(await viewer(page).innerHTML()).not.toContain("login-flow-v3");
+  await done.getByRole("button", { name: "Undo" }).click();
+  await expect(viewer(page)).toContainText("login-flow-v3.png");
+});
+
 for (const theme of ["dark", "light"])
   for (const id of ["login3", "ptest", "apinotes", "mock"])
     test(`axe: viewer ${id}, ${theme}`, async ({ page }) => {

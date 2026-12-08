@@ -251,3 +251,26 @@ describe('what is kept', () => {
     expect(timers).toBe(0)
   })
 })
+
+describe('a file name in the search box', () => {
+  it.each([
+    ['revoke', () => m().revoke('downloads')],
+    ['remove', () => m().remove('downloads')],
+    ['exclude', () => m().exclude('Folder', '~/Downloads')],
+    ['delete', () => m().deleteIndex()],
+    ['rebuild', () => m().rebuild()],
+    ['a damaged index', () => m().setDemo('corrupt')],
+  ])('goes after %s', (_, act) => {
+    m().patchUi({ q: 'login-flow-v3.png' })
+    act()
+    expect(m().ui.q).toBe('')
+  })
+  it('stays while the file is readable, as do other words', () => {
+    m().patchUi({ q: 'login-flow-v3.png' })
+    m().revoke('shots')
+    expect(m().ui.q).toBe('login-flow-v3.png')
+    m().patchUi({ q: 'login page' })
+    m().revoke('downloads')
+    expect(m().ui.q).toBe('login page')
+  })
+})

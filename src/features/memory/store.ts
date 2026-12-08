@@ -21,9 +21,9 @@ export type Ui = {
   q: string; f: Filters; sel: string | null; meta: boolean; mode: 'find' | 'ask'; ask: string; askQ: string
   ctx: string; tab: 'context' | 'colls'; coll: string; cq: string; picker: boolean; draft: string; rename: string | null
   inspect: string | null; confirm: null | { kind: 'delete' } | { kind: 'remove' | 'coll'; id: string }
-  ex: string; exKind: Exclusion['kind']; exported: boolean; filter: string; adding: boolean; path: string; msg: string; view: string
+  ex: string; exKind: Exclusion['kind']; undo: string | null; exported: boolean; filter: string; adding: boolean; path: string; msg: string; view: string
 }
-const memUi = (): Ui => ({ section: 'overview', q: '', f: NO_FILTERS, sel: null, meta: false, mode: 'find', ask: '', askQ: '', ctx: 'apinotes', tab: 'context', coll: 'c1', cq: '', picker: false, draft: '', rename: null, inspect: null, confirm: null, ex: '', exKind: 'Folder', exported: false, filter: 'All', adding: false, path: '', msg: '', view: 'pulse' })
+const memUi = (): Ui => ({ section: 'overview', q: '', f: NO_FILTERS, sel: null, meta: false, mode: 'find', ask: '', askQ: '', ctx: 'apinotes', tab: 'context', coll: 'c1', cq: '', picker: false, draft: '', rename: null, inspect: null, confirm: null, ex: '', exKind: 'Folder', undo: null, exported: false, filter: 'All', adding: false, path: '', msg: '', view: 'pulse' })
 
 const SCENES = {
   memory: {},
@@ -137,6 +137,11 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
       if (s.rebuilding && !next.rebuilding) useNotify.getState().deliver({ app: 'system', type: 'task', priority: 'normal', title: 'Memory index rebuilt', body: 'Allowed folders were indexed again (simulated). Original files were only read.', action: 'Open Memory', dest: { app: 'memory' } })
       kick()
     }
+    // Preview puts a file's name in the search box; it must not stay once Memory may not read the file.
+    const forget = () => {
+      const q = get().ui.q.toLowerCase(), readable = new Set(index(get()).map((r) => r.id))
+      if (FILES.some((f) => !readable.has(f.id) && q.includes(f.name.toLowerCase()))) patchUi({ q: '', sel: null })
+    }
     const find = (id: string) => sources(get()).find((x) => x.id === id)
     const changed = (id: string, change: Partial<Source>) => get().src.map((x) => (x.id === id ? { ...x, ...change } : x))
     // A change to the data with its Activity row.
@@ -152,6 +157,7 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
       const before = get().deleted ? 'Index deleted' : 'Existing index'
       log({ indexing: true, deleted: false, demo: null, rebuilding: true, src: get().src.map((x) => (x.perm && !x.gone && !x.removed ? { ...x, paused: false, failed: false, indexed: false, scan: 0 } : x)) }, 'All allowed folders', '—', 'Scan', 'Rebuild started')
       patchUi({ confirm: null })
+      forget()
       record('Started rebuilding the memory index', 'Allowed folders', before, 'Rebuilding (simulated)', 'Rebuilding reads files again. It does not change them.')
       kick()
     }
@@ -196,6 +202,7 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
         if (!x) return
         log({ src: changed(id, { removed: true, perm: false, indexed: false }) }, x.path, x.path, 'Scan', 'Removed from Memory. Original files untouched')
         patchUi({ confirm: null, inspect: null })
+        forget()
         record('Removed a folder from Memory', x.path, `${x.count.toLocaleString('en-US')} items indexed`, 'Entries removed from the index', 'Original files were not deleted. Add the folder again to index it.')
       },
       pause: (id) => put({ src: changed(id, { paused: true }) }),
@@ -222,6 +229,7 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
         const x = find(id)
         if (!x || !x.perm) return
         log({ src: changed(id, { perm: false, indexed: false }) }, x.path, x.path, 'Permission', 'Revoked by you. Its entries were removed')
+        forget()
         record('Revoked a folder permission', x.path, 'Memory could read it', 'Permission required', 'Allow it again to index. Files are not changed.')
       },
       pauseAll: () => indexAll(false),
@@ -232,6 +240,7 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
         const s = get()
         log({ indexing: false, deleted: true, demo: null, rebuilding: false, rel: { removed: {}, kind: {}, kept: {} }, src: s.src.map((x) => ({ ...x, indexed: false, scan: 100, last: 'Never' })), act: [] }, 'Memory index', '—', 'Scan', 'Deleted by you. Original files were not touched')
         patchUi({ confirm: null, exported: false, sel: null })
+        forget()
         record('Deleted the memory index', 'Extracted text, thumbnails, metadata, suggested links', 'Index on this computer', 'Empty. Original files kept', 'The index can be rebuilt from your files. The deleted copy cannot be restored.')
       },
       exclude(kind, value) {
@@ -242,7 +251,8 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
         const n = EXCLUDED_COUNTS[val] ?? FILES.filter((f) => covers({ kind, value: val }, f.path)).length
         const home = sources(s).find((x) => covers({ kind: 'Folder', value: x.path }, val))
         log({ excl: [...s.excl, { id: `e${s.seq + 1}`, kind, value: val, n, src: home?.id ?? '' }] }, val.slice(val.lastIndexOf('/') + 1), val, 'Skipped', `Excluded by you. ${n} entries removed from the index`)
-        patchUi({ ex: '', msg: '', sel: null })
+        patchUi({ ex: '', msg: '', sel: null, undo: kind === 'File' ? `e${s.seq + 1}` : null })
+        forget()
         record('Excluded from Memory', val, 'Could be indexed', `Never indexed; ${n} entries removed`, 'Remove the exclusion to index it again. Files are not changed.')
       },
       include(id) {
@@ -254,6 +264,7 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
       setDemo(demo) {
         if (demo) stop()
         put({ demo })
+        forget()
         kick()
       },
       fix() {
