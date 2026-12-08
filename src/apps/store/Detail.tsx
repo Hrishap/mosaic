@@ -121,8 +121,8 @@ export function Detail({ id }: { id: SoftId }) {
                 </div>
                 {!c.noOpen && (
                   <div className={css.pins}>
-                    <button type="button" className={css.pick} aria-pressed={installed.pin} onClick={() => s.pin(id)}>{installed.pin ? "Unpin from Spine" : "Pin to Spine"}</button>
-                    <button type="button" className={css.pick} aria-pressed={installed.lpin} onClick={() => s.launcherPin(id)}>{installed.lpin ? "Unpin from launcher" : "Pin to launcher"}</button>
+                    <button type="button" className={css.pick} aria-pressed={installed.pin} aria-label={`${installed.pin ? "Unpin from Spine" : "Pin to Spine"}: ${c.name}`} onClick={() => s.pin(id)}>{installed.pin ? "Unpin from Spine" : "Pin to Spine"}</button>
+                    <button type="button" className={css.pick} aria-pressed={installed.lpin} aria-label={`${installed.lpin ? "Unpin from launcher" : "Pin to launcher"}: ${c.name}`} onClick={() => s.launcherPin(id)}>{installed.lpin ? "Unpin from launcher" : "Pin to launcher"}</button>
                     <button type="button" className={css.pick} onClick={() => s.openStore({ tab: "permissions", perm: id })}>View permissions</button>
                   </div>
                 )}

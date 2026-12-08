@@ -216,7 +216,7 @@ for (const scene of ["store", "storeDetail", "storeInstall", "storeInstalled", "
 test("a pinned app stays on the Spine and its button reopens it", async ({ page }) => {
   await open(page, "storeInstalled");
   const spine = page.getByRole("navigation", { name: "Spine" });
-  await item(page, "vlc").getByRole("button", { name: "Pin Spine" }).click();
+  await item(page, "vlc").getByRole("button", { name: "Pin Spine: VLC", exact: true }).click();
   const tile = spine.locator('[data-spine-app="x-vlc"]');
   await expect(tile).toHaveAccessibleName("VLC · pinned");
   await tile.click();
@@ -337,4 +337,44 @@ test("unreadable saved data still loads the sample apps", async ({ page }) => {
   await openAt(page, { tab: "installed" });
   await expect(item(page, "vlc")).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+for (const theme of ["dark", "light"])
+  test(`the preview thumbnail focus ring sits outside the art and reaches 3:1, ${theme}`, async ({ page }) => {
+    await open(page, "storeDetail");
+    await page.evaluate((t) => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: t }), theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await store(page).getByRole("button", { name: "Back" }).focus();
+    await page.keyboard.press("Tab");
+    const thumb = store(page).getByRole("button", { name: "Preview 1" });
+    await expect(thumb).toBeFocused();
+    const ring = await thumb.evaluate((e) => {
+      const lum = (c: string) => {
+        const [r, g, b] = c.match(/\d+/g)!.slice(0, 3).map((v) => (+v / 255 <= 0.04045 ? +v / 255 / 12.92 : ((+v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      let behind = e.parentElement!;
+      while (getComputedStyle(behind).backgroundColor === "rgba(0, 0, 0, 0)") behind = behind.parentElement!;
+      const s = getComputedStyle(e);
+      const [lo, hi] = [lum(s.outlineColor), lum(getComputedStyle(behind).backgroundColor)].sort((a, b) => a - b);
+      return { style: s.outlineStyle, offset: parseFloat(s.outlineOffset), ratio: (hi + 0.05) / (lo + 0.05) };
+    });
+    expect(ring.style).toBe("solid");
+    expect(ring.offset).toBeGreaterThan(3); // clear of the 3 px "chosen" ring
+    expect(ring.ratio).toBeGreaterThanOrEqual(3);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/thumb-focus-${theme}.png` });
+  });
+
+test("pin buttons name their app, pinned or not, in Installed and on the app page", async ({ page }) => {
+  await open(page, "storeInstalled");
+  const flip = async (scope: Locator, off: string, on: string) => {
+    await scope.getByRole("button", { name: off, exact: true }).click();
+    await scope.getByRole("button", { name: on, exact: true }).click();
+    await expect(scope.getByRole("button", { name: off, exact: true })).toBeVisible();
+  };
+  await flip(item(page, "vlc"), "Pin Spine: VLC", "Unpin Spine: VLC");
+  await flip(item(page, "vlc"), "Pin launcher: VLC", "Unpin launcher: VLC");
+  await item(page, "vlc").getByRole("button", { name: "Details of VLC" }).click();
+  await flip(store(page), "Pin to Spine: VLC", "Unpin from Spine: VLC");
+  await flip(store(page), "Pin to launcher: VLC", "Unpin from launcher: VLC");
 });

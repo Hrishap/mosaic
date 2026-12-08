@@ -118,6 +118,8 @@
 .thumb { width: 96px; height: 60px; }
 .root .thumb { box-shadow: 0 0 0 1px var(--line); }
 .root .thumb[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--tx); }
+/* Outside the dark art, and 1 px clear of the chosen ring. */
+.root .thumb:focus-visible { outline-offset: 4px; }
 .desc { max-width: 640px; margin-top: 20px; font-size: 17px; line-height: 1.5; }
 .features { margin-top: 14px; }
 .features li { display: flex; gap: 10px; padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }

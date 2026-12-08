@@ -73,8 +73,8 @@ export function Library() {
                 {running && <Button size={32} aria-label={`Close ${c.name}`} onClick={() => s.close(id)}>Close</Button>}
                 {!c.noOpen && (
                   <>
-                    <button type="button" className={css.pick} aria-pressed={st.pin} onClick={() => s.pin(id)}>{st.pin ? "Unpin Spine" : "Pin Spine"}</button>
-                    <button type="button" className={css.pick} aria-pressed={st.lpin} onClick={() => s.launcherPin(id)}>{st.lpin ? "Unpin launcher" : "Pin launcher"}</button>
+                    <button type="button" className={css.pick} aria-pressed={st.pin} aria-label={`${st.pin ? "Unpin Spine" : "Pin Spine"}: ${c.name}`} onClick={() => s.pin(id)}>{st.pin ? "Unpin Spine" : "Pin Spine"}</button>
+                    <button type="button" className={css.pick} aria-pressed={st.lpin} aria-label={`${st.lpin ? "Unpin launcher" : "Pin launcher"}: ${c.name}`} onClick={() => s.launcherPin(id)}>{st.lpin ? "Unpin launcher" : "Pin launcher"}</button>
                   </>
                 )}
                 <Button size={32} aria-label={`Permissions for ${c.name}`} onClick={() => s.show({ tab: "permissions", perm: id })}>Permissions</Button>

@@ -148,7 +148,7 @@ export function Spaces() {
             <p className={css.warn}>
               <strong>{gap === 1 ? "1 item is unavailable" : `${gap} items are unavailable`}</strong>
               <br />
-              The rest will restore. Reconnect or restart these afterwards.
+              The rest will restore. Afterwards, reconnect or restart these, or install apps again from Software Center.
             </p>
           )}
           <div className={css.actions}>

@@ -452,6 +452,7 @@ test("spaces: three spaces, saved layouts, missing items in words, footer", asyn
   await expect(items.filter({ hasText: "Missing" })).toHaveCount(2);
   await expect(items.filter({ hasText: "Available" })).toHaveCount(4);
   await expect(spaces(page).getByText("2 items are unavailable")).toBeVisible();
+  await expect(spaces(page).getByText("reconnect or restart these, or install apps again from Software Center")).toBeVisible();
   await expect(spaces(page).getByRole("button", { name: "Restore 4 available windows" })).toBeVisible();
   await expect(spaces(page).getByRole("button", { name: "Keep working as is" })).toBeVisible();
   await expect(spaces(page).getByText(FOOTER)).toBeVisible();
