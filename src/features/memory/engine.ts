@@ -48,12 +48,14 @@ export const cleanPath = (path: string): string => path.trim().replace(/\/{2,}/g
 
 const CREDENTIALS = /(\.ssh|\.gnupg|\.aws|keyring|password)/i
 
+const DOTTED = 'Enter the folder path without . or .. parts.'
+const dotted = (p: string) => p.split('/').some((s) => s === '.' || s === '..')
+
 function pathRefusal(p: string): string | null {
-  if (p === '~' || p === '/' || /^\/home(\/[^/]+)?$/.test(p)) return 'Choose a folder, not your whole home folder or disk.'
+  if (p === '~' || p === '/' || p === '/root' || /^\/home(\/[^/]+)?$/.test(p)) return 'Choose a folder, not your whole home folder or disk.'
   if (!/^~?\/[^*]+$/.test(p)) return 'Enter a folder path that starts with ~/ or /.'
   if (CREDENTIALS.test(p)) return 'That location holds credentials. It is excluded by default and cannot be added.'
-  if (p.split('/').some((s) => s === '.' || s === '..')) return 'Enter the folder path without . or .. parts.'
-  return null
+  return dotted(p) ? DOTTED : null
 }
 
 /** Why a typed folder cannot be added, or null. The path to store is `cleanPath(path)`. */
@@ -64,14 +66,25 @@ export function folderError(d: MemData, path: string): string | null {
 
 /** The stored form of a typed exclusion, or null when it has the wrong shape. */
 export function exclusionValue(kind: Exclusion['kind'], value: string): string | null {
-  const v = value.trim().replace(/\/+$/, '')
+  const v = cleanPath(value)
   if (kind === 'File type') return /^\*?\.\w+$/.test(v) ? `*${v.replace('*', '')}` : null
-  return /^(~|\/)/.test(v) ? v : null
+  return /^(~|\/.)/.test(v) && !dotted(v) ? v : null
+}
+
+// A stored exclusion is repaired, not dropped, for its spelling: dropping it would show the files again.
+function storedExclusion(kind: Exclusion['kind'], value: string): string | null {
+  if (kind === 'File type') return exclusionValue(kind, value)
+  const parts: string[] = []
+  for (const s of cleanPath(value).split('/')) {
+    if (s === '..') parts.pop()
+    else if (s !== '.') parts.push(s)
+  }
+  return exclusionValue(kind, parts.join('/'))
 }
 
 export function exclusionError(d: MemData, kind: Exclusion['kind'], value: string): string | null {
   const v = exclusionValue(kind, value)
-  if (v === null) return kind === 'File type' ? 'Enter a file type such as .csv.' : 'Enter a path that starts with ~/ or /.'
+  if (v === null) return kind === 'File type' ? 'Enter a file type such as .csv.' : dotted(cleanPath(value)) ? DOTTED : 'Enter a path that starts with ~/ or /.'
   return d.excl.some((e) => e.value === v) ? `${v} is already excluded.` : null
 }
 
@@ -246,7 +259,7 @@ function readSources(v: unknown): Source[] {
   const out: Source[] = []
   for (const x of rows(v)) {
     const { id, path, n, scan, perm, paused, gone, indexed, removed } = x
-    if (typeof id !== 'string' || typeof path !== 'string' || typeof n !== 'number' || typeof scan !== 'number') continue
+    if (typeof id !== 'string' || typeof path !== 'string' || typeof n !== 'number' || !Number.isFinite(n) || typeof scan !== 'number' || !Number.isFinite(scan)) continue
     if (typeof perm !== 'boolean' || typeof paused !== 'boolean' || typeof gone !== 'boolean' || typeof indexed !== 'boolean' || typeof removed !== 'boolean') continue
     if (path !== cleanPath(path) || pathRefusal(path) || out.some((s) => s.id === id || s.path === path)) continue
     out.push({ id, path, n, types: str(x.types), ws: str(x.ws), perm, paused, gone, ...(x.failed === true ? { failed: true } : {}), ...(x.files === true ? { files: true } : {}), scan: Math.min(100, Math.max(0, scan)), indexed, removed, last: str(x.last, 'Never'), ex: num(x.ex, 0) })
@@ -262,7 +275,9 @@ export function parseMemory(text: string | null): MemData | null {
   if (!isRec(data) || data.v !== 1 || !Array.isArray(data.src) || !Array.isArray(data.excl) || !Array.isArray(data.colls)) return null
   const base = defaultData(true), excl: Exclusion[] = [], colls: Collection[] = [], act: Activity[] = []
   for (const { id, kind, value, n, src } of rows(data.excl)) {
-    if (typeof id === 'string' && oneOf(EXCLUSION_KINDS, kind) && typeof value === 'string' && exclusionValue(kind, value) === value) excl.push({ id, kind, value, n: num(n, 0), src: str(src) })
+    if (typeof id !== 'string' || !oneOf(EXCLUSION_KINDS, kind) || typeof value !== 'string') continue
+    const clean = storedExclusion(kind, value)
+    if (clean !== null) excl.push({ id, kind, value: clean, n: num(n, 0), src: str(src) })
   }
   for (const c of rows(data.colls)) {
     if (typeof c.id !== 'string' || typeof c.name !== 'string') continue

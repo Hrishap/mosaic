@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ask, canRead, cleanPath, defaultData, exclusionError, folderError, index, NO_FILTERS, parseMemory, related, scanStep, searchMemory, serializeMemory, sources, type MemData } from './engine'
+import { ask, canRead, cleanPath, defaultData, exclusionError, exclusionValue, folderError, index, NO_FILTERS, parseMemory, related, scanStep, searchMemory, serializeMemory, sources, type MemData } from './engine'
 
 const d = defaultData()
 const withMd: MemData = { ...d, excl: [...d.excl, { id: 'e9', kind: 'File type', value: '*.md', n: 0, src: '' }] }
@@ -46,7 +46,7 @@ describe('index and permission', () => {
 
 describe('typed paths', () => {
   it('refuses home, disk, dot segments and credential folders', () => {
-    for (const p of ['~', '~/', '/', '//', '/home', '/home/alex', '/home//alex/', '~alex', 'Notes', '~/a*', '~/Notes/../.ssh', '~/.SSH', '~/a/./b', '~/b/..'])
+    for (const p of ['~', '~/', '/', '//', '/home', '/home/alex', '/home//alex/', '/root', '/root/', '~alex', 'Notes', '~/a*', '~/Notes/../.ssh', '~/.SSH', '~/a/./b', '~/b/..'])
       expect(folderError(d, p), p).toBeTruthy()
     expect(folderError(d, '~/.SSH')).toContain('credentials')
     expect(folderError(d, '/home/alex')).toBe('Choose a folder, not your whole home folder or disk.')
@@ -61,6 +61,10 @@ describe('typed paths', () => {
     expect(exclusionError(d, 'File type', '.log')).toBe('*.log is already excluded.')
     expect(exclusionError(d, 'File type', '.csv')).toBeNull()
     expect(exclusionError(d, 'File', '~/Notes/a.md')).toBeNull()
+  })
+  it('normalises path exclusions and refuses dot segments', () => {
+    for (const v of ['~/Notes//study', '~//Notes/study/', ' ~/Notes/study// ']) expect(exclusionValue('Folder', v), v).toBe('~/Notes/study')
+    for (const v of ['~/Notes/./study', '~/Notes/../x', '/', '//', 'Notes']) expect(exclusionError(d, 'Folder', v), v).toBeTruthy()
   })
 })
 
@@ -111,6 +115,19 @@ describe('stored data', () => {
   it('round-trips, without the demo problem', () => {
     expect(parseMemory(serializeMemory(d))).toEqual(d)
     expect(parseMemory(serializeMemory({ ...d, demo: 'corrupt' }))!.demo).toBeNull()
+  })
+  it('normalises a stored path exclusion instead of dropping it', () => {
+    const excl = ['~/Notes//study', '~//Notes/study/', '~/Notes/./study', '~/Notes/x/../study'].map((value, i) => ({ id: `e${i}`, kind: 'Folder', value, n: 0, src: '' }))
+    const p = parseMemory(JSON.stringify({ ...JSON.parse(serializeMemory(d)), excl }))!
+    expect(p.excl.map((e) => e.value)).toEqual(Array(4).fill('~/Notes/study'))
+    expect(ids(p)).not.toContain('dbrep')
+  })
+  it('drops a source with a non-finite number', () => {
+    for (const key of ['n', 'scan']) {
+      const text = serializeMemory({ ...d, src: [d.src[0]] }).replace(new RegExp(`"${key}":[0-9]+`), `"${key}":1e999`)
+      expect(text).toContain('1e999')
+      expect(parseMemory(text)!.src, key).toEqual([])
+    }
   })
   it('rejects the unreadable and drops bad rows', () => {
     for (const t of [null, '{', 'null', '[]', '{"v":2,"src":[],"excl":[],"colls":[]}', '{"v":1,"src":[],"colls":[]}']) expect(parseMemory(t)).toBeNull()
