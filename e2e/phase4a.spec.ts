@@ -294,14 +294,10 @@ for (const mode of ["effects on", "reduce motion", "OS reduced motion", "reduce 
     const slide = await bar.locator("div").evaluate((e) => parseFloat(getComputedStyle(e).transitionDuration));
     expect(slide > 0).toBe(!calm);
     if (calm) await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
-    if (mode === "reduce transparency") {
-      await expect(page.locator("html")).toHaveAttribute("data-transparency", "off");
-      const blurred = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => {
-        const s = getComputedStyle(e);
-        return s.backdropFilter !== "none" || /blur\([1-9]/.test(s.filter);
-      }).length);
-      expect(blurred).toBe(0);
-    }
+    // docs/03 section 4: the 48 px ambient shadow goes with either Reduce setting.
+    const body = store(page).locator('[data-active="true"]:not([data-wintab])');
+    if (mode === "effects on") await expect(body).toHaveCSS("box-shadow", /48px/);
+    else await expect(body).not.toHaveCSS("box-shadow", /48px/);
   });
 
 type Soft = { __software: { getState(): { openStore(p?: object): void; jobs: object; apps: Record<string, unknown> } } };

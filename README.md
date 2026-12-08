@@ -83,7 +83,7 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 ## Phase 2c: Safe Space, Settings, light theme (simulated)
 
 - Scenes: `/?scene=safe` (Safe Space, idle, all four permissions blocked), `/?scene=settings` and `/?scene=light`. The other scenes (`launcher`, `command`, `search`, `spaces`, `history`) work in both themes.
-- Settings (Spine, bottom): theme, wallpaper, window scale, Reduce motion, Reduce transparency, higher contrast, snapping and the AI mode. Choices are saved in this browser (`mosaic.system.v1`); Reset clears them. Network, Users, Memory and Modes only say which phase builds them (Notifications and Software were built later, in 3b and 4a).
+- Settings (Spine, bottom): theme, wallpaper, window scale, Reduce motion, Reduce transparency, higher contrast, snapping and the AI mode. Choices are saved in this browser (`mosaic.system.v1`); Reset clears them. Memory and Modes only say which phase builds them.
 - AI modes: Local (default), Cloud (a box lists the data before anything is sent, and nothing really is) and Disabled (the panel says so and links to Settings).
 - Safe Space is simulated: no script runs, nothing is really isolated, nothing is sent. Run, Stop and Discard only change what the window shows and record Action History entries.
 - Reduce motion and Reduce transparency follow the operating system settings too.
@@ -108,4 +108,4 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Scenes: `/?scene=store`, `storeDetail`, `storeInstall`, `storeInstalled`, `storeUpdates`, `storePerms`, `storeSources`. Scenes save nothing.
 - Open it from the launcher or Settings, Software. Install, uninstall, restart and data reset ask first; permission switches can be undone from History. Installed apps can be pinned to the launcher and to the Spine (four at most).
 - Saved in this browser: `mosaic.software.v1` (installed apps, pins, permissions, sources, update state). Jobs in progress are not saved: a reload, sign-out or restart cancels them. Guest and safe startup save nothing.
-- Not real: the catalog is sample data, nothing is downloaded or installed, no permission is enforced, and an installed app opens a labelled placeholder window. GIMP's first update fails on purpose, and turning Wi-Fi off makes downloads fail.
+- Not real: the catalog is sample data, nothing is downloaded or installed, no permission is enforced, and an installed app that can be opened opens a labelled placeholder window. GIMP's first update fails on purpose, and turning Wi-Fi off makes downloads fail.
