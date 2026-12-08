@@ -5,7 +5,7 @@ import { useState } from "react";
 import { dayLabel, index, summary } from "../../features/memory/engine";
 import { useMemory } from "../../features/memory/store";
 import { Button } from "../../ui/Button";
-import { nav, num, preview } from "./go";
+import { nav, num, preview, query } from "./go";
 import css from "./Memory.module.css";
 
 const NEVER = ".env files, SSH keys, credentials, password databases, node_modules, .git, virtual environments, system folders";
@@ -16,7 +16,7 @@ export function Overview() {
   const s = useMemory();
   const sum = summary(s);
   const [q, setQ] = useState("");
-  const search = () => nav("search", { mode: "find", q, sel: null, meta: false });
+  const search = () => query(q);
   const items = sum.sources.reduce((a, x) => a + x.count, 0) || 1;
   const recent = index(s).filter((r) => r.day >= 24).sort((a, b) => b.day - a.day).slice(0, 4);
   const inside = sum.sources.filter((x) => x.searchable).map((x) => x.path);

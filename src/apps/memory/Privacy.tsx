@@ -9,20 +9,13 @@ import { focusWindow } from "../../shell/Spine";
 import { usePreferences } from "../../store/preferences";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
-import { num } from "./go";
+import { copy, num } from "./go";
 import css from "./Memory.module.css";
 
 const DEFAULTS = [".env files", "SSH keys", "credential folders", "password databases", "node_modules", ".git internals", "virtual environments", "system folders"];
 const SUGGEST: [Exclusion["kind"], string][] = [["Sensitive location", "~/Projects/client-contracts"], ["Sensitive location", "~/Notes/private"], ["Folder", "~/Notes/study"], ["File type", "*.csv"]];
 const AI = [["local", "On device", "On this computer. Nothing is sent out."], ["cloud", "Ask for cloud", "Asks before each send and shows the data."], ["off", "Disabled", "AI is off."]] as const;
 const DEMOS: [NonNullable<MemData["demo"]>, string][] = [["service", "Search service down"], ["corrupt", "Damaged index"], ["storage", "Storage full"]];
-
-function copy(text: string) {
-  const say = useShell.getState().say;
-  const blocked = () => say("Copy is blocked here", "Select the text and copy it yourself.", "amb");
-  if (!navigator.clipboard?.writeText) return blocked();
-  navigator.clipboard.writeText(text).then(() => say("Copied", "Metadata copied to the clipboard.", "mint"), blocked);
-}
 
 export function Privacy() {
   const s = useMemory();

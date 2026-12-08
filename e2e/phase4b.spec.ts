@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-type Hooks = { __memory: { getState(): { show(): void } }; __scheduler: { manual(): void; step(ms: number): void } };
+type Hooks = { __memory: { getState(): { show(): void } & Record<string, (...args: unknown[]) => void> }; __scheduler: { manual(): void; step(ms: number): void } };
 const open = async (page: Page, scene: string) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(scene ? `/?scene=${scene}` : "/");
@@ -110,12 +110,131 @@ for (const scene of ["memory", "memorySources", "memorySearch", "memoryAsk", "me
     await expect(memory(page)).toContainText("simulated index");
   });
 
+const call = (page: Page, name: string, ...args: unknown[]) =>
+  page.evaluate(([n, a]) => (window as unknown as Hooks).__memory.getState()[n](...a), [name, args] as const);
+const viewer = (page: Page) => page.getByTestId("win-viewer");
+const axe = async (page: Page, win: string, theme: string) => {
+  await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  expect((await new AxeBuilder({ page }).include(win).analyze()).violations).toEqual([]);
+};
+
+test("a search result states why it matched", async ({ page }) => {
+  await open(page, "memorySearch");
+  const hit = memory(page).locator('[data-result="login-flow-v3.png"]');
+  await expect(hit).toContainText("Found “login”");
+  await expect(hit).toHaveAttribute("aria-pressed", "true");
+  await expect(memory(page).getByRole("region", { name: "Preview" })).toContainText("Why it matched");
+});
+
+test("an answer lists numbered sources, and with AI off there is none", async ({ page }) => {
+  await open(page, "memoryAsk");
+  const cites = memory(page).locator("[data-cite]");
+  await expect(cites.first()).toContainText("Source 1: ~/");
+  await expect(cites.nth(1)).toContainText("Source 2: ~/");
+  await expect(memory(page)).toContainText("General model knowledge: not used.");
+  await memory(page).getByRole("button", { name: "Exclusions and privacy" }).click();
+  await memory(page).getByRole("button", { name: "Disabled" }).click();
+  await memory(page).getByRole("navigation", { name: "Memory sections" }).getByRole("button", { name: "Search memory" }).click();
+  await expect(memory(page)).toContainText("The assistant is off");
+  await expect(cites).toHaveCount(0);
+  await expect(memory(page).getByRole("textbox", { name: "Question for the memory assistant" })).toHaveCount(0);
+});
+
+test("a viewer loses its content when the folder is revoked", async ({ page }) => {
+  await open(page, "memory");
+  await call(page, "openFile", "login3");
+  await expect(viewer(page)).toContainText("login-flow-v3.png");
+  await call(page, "revoke", "downloads");
+  await expect(viewer(page)).toContainText("File unavailable");
+  expect(await viewer(page).innerHTML()).not.toContain("login-flow-v3");
+});
+
+test("a collection never names a file from a revoked folder", async ({ page }) => {
+  await open(page, "memoryCollections");
+  await expect(memory(page).locator('[data-item="pulse.ts"]')).toBeVisible();
+  await call(page, "revoke", "projects");
+  await expect(memory(page).locator('[data-item="Unavailable file"]')).toHaveCount(2);
+  const html = await memory(page).innerHTML();
+  expect(html).not.toContain("pulse.ts");
+  expect(html).not.toContain("pulse.test.ts");
+});
+
+test("after setup allowed one folder, other collection items are unavailable", async ({ page }) => {
+  await open(page, "memory");
+  await call(page, "adopt", ["~/Notes"]);
+  await call(page, "show", { section: "context", tab: "colls" });
+  await expect(memory(page).locator('[data-item="Unavailable file"]')).toHaveCount(3);
+  const html = await memory(page).innerHTML();
+  expect(html).not.toContain("pulse.ts");
+  expect(html).not.toContain("pulse-api-notes");
+});
+
+test("deleting a collection asks first", async ({ page }) => {
+  await open(page, "memoryCollections");
+  const ask = memory(page).getByRole("alertdialog", { name: "Delete collection" });
+  const del = memory(page).getByRole("button", { name: "Delete collection" });
+  await del.click();
+  await expect(ask.getByRole("button", { name: "Keep it" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await expect(del).toBeFocused();
+  await del.click();
+  await ask.getByRole("button", { name: "Delete list" }).click();
+  await expect(memory(page).getByRole("heading", { name: "DevPulse" })).toHaveCount(0);
+});
+
+test("moving inside Memory resumes a seeded scan, which a scene alone does not", async ({ page }) => {
+  await open(page, "memorySources");
+  await manual(page);
+  await step(page, 1300 * 5);
+  await expect(row(page, "~/Notes")).toContainText("Scanning files");
+  await memory(page).getByRole("button", { name: "Overview" }).click();
+  await memory(page).getByRole("button", { name: "Indexed sources" }).click();
+  await step(page, 1300 * 5);
+  await expect(row(page, "~/Notes")).toContainText("Up to date");
+});
+
+test("opening a file from the overview clears the search filters", async ({ page }) => {
+  await open(page, "memorySearch");
+  const type = memory(page).getByRole("combobox", { name: "File type" });
+  await type.selectOption("Code");
+  await memory(page).getByRole("button", { name: "Overview" }).click();
+  await memory(page).getByRole("button", { name: /^standup-2026-11-27\.md/ }).click();
+  await expect(type).toHaveValue("Any");
+  await expect(memory(page).locator('[data-result="standup-2026-11-27.md"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("an excluded file type appears in no list and no export", async ({ page }) => {
+  await open(page, "memoryPrivacy");
+  await memory(page).getByRole("combobox", { name: "Kind of exclusion" }).selectOption("File type");
+  const input = memory(page).getByRole("textbox", { name: "Path or file type to exclude" });
+  await input.fill(".md");
+  await input.press("Enter");
+  await memory(page).getByRole("button", { name: "Export memory metadata" }).click();
+  await expect(memory(page).getByLabel("Exported metadata")).toContainText("pulse.ts");
+  await expect(memory(page).getByLabel("Exported metadata")).not.toContainText("standup-2026-11-27.md");
+  await memory(page).getByRole("button", { name: "Indexing activity" }).click();
+  await expect(memory(page).locator("[data-activity]").first()).toBeVisible();
+  await expect(memory(page)).not.toContainText("standup-2026-11-27.md");
+  await memory(page).getByRole("button", { name: "Overview" }).click();
+  await expect(memory(page)).toContainText("Recent discoveries");
+  await expect(memory(page)).not.toContainText("standup-2026-11-27.md");
+});
+
 for (const theme of ["dark", "light"])
-  for (const scene of ["memory", "memorySources", "memoryActivity", "memoryDelete", "memoryEmpty"])
+  for (const id of ["login3", "ptest", "apinotes", "mock"])
+    test(`axe: viewer ${id}, ${theme}`, async ({ page }) => {
+      await open(page, "memory");
+      await call(page, "openFile", id);
+      await expect(viewer(page).getByRole("button", { name: "Reveal in folder" })).toBeVisible();
+      await axe(page, '[data-testid="win-viewer"]', theme);
+    });
+
+for (const theme of ["dark", "light"])
+  for (const scene of ["memory", "memorySources", "memorySearch", "memoryAsk", "memoryContext", "memoryCollections", "memoryActivity", "memoryDelete", "memoryEmpty"])
     test(`axe: ${scene}, ${theme}`, async ({ page }) => {
       await open(page, scene);
       await expect(memory(page)).toContainText("simulated index");
-      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
-      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
-      expect((await new AxeBuilder({ page }).include('[data-testid="win-memory"]').analyze()).violations).toEqual([]);
+      await axe(page, '[data-testid="win-memory"]', theme);
     });

@@ -8,10 +8,12 @@ import { Button } from "../../ui/Button";
 import { CutCorner } from "../../ui/CutCorner";
 import { useHeldFocus } from "../../ui/useHeldFocus";
 import { Activity } from "./Activity";
+import { Context } from "./Context";
 import { nav } from "./go";
 import css from "./Memory.module.css";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
+import { Search } from "./Search";
 import { Sources } from "./Sources";
 
 const NAV: [Ui["section"], string, string][] = [
@@ -91,7 +93,8 @@ export default function MemoryApp() {
             : section === "sources" ? <Sources />
             : section === "activity" ? <Activity />
             : section === "privacy" ? <Privacy />
-            : <p className={css.page}>{section === "search" ? "Search memory" : "Collections and context"} is not built yet. Simulated.</p>}
+            : section === "search" ? <Search />
+            : <Context />}
         </div>
       </div>
     </div>

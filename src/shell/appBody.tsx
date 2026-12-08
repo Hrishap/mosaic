@@ -12,6 +12,7 @@ import SoftApp from '../apps/soft/App'
 import StoreApp from '../apps/store/App'
 import SettingsApp from '../apps/settings/App'
 import TerminalApp from '../apps/terminal/App'
+import ViewerApp from '../apps/viewer/App'
 import { perSoft } from './apps'
 import type { AppId } from './types'
 
@@ -28,8 +29,7 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   safe: SafeApp,
   store: StoreApp,
   memory: MemoryApp,
-  // Placeholder until the viewer is built.
-  viewer: function ViewerWindow() { return <p>Preview is not built yet. Simulated.</p> },
+  viewer: ViewerApp,
   ...perSoft((id) => function SoftWindow() { return <SoftApp id={id} /> }),
 };
 

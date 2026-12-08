@@ -43,6 +43,8 @@ export type MemoryState = MemData & { ui: Ui; persist: boolean }
 type Actions = {
   show(patch?: Partial<Ui>): void
   patchUi(patch: Partial<Ui>): void
+  /** A move inside the window: also resumes running scans. */
+  go(patch: Partial<Ui>): void
   add(path: string): void
   remove(id: string): void
   pause(id: string): void
@@ -173,6 +175,10 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
         kick()
       },
       patchUi,
+      go(patch) {
+        patchUi(patch)
+        kick()
+      },
       add(path) {
         const s = get()
         const error = folderError(s, path)
