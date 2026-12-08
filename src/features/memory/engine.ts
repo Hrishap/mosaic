@@ -36,10 +36,25 @@ const excluded = (d: MemData, path: string) => d.excl.some((e) => covers(e, path
 export const canRead = (d: MemData, path: string): boolean => !excluded(d, path) && sources(d).some((s) => s.searchable && within(path, s.path))
 
 export function index(d: MemData): MemFile[] {
-  if (d.demo === 'service' || d.demo === 'corrupt') return []
+  if (!serviceOk(d)) return []
   const ok = sources(d).filter((s) => s.searchable)
   // The path check as well as the id: stored data must not point a sample folder's id somewhere else.
   return FILES.filter((f) => ok.some((s) => s.id === f.src && within(f.path, s.path)) && !excluded(d, f.path))
+}
+
+const serviceOk = (d: MemData) => d.demo !== 'service' && d.demo !== 'corrupt'
+
+/** What global Search may list: permission, and a service that can answer. */
+export const searchReadable = (d: MemData, path: string): boolean => serviceOk(d) && canRead(d, path)
+
+/** Why global Search may be missing files, or ''. */
+export function searchNote(d: MemData): string {
+  if (!serviceOk(d)) return 'File search is unavailable. Open Memory to see why and fix it.'
+  if (d.deleted) return 'The memory index is deleted, so files are not listed. Rebuild it in Memory.'
+  const list = sources(d)
+  const scanning = list.filter((x) => x.searchable && x.status === 'Scanning files')
+  if (scanning.length) return `Still reading ${scanning.map((x) => `${x.path} (${x.scan}%)`).join(', ')}. Some results may be missing until it finishes.`
+  return list.some((x) => x.perm) ? '' : 'No folders are shared with search yet, so only apps and spaces appear. Choose folders in Memory to find files.'
 }
 
 /** Activity without the rows that name a file Memory may no longer read. `Skipped` rows stay: they record the exclusion. */

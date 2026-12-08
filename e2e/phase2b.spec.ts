@@ -115,12 +115,14 @@ test("search: one Tab stop for results with arrows, kinds filter, empty states a
   await field(page).fill("zzzz");
   await expect(dialog(page)).toContainText("Nothing found");
   await expect(dialog(page)).toContainText("Try fewer words or another kind. Folders you have not granted are not searched.");
-  await dialog(page).getByRole("button", { name: "Search in Memory with filters" }).click();
-  await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 4)");
-  await field(page).focus();
   await page.keyboard.press("Control+k");
   await expect(dialog(page)).toHaveCount(0);
   await expect(codeTitle(page)).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await field(page).fill("login");
+  await dialog(page).getByRole("button", { name: "Search in Memory with filters" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByTestId("win-memory").getByRole("textbox", { name: "Describe what you are looking for" })).toHaveValue("login");
 });
 
 test("search: Esc in the field closes and focus returns to the origin", async ({ page }) => {

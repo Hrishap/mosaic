@@ -4,6 +4,8 @@ import { usePreferences } from '../../store/preferences'
 import { swapScheduler, useShell } from '../../store/shell'
 import { useAI } from '../ai/store'
 import { useHistory } from '../history/store'
+import { index } from '../memory/engine'
+import { useMemory } from '../memory/store'
 import { useSafe } from '../safe/store'
 import { useSoftware, watchWindows } from '../software/store'
 import { BLANK, SAMPLE } from './engine'
@@ -25,6 +27,8 @@ beforeEach(() => {
   sched = createManualScheduler()
   swapScheduler(sched)
   useSoftware.getState().reset()
+  useMemory.getState().leave()
+  useMemory.getState().scene(null)
   useShell.setState(initial.shell, true) // the reset above leaves a toast
   ses = createSessionStore(sched, { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v), removeItem: (k) => void mem.delete(k) })
 })
@@ -159,6 +163,42 @@ describe('session store', () => {
     expect(useSoftware.getState().apps.vlc!.pin).toBe(false)
     s().reset()
     expect(useSoftware.getState().apps.vlc!.pin).toBe(true)
+  })
+
+  it('finishing setup with no folders empties Memory; chosen folders are all it reads', () => {
+    fresh({ grant: ['~/Notes'] })
+    s().finish()
+    expect(useMemory.getState().src.map((x) => x.path)).toEqual(['~/Notes'])
+    sched.step(460)
+    fresh({ grant: [] })
+    s().finish()
+    expect(useMemory.getState().src).toEqual([])
+    expect(index(useMemory.getState())).toEqual([])
+  })
+
+  // No page loads straight into a visit (the mode is never stored), so these are the two ways in.
+  it.each([['guest', { phase: 'login' }], ['safe', { phase: 'recovery', reason: 'startup' }]] as const)('a %s start from a loaded page shows an empty Memory until it is left', (kind, scene) => {
+    s().load(scene)
+    useMemory.getState().revoke('projects')
+    const own = useMemory.getState().src
+    if (kind === 'guest') s().guest()
+    else s().recover('safe')
+    expect(useMemory.getState().src).toEqual([])
+    s().signOut('login')
+    expect(useMemory.getState().src).toEqual(own)
+  })
+
+  it('a fresh session and a reset give the person their own Memory back; sign out stops its scan', () => {
+    const own = () => useMemory.getState().src.length
+    const n = own()
+    s().recover('safe'); s().recover('fresh')
+    expect(own()).toBe(n)
+    s().guest(); s().reset()
+    expect(own()).toBe(n)
+    useMemory.getState().scan('projects')
+    s().signOut('login')
+    sched.step(20_000)
+    expect(useMemory.getState().src.find((x) => x.id === 'projects')!.scan).toBe(0)
   })
 
   it('retry stays in recovery with the profile reason', () => {

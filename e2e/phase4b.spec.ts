@@ -272,3 +272,39 @@ for (const theme of ["dark", "light"])
       await expect(memory(page)).toContainText("simulated index");
       await axe(page, '[data-testid="win-memory"]', theme);
     });
+
+test("a folder turned off in Settings leaves global Search, which says why when the index is deleted", async ({ page }) => {
+  await open(page, "settings");
+  const settings = page.getByTestId("win-settings");
+  const search = page.getByRole("dialog", { name: "Universal search" });
+  await settings.getByRole("button", { name: /^Memory and index/ }).click();
+  await settings.getByRole("switch", { name: "~/Projects" }).click();
+  await expect(settings.getByRole("switch", { name: "~/Projects" })).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Control+k");
+  await search.getByRole("textbox").fill("pulse");
+  await expect(search).toContainText("pulse-v2-design.pdf");
+  expect(await search.innerHTML()).not.toMatch(/pulse\.ts|pulse\.test\.ts/);
+  await page.keyboard.press("Escape");
+
+  const ask = settings.getByRole("alertdialog", { name: "Delete the memory index" });
+  const del = settings.getByRole("button", { name: "Delete index…" });
+  await del.click();
+  await expect(ask.getByRole("button", { name: "Keep index" })).toBeFocused();
+  await expect(ask).toContainText("This cannot be undone.");
+  await ask.getByRole("button", { name: "Delete index", exact: true }).click();
+  await expect(del).toBeFocused();
+  await page.keyboard.press("Control+k");
+  await expect(search.getByRole("alert")).toHaveText("The memory index is deleted, so files are not listed. Rebuild it in Memory.");
+  await search.getByRole("textbox").fill("pulse");
+  await expect(search).not.toContainText("pulse-v2-design.pdf");
+});
+
+for (const [name, scene, button] of [["guest", "login", "Start guest session"], ["safe startup", "recovery", "Start in safe startup mode"]] as const)
+  test(`${name} entered from a loaded page shows an empty Memory`, async ({ page }) => {
+    await open(page, scene);
+    if (scene === "login") await page.getByRole("button", { name: /Guest/ }).click();
+    await page.getByRole("button", { name: button }).click();
+    await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Memory", exact: true }).click();
+    await expect(memory(page)).toContainText("simulated index");
+    expect(await memory(page).innerHTML()).not.toContain("~/Projects");
+  });

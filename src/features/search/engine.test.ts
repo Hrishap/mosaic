@@ -4,7 +4,7 @@ import { INITIAL } from "../../apps/files/fixtures";
 import { initialSets, snapshots, type SpaceId } from "../../shell/fixtures";
 import { EMPTY_HEADING, KINDS, search as engine, strength, type Live } from "./engine";
 
-const LIVE: Live = { fixed: false, ran: false, snaps: snapshots(), sets: initialSets() };
+const LIVE: Live = { fixed: false, ran: false, snaps: snapshots(), sets: initialSets(), readable: () => true };
 const search = (query: string, fs: typeof INITIAL, current: SpaceId, live: Partial<Live> = {}) => engine(query, fs, current, { ...LIVE, ...live });
 const one = (name: string, live: Partial<Live> = {}) => search(name, INITIAL, "dev", live).find((r) => r.name === name)!;
 const body = (name: string, live: Partial<Live> = {}) => {
@@ -28,6 +28,17 @@ describe("search", () => {
     expect(search("apps", INITIAL, "dev").map((r) => r.score)).toEqual([2, 2]);
     const scores = search("pulse", INITIAL, "dev").map((r) => r.score);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  });
+
+  it("drops files Memory may not read, and keeps Apps and Spaces", () => {
+    const readable = (path: string) => !path.startsWith("~/Projects/devpulse/tests") && !path.startsWith("~/Downloads");
+    const names = search("", INITIAL, "dev", { readable }).map((r) => r.name);
+    expect(names).toEqual(expect.arrayContaining(["pulse.ts", "Terminal", "DevPulse"]));
+    for (const gone of ["pulse.test.ts", "login-flow-v3.png", "pulse-v2-design.pdf", "pulse-api-notes.md"]) expect(names).not.toContain(gone);
+    const none = search("", INITIAL, "dev", { readable: () => false });
+    expect(none.map((r) => r.kind).sort()).toEqual(["Apps", "Spaces"]);
+    // nor is an unreadable file named inside another result
+    expect(JSON.stringify(search("", INITIAL, "dev", { readable, fixed: true }))).not.toContain("pulse.test.ts");
   });
 
   it("needs every word, ignoring case", () => {

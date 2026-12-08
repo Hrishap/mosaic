@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ask, canRead, cleanPath, defaultData, exclusionError, exclusionValue, folderError, index, NO_FILTERS, parseMemory, related, scanStep, searchMemory, serializeMemory, sources, summary, type MemData , visibleActivity } from './engine'
+import { ask, canRead, cleanPath, defaultData, exclusionError, exclusionValue, folderError, index, NO_FILTERS, parseMemory, related, scanStep, searchMemory, searchNote, searchReadable, serializeMemory, sources, summary, type MemData , visibleActivity } from './engine'
 
 const d = defaultData()
 const withMd: MemData = { ...d, excl: [...d.excl, { id: 'e9', kind: 'File type', value: '*.md', n: 0, src: '' }] }
@@ -188,5 +188,22 @@ describe('summary', () => {
     expect(act({ indexing: false })).toBe('resumeAll')
     expect(act({ rebuilding: true })).toBe('activity')
     expect(summary(defaultData(true))).toMatchObject({ total: 0, health: 'Nothing selected', last: 'Never', banner: { act: 'add' } })
+  })
+})
+
+describe('global Search', () => {
+  const path = '~/Projects/devpulse/src/api/pulse.ts'
+  it('lists no file while the service is down or the index damaged, though permission stands', () => {
+    for (const demo of ['service', 'corrupt'] as const) {
+      expect(canRead({ ...defaultData(), demo }, path)).toBe(true)
+      expect(searchReadable({ ...defaultData(), demo }, path)).toBe(false)
+    }
+    expect(searchReadable({ ...defaultData(), demo: 'storage' }, path)).toBe(true)
+  })
+  it('says why files may be missing', () => {
+    expect(searchNote({ ...defaultData(), demo: 'service' })).toBe('File search is unavailable. Open Memory to see why and fix it.')
+    expect(searchNote({ ...defaultData(), deleted: true })).toBe('The memory index is deleted, so files are not listed. Rebuild it in Memory.')
+    expect(searchNote(defaultData())).toBe('Still reading ~/Notes (64%). Some results may be missing until it finishes.')
+    expect(searchNote(defaultData(true))).toBe('No folders are shared with search yet, so only apps and spaces appear. Choose folders in Memory to find files.')
   })
 })

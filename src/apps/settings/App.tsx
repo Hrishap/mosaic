@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import type { Prefs } from "../../features/preferences/engine";
 import { effectiveTheme } from "../../shell/scenes";
 import { useSession } from "../../features/session/store";
+import { sources, summary } from "../../features/memory/engine";
+import { useMemory } from "../../features/memory/store";
 import { useNotify } from "../../features/notify/store";
 import { useQuick } from "../../features/quick/store";
 import { useSoftware } from "../../features/software/store";
@@ -172,16 +174,16 @@ function AIPermissions() {
   );
 }
 
-// The confirm box is the only step before the stored preferences are removed.
-function Session() {
+// The confirm box is the only step before something is removed for good.
+function Confirmed({ name, desc, label, title, body, yes, no, run }: { name: string; desc: string; label: string; title: string; body: string; yes: string; no: string; run: () => void }) {
   const uid = useId();
   const [confirm, setConfirm] = useState(false);
-  const resetRef = useRef<HTMLButtonElement>(null);
-  const back = useRef(false); // focus returns to Reset… once it is rendered again
+  const trigger = useRef<HTMLButtonElement>(null);
+  const back = useRef(false); // focus returns to the trigger once it is rendered again
   useEffect(() => {
     if (confirm || !back.current) return;
     back.current = false;
-    resetRef.current?.focus();
+    trigger.current?.focus();
   }, [confirm]);
   const keep = () => {
     back.current = true;
@@ -193,6 +195,48 @@ function Session() {
     e.preventDefault(); // the desktop's Esc must not also close the toast or a panel
     keep();
   };
+  return (
+    <>
+      <Row name={name} desc={desc}>
+        {!confirm && <button ref={trigger} type="button" className={css.reset} onClick={() => setConfirm(true)}>{label}</button>}
+      </Row>
+      {confirm && (
+        <div role="alertdialog" aria-label={name} aria-describedby={`${uid}body`} className={css.confirm} onKeyDownCapture={onKey}>
+          <strong>{title}</strong>
+          <p id={`${uid}body`}>{body}</p>
+          <div className={css.actions}>
+            <Button size={32} variant="danger" onClick={() => { run(); keep(); }}>{yes}</Button>
+            <Button size={32} autoFocus onClick={keep}>{no}</Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function MemoryIndex() {
+  const m = useMemory();
+  const list = sources(m);
+  const state = m.deleted ? "The index is deleted. Rebuild it in Memory."
+    : !list.some((x) => x.perm) ? "No folder is selected, so nothing is indexed"
+    : m.indexing ? `${summary(m).total.toLocaleString("en-US")} sample items indexed` : "Paused. Existing entries remain searchable.";
+  return (
+    <>
+      <Group name="Index">
+        <Switch name="Index new and changed files" desc={state} on={m.indexing} flip={m.indexing ? m.pauseAll : m.resumeAll} />
+        <Action name="Personal Memory" desc="Sources, search, activity and exclusions" label="Open Memory" run={() => { m.show({ section: "overview" }); focusWindow("memory"); }} />
+        <Confirmed name="Delete the memory index" desc="Your files are kept" label="Delete index…" title="Delete the whole memory index?" body="Search loses content matches until folders are indexed again. Your files stay where they are. This cannot be undone." yes="Delete index" no="Keep index" run={m.deleteIndex} />
+      </Group>
+      {list.length > 0 && (
+        <Group name="Folders search may read">
+          {list.map((x) => <Switch key={x.id} name={x.path} desc={x.status} on={x.perm} flip={() => (x.perm ? m.revoke(x.id) : m.grant(x.id))} />)}
+        </Group>
+      )}
+    </>
+  );
+}
+
+function Session() {
   const profile = useSession((x) => x.profile);
   const reset = () => {
     usePreferences.getState().reset();
@@ -200,6 +244,7 @@ function Session() {
     useNotify.getState().reset();
     useQuick.getState().reset();
     useSoftware.getState().reset(); // after the session reset: a visit would keep the saved software data
+    useMemory.getState().reset(); // likewise
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload is the point: it re-reads the cleared storage
     window.location.assign(`${window.location.origin}/`);
   };
@@ -215,19 +260,7 @@ function Session() {
         <Action name="Startup recovery" desc="Preview startup failure screens" label="Recovery" run={() => useSession.getState().power("recovery")} />
       </Group>
       <Group name="Prototype testing">
-        <Row name="Reset demo setup" desc="Clears the preferences saved in this browser">
-          {!confirm && <button ref={resetRef} type="button" className={css.reset} onClick={() => setConfirm(true)}>Reset…</button>}
-        </Row>
-        {confirm && (
-          <div role="alertdialog" aria-label="Reset demo setup" aria-describedby={`${uid}reset`} className={css.confirm} onKeyDownCapture={onKey}>
-            <strong>Reset demo setup?</strong>
-            <p id={`${uid}reset`}>Clears the preferences saved in this browser and reloads. Everything from this session is lost. This cannot be undone.</p>
-            <div className={css.actions}>
-              <Button size={32} variant="danger" onClick={reset}>Reset and reload</Button>
-              <Button size={32} autoFocus onClick={keep}>Cancel</Button>
-            </div>
-          </div>
-        )}
+        <Confirmed name="Reset demo setup" desc="Clears the preferences saved in this browser" label="Reset…" title="Reset demo setup?" body="Clears the preferences saved in this browser and reloads. Everything from this session is lost. This cannot be undone." yes="Reset and reload" no="Cancel" run={reset} />
       </Group>
     </>
   );
@@ -236,11 +269,7 @@ function Session() {
 const PAGES: Record<SettingsSection, () => ReactNode> = {
   appearance: Appearance,
   windows: Windows,
-  memory: () => (
-    <Group name="Index">
-      <Action name="Personal Memory" desc="Sources, search, activity and exclusions" label="Open Memory" run={later("Memory", 4)} />
-    </Group>
-  ),
+  memory: MemoryIndex,
   ai: AIPermissions,
   modes: () => (
     <Group name="Adaptive Modes">

@@ -246,6 +246,19 @@ describe('what is kept', () => {
     expect(m().src.find((x) => x.id === 'projects')!.perm).toBe(false)
     expect(storage.data.get(KEY)).toBe(kept)
   })
+  it('a reset during a visit shows the visit’s empty Memory', () => {
+    visiting = true; m().visit(); m().reset()
+    expect(m()).toMatchObject({ src: [], colls: [], act: [] })
+    expect(toast()?.body).toBe('This visit starts with no folders.')
+  })
+  it('a scene call during a visit keeps the held data', () => {
+    m().revoke('projects')
+    visiting = true; m().visit()
+    m().scene(null)
+    expect(m().src).toEqual([]) // the visit never sees the person’s stored data
+    m().scene('memory'); m().leave(); visiting = false
+    expect(m().src.find((x) => x.id === 'projects')!.perm).toBe(false)
+  })
   it('idle stops the scan', () => {
     m().show(); m().idle()
     expect(timers).toBe(0)

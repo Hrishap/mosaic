@@ -363,18 +363,20 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
       reset() {
         stop()
         // A reset during a visit resets only the visit: the person's saved data and `own` stay.
-        if (!deps.visiting()) {
+        const visit = deps.visiting()
+        if (!visit) {
           own = null
           if (get().persist) { try { storage?.removeItem(KEY) } catch { /* blocked */ } saved = '' }
         }
-        set({ ...defaultData(), ui: memUi() })
-        say('Memory demo data restored', 'Sample folders, collections, exclusions and activity are back.', 'mint')
+        set({ ...defaultData(visit), ui: memUi() })
+        say('Memory demo data restored', visit ? 'This visit starts with no folders.' : 'Sample folders, collections, exclusions and activity are back.', 'mint')
       },
       scene(id) {
         stop()
-        own = null
         const view: Partial<Ui> = id !== null && Object.hasOwn(SCENES, id) ? SCENES[id as MemScene] : {}
-        set({ ...((id === null && stored()) || defaultData(id === 'startup' || id === 'memoryEmpty')), ui: { ...memUi(), ...view }, persist: id === null })
+        // `own` is left held: only leave() returns it, and a visit never sees the stored data.
+        const data = id === null ? (own ? defaultData(true) : stored() ?? defaultData()) : defaultData(id === 'startup' || id === 'memoryEmpty')
+        set({ ...data, ui: { ...memUi(), ...view }, persist: id === null })
       },
     }
   })
