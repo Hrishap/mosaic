@@ -11,8 +11,8 @@ export function launcherApps(wins: Win[], query: string, installed: Installed): 
   const q = query.trim().toLowerCase()
   const soft = (a: AppId) => (a.startsWith('x-') ? (a.slice(2) as SoftId) : null)
   const pinned = (a: AppId) => { const id = soft(a); return !!id && !!installed[id]?.lpin }
-  // A catalogue app is listed once installed, if it has a window; the Software Center only when searched for.
-  const listed = (a: AppId) => { const id = soft(a); return id ? !!installed[id] && !CATALOG[id].noOpen : a !== 'store' || !!q }
+  // A catalogue app is listed once installed, if it has a window; the Software Center and Memory only when searched for; the viewer never.
+  const listed = (a: AppId) => { const id = soft(a); return id ? !!installed[id] && !CATALOG[id].noOpen : a !== 'viewer' && ((a !== 'store' && a !== 'memory') || !!q) }
   return [...here, ...rest]
     .filter((a) => listed(a) && APPS[a].name.toLowerCase().includes(q))
     .sort((a, b) => Number(pinned(b)) - Number(pinned(a)))

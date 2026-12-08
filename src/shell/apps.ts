@@ -6,7 +6,7 @@ export const perSoft = <T>(make: (id: SoftId) => T) =>
   Object.fromEntries(SOFT_IDS.map((id) => [`x-${id}`, make(id)])) as Record<`x-${SoftId}`, T>
 
 // Windows the AI never sees: no chip, no drop target, no "Ask MOSAIC AI" menu item.
-export const AI_BLIND: AppId[] = ['settings', 'safe', 'store', ...SOFT_IDS.map((id) => `x-${id}` as const)]
+export const AI_BLIND: AppId[] = ['settings', 'safe', 'store', 'memory', 'viewer', ...SOFT_IDS.map((id) => `x-${id}` as const)]
 
 // Source: Desktop.dc.html extApps(). Kinds without a glyph of their own use the editor's.
 const CODE_GLYPH = 'M7 12L12 17L7 22V18L8.500 17L7 16ZM14 20H24V23H14Z'
@@ -40,5 +40,7 @@ export const APPS: Record<
   settings: { name: 'Settings', color: '--app-settings', glyph: 'M6 11H18V9H22V11H26V14H22V16H18V14H6ZM6 20H10V18H14V20H26V23H14V25H10V23H6Z', title: 'system preferences', w: 940, h: 680 },
   safe: { name: 'Safe Space', color: '--amb', glyph: 'M7 7H13V10H10V13H7ZM19 7H25V13H22V10H19ZM7 19H10V22H13V25H7ZM22 19H25V25H19V22H22ZM13 13H19V19H13Z', title: 'isolated · temporary', w: 1080, h: 740 },
   store: { name: 'Software Center', color: '--mint', glyph: 'M4 4H15V15H4ZM17 4H28V15L22 15L17 10ZM4 17H15V28H4ZM17 22H21V17H24V22H28V25H24V30H21V25H17Z', title: 'applications · demo', w: 1260, h: 828 },
+  memory: { name: 'Memory', color: '--app-mem', glyph: 'M5 6H27V12H5ZM8 14H24V19H8ZM11 21H21V27H11Z', title: 'permitted sources · simulated', w: 1260, h: 828 },
+  viewer: { name: 'Preview', color: '--app-term', glyph: 'M7 6H25V26H7ZM10 10V22H22V10Z', title: 'original file', w: 560, h: 700 },
   ...perSoft((id) => ({ name: CATALOG[id].name, color: CATALOG[id].color, glyph: KIND_GLYPHS[CATALOG[id].kind] ?? CODE_GLYPH, title: 'simulated application', w: 760, h: 540 })),
 }

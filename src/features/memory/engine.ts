@@ -42,6 +42,10 @@ export function index(d: MemData): MemFile[] {
   return FILES.filter((f) => ok.some((s) => s.id === f.src && within(f.path, s.path)) && !excluded(d, f.path))
 }
 
+/** Activity without the rows that name a file Memory may no longer read. `Skipped` rows stay: they record the exclusion. */
+export const visibleActivity = (d: MemData): Activity[] =>
+  d.act.filter(({ file, path, op }) => op === 'Skipped' || path === '—' || file === path || path.endsWith(`/${file}`) || canRead(d, `${path}/${file}`))
+
 /* ---------- typed values ---------- */
 
 export const cleanPath = (path: string): string => path.trim().replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1')

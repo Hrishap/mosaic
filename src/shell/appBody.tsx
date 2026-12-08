@@ -26,6 +26,9 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   settings: SettingsApp,
   safe: SafeApp,
   store: StoreApp,
+  // Placeholders until the Memory window and the viewer are built.
+  memory: function MemoryWindow() { return <p>Memory is not built yet. Simulated.</p> },
+  viewer: function ViewerWindow() { return <p>Preview is not built yet. Simulated.</p> },
   ...perSoft((id) => function SoftWindow() { return <SoftApp id={id} /> }),
 };
 

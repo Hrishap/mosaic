@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ask, canRead, cleanPath, defaultData, exclusionError, exclusionValue, folderError, index, NO_FILTERS, parseMemory, related, scanStep, searchMemory, serializeMemory, sources, type MemData } from './engine'
+import { ask, canRead, cleanPath, defaultData, exclusionError, exclusionValue, folderError, index, NO_FILTERS, parseMemory, related, scanStep, searchMemory, serializeMemory, sources, type MemData , visibleActivity } from './engine'
 
 const d = defaultData()
 const withMd: MemData = { ...d, excl: [...d.excl, { id: 'e9', kind: 'File type', value: '*.md', n: 0, src: '' }] }
@@ -146,5 +146,31 @@ describe('stored data', () => {
     expect(p.act).toHaveLength(1)
     expect(p.rel).toEqual({ removed: { r1: true }, kind: { r1: 'Related' }, kept: {} })
     expect(p.seq).toBe(20)
+  })
+})
+
+describe('visibleActivity', () => {
+  const names = (d: ReturnType<typeof defaultData>) => visibleActivity(d).map((a) => a.file)
+  const d = defaultData()
+  const revoke = (id: string) => ({ ...d, src: d.src.map((s) => (s.id === id ? { ...s, perm: false, indexed: false } : s)) })
+
+  it('shows every sample row while the folders are searchable', () => {
+    expect(visibleActivity(d)).toEqual(d.act)
+  })
+  it('hides file names from a revoked folder, keeping folder and Skipped rows', () => {
+    const shown = names(revoke('projects'))
+    expect(shown).not.toContain('review-board.sketch')
+    expect(shown).not.toContain('slides-week9.pdf')
+    expect(shown).not.toContain('private-keys')
+    expect(shown).toEqual(expect.arrayContaining(['.env', 'node_modules', '~/Notes', 'ASSETS', 'standup-2026-11-27.md']))
+  })
+  it('hides excluded files, by folder and by type', () => {
+    expect(names({ ...d, excl: [{ id: 'e', kind: 'Folder', value: '~/Notes/study', n: 0, src: 'notes' }] })).not.toContain('database-replication.md')
+    expect(names({ ...d, excl: [{ id: 'e', kind: 'File type', value: '*.md', n: 0, src: '' }] })).not.toContain('standup-2026-11-27.md')
+  })
+  it('keeps rows that name no file after the index is deleted', () => {
+    const rows = [{ id: 30, file: 'Memory index', path: '—', op: 'Scan' as const, time: '14:20', result: '' }]
+    expect(visibleActivity({ ...d, deleted: true, act: rows })).toEqual(rows)
+    expect(names({ ...d, deleted: true })).not.toContain('standup-2026-11-27.md')
   })
 })

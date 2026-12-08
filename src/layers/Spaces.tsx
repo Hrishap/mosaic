@@ -21,6 +21,8 @@ const HOLDS: Record<AppId, string> = {
   settings: "System preferences",
   safe: "Isolated · temporary",
   store: "Applications · demo",
+  memory: "Permitted sources · simulated",
+  viewer: "File preview · simulated",
   ...perSoft(() => "Simulated application"),
 };
 

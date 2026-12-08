@@ -25,6 +25,10 @@ describe('launcherApps', () => {
     for (const hidden of ['x-blender', 'x-git', 'x-kernel', 'store']) expect(ids).not.toContain(hidden)
     expect(launcherApps(wins, 'soft', {}).map((a) => a.app)).toEqual(['store'])
   })
+  it('lists Memory only when searched for, and the viewer never', () => {
+    expect(launcherApps(wins, 'memory', {}).map((a) => a.app)).toEqual(['memory'])
+    expect(launcherApps(wins, 'preview', {})).toEqual([])
+  })
 })
 
 describe('layer state', () => {

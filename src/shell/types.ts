@@ -1,7 +1,7 @@
 import type { SoftId } from '../features/software/fixtures'
 
 // `x-<id>` is the window of a catalogue app in the simulated Software Center.
-export type AppId = 'code' | 'web' | 'term' | 'files' | 'notes' | 'pdf' | 'ledger' | 'settings' | 'safe' | 'store' | `x-${SoftId}`
+export type AppId = 'code' | 'web' | 'term' | 'files' | 'notes' | 'pdf' | 'ledger' | 'settings' | 'safe' | 'store' | 'memory' | 'viewer' | `x-${SoftId}`
 
 export type Rect = { x: number; y: number; w: number; h: number }
 
