@@ -36,7 +36,7 @@
 .choice:hover { background: var(--tab); }
 .choice[aria-pressed="true"] { background: var(--hi); color: var(--hit); font-weight: 600; }
 .reset { height: 32px; padding: 0 var(--space-4); border: 0; background: transparent; color: var(--red); box-shadow: inset 0 0 0 2px var(--red); font: 700 13px var(--font-ui); cursor: pointer; }
-.cat:focus-visible, .swatch:focus-visible, .switch:focus-visible, .choice:focus-visible, .reset:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.cat:focus-visible, .swatch:focus-visible, .switch:focus-visible, .choice:focus-visible, .reset:focus-visible, .value:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .choice[aria-pressed="true"]:focus-visible { outline-color: var(--hit); outline-offset: -4px; }
 .swatch[aria-pressed="true"]:focus-visible { outline-offset: -4px; }
 .confirm { margin-top: var(--space-3); padding: 14px var(--space-4); border-left: 6px solid var(--amb); background: var(--win); }

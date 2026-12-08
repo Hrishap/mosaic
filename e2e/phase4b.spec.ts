@@ -292,7 +292,10 @@ test("a folder turned off in Settings leaves global Search, which says why when 
   await expect(ask.getByRole("button", { name: "Keep index" })).toBeFocused();
   await expect(ask).toContainText("This cannot be undone.");
   await ask.getByRole("button", { name: "Delete index", exact: true }).click();
-  await expect(del).toBeFocused();
+  // gone, so it cannot be deleted twice; focus lands on what replaced the button
+  await expect(del).toHaveCount(0);
+  await expect(settings).toContainText("Deleted. Nothing is indexed.");
+  await expect(settings.getByText("Deleted", { exact: true })).toBeFocused();
   await page.keyboard.press("Control+k");
   await expect(search.getByRole("alert")).toHaveText("The memory index is deleted, so files are not listed. Rebuild it in Memory.");
   await search.getByRole("textbox").fill("pulse");

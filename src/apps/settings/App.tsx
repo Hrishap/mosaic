@@ -175,11 +175,11 @@ function AIPermissions() {
 }
 
 // The confirm box is the only step before something is removed for good.
-function Confirmed({ name, desc, label, title, body, yes, no, run }: { name: string; desc: string; label: string; title: string; body: string; yes: string; no: string; run: () => void }) {
+function Confirmed({ name, desc, label, title, body, yes, no, run, done }: { name: string; desc: string; label: string; title: string; body: string; yes: string; no: string; run: () => void; done?: string }) {
   const uid = useId();
   const [confirm, setConfirm] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const back = useRef(false); // focus returns to the trigger once it is rendered again
+  const trigger = useRef<HTMLElement>(null);
+  const back = useRef(false); // focus returns to the trigger, or what replaced it, once that is rendered
   useEffect(() => {
     if (confirm || !back.current) return;
     back.current = false;
@@ -198,7 +198,8 @@ function Confirmed({ name, desc, label, title, body, yes, no, run }: { name: str
   return (
     <>
       <Row name={name} desc={desc}>
-        {!confirm && <button ref={trigger} type="button" className={css.reset} onClick={() => setConfirm(true)}>{label}</button>}
+        {done ? <span ref={trigger} tabIndex={-1} className={css.value}>{done}</span>
+          : !confirm && <button ref={(el) => { trigger.current = el; }} type="button" className={css.reset} onClick={() => setConfirm(true)}>{label}</button>}
       </Row>
       {confirm && (
         <div role="alertdialog" aria-label={name} aria-describedby={`${uid}body`} className={css.confirm} onKeyDownCapture={onKey}>
@@ -225,7 +226,7 @@ function MemoryIndex() {
       <Group name="Index">
         <Switch name="Index new and changed files" desc={state} on={m.indexing} flip={m.indexing ? m.pauseAll : m.resumeAll} />
         <Action name="Personal Memory" desc="Sources, search, activity and exclusions" label="Open Memory" run={() => { m.show({ section: "overview" }); focusWindow("memory"); }} />
-        <Confirmed name="Delete the memory index" desc="Your files are kept" label="Delete index…" title="Delete the whole memory index?" body="Search loses content matches until folders are indexed again. Your files stay where they are. This cannot be undone." yes="Delete index" no="Keep index" run={m.deleteIndex} />
+        <Confirmed name="Delete the memory index" desc={m.deleted ? "Deleted. Nothing is indexed." : "Your files are kept"} done={m.deleted ? "Deleted" : undefined} label="Delete index…" title="Delete the whole memory index?" body="Search loses content matches until folders are indexed again. Your files stay where they are. This cannot be undone." yes="Delete index" no="Keep index" run={m.deleteIndex} />
       </Group>
       {list.length > 0 && (
         <Group name="Folders search may read">
