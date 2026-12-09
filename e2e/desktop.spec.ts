@@ -892,8 +892,8 @@ test("menu: native menu stays in editable targets and is blocked elsewhere", asy
 test("toast: closes after 7 s on the manual scheduler, not before", async ({ page }) => {
   await openDesktop(page);
   await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.manual());
-  await spine(page).getByRole("button", { name: "Modes", exact: true }).click();
-  await expect(toast(page)).toContainText("Not built yet (Phase 4)");
+  await spine(page).getByRole("button", { name: "Agent Hub", exact: true }).click();
+  await expect(toast(page)).toContainText("Not built yet (Phase 5)");
   await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.step(6900));
   await expect(toast(page)).toBeVisible();
   await page.evaluate(() => (window as unknown as { __scheduler: Sched }).__scheduler.step(200));

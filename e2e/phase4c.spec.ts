@@ -153,3 +153,20 @@ test("'Never' stops that suggestion and Settings can restore it", async ({ page 
   await hint(page, "study");
   await expect(card(page)).toBeVisible();
 });
+
+const SCENES: [string, (p: Page) => ReturnType<Page["getByText"]>][] = [
+  ["modes", (p) => p.getByTestId("win-modes")],
+  ["modeBuilder", (p) => p.getByRole("heading", { name: "New mode" })],
+  ["modeSuggestions", (p) => p.getByTestId("win-modes").getByRole("switch")],
+  ["modeReview", (p) => p.getByRole("dialog", { name: "Review mode changes" })],
+  ["modeSwitcher", (p) => p.getByRole("dialog", { name: "Switch mode" })],
+  ["modeSuggest", (p) => p.getByRole("status", { name: "Mode suggestion" })],
+  ["modeMeeting", (p) => p.getByRole("status", { name: "Meeting privacy" })],
+];
+for (const [scene, probe] of SCENES) {
+  test(`scene ${scene} shows its state and saves nothing`, async ({ page }) => {
+    await open(page, scene);
+    await expect(probe(page).first()).toBeVisible();
+    expect(await stored(page)).toBeNull();
+  });
+}

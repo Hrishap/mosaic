@@ -440,6 +440,21 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
         stop('run'); stop('card')
         const d = scene === null ? (own ? defaultData(true) : stored() ?? defaultData()) : defaultData(scene === 'startup')
         set({ ...d, rev: null, run: null, undoable: null, draft: null, card: null, hinted: null, dismissed: [], ui: uiOf(d), persist: scene === null })
+        if (scene === null) return
+        // Scenes only show a state: persist is off, so none of this is written.
+        const g = get()
+        if (scene === 'modes') ui({ sel: 'developer', page: 'home', step: 0 })
+        if (scene === 'modeSuggestions') ui({ sel: 'study', page: 'suggest', step: 0 })
+        if (scene === 'modeBuilder') { g.newDraft(); g.field('name', 'Evening Reading'); g.field('desc', 'Papers and notes after dinner.') }
+        if (scene === 'modeReview') g.review('study')
+        if (scene === 'modeSwitcher') set({ previous: 'study' })
+        if (scene === 'modeSuggest') g.hint('study')
+        if (scene === 'modeMeeting') {
+          const t = byId('meeting')
+          if (!t) return
+          set({ active: 'meeting', previous: 'developer', hid: true, startedFocus: true, allowBy: t.name, presenting: { layout: 'Present', hidden: ['Code', 'Browser', 'Terminal'] } })
+          useQuick.setState({ focus: true, focusPreset: 'custom', focusMin: t.focusMin })
+        }
       },
     }
   })
