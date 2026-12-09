@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 type Hooks = { __memory: { getState(): { show(): void } & Record<string, (...args: unknown[]) => void> }; __scheduler: { manual(): void; step(ms: number): void } };
@@ -266,7 +266,7 @@ for (const theme of ["dark", "light"])
     });
 
 for (const theme of ["dark", "light"])
-  for (const scene of ["memory", "memorySources", "memorySearch", "memoryAsk", "memoryContext", "memoryCollections", "memoryActivity", "memoryDelete", "memoryEmpty"])
+  for (const scene of ["memory", "memorySources", "memorySearch", "memoryAsk", "memoryContext", "memoryCollections", "memoryActivity", "memoryPrivacy", "memoryDelete", "memoryEmpty"])
     test(`axe: ${scene}, ${theme}`, async ({ page }) => {
       await open(page, scene);
       await expect(memory(page)).toContainText("simulated index");
@@ -311,3 +311,79 @@ for (const [name, scene, button] of [["guest", "login", "Start guest session"], 
     await expect(memory(page)).toContainText("simulated index");
     expect(await memory(page).innerHTML()).not.toContain("~/Projects");
   });
+
+test("keyboard only: Spine, Memory, add ~/Research, search, open a source, delete the index", async ({ page }) => {
+  await open(page, "desktop");
+  await manual(page);
+  const enter = async (target: Locator) => {
+    await expect(target).toBeVisible();
+    // Shift+Tab when the target is behind: a full lap of the desktop is slow enough to eat the timeout.
+    const back = await target.evaluate((e) => !!(e.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING));
+    for (let i = 0; i < 200 && !(await target.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press(back ? "Shift+Tab" : "Tab");
+    await expect(target).toBeFocused();
+    expect(await target.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe("none");
+    await page.keyboard.press("Enter");
+  };
+  const section = (name: RegExp) => memory(page).getByRole("navigation", { name: "Memory sections" }).getByRole("button", { name });
+  await enter(page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Memory", exact: true }));
+  await enter(section(/^Indexed sources/));
+  await enter(memory(page).getByRole("button", { name: "Add folder" }));
+  await enter(memory(page).getByRole("button", { name: "~/Research" }));
+  await step(page, 1300 * 10);
+  await expect(row(page, "~/Research")).toContainText("Up to date");
+  await enter(section(/^Search memory/));
+  await enter(memory(page).getByRole("textbox", { name: "Describe what you are looking for" }));
+  await page.keyboard.type("cache survey");
+  await enter(memory(page).locator('[data-result="cache-survey.pdf"]'));
+  await enter(memory(page).getByRole("button", { name: "Open file" }));
+  await expect(viewer(page)).toContainText("~/Research/cache-survey.pdf");
+  await enter(section(/^Exclusions and privacy/));
+  await enter(memory(page).getByRole("button", { name: "Delete memory index" }));
+  const ask = memory(page).getByRole("alertdialog", { name: "Delete memory index" });
+  await expect(ask.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await enter(ask.getByRole("button", { name: "Delete memory index" }));
+  await expect(memory(page).getByRole("alert")).toContainText("The memory index is deleted");
+});
+
+for (const mode of ["reduce motion", "OS reduced motion", "reduce transparency"] as const)
+  test(`a scan running, ${mode}`, async ({ page }) => {
+    const prefs = { v: 1, motion: mode === "reduce motion" ? "off" : "on", transparency: mode === "reduce transparency" ? "off" : "on" };
+    await page.addInitScript((p) => localStorage.setItem("mosaic.system.v1", p), JSON.stringify(prefs));
+    if (mode === "OS reduced motion") await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "memorySources");
+    await manual(page);
+    await memory(page).getByRole("button", { name: "Add folder" }).click();
+    await memory(page).getByRole("button", { name: "~/Research" }).click();
+    await step(page, 1300);
+    await expect(row(page, "~/Research")).toContainText("Scanning files"); // the state is in words
+    await expect(row(page, "~/Research").getByRole("progressbar")).toBeVisible();
+    if (mode !== "reduce transparency") await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+    // docs/03 section 4: the 48 px ambient shadow goes with either Reduce setting.
+    await expect(memory(page).locator('[data-active="true"]:not([data-wintab])')).not.toHaveCSS("box-shadow", /48px/);
+    await step(page, 1300 * 10);
+    await expect(row(page, "~/Research")).toContainText("Up to date");
+  });
+
+test("unreadable saved data still loads the sample folders", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  await page.addInitScript(() => localStorage.setItem("mosaic.memory.v1", "{"));
+  await open(page, "");
+  await call(page, "show", { section: "sources" });
+  await expect(row(page, "~/Projects")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("setup with no folders, then Ctrl K, lists no files", async ({ page }) => {
+  await open(page, "setupreview"); // Memory still holds the sample folders here
+  await page.evaluate(() => (window as unknown as { __session: { getState(): { setGrant(paths: string[]): void } } }).__session.getState().setGrant([]));
+  await page.getByRole("button", { name: "Finish setup" }).click();
+  await expect(page.getByTestId("session-setup")).toHaveCount(0);
+  const search = page.getByRole("dialog", { name: "Universal search" });
+  // finishing setup leaves focus on the body, where desktop shortcuts are not heard
+  await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Applications" }).focus();
+  await page.keyboard.press("Control+k");
+  await search.getByRole("textbox").fill("pulse");
+  await expect(search).toContainText("DevPulse"); // spaces and apps still show
+  expect(await search.innerHTML()).not.toMatch(/pulse[\w-]*\.(ts|md|pdf|png|json)/);
+});

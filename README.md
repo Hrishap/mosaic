@@ -109,3 +109,10 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Open it from the launcher or Settings, Software. Install, uninstall, restart and data reset ask first; permission switches can be undone from History. Installed apps can be pinned to the launcher and to the Spine (four at most).
 - Saved in this browser: `mosaic.software.v1` (installed apps, pins, permissions, sources, update state). Jobs in progress are not saved: a reload, sign-out or restart cancels them. Guest and safe startup save nothing.
 - Not real: the catalog is sample data, nothing is downloaded or installed, no permission is enforced, and an installed app that can be opened opens a labelled placeholder window. GIMP's first update fails on purpose, and turning Wi-Fi off makes downloads fail.
+
+## Phase 4b: Memory (simulated)
+
+- Scenes: `/?scene=memory`, `memorySources`, `memorySearch`, `memoryAsk`, `memoryContext`, `memoryCollections`, `memoryActivity`, `memoryPrivacy`, `memoryDelete`, `memoryEmpty`. Scenes save nothing.
+- Open it from the Spine, the launcher (by typing its name) or Settings, Memory and index. Only allowed, non-excluded files appear, here and in Search. Deleting the index asks first, keeps your files and cannot be undone.
+- Saved in this browser: `mosaic.memory.v1` (folders, permissions, exclusions, collections, link corrections, activity). Guest and safe startup start with no folders and save nothing. Reset demo data clears it.
+- Not real: the files, counts, storage figures and scan progress are sample data, no file system is read, Ask is a rule-based sample and not a language model, export writes no file, and the three problem states are demo controls.
