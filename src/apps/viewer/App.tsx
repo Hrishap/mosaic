@@ -9,6 +9,7 @@ import { Preview } from "../memory/Preview";
 
 export default function ViewerApp() {
   const view = useMemory((s) => s.ui.view);
+  useMemory((s) => s.excl); // re-render on exclude or Undo so held focus is restored
   const [meta, setMeta] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const onFocus = useHeldFocus(body);

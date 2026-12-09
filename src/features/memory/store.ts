@@ -334,7 +334,8 @@ export function createMemoryStore(scheduler: Scheduler, storage?: Storage_, deps
         const r = index(get()).find((x) => x.id === id)
         if (!r) return
         const { fs } = useFiles.getState()
-        const node = Object.values(fs.nodes).find((n) => n.name === r.name && pathOf(fs, n.id) === r.path)
+        const all = Object.values(fs.nodes)
+        const node = all.find((n) => n.name === r.name && pathOf(fs, n.id) === r.path) ?? all.find((n) => n.name === r.name) // moved files keep their sample path here
         if (!node) return say('Not in the sample folders', `The simulated Files window does not hold ${r.path}.`, 'amb')
         useIntent.getState().send({ space: useShell.getState().current, app: 'files', id: node.id })
         front('files')

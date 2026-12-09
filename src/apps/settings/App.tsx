@@ -226,10 +226,10 @@ function MemoryIndex() {
       <Group name="Index">
         <Switch name="Index new and changed files" desc={state} on={m.indexing} flip={m.indexing ? m.pauseAll : m.resumeAll} />
         <Action name="Personal Memory" desc="Sources, search, activity and exclusions" label="Open Memory" run={() => { m.show({ section: "overview" }); focusWindow("memory"); }} />
-        <Confirmed name="Delete the memory index" desc={m.deleted ? "Deleted. Nothing is indexed." : "Your files are kept"} done={m.deleted ? "Deleted" : undefined} label="Delete index…" title="Delete the whole memory index?" body="Search loses content matches until folders are indexed again. Your files stay where they are. This cannot be undone." yes="Delete index" no="Keep index" run={m.deleteIndex} />
+        <Confirmed name="Delete the memory index" desc={m.deleted ? "Deleted. Nothing is indexed." : "Your files are kept. Simulated: no real index exists."} done={m.deleted ? "Deleted" : undefined} label="Delete index…" title="Delete the whole memory index?" body="Search loses content matches until folders are indexed again. Your files stay where they are. This cannot be undone." yes="Delete index" no="Keep index" run={m.deleteIndex} />
       </Group>
       {list.length > 0 && (
-        <Group name="Folders search may read">
+        <Group name="Folders search may read (simulated)">
           {list.map((x) => <Switch key={x.id} name={x.path} desc={x.status} on={x.perm} flip={() => (x.perm ? m.revoke(x.id) : m.grant(x.id))} />)}
         </Group>
       )}

@@ -31,6 +31,11 @@ describe('index and permission', () => {
     expect(by.downloads).toMatchObject({ status: 'Index paused', searchable: true, count: 3 })
     expect(sources({ ...d, indexing: false }).find((s) => s.id === 'projects')!.status).toBe('Index paused')
   })
+  it('does not call a folder up to date when it is not indexed', () => {
+    const d = defaultData()
+    const src = d.src.map((x) => (x.id === 'projects' ? { ...x, scan: 100, indexed: false } : x))
+    expect(sources({ ...d, src }).find((x) => x.id === 'projects')).toMatchObject({ status: 'Not indexed', searchable: false })
+  })
   it('hides an excluded file everywhere', () => {
     const md = (x: { path: string }) => x.path.endsWith('.md')
     expect(index(withMd).some(md)).toBe(false)

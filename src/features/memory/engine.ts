@@ -19,7 +19,7 @@ export type Related = { me: MemFile; links: (RelRow & { file: MemFile })[]; plac
 
 export function sources(d: MemData): SourceView[] {
   return d.src.filter((x) => !x.removed).map((x) => {
-    const status: Status = d.deleted ? 'Not indexed' : !x.perm ? 'Permission required' : x.gone ? 'File unavailable' : x.failed ? 'Indexing failed' : x.paused || !d.indexing ? 'Index paused' : x.scan < 100 ? 'Scanning files' : 'Up to date'
+    const status: Status = d.deleted ? 'Not indexed' : !x.perm ? 'Permission required' : x.gone ? 'File unavailable' : x.failed ? 'Indexing failed' : x.paused || !d.indexing ? 'Index paused' : x.scan < 100 ? 'Scanning files' : !x.indexed ? 'Not indexed' : 'Up to date'
     const searchable = x.perm && !x.gone && x.indexed && !d.deleted
     return { ...x, status, searchable, count: searchable ? Math.max(0, x.n - d.excl.filter((e) => e.src === x.id).reduce((a, e) => a + e.n, 0)) : 0 }
   })

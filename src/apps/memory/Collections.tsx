@@ -75,7 +75,7 @@ export function Collections() {
                 <strong>Delete the collection “{c.name}”?</strong>
                 <p>Only the list is deleted, and it cannot be restored. The files stay on your computer and in the index.</p>
                 <div className={css.wrap}>
-                  <Button size={32} variant="amber" onClick={() => s.collDelete(c.id)}>Delete list</Button>
+                  <Button size={32} variant="danger" onClick={() => s.collDelete(c.id)}>Delete list</Button>
                   <Button size={32} autoFocus onClick={keep}>Keep it</Button>
                 </div>
               </div>

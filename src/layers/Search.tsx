@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { searchNote, searchReadable } from "../features/memory/engine";
+import { index, searchNote, searchReadable } from "../features/memory/engine";
 import { useMemory } from "../features/memory/store";
 import { EMPTY_HEADING, KINDS, search, strength, type Kind, type Result } from "../features/search/engine";
 import { openResult } from "../features/search/openResult";
@@ -49,6 +49,9 @@ function Screenshot() {
   );
 }
 
+// shortcut: Memory keeps sample paths for files the AI moves, so exclusions are matched by id, not path; upgrade when Memory reads the Files tree.
+const MEM_ID: Record<string, string> = { f2: "design", f4: "login3", f5: "apinotes", f9: "auth", pulse: "pulse", "pulse-test": "ptest", standup: "standup" };
+
 export function Search() {
   const fs = useFiles((s) => s.fs);
   const fixed = useProject((s) => s.fixed);
@@ -63,7 +66,7 @@ export function Search() {
   const [picked, setPicked] = useState<string | null>(null);
   const st = useShell.getState;
 
-  const found = search(query, fs, current, { fixed, ran, snaps, sets, readable: (path) => searchReadable(mem, path) });
+  const found = search(query, fs, current, { fixed, ran, snaps, sets, readable: (path, id) => searchReadable(mem, path) && (!MEM_ID[id] || index(mem).some((f) => f.id === MEM_ID[id])) });
   const of = (k: (typeof KINDS)[number]) => found.filter((r) => k === "All" || r.kind === k);
   const shown = of(kind);
   const sel = shown.find((r) => r.id === picked) ?? shown[0];
