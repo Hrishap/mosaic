@@ -36,6 +36,7 @@ import { useSoftware, watchWindows } from "../features/software/store";
 import { SessionLayer } from "../system/SessionLayer";
 import { useHistory } from "../features/history/store";
 import { useMemory } from "../features/memory/store";
+import { useModes } from "../features/modes/store";
 import { useProject } from "../store/project";
 import { swapScheduler, useShell } from "../store/shell";
 
@@ -73,6 +74,7 @@ export default function Home() {
     useQuick.getState().load(scene.notify);
     useSoftware.getState().load(scene.software);
     useMemory.getState().scene(scene.memory);
+    useModes.getState().load(null); // scenes for modes arrive in Task 6; until then every scene keeps the person's own saved data
     if (scene.id === "locknotes") usePreferences.setState({ lockPreview: "full" });
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);

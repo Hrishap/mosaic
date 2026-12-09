@@ -11,6 +11,11 @@ export type UndoResult = { ok: true } | { ok: false; error: string }
 type PermUndo = Extract<UndoData, { kind: 'perm' }>
 // Registered by the software store: importing it here would be a load-order cycle.
 let undoPerm: ((data: PermUndo) => UndoResult) | undefined
+// Registered by the modes store, for the same reason: the entry id says which switch.
+let undoMode: ((entry: string) => UndoResult) | undefined
+export function registerModeUndo(fn: (entry: string) => UndoResult) {
+  undoMode = fn
+}
 export function registerUndo(kind: 'perm', fn: (data: PermUndo) => UndoResult) {
   undoPerm = fn
 }
@@ -39,6 +44,11 @@ export function undoEntry(id: string): UndoResult {
     case 'fix':
       useProject.getState().setFixed(false)
       break
+    case 'mode': {
+      const r = undoMode?.(id) ?? { ok: false, error: 'Modes are not loaded.' }
+      if (!r.ok) return r
+      break
+    }
     case 'perm': {
       const r = undoPerm?.(e.data) ?? { ok: false, error: 'Software Center is not loaded.' }
       if (!r.ok) return r

@@ -6,6 +6,7 @@ import { effectiveTheme } from "../../shell/scenes";
 import { useSession } from "../../features/session/store";
 import { sources, summary } from "../../features/memory/engine";
 import { useMemory } from "../../features/memory/store";
+import { useModes } from "../../features/modes/store";
 import { useNotify } from "../../features/notify/store";
 import { useQuick } from "../../features/quick/store";
 import { useSoftware } from "../../features/software/store";
@@ -246,6 +247,7 @@ function Session() {
     useQuick.getState().reset();
     useSoftware.getState().reset(); // after the session reset: a visit would keep the saved software data
     useMemory.getState().reset(); // likewise
+    useModes.getState().reset();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload is the point: it re-reads the cleared storage
     window.location.assign(`${window.location.origin}/`);
   };

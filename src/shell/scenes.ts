@@ -25,7 +25,7 @@ export type ShellState = {
   sets: Record<SpaceId, Win[]>
   snaps: Record<SpaceId, Snapshot[]> // session only
   panel: null | 'arrange' | 'notify' | 'control'
-  layer: null | 'launcher' | 'spaces' | 'search' | 'command' // at most one layer
+  layer: null | 'launcher' | 'spaces' | 'search' | 'command' | 'modereview' | 'modeswitch' // at most one layer
   menu: MenuState | null
   toast: Toast | null
   drag: DragState | null
