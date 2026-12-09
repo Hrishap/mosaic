@@ -32,7 +32,7 @@ export type Before = {
 }
 export type Run = { id: string; source: 'config' | 'memory'; items: Item[]; at: number; state: 'running' | 'interrupted' | 'done'; quiet: boolean; before: Before; skipped: string[]; blocked: string[] }
 export type Review = { id: string; source: 'config' | 'memory'; skip: Record<string, boolean>; layout: string | null }
-export type Ui = { page: 'home' | 'edit' | 'suggest'; sel: string; step: number; msg: string; confirm: string | null }
+export type Ui = { page: 'home' | 'edit' | 'suggest'; sel: string; step: number; msg: string; confirm: string | null; look: { id: string; layout: string } | null }
 export type ModesState = ModesData & {
   rev: Review | null; run: Run | null; undoable: { before: Before; name: string; entry: string } | null
   draft: Mode | null; ui: Ui; card: Hint | null; hinted: Hint | null; dismissed: string[]; display: boolean; persist: boolean
@@ -44,7 +44,7 @@ type Actions = {
   quickSwitch(id: string): void
   newDraft(): void; editMode(id: string, step?: number): void; field(k: string, v?: unknown): void; capture(): void; save(): void; discard(): void
   duplicate(id: string): void; askDelete(id: string): void; cancelDelete(): void; remove(id: string): void; resetMode(id: string): void; forget(id: string): void
-  select(id: string): void; page(p: Ui['page']): void; step(n: number): void; toggleDisplay(): void
+  select(id: string): void; look(id: string, layout: string): void; page(p: Ui['page']): void; step(n: number): void; toggleDisplay(): void
   hint(space: string): void; hintPreview(): void; hintSwitch(): void; hintDismiss(): void; hintNever(): void; setSuggest(on: boolean): void; restoreHint(key: string): void
   simMeeting(): void; simBreak(): void; present(on: boolean): void
   visit(): void; leave(): void; idle(): void; load(scene: string | null): void; reset(): void
@@ -54,7 +54,7 @@ type Actions = {
 
 const browserStorage = (): Storage_ | undefined => { try { return typeof window !== 'undefined' ? window.localStorage : undefined } catch { return undefined } }
 const copy = <T,>(v: T): T => structuredClone(v)
-const uiOf = (d: ModesData): Ui => ({ page: 'home', sel: d.active ?? d.list[0].id, step: 0, msg: '', confirm: null })
+const uiOf = (d: ModesData): Ui => ({ page: 'home', sel: d.active ?? d.list[0].id, step: 0, msg: '', confirm: null, look: null })
 const dataOf = (s: ModesData): ModesData => ({
   list: s.list, active: s.active, previous: s.previous, recent: s.recent, suggest: s.suggest, memory: s.memory, term: s.term, web: s.web, brk: s.brk, coll: s.coll,
   muted: s.muted, silenced: s.silenced, hid: s.hid, startedFocus: s.startedFocus, allowBy: s.allowBy, presenting: s.presenting, n: s.n,
@@ -65,7 +65,7 @@ const KEEP = ['term', 'web', 'brk', 'coll', 'muted', 'silenced', 'hid', 'started
 // Effects on the other stores sit up here so the engine and the rest of this file stay plain.
 const say = (title: string, body: string, tone: 'mint' | 'amb') => useShell.getState().say(title, body, tone)
 const record = (e: Parameters<ReturnType<typeof useHistory.getState>['record']>[0]) => useHistory.getState().record(e)
-export const installed = (app: string) => !app.startsWith('x-') || !!useSoftware.getState().apps[app.slice(2) as SoftId]
+export const installed = (app: string) => !!app && (app.startsWith('x-') ? !!useSoftware.getState().apps[app.slice(2) as SoftId] : Object.hasOwn(APPS, app))
 export const appName = (app: string) => (Object.hasOwn(APPS, app) ? APPS[app as AppId].name : app)
 const collName = (id: string) => useMemory.getState().colls.find((c) => c.id === id)?.name
 const nameOf = (d: ModesData, id: string | null) => d.list.find((m) => m.id === id)?.name ?? 'No mode'
@@ -345,7 +345,8 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
         if (seed) ui({ msg: `${seed.name} is back to its original configuration.` }, { list: get().list.map((x) => (x.id === id ? seed : x)) })
       },
       forget(id) { const memory = { ...get().memory }; delete memory[id]; ui({ msg: 'Forgot how you left it.' }, { memory }) },
-      select(id) { ui({ sel: id, page: 'home', confirm: null }, { draft: null }) },
+      select(id) { ui({ sel: id, page: 'home', confirm: null, look: null }, { draft: null }) },
+      look(id, layout) { ui({ page: 'home', look: { id, layout } }) },
       page(p) { ui({ page: p, confirm: null }, { draft: null }) },
       step(n) { ui({ step: n }) },
       toggleDisplay() { set({ display: !get().display }) },
@@ -430,14 +431,21 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
 export const useModes = createModesStore(appScheduler, browserStorage())
 registerModeUndo((entry) => useModes.getState().undoEntry(entry))
 
-/** A blocked row's fix, or a note's action: opens its target and closes the review. */
+/** Opens what a row or button points to. Closes no layer: the caller does that when it must. */
+export function openTarget(act: string, v: unknown) {
+  const sh = useShell.getState()
+  if (act === 'store') { useSoftware.getState().openStore({ tab: 'discover', app: String(v).replace(/^x-/, '') as SoftId }); sh.open('store') }
+  else if (act === 'memory') useMemory.getState().show({ section: (typeof v === 'string' ? v : 'sources') as 'sources' })
+  else if (act === 'notePrefs') { useNotify.getState().setView('prefs', 'general'); sh.setPanel('notify') }
+  else if (act === 'capture') useModes.getState().capture()
+}
+
+/** A blocked row's fix, or a note's action in the review: opens its target and closes the review. */
 export function fix(act: string, v: unknown, modeId: string) {
-  const m = useModes.getState(), sh = useShell.getState()
+  const m = useModes.getState()
   if (act === 'important') return useNotify.getState().setRule({ important: true })
   if (act === 'display') return m.toggleDisplay()
   m.closeReview()
-  if (act === 'edit') { const o = v as { id?: string; step?: number } | null; m.editMode(o?.id ?? modeId, o?.step ?? 0); sh.open('modes') }
-  else if (act === 'store') { useSoftware.getState().openStore({ tab: 'discover', app: String(v).replace(/^x-/, '') as SoftId }); sh.open('store') }
-  else if (act === 'memory') useMemory.getState().show({ section: (typeof v === 'string' ? v : 'sources') as 'sources' })
-  else if (act === 'notePrefs') { useNotify.getState().setView('prefs', 'general'); sh.setPanel('notify') }
+  if (act === 'edit') { const o = v as { id?: string; step?: number } | null; m.editMode(o?.id ?? modeId, o?.step ?? 0); useShell.getState().open('modes') }
+  else openTarget(act, v)
 }

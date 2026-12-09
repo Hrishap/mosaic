@@ -53,3 +53,67 @@ test("a blocked row opens its target and closes the review; nothing is substitut
   await expect(page.getByTestId("win-store")).toBeVisible();
   expect(await run(page)).toBeNull();
 });
+
+const win = (page: Page) => page.getByTestId("win-modes");
+const openModes = async (page: Page) => {
+  await open(page);
+  await page.getByRole("button", { name: "Modes", exact: true }).click();
+  await expect(win(page)).toBeVisible();
+};
+
+test("the Modes window lists built-in and custom modes; a built-in mode cannot be deleted", async ({ page }) => {
+  await openModes(page);
+  await expect(win(page).getByRole("navigation", { name: "Modes" })).toContainText("Developer");
+  await win(page).getByRole("button", { name: "Study", exact: true }).click();
+  await expect(win(page).getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await expect(win(page).getByRole("button", { name: "Reset to original" })).toBeVisible();
+  await win(page).getByRole("button", { name: /Weekend Side Projects/ }).click();
+  await expect(win(page).getByRole("button", { name: "Delete" })).toBeVisible();
+});
+
+test("deleting a custom mode asks first and says it cannot be restored", async ({ page }) => {
+  await openModes(page);
+  await win(page).getByRole("button", { name: /Weekend Side Projects/ }).click();
+  await win(page).getByRole("button", { name: "Delete" }).click();
+  const ask = win(page).getByRole("alertdialog", { name: "Delete mode" });
+  await expect(ask).toContainText("cannot be restored");
+  await ask.getByRole("button", { name: "Keep it" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(win(page).getByRole("navigation", { name: "Modes" })).toContainText("Weekend Side Projects");
+  await win(page).getByRole("button", { name: "Delete" }).click();
+  await ask.getByRole("button", { name: "Delete mode" }).click();
+  await expect(win(page).getByRole("navigation", { name: "Modes" })).not.toContainText("Weekend Side Projects");
+});
+
+test("the builder cannot save an empty or duplicate name and says why", async ({ page }) => {
+  await openModes(page);
+  await win(page).getByRole("button", { name: "New custom mode" }).click();
+  await win(page).getByRole("button", { name: "Create mode" }).click();
+  await expect(win(page).getByRole("status")).toContainText("Give the mode a name.");
+  await win(page).getByLabel("Mode name").fill("study");
+  await win(page).getByRole("button", { name: "Create mode" }).click();
+  await expect(win(page).getByRole("status")).toContainText("Another mode already uses that name.");
+  await win(page).getByLabel("Mode name").fill("a".repeat(41));
+  await win(page).getByRole("button", { name: "Create mode" }).click();
+  await expect(win(page).getByRole("status")).toContainText("40 characters");
+  await win(page).getByLabel("Mode name").fill("Reading night");
+  await win(page).getByRole("button", { name: "Create mode" }).click();
+  await expect(win(page).getByRole("status")).toContainText("Created Reading night.");
+  await expect(win(page).getByRole("navigation", { name: "Modes" })).toContainText("Reading night");
+  expect(await stored(page)).toContain("Reading night");
+});
+
+test("Suggestions: the toggle, Never and Allow again", async ({ page }) => {
+  await openModes(page);
+  await win(page).getByRole("button", { name: "Suggestions" }).click();
+  const sw = win(page).getByRole("switch");
+  await expect(sw).toHaveAttribute("aria-checked", "true");
+  await sw.click();
+  await expect(sw).toHaveAttribute("aria-checked", "false");
+  await sw.click();
+  await page.evaluate(() => (window as unknown as Hooks).__modes.getState().hint("study"));
+  await page.evaluate(() => (window as unknown as Hooks).__modes.getState().hintNever());
+  await expect(win(page).getByRole("button", { name: /Allow again/ })).toBeVisible();
+  await win(page).getByRole("button", { name: /Allow again/ }).click();
+  await expect(win(page).getByText("Nothing is blocked.")).toBeVisible();
+});
