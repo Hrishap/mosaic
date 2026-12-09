@@ -3,6 +3,7 @@ import { appScheduler, useShell } from '../../store/shell'
 import { usePreferences } from '../../store/preferences'
 import { SPACE_IDS } from '../../shell/fixtures'
 import type { Scheduler } from '../../sim/scheduler'
+import { useMemory } from '../memory/store'
 import { useNotify } from '../notify/store'
 import { useQuick } from '../quick/store'
 import { useAI } from '../ai/store'
@@ -59,7 +60,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       try { storage.setItem(KEY, serializeSetup({ done: s.done, step: s.step, reached: s.reached, profile: s.profile, grant: s.grant, provider: s.provider, aiSkipped: s.aiSkipped })) } catch { /* storage blocked: still runs, unsaved */ }
     }
     const patch = (p: Partial<SessionState>) => { set(p); save() }
-    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop(); useNotify.getState().idle(); useQuick.getState().idle(); useSoftware.getState().idle() }
+    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop(); useNotify.getState().idle(); useQuick.getState().idle(); useSoftware.getState().idle(); useMemory.getState().idle() }
     const restoreEntryPrefs = () => {
       if (!entryPrefs) return
       usePreferences.getState().set(entryPrefs)
@@ -73,6 +74,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       useNotify.getState().visit()
       useQuick.getState().visit()
       useSoftware.getState().visit()
+      useMemory.getState().visit()
       if (ai) usePreferences.setState({ ai }) // not persisted: a reload returns to the saved choice
     }
     const unhide = () => {
@@ -83,6 +85,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       usePreferences.setState({ ai: stash.ai })
       useNotify.getState().leave()
       useQuick.getState().leave()
+      useMemory.getState().leave()
       stash = null
     }
     const clearTimers = () => { scheduler.cancel(fade); scheduler.cancel(pause); tries = 0 }
@@ -130,6 +133,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         if (s.phase !== 'setup' || s.leaving || !u.name.trim() || !u.username || !u.secretSet) return
         if (s.aiSkipped) usePreferences.getState().set({ ai: 'off' })
         entryPrefs = null // the previewed choices are now the person's
+        useMemory.getState().adopt(s.grant)
         useHistory.getState().record({ cat: 'System', title: 'Finished first-time setup', detail: `${u.name.trim()} · ${s.grant.length} folder${s.grant.length === 1 ? '' : 's'} selected`, before: 'New profile', after: 'Setup complete', can: false, why: 'Change any choice in Settings, or reset the demo setup there.' })
         patch({ done: true, editing: false })
         const arrive = () => {
@@ -171,7 +175,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         if (a === 'safe') { hide('off'); return go('desktop', { mode: 'safe' }) }
         hide() // fresh: empty windows; the preferences and History stay as they were
         if (stash) { usePreferences.setState({ ai: stash.ai }); useHistory.setState({ entries: stash.entries, seq: stash.seq }) }
-        useNotify.getState().leave(); useQuick.getState().leave(); useSoftware.getState().leave()
+        useNotify.getState().leave(); useQuick.getState().leave(); useSoftware.getState().leave(); useMemory.getState().leave()
         go('desktop', { mode: null })
         stash = null
       },
@@ -192,6 +196,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         try { storage?.removeItem(KEY) } catch { /* nothing stored or blocked */ }
         entryPrefs = null; stash = null
         useSoftware.getState().leave()
+        useMemory.getState().leave()
         set({ phase: 'desktop', step: 'welcome', reached: 0, done: true, profile: { ...SAMPLE }, grant: [], provider: null, aiSkipped: false, mode: null, own: false, leaving: false, paused: false, editing: false })
       },
     }

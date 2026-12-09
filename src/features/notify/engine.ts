@@ -3,7 +3,7 @@ export type Priority = 'critical' | 'important' | 'normal' | 'background'
 export type AppKey = 'system' | 'calendar' | 'terminal' | 'browser' | 'downloads' | 'software' | 'ai' | 'agent'
 export const APP_KEYS: readonly AppKey[] = ['system', 'calendar', 'terminal', 'browser', 'downloads', 'software', 'ai', 'agent']
 export type Snooze = '' | 'moment' | 'hour' | 'tomorrow'
-// Where a note leads. 'hub' and 'memory' belong to later phases: opening them says so.
+// Where a note leads. 'hub' belongs to a later phase: opening it says so.
 export type Dest = { app?: 'code' | 'web' | 'term' | 'files' | 'notes' | 'pdf' | 'ledger' | 'settings' | 'safe' | 'hub' | 'memory'; layer?: 'command'; ai?: string; store?: string; quick?: string; sheet?: string }
 export type Note = {
   id: string; order: number; app: AppKey; type: Type; priority: Priority; time: string; read: boolean

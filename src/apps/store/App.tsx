@@ -6,6 +6,7 @@ import { hasUpdate } from "../../features/software/engine";
 import { SOFT_IDS } from "../../features/software/fixtures";
 import { useSoftware, type Tab } from "../../features/software/store";
 import { Button } from "../../ui/Button";
+import { useHeldFocus } from "../../ui/useHeldFocus";
 import { Detail } from "./Detail";
 import { CategoryPage, Home, Results } from "./Discover";
 import { Library } from "./Library";
@@ -38,21 +39,10 @@ export default function StoreApp() {
     if (!a || a === document.body) scroller.current!.focus({ preventScroll: true });
   }, [page]);
 
-  // A button that goes away or turns disabled under the keys (cancel, close, a finished update) must not drop focus.
-  const held = useRef<Element | null>(null);
-  useEffect(() => {
-    const el = held.current;
-    if (!el || (el.isConnected && !el.matches(":disabled"))) return;
-    const a = document.activeElement;
-    if (a && a !== document.body && a !== el) return;
-    // Focusing raises the window, and a job can end by itself: only the window in front may take it back.
-    if (!scroller.current!.closest('[data-active="true"]')) return;
-    held.current = null;
-    scroller.current!.focus({ preventScroll: true });
-  });
+  const onFocus = useHeldFocus(scroller);
 
   return (
-    <div className={css.root} onFocus={(e) => { held.current = e.target; }}>
+    <div className={css.root} onFocus={onFocus}>
       <div className={css.frame} inert={!!sheet}>
         <div className={css.head}>
           <nav aria-label="Software Center sections" className={css.tabs}>

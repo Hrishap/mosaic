@@ -4,6 +4,7 @@ import CodeApp from '../apps/code/App'
 import HistoryApp from '../apps/history/App'
 import FilesApp from "../apps/files/App";
 import BrowserApp from "../apps/browser/App"
+import MemoryApp from '../apps/memory/App'
 import NotesApp from '../apps/notes/App'
 import ReaderApp from '../apps/reader/App'
 import SafeApp from '../apps/safe/App'
@@ -11,6 +12,7 @@ import SoftApp from '../apps/soft/App'
 import StoreApp from '../apps/store/App'
 import SettingsApp from '../apps/settings/App'
 import TerminalApp from '../apps/terminal/App'
+import ViewerApp from '../apps/viewer/App'
 import { perSoft } from './apps'
 import type { AppId } from './types'
 
@@ -26,6 +28,8 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   settings: SettingsApp,
   safe: SafeApp,
   store: StoreApp,
+  memory: MemoryApp,
+  viewer: ViewerApp,
   ...perSoft((id) => function SoftWindow() { return <SoftApp id={id} /> }),
 };
 

@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { FICTIONAL_NOW, formatClock } from "../sim/clock";
 import { unreadCount, useNotify } from "../features/notify/store";
+import { useMemory } from "../features/memory/store";
 import { online, useQuick } from "../features/quick/store";
 import { CATALOG, type SoftId } from "../features/software/fixtures";
 import { useSoftware } from "../features/software/store";
@@ -19,7 +20,7 @@ const DESTS: { id: string; label: string; d: string; phase: number | null; app?:
   { id: "agents", label: "Agent Hub", d: "M3 3H21V21H3ZM6 8V10.500L7.500 12L6 13.500V16L10 12ZM12 14V17H18V14Z", phase: 5 },
   { id: "search", label: "Search · Ctrl K", d: "M3 3H16V16H3ZM6 6V13H13V6ZM15 17L17 15L22 20L20 22Z", phase: null, layer: "search" },
   { id: "command", label: "MOSAIC AI · Ctrl Space", d: "M3 3H21V9H9V21H3ZM12 12H21V21H12Z", phase: null, layer: "command", tone: "mint" },
-  { id: "memory", label: "Memory", d: "M3 4H21V8H3ZM5 10H19V14H5ZM7 16H17V20H7Z", phase: 4 },
+  { id: "memory", label: "Memory", d: "M3 4H21V8H3ZM5 10H19V14H5ZM7 16H17V20H7Z", phase: null, app: "memory" },
   { id: "modes", label: "Modes", d: "M2 2H13V13H2ZM15 2H22V9H15ZM15 11H22V22H15ZM2 15H13V22H2Z", phase: 4 },
   { id: "ledger", label: "Action History", d: "M4 3H8V21H4ZM11 5H21V9H11ZM11 15H18V19H11Z", phase: null, app: "ledger" },
   { id: "safe", label: "Safe Space", d: "M3 3H9V6H6V9H3ZM15 3H21V9H18V6H15ZM3 15H6V18H9V21H3ZM18 15H21V21H15V18H18ZM9 9H15V15H9Z", phase: null, app: "safe", tone: "amb" },
@@ -30,9 +31,10 @@ const APP_ORDER = Object.keys(APPS) as AppId[];
 export const focusWindow = (app: AppId) =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-testid="win-${app}"] button`)?.focus());
 
-// A catalogue app opens through its store, which records the use. Opening focuses and restores; never closes or moves.
+// A catalogue app opens through its store, which records the use; Memory through its own, which resumes scans. Opening focuses and restores; never closes or moves.
 export const launch = (app: AppId) => {
   if (app.startsWith("x-")) useSoftware.getState().open(app.slice(2) as SoftId);
+  else if (app === "memory") useMemory.getState().show();
   else useShell.getState().open(app);
   focusWindow(app);
 };
@@ -49,13 +51,13 @@ export function Spine() {
   const st = useShell.getState;
   const later = (label: string, phase: number) => () =>
     st().say(`Not built yet (Phase ${phase})`, `${label} arrives in Phase ${phase}. This prototype is simulated.`, "neutral");
-  // History has its own button above, so it gets no second tile (Desktop.dc.html spineIds).
+  // History, Memory and Safe Space have their own buttons above, so they get no second tile (Desktop.dc.html spineIds).
   const soft = useSoftware((s) => s.apps);
   const pinned = (a: AppId) => {
     const id = a.startsWith("x-") ? (a.slice(2) as SoftId) : null;
     return !!id && !!soft[id]?.pin && !CATALOG[id].noOpen;
   };
-  const tiles = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && (pinned(a) || wins.some((w) => w.app === a)));
+  const tiles = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && a !== "memory" && (pinned(a) || wins.some((w) => w.app === a)));
   const rh = Math.min(44, Math.floor(288 / Math.max(1, tiles.length)));
   const { hh, mm, day } = formatClock(FICTIONAL_NOW);
 

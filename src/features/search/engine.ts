@@ -24,7 +24,8 @@ export type Result = {
 };
 
 // The session state the results describe. The caller reads it from useProject and the shell store.
-export type Live = { fixed: boolean; ran: boolean; snaps: Record<SpaceId, Snapshot[]>; sets: Record<SpaceId, Win[]> };
+export type Live = { fixed: boolean; ran: boolean; snaps: Record<SpaceId, Snapshot[]>; sets: Record<SpaceId, Win[]>; readable: (path: string, id: string) => boolean };
+const FILE_KINDS: Kind[] = ["Code", "Documents", "Notes", "Screenshots"];
 
 // The sample set is DevPulse's, so an empty query names DevPulse in every workspace.
 export const EMPTY_HEADING = "Close to what you are doing in DevPulse";
@@ -33,7 +34,7 @@ export const strength = (score: Result["score"], hasQuery: boolean) =>
   score === 4 ? "Strong: the name matches" : score === 2 ? "Possible: partial match" : hasQuery ? "Related: contents match" : "Related to DevPulse work";
 
 // Rewrites the sample text that the session can make false.
-function asNow(item: Item, { fixed, ran, snaps, sets }: Live): Item {
+function asNow(item: Item, { fixed, ran, snaps, sets, readable }: Live): Item {
   const open = (app: AppId) => sets.dev.some((w) => w.app === app);
   if (item.space) {
     const list = snaps[item.space];
@@ -56,7 +57,8 @@ function asNow(item: Item, { fixed, ran, snaps, sets }: Live): Item {
     const note = !fixed ? "" : ran ? project(fixed, ran).banner.detail : "The last run is from before the edit.";
     const context = [open("term") ? "Running in DevPulse" : "", note].filter(Boolean).join(". ") || item.context;
     if (!fixed) return { ...item, context };
-    const body = ran ? `${PROMPT} npm test\n${REPORT_FIXED[REPORT_FIXED.length - 1]}` : `${item.preview.body}\nThis run is from before pulse.test.ts was edited.`;
+    const test = readable(ITEMS.find((i) => i.id === "pulse-test")!.path, "pulse-test"); // an unreadable file is not named here either
+    const body = ran ? `${PROMPT} npm test\n${REPORT_FIXED[REPORT_FIXED.length - 1]}` : `${item.preview.body}${test ? "\nThis run is from before pulse.test.ts was edited." : ""}`;
     return { ...item, context, preview: { type: "code", body } };
   }
   return item;
@@ -74,6 +76,7 @@ export function search(query: string, fs: FilesState, current: SpaceId, live: Li
       item.name = node.name;
       item.path = pathOf(fs, node.id);
     }
+    if (FILE_KINDS.includes(item.kind) && !live.readable(item.path, item.id)) continue;
     if (!words.length) {
       if (item.id === "safe") continue; // typed queries only, as in the source
       if (space !== "study") found.push({ ...item, why: "Used with DevPulse recently", score: 3 });

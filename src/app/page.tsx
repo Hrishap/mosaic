@@ -35,6 +35,7 @@ import { useSession } from "../features/session/store";
 import { useSoftware, watchWindows } from "../features/software/store";
 import { SessionLayer } from "../system/SessionLayer";
 import { useHistory } from "../features/history/store";
+import { useMemory } from "../features/memory/store";
 import { useProject } from "../store/project";
 import { swapScheduler, useShell } from "../store/shell";
 
@@ -53,7 +54,7 @@ export default function Home() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __software: typeof useSoftware; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __software: typeof useSoftware; __memory: typeof useMemory; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
       w.__history = useHistory;
       w.__project = useProject;
@@ -61,6 +62,7 @@ export default function Home() {
       w.__ai = useAI;
       w.__notify = useNotify;
       w.__software = useSoftware;
+      w.__memory = useMemory;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
@@ -70,6 +72,7 @@ export default function Home() {
     useNotify.getState().load(scene.notify);
     useQuick.getState().load(scene.notify);
     useSoftware.getState().load(scene.software);
+    useMemory.getState().scene(scene.memory);
     if (scene.id === "locknotes") usePreferences.setState({ lockPreview: "full" });
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
