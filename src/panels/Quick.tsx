@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { quietNow, unread } from "../features/notify/engine";
+import { useModes } from "../features/modes/store";
 import { useNotify } from "../features/notify/store";
 import { PRESET_NAME } from "../features/quick/engine";
 import { online, useQuick, type QuickStore, type QuickView } from "../features/quick/store";
@@ -60,6 +61,7 @@ export function Quick() {
 }
 
 function Panel() {
+  const modeName = useModes((s) => s.list.find((x) => x.id === s.active)?.name ?? "None");
   const ref = useRef<HTMLDivElement>(null);
   const { q, st } = useStatuses();
   const me = useSession((s) => s.profile);
@@ -106,10 +108,10 @@ function Panel() {
             <div className={css.body}>
               <div className={css.mode}>
                 <div className={css.grow}>
-                  <div className={css.name}>Mode · Developer</div>
+                  <div className={css.name}>Mode · {modeName}</div>
                   <div className={css.sub}>{q.focus ? "Focus on" : "Focus off"} · {rules.previews ? "previews shown" : "previews hidden"} · {rules.sound ? "sound on" : "silent"}</div>
                 </div>
-                <button type="button" className={css.hi} onClick={() => useShell.getState().say("Not built yet (Phase 4)", "Adaptive Modes arrives in Phase 4. This prototype is simulated.", "neutral")}>Switch mode</button>
+                <button type="button" className={css.hi} onClick={() => useShell.getState().setLayer("modeswitch")}>Switch mode</button>
               </div>
               <div className={css.tiles}>
                 {tile("wifi", "Wi-Fi", 4, "wifi")}

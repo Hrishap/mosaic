@@ -25,6 +25,7 @@ import { Notifications } from "../panels/Notifications";
 import { useNotify } from "../features/notify/store";
 import { Quick } from "../panels/Quick";
 import { OfferCard } from "../panels/OfferCard";
+import { ModeCard, ModeStatus } from "../panels/ModeCard";
 import { Screen } from "../panels/Screen";
 import { useQuick } from "../features/quick/store";
 import { Toast } from "../shell/Toast";
@@ -122,6 +123,8 @@ export default function Home() {
           <Quick />
           <Banners />
           <OfferCard />
+          <ModeCard />
+          <ModeStatus />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}

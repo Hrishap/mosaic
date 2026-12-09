@@ -117,3 +117,39 @@ test("Suggestions: the toggle, Never and Allow again", async ({ page }) => {
   await win(page).getByRole("button", { name: /Allow again/ }).click();
   await expect(win(page).getByText("Nothing is blocked.")).toBeVisible();
 });
+
+const hint = (page: Page, space: string) => page.evaluate((s) => (window as unknown as Hooks).__modes.getState().hint(s), space);
+const card = (page: Page) => page.getByRole("status", { name: "Mode suggestion" });
+
+test("a suggestion card appears, 'Switch' changes settings only, and 'Not now' hides it for that workspace", async ({ page }) => {
+  await open(page);
+  const before = await page.evaluate(() => JSON.stringify((window as unknown as Hooks).__shell.getState().sets));
+  await hint(page, "study");
+  await expect(card(page)).toContainText("Simulated");
+  await card(page).getByRole("button", { name: "Not now" }).click();
+  await expect(card(page)).toBeHidden();
+  await hint(page, "study");
+  await expect(card(page)).toBeHidden();
+  await hint(page, "reel");
+  await expect(card(page)).toBeVisible();
+  await card(page).getByRole("button", { name: "Switch" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__modes.getState().active)).toBe("creator");
+  expect(await page.evaluate(() => JSON.stringify((window as unknown as Hooks).__shell.getState().sets))).toBe(before);
+});
+
+test("no suggestion card appears during Focus", async ({ page }) => {
+  await open(page, "focus");
+  await hint(page, "study");
+  await expect(card(page)).toBeHidden();
+});
+
+test("'Never' stops that suggestion and Settings can restore it", async ({ page }) => {
+  await open(page);
+  await hint(page, "study");
+  await card(page).getByRole("button", { name: /Never/ }).click();
+  await hint(page, "study");
+  await expect(card(page)).toBeHidden();
+  await page.evaluate(() => (window as unknown as Hooks).__modes.getState().restoreHint("study"));
+  await hint(page, "study");
+  await expect(card(page)).toBeVisible();
+});

@@ -1,18 +1,21 @@
 "use client";
 
+import { allowText } from "../features/modes/engine";
+import { useModes } from "../features/modes/store";
 import { useNotify } from "../features/notify/store";
 import { useQuick } from "../features/quick/store";
 import { useShell } from "../store/shell";
 
-// shortcut: Developer is the only mode until the Phase 4 engine; its allow list and wording are the source's sample.
-const ALLOW = { terminal: true, agent: true };
-const TEXT = "lets Terminal and Agent Hub through";
 const button = { height: 36, padding: "0 14px", border: 0, font: "inherit", cursor: "pointer" } as const;
 
 /** Offered, never applied: it takes no focus and changes nothing unless chosen. */
 export function OfferCard() {
   const offer = useNotify((s) => s.offer);
-  if (!offer) return null;
+  const mode = useModes((s) => s.list.find((x) => x.name === offer));
+  if (!offer || !mode) return null;
+  const ALLOW = Object.fromEntries(Object.entries(mode.allow).filter(([, on]) => on));
+  const n = Object.keys(ALLOW).length;
+  const TEXT = n === 0 ? "lets no application through" : `lets ${n === 1 ? "only " : ""}${allowText(mode.allow)} through`;
   const close = () => useNotify.setState({ offer: null });
   const use = () => {
     useQuick.getState().useProfile(ALLOW);

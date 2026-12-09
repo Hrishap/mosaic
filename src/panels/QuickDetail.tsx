@@ -2,6 +2,7 @@
 
 import { APP_KEYS } from "../features/notify/engine";
 import { APPS } from "../features/notify/fixtures";
+import { useModes } from "../features/modes/store";
 import { useNotify } from "../features/notify/store";
 import { DEVICES, DURATIONS, NETWORKS, PRESET_NAME, VPNS, type DeviceId, type Preset } from "../features/quick/engine";
 import { online } from "../features/quick/store";
@@ -16,6 +17,7 @@ const PRESET_SUB: Record<Preset, string> = { deep: "90 min · only important sys
 
 // Port of SysQuickDetail.dc.html.
 export function QuickDetail() {
+  const allowBy = useModes((s) => (s.allowBy && s.allowBy === s.list.find((x) => x.id === s.active)?.name ? s.allowBy : ""));
   const { q, night, quiet, st } = useStatuses();
   const prefs = usePreferences();
   const rules = useNotify((s) => s.rules);
@@ -100,7 +102,7 @@ export function QuickDetail() {
       }) },
       { name: "Duration", rows: [{ name: "Length", sub: q.focusMin ? `${q.focusMin} minutes` : "Until you turn it off", options: DURATIONS.map((v) => ({ name: v ? `${v} m` : "No end", on: q.focusMin === v, go: () => q.duration(v) })) }] },
       { name: "What gets through", rows: [
-        { name: allowed.length ? allowed.join(", ") : "No applications", sub: rules.important ? "Plus important system alerts" : "Important system alerts are held too", buttons: [{ label: "Change", aria: "Change allowed notifications", go: rulesPanel }] },
+        { name: allowed.length ? allowed.join(", ") : "No applications", sub: (rules.important ? "Plus important system alerts" : "Important system alerts are held too") + (allowBy ? ` · set by ${allowBy} mode` : ""), buttons: [{ label: "Change", aria: "Change allowed notifications", go: rulesPanel }] },
         { name: "Quiet hours", sub: rules.quiet.on ? `${rules.quiet.from}:00 to ${rules.quiet.to}:00${quiet.now ? " · active now" : ""}` : "Off", buttons: [{ label: "Focus settings", go: rulesPanel }] },
         { name: "Developer mode profile", sub: "See what it would change before using it", buttons: [{ label: "Review profile", go: () => { useShell.getState().setPanel(null); useNotify.setState({ offer: "Developer" }); } }] },
       ] },

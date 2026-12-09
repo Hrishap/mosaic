@@ -92,6 +92,7 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
   const timers = new Map<string, number>()
   const stop = (k: string) => { const t = timers.get(k); if (t !== undefined) scheduler.cancel(t); timers.delete(k) }
   const later = (k: string, ms: number, run: () => void) => { stop(k); timers.set(k, scheduler.after(ms, () => { timers.delete(k); run() })) }
+  let reverting = 0 // Undo moves the workspace back; that is not an event to suggest on
   let saved = ''
   let own: ModesData | null = null // the person's own, while a guest or safe visit lasts
   const stored = () => { try { return parseModes(storage?.getItem(KEY) ?? null) } catch { return null } }
@@ -201,6 +202,10 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
 
     // Put back what the latest switch changed. Windows that were opened stay open.
     const revert = (b: Before) => {
+      reverting++
+      try { revert1(b) } finally { reverting-- }
+    }
+    const revert1 = (b: Before) => {
       const sh = useShell.getState()
       const sets = Object.fromEntries((Object.keys(sh.sets) as SpaceId[]).map((k) => {
         const old = b.sets[k] ?? [], now = sh.sets[k]
@@ -353,6 +358,8 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
 
       hint(space) {
         stop('card')
+        // A switch moves the workspace itself, and so does its Undo: neither is a reason to suggest anything.
+        if (get().run || reverting) return set({ card: null })
         const h = hintFits(space)
         if (!h) return set({ card: null, hinted: byId(get().active) && get().active === hintFor(space)?.mode ? null : get().hinted })
         const quiet = useQuick.getState().focus && space !== 'meet'
@@ -386,7 +393,17 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
         say('Time for a short break', 'Simulated reminder. Nothing is paused or locked.', 'mint')
       },
       // Presenting (Meeting): previews are hidden by the mode; this only tells the Spine and Focus text.
-      present(on) { put({ presenting: on ? get().presenting ?? { layout: 'Present', hidden: [] } : null }) },
+      present(on) {
+        const s = get(), n = useNotify.getState()
+        if (on) {
+          const hidden = useShell.getState().sets[useShell.getState().current].filter((w) => w.min).map((w) => appName(w.app))
+          if (n.rules.previews) n.setRule({ previews: false })
+          put({ presenting: s.presenting ?? { layout: 'Present', hidden }, hid: s.hid || n.rules.previews })
+        } else {
+          if (s.hid) n.setRule({ previews: true })
+          put({ presenting: null, hid: false })
+        }
+      },
 
       // Sign out, restart or a visit: nothing keeps running, nothing resumes by itself.
       idle() {
@@ -429,6 +446,8 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
 }
 
 export const useModes = createModesStore(appScheduler, browserStorage())
+// Opening a workspace may offer a mode. Offering is all it does.
+useShell.subscribe((s, prev) => { if (s.current !== prev.current) useModes.getState().hint(s.current) })
 registerModeUndo((entry) => useModes.getState().undoEntry(entry))
 
 /** Opens what a row or button points to. Closes no layer: the caller does that when it must. */
