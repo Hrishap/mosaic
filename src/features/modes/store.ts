@@ -65,11 +65,19 @@ const KEEP = ['term', 'web', 'brk', 'coll', 'muted', 'silenced', 'hid', 'started
 // Effects on the other stores sit up here so the engine and the rest of this file stay plain.
 const say = (title: string, body: string, tone: 'mint' | 'amb') => useShell.getState().say(title, body, tone)
 const record = (e: Parameters<ReturnType<typeof useHistory.getState>['record']>[0]) => useHistory.getState().record(e)
-const installed = (app: string) => !app.startsWith('x-') || !!useSoftware.getState().apps[app.slice(2) as SoftId]
-const appName = (app: string) => (Object.hasOwn(APPS, app) ? APPS[app as AppId].name : app)
+export const installed = (app: string) => !app.startsWith('x-') || !!useSoftware.getState().apps[app.slice(2) as SoftId]
+export const appName = (app: string) => (Object.hasOwn(APPS, app) ? APPS[app as AppId].name : app)
 const collName = (id: string) => useMemory.getState().colls.find((c) => c.id === id)?.name
 const nameOf = (d: ModesData, id: string | null) => d.list.find((m) => m.id === id)?.name ?? 'No mode'
 
+/** What is true on the desktop right now: the engine reads this and nothing else. */
+export function readWorld(display: boolean, brk: number): World {
+  const sh = useShell.getState(), q = useQuick.getState(), rules = useNotify.getState().rules
+  return {
+    current: sh.current, sets: sh.sets, installed, appName, collName, display, rules, focus: q.focus, focusMin: q.focusMin,
+    brk, notifyOn: rules.on, folderOk: (path) => canRead(useMemory.getState(), path),
+  }
+}
 function openWin(app: AppId) {
   if (!installed(app)) return
   const sh = useShell.getState()
@@ -98,13 +106,7 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
     }
     const ui = (patch: Partial<Ui>, more: Partial<ModesState> = {}) => put({ ...more, ui: { ...get().ui, ...patch } })
     const byId = (id: string | null) => get().list.find((m) => m.id === id)
-    const world = (): World => {
-      const sh = useShell.getState(), q = useQuick.getState(), rules = useNotify.getState().rules
-      return {
-        current: sh.current, sets: sh.sets, installed, appName, collName, display: get().display, rules, focus: q.focus, focusMin: q.focusMin,
-        brk: get().brk, notifyOn: rules.on, folderOk: (path) => canRead(useMemory.getState(), path),
-      }
-    }
+    const world = () => readWorld(get().display, get().brk)
     const planFor = (id: string, source: 'config' | 'memory', skip: Record<string, boolean>, layout?: string | null): Plan | null => plan(get(), world(), id, source, skip, layout)
     const before = (): Before => {
       const sh = useShell.getState(), q = useQuick.getState(), s = get()
@@ -427,3 +429,15 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
 
 export const useModes = createModesStore(appScheduler, browserStorage())
 registerModeUndo((entry) => useModes.getState().undoEntry(entry))
+
+/** A blocked row's fix, or a note's action: opens its target and closes the review. */
+export function fix(act: string, v: unknown, modeId: string) {
+  const m = useModes.getState(), sh = useShell.getState()
+  if (act === 'important') return useNotify.getState().setRule({ important: true })
+  if (act === 'display') return m.toggleDisplay()
+  m.closeReview()
+  if (act === 'edit') { const o = v as { id?: string; step?: number } | null; m.editMode(o?.id ?? modeId, o?.step ?? 0); sh.open('modes') }
+  else if (act === 'store') { useSoftware.getState().openStore({ tab: 'discover', app: String(v).replace(/^x-/, '') as SoftId }); sh.open('store') }
+  else if (act === 'memory') useMemory.getState().show({ section: (typeof v === 'string' ? v : 'sources') as 'sources' })
+  else if (act === 'notePrefs') { useNotify.getState().setView('prefs', 'general'); sh.setPanel('notify') }
+}

@@ -28,6 +28,7 @@ function setup(layers: Partial<ReturnType<KeyDispatch["layers"]>> = {}) {
     lock: vi.fn(),
     notify: vi.fn(),
     quick: vi.fn(),
+    modes: vi.fn(),
   };
   const off = attachDesktopKeys(root as unknown as HTMLElement, d);
   const press = (key: string, t: Fake = { inside: true, editable: false }, extra: object = {}) => {
@@ -159,6 +160,13 @@ describe("panel keys", () => {
     press("q", undefined, { altKey: true });
     expect(d.notify).toHaveBeenCalledTimes(1);
     expect(d.quick).toHaveBeenCalledTimes(1);
+  });
+  it("Ctrl Alt M opens the mode switcher once, also while typing", () => {
+    const { d, press } = setup();
+    expect(press("m", { inside: true, editable: true }, { ctrlKey: true, altKey: true }).preventDefault).toHaveBeenCalled();
+    press("m", undefined, { ctrlKey: true, altKey: true, repeat: true });
+    press("m", undefined, { altKey: true });
+    expect(d.modes).toHaveBeenCalledTimes(1);
   });
   it("are ignored while a session screen covers the desktop", () => {
     const { d, press } = setup();

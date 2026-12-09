@@ -7,6 +7,8 @@ import { ArrangePanel } from "../shell/ArrangePanel";
 import { SPACE_IDS } from "../shell/fixtures";
 import { DesktopEvents } from "../shell/DesktopEvents";
 import { Command } from "../layers/Command";
+import { ModeReview } from "../layers/ModeReview";
+import { ModeSwitch } from "../layers/ModeSwitch";
 import { Launcher } from "../layers/Launcher";
 import { Search } from "../layers/Search";
 import { Spaces } from "../layers/Spaces";
@@ -55,7 +57,7 @@ export default function Home() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __software: typeof useSoftware; __memory: typeof useMemory; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __software: typeof useSoftware; __memory: typeof useMemory; __modes: typeof useModes; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
       w.__history = useHistory;
       w.__project = useProject;
@@ -64,6 +66,7 @@ export default function Home() {
       w.__notify = useNotify;
       w.__software = useSoftware;
       w.__memory = useMemory;
+      w.__modes = useModes;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
@@ -123,6 +126,8 @@ export default function Home() {
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}
           {layer === "command" && <Command />}
+          {layer === "modereview" && <ModeReview />}
+          {layer === "modeswitch" && <ModeSwitch />}
           </div>
           <DesktopEvents />
           <SessionLayer />

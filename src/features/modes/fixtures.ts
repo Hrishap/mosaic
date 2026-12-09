@@ -77,3 +77,8 @@ export const defaultData = (guest = false): ModesData => ({
   list: seeds(), active: guest ? null : 'developer', previous: null, recent: guest ? [] : ['developer'], suggest: { on: true, never: [] },
   memory: {}, term: {}, web: {}, brk: 0, coll: [], muted: [], silenced: false, hid: false, startedFocus: false, allowBy: guest ? '' : 'Developer', presenting: null, n: 1,
 })
+
+export const ICONS: Record<string, string> = { code: 'M2 3H16V15H2ZM4 6L7 9L4 12V10.500L5.500 9L4 7.500ZM8 11H13V13H8Z', book: 'M2 3L8 5V16L2 14ZM10 5L16 3V14L10 16Z', frame: 'M2 2H11V11H2ZM7 7H16V16H7Z', people: 'M3 3H8V8H3ZM10 5H15V10H10ZM1 10H9V16H1ZM11 12H17V16H11Z', spark: 'M9 0L11 7L18 9L11 11L9 18L7 11L0 9L7 7Z', wave: 'M1 7H3V11H1ZM5 3H7V15H5ZM9 6H11V12H9ZM13 1H15V17H13Z', moon: 'M6 1L9 2C5 5 7 13 16 12L13 16C5 19 -1 10 2 5Z', flag: 'M3 1H5V17H3ZM6 2H16L13 6L16 10H6Z' }
+export const iconPath = (k: string): string => ICONS[k] ?? 'M2 2H16V16H2Z'
+/** A CSS custom property name, never a colour. */
+export const tintOf = (id: string): string => ({ developer: '--mint', study: '--amb', creator: '--coral', meeting: '--app-web' }[id] ?? '--sw-lilac')
