@@ -34,6 +34,7 @@ export function DesktopEvents() {
       lock: () => useSession.getState().lock(),
       notify: () => st().setPanel(st().panel === "notify" ? null : "notify"),
       quick: () => st().setPanel(st().panel === "control" ? null : "control"),
+      modes: () => st().setLayer(st().layer === "modeswitch" ? null : "modeswitch"),
       openWindowMenu() {
         const wins = st().sets[st().current];
         const app = activeApp(wins);

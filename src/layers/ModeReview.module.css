@@ -1,0 +1,45 @@
+/* Source: design/source/ModeReview.dc.html. A full layer: 600 px list, the preview takes the rest. */
+.box { composes: l from "../ui/CutCorner.module.css"; position: absolute; left: var(--space-4); right: var(--space-5); top: var(--space-5); bottom: var(--space-5); display: flex; background: var(--win); color: var(--tx); font: 400 13px/1.45 var(--font-ui); filter: drop-shadow(var(--shadow-active)); }
+.left { width: 600px; flex: none; display: flex; flex-direction: column; min-height: 0; box-shadow: inset 6px 0 0 var(--mint); }
+.left[data-mode="study"] { box-shadow: inset 6px 0 0 var(--amb); }
+.left[data-mode="creator"] { box-shadow: inset 6px 0 0 var(--coral); }
+.left[data-mode="meeting"] { box-shadow: inset 6px 0 0 var(--app-web); }
+.head { flex: none; padding: 18px 24px 12px 28px; }
+.h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.035em; line-height: 1.1; }
+.sim { margin-left: var(--space-2); font: 400 11px var(--font-mono); letter-spacing: 0; color: var(--ambx); vertical-align: middle; }
+.count { margin: 4px 0 0; font-size: 17px; }
+.mu { color: var(--mu); }
+.strong { font-weight: 600; }
+.grow { flex: 1; min-width: 0; }
+.segs { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 10px; }
+.seg { min-height: 30px; padding: 0 12px; border: 0; font: 600 13px var(--font-ui); background: var(--win3); color: var(--tx); cursor: pointer; }
+.seg[aria-checked="true"] { background: var(--hi); color: var(--hit); }
+.scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 24px 14px 28px; }
+.blocked { display: flex; gap: 12px; align-items: center; background: var(--ambbg); border-left: 5px solid var(--amb); padding: 9px 12px; margin-bottom: 6px; }
+.group { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 2px; }
+.h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.mono { font: 400 11px var(--font-mono); color: var(--mintx); }
+.mono[data-stays="true"] { color: var(--ambx); }
+.row { display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); padding: 7px 0; }
+.check { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: center; border: 0; padding: 0; background: transparent; color: var(--tx); text-align: left; cursor: pointer; font: inherit; }
+.box2 { width: 22px; height: 22px; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 700; box-shadow: inset 0 0 0 2px var(--mu); }
+.box2[data-on="true"] { background: var(--mint); color: var(--on-mint); box-shadow: none; }
+.box2[data-now="true"] { background: var(--amb); color: var(--on-amb); box-shadow: none; }
+.what { min-width: 0; }
+.title { display: block; font-weight: 600; }
+.title[data-on="false"] { color: var(--mu); text-decoration: line-through; }
+.detail { display: block; font-size: 11px; color: var(--mu); }
+.word { font: 400 11px var(--font-mono); width: 44px; color: var(--mu); }
+.empty { margin: 14px 0 0; color: var(--mu); }
+.cannot { margin: 8px 0 0; color: var(--ambx); }
+.foot { flex: none; display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 24px 18px 28px; background: var(--win2); }
+.check:focus-visible, .seg:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.right { flex: 1; min-width: 0; overflow: auto; background: var(--win2); padding: 20px 40px 24px 26px; }
+.stage { position: relative; aspect-ratio: 1440 / 900; margin-top: 10px; box-shadow: 14px 14px 0 color-mix(in srgb, var(--spine) 30%, transparent); }
+.note { display: flex; gap: 12px; align-items: center; margin-top: 14px; padding: 10px 12px; border-left: 5px solid var(--mint); background: var(--mintbg); }
+.note[data-tone="amb"] { border-left-color: var(--amb); background: var(--ambbg); }
+.step { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.bar { height: 8px; background: var(--win3); margin-top: 12px; }
+.fill { height: 100%; background: var(--mint); transition: width .3s ease; }
+.fill[data-stopped="true"] { background: var(--amb); }
+:global(html[data-motion="off"]) .fill { transition: none; }

@@ -116,3 +116,10 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Open it from the Spine, the launcher (by typing its name) or Settings, Memory and index. Only allowed, non-excluded files appear, here and in Search. Deleting the index asks first, keeps your files and cannot be undone.
 - Saved in this browser: `mosaic.memory.v1` (folders, permissions, exclusions, collections, link corrections, activity). Guest and safe startup start with no folders and save nothing. Reset demo data clears it.
 - Not real: the files, counts, storage figures and scan progress are sample data, no file system is read, Ask is a rule-based sample and not a language model, export writes no file, and the three problem states are demo controls.
+
+## Phase 4c: Adaptive Modes (simulated)
+
+- Scenes: `/?scene=modes`, `modeReview`, `modeBuilder`, `modeSwitcher`, `modeSuggest`, `modeSuggestions`, `modeMeeting`. Scenes save nothing.
+- Open it from the Spine, the launcher, Settings, Modes, Quick Settings (Switch mode) or Ctrl Alt M. A mode never applies by itself: every switch shows a review first, and Undo sits in History and next to the result.
+- Saved in this browser: `mosaic.modes.v1` (your modes, suggestions on or off, the "never suggest" list, remembered layouts). Guest and safe startup start with no active mode and save nothing. Reset modes in Settings clears it.
+- Not real: windows, apps, drives and calendar events are sample data, nothing is opened on a device, the meeting suggestion is a demo control, and the Git and Logs windows are labelled samples.

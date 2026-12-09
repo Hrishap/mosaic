@@ -80,16 +80,12 @@ test("wallpaper and scale apply; the window frame does not grow; reload logs no 
   expect(problems).toEqual([]);
 });
 
-test("unbuilt entry points say their phase; the AI is never offered Settings", async ({ page }) => {
+test("entry points open their windows; the AI is never offered Settings", async ({ page }) => {
   await boot(page);
   await open(page);
-  const cases = [["Modes", "Open Adaptive Modes", 4]] as const;
-  for (const [section, name, phase] of cases) {
-    await press(page, nav(page, section));
-    await expect(nav(page, section)).toHaveAttribute("aria-current", "true");
-    await press(page, button(page, name));
-    await expect(page.getByRole("status").filter({ hasText: "Not built yet" })).toContainText(`Not built yet (Phase ${phase})`);
-  }
+  await press(page, nav(page, "Modes"));
+  await press(page, button(page, "Open Adaptive Modes"));
+  await expect(page.getByTestId("win-modes")).toBeVisible();
   await press(page, nav(page, "Memory"));
   await press(page, button(page, "Open Memory"));
   await expect(page.getByTestId("win-memory")).toContainText("simulated index");
@@ -146,6 +142,7 @@ test("minimizing Settings returns focus to the Spine button", async ({ page }) =
 
 for (const scene of ["?scene=settings", "?scene=light"]) {
   test(`axe: every Settings section is clean ${scene}`, async ({ page }) => {
+    test.setTimeout(90_000); // nine sections, each scanned by axe
     await boot(page, scene);
     if (scene === "?scene=light") await open(page);
     for (const section of ["Appearance", "Windows", "Memory", "AI", "Modes", "Network", "Software", "Notifications", "Users"]) {

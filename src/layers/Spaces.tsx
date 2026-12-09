@@ -23,6 +23,9 @@ const HOLDS: Record<AppId, string> = {
   store: "Applications · demo",
   memory: "Permitted sources · simulated",
   viewer: "File preview · simulated",
+  modes: "Adaptive modes",
+  git: "Sample changes",
+  logs: "Sample output",
   ...perSoft(() => "Simulated application"),
 };
 

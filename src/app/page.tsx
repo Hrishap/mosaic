@@ -7,6 +7,8 @@ import { ArrangePanel } from "../shell/ArrangePanel";
 import { SPACE_IDS } from "../shell/fixtures";
 import { DesktopEvents } from "../shell/DesktopEvents";
 import { Command } from "../layers/Command";
+import { ModeReview } from "../layers/ModeReview";
+import { ModeSwitch } from "../layers/ModeSwitch";
 import { Launcher } from "../layers/Launcher";
 import { Search } from "../layers/Search";
 import { Spaces } from "../layers/Spaces";
@@ -23,6 +25,7 @@ import { Notifications } from "../panels/Notifications";
 import { useNotify } from "../features/notify/store";
 import { Quick } from "../panels/Quick";
 import { OfferCard } from "../panels/OfferCard";
+import { ModeCard, ModeStatus } from "../panels/ModeCard";
 import { Screen } from "../panels/Screen";
 import { useQuick } from "../features/quick/store";
 import { Toast } from "../shell/Toast";
@@ -36,6 +39,7 @@ import { useSoftware, watchWindows } from "../features/software/store";
 import { SessionLayer } from "../system/SessionLayer";
 import { useHistory } from "../features/history/store";
 import { useMemory } from "../features/memory/store";
+import { useModes } from "../features/modes/store";
 import { useProject } from "../store/project";
 import { swapScheduler, useShell } from "../store/shell";
 
@@ -54,7 +58,7 @@ export default function Home() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __software: typeof useSoftware; __memory: typeof useMemory; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __software: typeof useSoftware; __memory: typeof useMemory; __modes: typeof useModes; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
       w.__history = useHistory;
       w.__project = useProject;
@@ -63,6 +67,7 @@ export default function Home() {
       w.__notify = useNotify;
       w.__software = useSoftware;
       w.__memory = useMemory;
+      w.__modes = useModes;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
@@ -73,6 +78,7 @@ export default function Home() {
     useQuick.getState().load(scene.notify);
     useSoftware.getState().load(scene.software);
     useMemory.getState().scene(scene.memory);
+    useModes.getState().load(scene.modes); // like Memory: a named scene writes nothing
     if (scene.id === "locknotes") usePreferences.setState({ lockPreview: "full" });
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
@@ -117,10 +123,14 @@ export default function Home() {
           <Quick />
           <Banners />
           <OfferCard />
+          <ModeCard />
+          <ModeStatus />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}
           {layer === "command" && <Command />}
+          {layer === "modereview" && <ModeReview />}
+          {layer === "modeswitch" && <ModeSwitch />}
           </div>
           <DesktopEvents />
           <SessionLayer />

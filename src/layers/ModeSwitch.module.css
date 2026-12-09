@@ -1,0 +1,22 @@
+/* Source: design/source/ModeSwitch.dc.html. 620 px, left of the stage. */
+.box { composes: m from "../ui/CutCorner.module.css"; position: absolute; left: var(--space-4); top: 70px; width: 620px; max-height: 770px; display: flex; flex-direction: column; background: var(--win); color: var(--tx); font: 400 13px/1.4 var(--font-ui); filter: drop-shadow(var(--shadow-active)); }
+.head { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px 46px 12px 20px; }
+.h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.03em; }
+.grow { flex: 1; min-width: 0; }
+.mu { display: block; color: var(--mu); }
+.hint { flex: none; margin: 0; background: var(--ambbg); border-left: 5px solid var(--amb); padding: 8px 18px; }
+.pending { flex: none; border: 0; background: var(--amb); color: var(--on-amb); font: 700 13px var(--font-ui); height: 34px; cursor: pointer; }
+.list { flex: 1; min-height: 0; overflow: auto; }
+.item { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; border-bottom: 1px solid var(--line); color: var(--tx); padding: 10px 20px; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.item[data-on="true"] { background: var(--win2); }
+.item:hover { background: var(--win2); }
+.icon { flex: none; }
+.name { display: block; font-weight: 600; font-size: 14px; }
+.item .mu { font-size: 12px; }
+.tag { font: 400 11px var(--font-mono); flex: none; color: var(--mu); }
+.tag[data-tag="Active"] { color: var(--mintx); }
+.tag[data-tag="Suggested"] { color: var(--ambx); }
+.thumb { display: block; position: relative; flex: none; pointer-events: none; width: 96px; height: 60px; }
+.thumb[data-on="true"] { width: 128px; height: 80px; }
+.foot { flex: none; display: flex; gap: 8px; padding: 12px 20px 16px; background: var(--win2); }
+.item:focus-visible, .pending:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

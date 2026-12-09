@@ -12,6 +12,7 @@ export type KeyDispatch = {
   lock(): void;
   notify(): void; // Ctrl Alt N
   quick(): void; // Ctrl Alt Q
+  modes(): void; // Ctrl Alt M
 };
 
 // Anything the user types into keeps its keys (and its native context menu).
@@ -23,7 +24,7 @@ export function attachDesktopKeys(root: HTMLElement, d: KeyDispatch): () => void
     if (e.defaultPrevented || e.metaKey || !t || !root.contains(t) || !d.enabled()) return;
     if (e.altKey) {
       const k = e.key.toLowerCase();
-      const run = e.ctrlKey && !e.shiftKey ? ({ l: d.lock, n: d.notify, q: d.quick } as Record<string, (() => void) | undefined>)[k] : undefined;
+      const run = e.ctrlKey && !e.shiftKey ? ({ l: d.lock, n: d.notify, q: d.quick, m: d.modes } as Record<string, (() => void) | undefined>)[k] : undefined;
       if (run) {
         e.preventDefault();
         if (!e.repeat) run();

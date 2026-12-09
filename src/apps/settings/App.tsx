@@ -6,6 +6,8 @@ import { effectiveTheme } from "../../shell/scenes";
 import { useSession } from "../../features/session/store";
 import { sources, summary } from "../../features/memory/engine";
 import { useMemory } from "../../features/memory/store";
+import { useModes } from "../../features/modes/store";
+import { hintFor } from "../../features/modes/engine";
 import { useNotify } from "../../features/notify/store";
 import { useQuick } from "../../features/quick/store";
 import { useSoftware } from "../../features/software/store";
@@ -15,9 +17,6 @@ import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
 import css from "./App.module.css";
 import { SECTIONS, type SettingsSection } from "./sections";
-
-const later = (what: string, phase: number) => () =>
-  useShell.getState().say(`Not built yet (Phase ${phase})`, `${what} arrives in Phase ${phase}. This prototype is simulated.`, "neutral");
 
 function Group({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -246,6 +245,7 @@ function Session() {
     useQuick.getState().reset();
     useSoftware.getState().reset(); // after the session reset: a visit would keep the saved software data
     useMemory.getState().reset(); // likewise
+    useModes.getState().reset();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload is the point: it re-reads the cleared storage
     window.location.assign(`${window.location.origin}/`);
   };
@@ -267,16 +267,34 @@ function Session() {
   );
 }
 
+function ModesPage() {
+  const m = useModes();
+  return (
+    <>
+      <Group name="Adaptive Modes · simulated">
+        <Action name="Configure modes" desc="Built-in and custom modes" label="Open Adaptive Modes" run={() => { useShell.getState().open("modes"); focusWindow("modes"); }} />
+        <Row name="Suggestions" desc="A card offers a mode; nothing switches until you choose">
+          <button type="button" role="switch" aria-checked={m.suggest.on} className={css.reset} onClick={() => m.setSuggest(!m.suggest.on)}>{m.suggest.on ? "On" : "Off"}</button>
+        </Row>
+        {m.suggest.never.map((k) => (
+          <Row key={k} name={hintFor(k)?.title ?? k} desc="You asked not to be offered this">
+            <button type="button" className={css.reset} aria-label={`Allow again: ${hintFor(k)?.title ?? k}`} onClick={() => m.restoreHint(k)}>Restore</button>
+          </Row>
+        ))}
+      </Group>
+      <Group name="Reset">
+        <Confirmed name="Reset modes" desc="Restores the built-in modes and removes your own" label="Reset…" title="Reset modes?" body="Custom modes and their settings are removed and the built-in modes return to their defaults. This cannot be undone." yes="Reset modes" no="Keep modes" run={() => useModes.getState().reset()} />
+      </Group>
+    </>
+  );
+}
+
 const PAGES: Record<SettingsSection, () => ReactNode> = {
   appearance: Appearance,
   windows: Windows,
   memory: MemoryIndex,
   ai: AIPermissions,
-  modes: () => (
-    <Group name="Adaptive Modes">
-      <Action name="Configure modes" desc="Built-in and custom modes" label="Open Adaptive Modes" run={later("Adaptive Modes", 4)} />
-    </Group>
-  ),
+  modes: ModesPage,
   devices: () => (
     <>
       <Group name="Device Bridge · sample">

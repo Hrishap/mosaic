@@ -1,0 +1,29 @@
+/* A drawing of a desktop. Colours are tokens; the tones are the source's silhouette palette. */
+.pv { position: absolute; inset: 0; overflow: hidden; background: var(--win2); font-family: var(--font-ui); }
+.rail { position: absolute; left: 0; top: 0; bottom: 0; width: 4.7%; background: var(--spine); display: flex; flex-direction: column; align-items: center; }
+.logo { display: block; width: 70%; height: 7%; background: var(--mint); clip-path: polygon(0 0, 72% 0, 100% 28%, 100% 100%, 0 100%); }
+.dot { display: block; width: 58%; height: 5%; margin-top: 14%; }
+.field { position: absolute; left: 4.7%; right: 0; top: 0; bottom: 0; }
+.win { position: absolute; }
+.tab { position: absolute; left: 0; top: 0; height: 13px; max-width: 88%; padding: 0 12px 0 5px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 9px/13px var(--font-ui); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 100%, 0 100%); background: var(--win3); color: var(--tx); }
+.tab[data-top="true"] { background: var(--hi); color: var(--hit); }
+.tab[data-ok="false"] { background: transparent; color: var(--ambx); }
+.body { position: absolute; left: 0; right: 0; top: 13px; bottom: 0; overflow: hidden; background: var(--win); border-top: 2px solid var(--edge); box-shadow: 5px 5px 0 color-mix(in srgb, var(--spine) 30%, transparent); }
+.body[data-ok="false"] { border: 1px dashed var(--amb); background: var(--ambbg); box-shadow: none; }
+.bar { position: absolute; }
+.bar[data-c="dim"] { background: color-mix(in srgb, var(--tx) 20%, transparent); }
+.bar[data-c="faint"] { background: color-mix(in srgb, var(--tx) 9%, transparent); }
+.bar[data-c="mint"] { background: var(--mint); }
+.bar[data-c="amb"] { background: var(--amb); }
+.bar[data-c="black"] { background: var(--spine); }
+.bar[data-c="dark"] { background: var(--win3); }
+.bar[data-c="paper"] { background: var(--app-notes); }
+.bar[data-c="page"] { background: var(--tx); opacity: .85; }
+.bar[data-c="ink"] { background: var(--win3); }
+.bar[data-c="grey"] { background: var(--mu); }
+.bar[data-c="red"] { background: color-mix(in srgb, var(--red) 35%, transparent); }
+.bar[data-c="green"] { background: color-mix(in srgb, var(--mint) 35%, transparent); }
+.bar[data-c="blue"] { background: color-mix(in srgb, var(--app-web) 35%, transparent); }
+.bar[data-c="sand"] { background: color-mix(in srgb, var(--app-files) 55%, transparent); }
+.none { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 12%; text-align: center; color: var(--mu); font-size: 12px; }
+.flags { position: absolute; right: 0; bottom: 0; z-index: 20; background: var(--amb); color: var(--on-amb); font-size: 10px; font-weight: 700; padding: 3px 8px 3px 14px; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); }
