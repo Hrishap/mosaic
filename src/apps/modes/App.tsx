@@ -38,7 +38,7 @@ function Side() {
     const tag = active === x.id ? "Active" : hinted?.mode === x.id ? "Suggested" : previous === x.id ? "Previous" : x.custom ? "custom" : "";
     const on = page !== "suggest" && (page === "edit" && draftId ? draftId : sel) === x.id;
     return (
-      <button key={x.id} type="button" className={css.side} aria-current={on} aria-label={`${x.name}${tag && tag !== "custom" ? `, ${tag}` : ""}`} data-on={on} style={{ "--tint": `var(${tintOf(x.id)})` } as never} onClick={() => m().select(x.id)}>
+      <button key={x.id} type="button" className={css.side} aria-current={on} data-on={on} style={{ "--tint": `var(${tintOf(x.id)})` } as never} onClick={() => m().select(x.id)}>
         <svg width="22" height="22" viewBox="0 0 18 18" aria-hidden="true"><path d={iconPath(x.icon)} fill={`var(${tintOf(x.id)})`} fillRule="evenodd" /></svg>
         <span className={css.sideName}><span className={css.strong}>{x.name}</span><span className={css.tag} data-tag={tag}>{tag}</span></span>
       </button>

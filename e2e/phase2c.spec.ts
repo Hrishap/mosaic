@@ -142,6 +142,7 @@ test("minimizing Settings returns focus to the Spine button", async ({ page }) =
 
 for (const scene of ["?scene=settings", "?scene=light"]) {
   test(`axe: every Settings section is clean ${scene}`, async ({ page }) => {
+    test.setTimeout(90_000); // nine sections, each scanned by axe
     await boot(page, scene);
     if (scene === "?scene=light") await open(page);
     for (const section of ["Appearance", "Windows", "Memory", "AI", "Modes", "Network", "Software", "Notifications", "Users"]) {

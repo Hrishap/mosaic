@@ -170,3 +170,114 @@ for (const [scene, probe] of SCENES) {
     expect(await stored(page)).toBeNull();
   });
 }
+
+// ---- Task 7: acceptance ----
+type Sess = { __session: { getState(): { lock(): void } } };
+const modes = (page: Page) => page.evaluate(() => (window as unknown as Hooks).__modes.getState() as unknown as { run: { state: string; at: number } | null; list: { id: string }[] });
+const call = (page: Page, fn: string, ...a: unknown[]) => page.evaluate(([f, args]) => ((window as unknown as Hooks).__modes.getState() as Record<string, (...x: unknown[]) => unknown>)[f as string](...(args as unknown[])), [fn, a] as const);
+const step = (page: Page, ms: number) => page.evaluate((n) => (window as unknown as Hooks).__scheduler.step(n), ms);
+
+test("keyboard only: Spine, Modes, Study, review, toggle an item off, Apply, Undo", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+  const enter = async (target: ReturnType<Page["locator"]>) => {
+    await expect(target).toBeVisible();
+    const back = await target.evaluate((e) => !!(e.compareDocumentPosition(document.activeElement!) & Node.DOCUMENT_POSITION_FOLLOWING));
+    for (let i = 0; i < 250 && !(await target.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press(back ? "Shift+Tab" : "Tab");
+    await expect(target).toBeFocused();
+    expect(await target.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe("none");
+    await page.keyboard.press("Enter");
+  };
+  const win = page.getByTestId("win-modes");
+  await enter(page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Modes", exact: true }));
+  await enter(win.getByRole("button", { name: /^Study/ }));
+  await enter(win.getByRole("button", { name: "Preview switch" }));
+  const dialog = page.getByRole("dialog", { name: "Review mode changes" });
+  const box = dialog.getByRole("checkbox").first();
+  await enter(box);
+  await expect(box).toHaveAttribute("aria-checked", "false");
+  await enter(dialog.getByRole("button", { name: /^Apply/ }));
+  await step(page, 6000);
+  await enter(dialog.getByRole("button", { name: "Undo switch" }));
+  await step(page, 6000);
+  expect((await page.evaluate(() => (window as unknown as Hooks).__modes.getState().active))).toBe("developer");
+});
+
+for (const mode of ["effects on", "reduce motion", "reduce transparency"] as const)
+  test(`a run finishes and says so in words, ${mode}`, async ({ page }) => {
+    const prefs = { v: 1, motion: mode === "reduce motion" ? "off" : "on", transparency: mode === "reduce transparency" ? "off" : "on" };
+    await page.addInitScript((p) => localStorage.setItem("mosaic.system.v1", p), JSON.stringify(prefs));
+    await open(page);
+    await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+    await call(page, "review", "study");
+    await call(page, "apply");
+    await step(page, 10);
+    await expect(page.getByRole("dialog", { name: /Review mode changes|Switching mode/ })).toContainText(/Switching|of \d+/);
+    await step(page, 8000);
+    await expect(page.getByRole("button", { name: "Undo switch" })).toBeVisible();
+    expect((await modes(page)).run?.state).toBe("done");
+  });
+
+test("lock mid-run interrupts it and it never resumes by itself", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+  await call(page, "review", "study");
+  await call(page, "apply");
+  await step(page, 500);
+  await page.evaluate(() => (window as unknown as Sess).__session.getState().lock());
+  await step(page, 900);
+  const r1 = (await modes(page)).run;
+  expect(r1?.state).toBe("interrupted");
+  await step(page, 10000);
+  expect((await modes(page)).run).toEqual(r1);
+});
+
+test("a damaged mosaic.modes.v1 gives defaults, never a crash", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  for (const bad of ["{not json", '{"v":1,"list":"x"}', '{"v":1,"list":[{"id":1}],"suggest":{}}', "null"]) {
+    await page.addInitScript((v) => localStorage.setItem("mosaic.modes.v1", v), bad);
+    await open(page);
+    await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Modes", exact: true }).click();
+    await expect(page.getByTestId("win-modes").getByRole("button", { name: /^Study/ })).toBeVisible();
+    await page.evaluate(() => localStorage.removeItem("mosaic.modes.v1"));
+  }
+  expect(errors).toEqual([]);
+});
+
+test("Undo after the switched-to custom mode was deleted does not crash", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await open(page);
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+  await call(page, "newDraft");
+  await call(page, "field", "name", "Temp mode");
+  await call(page, "save");
+  const id = (await modes(page)).list.at(-1)!.id;
+  await call(page, "quickSwitch", id);
+  await step(page, 8000);
+  await call(page, "remove", id);
+  await call(page, "undo");
+  await step(page, 8000);
+  expect(errors).toEqual([]);
+  await expect(page.getByTestId("desktop-stage").or(page.locator("main"))).toBeVisible();
+});
+
+for (const [name, scene, button] of [["guest", "login", "Start guest session"], ["safe startup", "recovery", "Start in safe startup mode"]] as const)
+  test(`${name} starts with no active mode and writes nothing`, async ({ page }) => {
+    await open(page, scene);
+    if (scene === "login") await page.getByRole("button", { name: /Guest/ }).click();
+    await page.getByRole("button", { name: button }).click();
+    await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Modes", exact: true }).click();
+    expect(await page.evaluate(() => (window as unknown as Hooks).__modes.getState().active)).toBeNull();
+    expect(await stored(page)).toBeNull();
+  });
+
+for (const theme of ["", "light"]) for (const scene of ["modes", "modeReview", "modeBuilder", "modeSwitcher", "modeSuggest", "modeSuggestions", "modeMeeting"])
+  test(`axe: ${scene} ${theme || "dark"}`, async ({ page }) => {
+    await open(page, scene);
+    if (theme) await page.evaluate(() => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: "light" }));
+    await page.waitForTimeout(800); // theme colours transition
+    const AxeBuilder = (await import("@axe-core/playwright")).default;
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });

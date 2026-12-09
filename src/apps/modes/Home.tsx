@@ -58,7 +58,7 @@ export function Home() {
             {L.map((id) => {
               const name = layoutName(id);
               return (
-                <button key={id} type="button" className={css.lay} aria-pressed={id === lay} aria-label={`Show ${name} layout`} onClick={() => m.look(sel.id, id)}>
+                <button key={id} type="button" className={css.lay} aria-pressed={id === lay} onClick={() => m.look(sel.id, id)}>
                   <span className={css.thumb}><Preview mini pv={previewOf(sel, { ...opts, layout: id })} /></span>
                   <span className={css.strong}>{name}</span>
                   <span className={css.mono}>{id === sel.layout ? "used by this mode" : id.startsWith("saved") ? "saved by you" : "also available"}</span>

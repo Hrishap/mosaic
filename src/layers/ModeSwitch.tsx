@@ -32,7 +32,7 @@ export function ModeSwitch() {
           {m.list.map((x) => {
             const t = tag(x.id), on = t === "Active";
             return (
-              <button key={x.id} type="button" className={css.item} data-on={on} aria-label={`Preview ${x.name}${t ? `, ${t}` : ""}`} onClick={() => m.review(x.id)}>
+              <button key={x.id} type="button" className={css.item} data-on={on} onClick={() => m.review(x.id)}>
                 <svg width="22" height="22" viewBox="0 0 18 18" aria-hidden="true" className={css.icon}><path d={iconPath(x.icon)} fill={`var(${tintOf(x.id)})`} fillRule="evenodd" /></svg>
                 <span className={css.grow}><span className={css.name}>{x.name}</span><span className={css.mu}>{x.desc}</span></span>
                 <span className={css.tag} data-tag={t}>{t}</span>

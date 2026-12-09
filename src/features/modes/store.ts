@@ -167,7 +167,10 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
       if (!run || run.state !== 'running') return
       if (deps.phase() !== 'desktop') return interrupt()
       if (run.at >= run.items.length) return finish()
+      // Moving to another workspace or opening an app clears the layer; if the person was watching, put the review back.
+      const watching = useShell.getState().layer === 'modereview'
       doItem(run.items[run.at], run)
+      if (watching && useShell.getState().layer !== 'modereview') open('modereview')
       const now = get().run
       if (now) set({ run: { ...now, at: now.at + 1 } })
       tick()
