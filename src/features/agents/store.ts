@@ -127,7 +127,8 @@ export function createAgentStore(
           if (id === 'claude') // the only agent the sample notes name
             for (const n of useNotify.getState().list)
               if (n.dest.app === 'hub' && n.dest.sheet === 'grant') useNotify.getState().resolve(n.id, yes ? 'Allowed' : 'Denied')
-          record(`${yes ? 'Granted' : 'Declined'} workspace access for ${name}`, 'DevPulse', 'No access', yes ? `Project read, own worktree edit, sharing with ${by}` : 'No access', 'Change it in Agent Hub. Data already sent cannot be recalled.')
+          const access = `Project read, edits inside the project, sharing with ${by}`
+          record(`${yes ? 'Granted' : 'Declined'} workspace access for ${name}`, 'DevPulse', get().share[id] ? access : 'No access', yes ? access : 'No access', 'Change it in Agent Hub. Data already sent cannot be recalled.')
           return put({ share: { ...get().share, [id]: yes } })
         }
         if (!yes) return

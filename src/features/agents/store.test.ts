@@ -64,7 +64,18 @@ describe('connecting', () => {
     expect(grantNote().resolved).toBeUndefined()
     s.getState().ask({ kind: 'grant', agent: 'claude' }); s.getState().answer('yes')
     expect(grantNote().resolved).toBe('Allowed')
-    expect(entry()).toMatchObject({ title: 'Granted workspace access for Claude Code', before: 'No access' })
+    expect(entry()).toMatchObject({ title: 'Granted workspace access for Claude Code' })
+  })
+  it('the grant entry says what access there was before', () => {
+    const access = 'Project read, edits inside the project, sharing with Anthropic'
+    s.getState().ask({ kind: 'grant', agent: 'claude' }); s.getState().answer('no')
+    expect(entry()).toMatchObject({ before: access, after: 'No access' })
+    s.getState().ask({ kind: 'grant', agent: 'claude' }); s.getState().answer('yes')
+    expect(entry()).toMatchObject({ before: 'No access', after: access })
+  })
+  it('idle ends a waiting sign-in', () => {
+    s.getState().connect('codex'); s.getState().idle()
+    expect(s.getState().st.codex).toBe('signedout')
   })
   it('disconnect stops sharing and drops its open sheet; forget returns to not installed', () => {
     s.getState().ask({ kind: 'grant', agent: 'claude' })
@@ -90,6 +101,15 @@ describe('sheets', () => {
     expect(entry().title).toBe('Installed Custom Agent')
     s.getState().ask({ kind: 'locate', agent: 'agy' }); s.getState().answer('yes')
     expect(s.getState().st.agy).toBe('signedout')
+  })
+  it('a repeated install restarts the one timer', () => {
+    const install = () => { s.getState().ask({ kind: 'install', agent: 'custom' }); s.getState().answer('yes') }
+    const before = useHistory.getState().entries.length
+    install(); sched.step(1000); install(); sched.step(1600)
+    expect(s.getState().st.custom).toBe('installing')
+    sched.step(1000)
+    expect(s.getState().st.custom).toBe('signedout')
+    expect(useHistory.getState().entries).toHaveLength(before + 1)
   })
   it.each(['reset', 'forget', 'load', 'idle'] as const)('a cancelled install never comes back (%s)', (how) => {
     s.getState().ask({ kind: 'install', agent: 'custom' }); s.getState().answer('yes')
