@@ -69,7 +69,7 @@ test("snooze moves a note to Snoozed; Show now brings it back", async ({ page })
   await expect(note(page, "dl-invoice")).toBeAttached();
 });
 
-test("opening a note marks it read and leads to its app, or says which phase builds it", async ({ page }) => {
+test("opening a note marks it read and leads to its app or access request", async ({ page }) => {
   await open(page, "notify");
   await note(page, "term-tests").getByRole("button", { name: "Open terminal" }).click();
   await expect(centre(page)).toHaveCount(0);

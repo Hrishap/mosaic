@@ -92,6 +92,29 @@ test("a sheet is not answerable while the screen is locked, and waits", async ({
   await expect(sheet.getByRole("button", { name: "Decide later" })).toBeFocused();
 });
 
+test("an open layer hides the sheet, which returns when it closes", async ({ page }) => {
+  await open(page, "hub");
+  await page.evaluate(() => (window as unknown as { __agents: { getState(): { ask(q: object): void } } }).__agents.getState().ask({ kind: "grant", agent: "claude" }));
+  const sheet = page.getByRole("alertdialog");
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(sheet).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet.getByRole("button", { name: "Decide later" })).toBeFocused();
+});
+
+for (const how of ["minimize", "close"] as const)
+  test(`focus goes to the Spine when the sheet closes after a hub ${how}`, async ({ page }) => {
+    await open(page, "hub");
+    await page.evaluate((h) => {
+      const w = window as unknown as { __agents: { getState(): { ask(q: object): void } }; __shell: { getState(): Record<string, (app: string) => void> } };
+      w.__agents.getState().ask({ kind: "grant", agent: "claude" });
+      w.__shell.getState()[h]("hub");
+    }, how);
+    await page.getByRole("alertdialog").getByRole("button", { name: "Decide later" }).click();
+    await expect(page.getByRole("button", { name: "Agent Hub", exact: true })).toBeFocused();
+  });
+
 test("a secret in a custom command is refused", async ({ page }) => {
   const hub = hubOf(page);
   await open(page);

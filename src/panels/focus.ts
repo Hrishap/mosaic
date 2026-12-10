@@ -6,8 +6,8 @@ import { useEffect, type RefObject } from "react";
 let origin: Element | null = null;
 let pending = 0;
 
-/** Focus moves into the panel when it opens and back to whatever held it (or `fallback`) when it closes. */
-export function usePanelFocus(ref: RefObject<HTMLElement | null>, fallback: string) {
+/** Focus moves into the panel when it opens and back to whatever held it (or `fallback`, or `last` when that is gone or inert) when it closes. */
+export function usePanelFocus(ref: RefObject<HTMLElement | null>, fallback: string, last?: string) {
   useEffect(() => {
     cancelAnimationFrame(pending);
     const a = document.activeElement;
@@ -18,9 +18,11 @@ export function usePanelFocus(ref: RefObject<HTMLElement | null>, fallback: stri
         const now = document.activeElement;
         if (now && now !== document.body) return; // a click or an action already put focus somewhere real
         const ok = origin instanceof HTMLElement && origin.isConnected && !origin.closest("[inert]");
-        (ok ? (origin as HTMLElement) : document.querySelector<HTMLElement>(fallback))?.focus({ preventScroll: true });
+        let next = ok ? (origin as HTMLElement) : document.querySelector<HTMLElement>(fallback);
+        if (last && (!next || next.closest("[inert]"))) next = document.querySelector<HTMLElement>(last);
+        next?.focus({ preventScroll: true });
         origin = null;
       });
     };
-  }, [ref, fallback]);
+  }, [ref, fallback, last]);
 }

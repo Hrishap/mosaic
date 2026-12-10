@@ -28,7 +28,7 @@ export function initialData(): AgentData {
   }
 }
 
-export const agentName = (d: AgentData, id: AgentId): string => (id === 'custom' && d.custom.name.trim()) || AGENTS[id].name
+export const agentName = (d: AgentData, id: AgentId): string => (id === 'custom' && d.st.custom !== 'missing' && d.custom.name.trim()) || AGENTS[id].name
 
 export function looksSecret(text: string): boolean {
   // name=value or name: value, including compound names such as AWS_SECRET_ACCESS_KEY

@@ -27,8 +27,8 @@ export function Detail() {
     ["Connection", CONNECTION[st], st === "ready" ? "mint" : st === "signingin" ? "amb" : st === "failed" ? "red" : "off"],
   ];
 
-  const btn = (label: string, onClick: () => void, variant?: "primary" | "amber", pressed?: boolean) => (
-    <Button key={label} variant={variant} aria-pressed={pressed} className={pressed ? css.pressed : undefined} onClick={onClick}>{label}</Button>
+  const btn = (label: string, onClick: () => void, variant?: "primary" | "amber", current?: boolean) => (
+    <Button key={label} variant={variant} className={current ? css.pressed : undefined} onClick={onClick}>{label}</Button>
   );
   const locate = () => s.ask({ kind: "locate", agent: id });
   const actions = st === "missing"
@@ -39,7 +39,7 @@ export function Detail() {
     : st === "failed" ? [btn("Try again", () => s.connect(id), "primary"), btn("Back to not authenticated", () => s.cancelConnect(id))]
     : st === "ready" ? [
         id !== "agy" && btn("Launch session", sessionsLater, "primary"),
-        id !== "agy" && btn(s.def === id ? "Default agent ✓" : "Make default", () => s.makeDefault(id), undefined, s.def === id),
+        id !== "agy" && btn(s.def === id ? "Default agent ✓" : "Make default", () => { if (s.def !== id) s.makeDefault(id); }, undefined, s.def === id),
         btn("Disconnect", () => s.disconnect(id)),
       ]
     : [];

@@ -50,6 +50,7 @@ describe('rules the brief states without a test', () => {
   test('names, default and removing the custom program', () => {
     const d = setStatus({ ...initialData(), custom: { name: '  Mine ', cmd: 'mine' } }, 'custom', 'ready')
     expect([agentName(d, 'custom'), agentName(initialData(), 'custom'), agentName(d, 'codex')]).toEqual(['Mine', 'Custom Agent', 'Codex'])
+    expect(agentName(setStatus(d, 'custom', 'missing'), 'custom')).toBe('Custom Agent') // typed but not added
     expect(setDefault(d, 'agy')).toBe(d)
     const gone = removeCustom(setDefault(d, 'custom'))
     expect([gone.def, gone.st.custom, gone.custom]).toEqual(['claude', 'missing', { name: '', cmd: '' }])

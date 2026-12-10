@@ -7,6 +7,7 @@ import { agentName, cap, type Level } from "../features/agents/engine";
 import { AGENTS, PROFILES } from "../features/agents/fixtures";
 import { useAgents, type AgentSheet as Question } from "../features/agents/store";
 import { useSession } from "../features/session/store";
+import { useShell } from "../store/shell";
 import { Button } from "../ui/Button";
 import css from "./AgentSheet.module.css";
 import { usePanelFocus } from "./focus";
@@ -14,11 +15,12 @@ import { usePanelFocus } from "./focus";
 const BADGE: Record<Level, string> = { allow: "Allowed", ask: "Asks", off: "Blocked" };
 type Row = { k: string; v: string; badge?: string; hot?: boolean };
 
-/** Not modal and never answered by itself: a lock or a session screen takes it down until the desktop is back. */
+/** Not modal and never answered by itself: a lock, a session screen or an open layer takes it down until the desktop is back. */
 export function AgentSheet() {
   const q = useAgents((s) => s.sheet);
   const here = useSession((s) => s.phase === "desktop");
-  return q && here ? <Sheet key={`${q.kind}-${q.agent}`} q={q} /> : null;
+  const covered = useShell((s) => !!s.layer);
+  return q && here && !covered ? <Sheet key={`${q.kind}-${q.agent}`} q={q} /> : null;
 }
 
 function Sheet({ q }: { q: Question }) {
@@ -26,7 +28,7 @@ function Sheet({ q }: { q: Question }) {
   const uid = useId();
   const later = useRef<HTMLButtonElement>(null);
   // Focus starts on "Decide later", so Enter never approves.
-  usePanelFocus(later, "[data-hub-scroll]");
+  usePanelFocus(later, "[data-hub-scroll]", '[data-spine-app="hub"]');
 
   const id = q.agent, a = AGENTS[id], name = agentName(s, id);
   const by = id === "custom" ? "your program" : a.by;

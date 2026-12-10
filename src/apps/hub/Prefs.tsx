@@ -66,19 +66,21 @@ export function Prefs() {
               <button type="button" className={css.seg} disabled={!s.sessions.some((q) => q.phase !== "blocked")} aria-describedby={`${uid}clear`} onClick={s.clearFinished}>Clear finished</button>
             </div>
             <p id={`${uid}clear`} className={css.note}>Removes completed and stopped sample sessions. Reset agent demo data brings them back.</p>
+            <p className={css.desc}>Saved now, used once simulated sessions arrive.</p>
             <h2 className={css.prefHead}>Display</h2>
             <div className={css.segs}>
               <span className={css.grow}>Terminal text size</span>
               {chips("text", [11, 12, 14], (n) => `Text size ${n}`)}
             </div>
             {DISPLAY.map(([key, name]) => toggle(key, name))}
+            <p className={css.desc}>Saved now, used once simulated sessions arrive.</p>
           </div>
         </div>
       </div>
       <div className={css.prefFoot}>
         <Button aria-describedby={`${uid}reset`} onClick={s.reset}>Reset agent demo data</Button>
         <p id={`${uid}reset`} className={`${css.desc} ${css.resetNote}`}>Restores the sample data. Your agent connections, limits and preferences are lost. This cannot be undone.</p>
-        <p role="status" className={css.status}>{s.draft ? "Unsaved changes" : s.saved ? "Preferences saved" : ""}</p>
+        <p role="status" className={css.status} data-draft={s.draft ? "" : undefined}>{s.draft ? "Unsaved changes" : s.saved ? "Preferences saved" : ""}</p>
         <Button variant="primary" onClick={s.savePrefs}>Save preferences</Button>
       </div>
     </div>
