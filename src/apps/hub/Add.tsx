@@ -25,7 +25,7 @@ export function Add() {
         {CARDS.map(([id, how], i) => {
           const st = s.st[id], name = agentName(s, id);
           return (
-            <button key={id} type="button" className={`${css.card} ${i === 0 ? css.first : ""} ${i > 1 ? css.short : ""}`} data-custom={id === "custom" || undefined} style={{ boxShadow: `inset 0 5px 0 var(${AGENTS[id].tone})` }} aria-label={`Choose ${name}`} aria-describedby={`hub-add-${id}`} onClick={() => s.show("detail", id)}>
+            <button key={id} type="button" className={`${css.card} ${i === 0 ? css.first : ""} ${i > 1 ? css.short : ""}`} data-custom={id === "custom" || undefined} style={{ boxShadow: `inset 0 5px 0 var(${AGENTS[id].tone})` }} onClick={() => s.show("detail", id)}>
               <span className={css.cardHead}>
                 <AgentTile id={id} size={i === 0 ? 56 : 46} />
                 <span>
@@ -34,7 +34,7 @@ export function Add() {
                 </span>
               </span>
               <span className={css.how}>{how}</span>
-              <span id={`hub-add-${id}`} className={css.cardFoot}>
+              <span className={css.cardFoot}>
                 <span className={css.conn} data-tone={toneOf(st)}>{st === "missing" ? "Not installed" : CONNECTION[st]}</span>
                 <span className={css.cta}>{st === "ready" ? "Manage" : st === "missing" ? "Set up" : "Connect"} <span aria-hidden="true">→</span></span>
               </span>

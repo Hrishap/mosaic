@@ -93,9 +93,9 @@ export function Home() {
           <h2>Recent sessions</h2>
           {!s.sessions.length && <p className={css.mu}>Nothing yet. Start a session and it appears here.</p>}
           {s.sessions.slice(0, 5).map((q) => (
-            <button key={q.id} type="button" className={css.session} aria-label={`Open session ${q.name}`} aria-describedby={`hub-${q.id}`} onClick={sessionsLater}>
+            <button key={q.id} type="button" className={css.session} onClick={sessionsLater}>
               <AgentTile id={q.agent} size={30} />
-              <span id={`hub-${q.id}`} className={css.grow}>
+              <span className={css.grow}>
                 <span className={css.sessionName}>{q.name}</span>
                 <span className={css.sessionMeta}>{q.project} · {q.last}</span>
                 <span className={css.sessionState} data-tone={PHASE[q.phase][1]}>{PHASE[q.phase][0]}</span>
