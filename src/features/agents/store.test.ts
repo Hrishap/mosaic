@@ -57,6 +57,8 @@ describe('connecting', () => {
   it('an agent that may already share is not asked again', () => {
     s.getState().signedIn('claude')
     expect(s.getState().sheet).toBeNull()
+    s.getState().ask({ kind: 'grant', agent: 'codex' }); s.getState().signedIn('claude')
+    expect(s.getState().sheet).toEqual({ kind: 'grant', agent: 'codex' }) // another question stays open
   })
   it('allowing Claude resolves the sample access note; later answers nothing', () => {
     s.getState().ask({ kind: 'grant', agent: 'claude' }); s.getState().answer('later')

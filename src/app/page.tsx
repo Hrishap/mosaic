@@ -24,6 +24,7 @@ import { Banners } from "../panels/Banners";
 import { Notifications } from "../panels/Notifications";
 import { useNotify } from "../features/notify/store";
 import { Quick } from "../panels/Quick";
+import { AgentSheet } from "../panels/AgentSheet";
 import { OfferCard } from "../panels/OfferCard";
 import { ModeCard, ModeStatus } from "../panels/ModeCard";
 import { Screen } from "../panels/Screen";
@@ -128,6 +129,7 @@ export default function Home() {
           <OfferCard />
           <ModeCard />
           <ModeStatus />
+          <AgentSheet />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}

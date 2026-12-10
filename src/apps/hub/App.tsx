@@ -2,10 +2,10 @@
 
 // Source: design/source/AppHub.dc.html. This window renders and dispatches; the rules live in features/agents.
 import { useEffect, useRef } from "react";
-import { agentName } from "../../features/agents/engine";
 import { useAgents, type Page } from "../../features/agents/store";
 import { useHeldFocus } from "../../ui/useHeldFocus";
 import { Add } from "./Add";
+import { Detail } from "./Detail";
 import { Home, sessionsLater } from "./Home";
 import css from "./Hub.module.css";
 
@@ -15,7 +15,6 @@ const NAV: [Page | null, string][] = [["home", "Overview"], [null, "Sessions"], 
 export default function HubApp() {
   const page = useAgents((s) => s.page);
   const detail = useAgents((s) => s.detail);
-  const title = useAgents((s) => (s.page === "detail" ? agentName(s, s.detail) : s.page === "prefs" ? "Preferences" : "Agent Rooms"));
 
   // A new page starts at the top, and takes the focus if the button that led there went away.
   const scroller = useRef<HTMLDivElement>(null);
@@ -40,10 +39,10 @@ export default function HubApp() {
         </nav>
         <p className={css.foot}>Providers own their agents, models and sign-in. MOSAIC manages the desktop and what each session may touch.<br /><br /><strong>Prototype:</strong> every connection and session is simulated.</p>
       </div>
-      <div ref={scroller} className={css.scroll} tabIndex={-1}>
-        {page === "home" ? <Home /> : page === "add" ? <Add /> : (
+      <div ref={scroller} className={css.scroll} tabIndex={-1} data-hub-scroll="">
+        {page === "home" ? <Home /> : page === "add" ? <Add /> : page === "detail" ? <Detail key={detail} /> : (
           <div className={css.page}>
-            <h1 className={css.h1small}>{title}</h1>
+            <h1 className={css.h1small}>{page === "prefs" ? "Preferences" : "Agent Rooms"}</h1>
             <p className={css.intro}>Not built yet. This page arrives later in Phase 5a. Nothing here is connected or run.</p>
           </div>
         )}

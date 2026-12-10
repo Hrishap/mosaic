@@ -102,7 +102,7 @@ export function createAgentStore(
       },
       signedIn(id) {
         record(`Connected ${agentName(get(), id)}`, `Signed in with ${AGENTS[id].by}`, 'Signed out', 'Signed in', 'Sign out from Agent Hub.')
-        put({ ...setStatus(get(), id, 'ready'), sheet: get().share[id] ? null : { kind: 'grant', agent: id } })
+        put({ ...setStatus(get(), id, 'ready'), sheet: get().share[id] ? get().sheet : { kind: 'grant', agent: id } })
       },
       connectFailed: (id) => put(setStatus(get(), id, 'failed')),
       cancelConnect: (id) => put(setStatus(get(), id, 'signedout')),

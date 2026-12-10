@@ -76,7 +76,7 @@ test("opening a note marks it read and leads to its app, or says which phase bui
   await expect(page.getByTestId("win-term")).toBeVisible();
   await open(page, "notify");
   await note(page, "ag-folder").getByRole("button", { name: "Review request" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Not built yet (Phase 6)" })).toBeVisible();
+  await expect(page.getByRole("alertdialog", { name: "Let Claude Code work in DevPulse?" })).toBeVisible();
 });
 
 test("noteprefs: banners off shows no banner; previews off hides the text", async ({ page }) => {
