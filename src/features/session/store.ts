@@ -7,6 +7,7 @@ import { useMemory } from '../memory/store'
 import { useModes } from '../modes/store'
 import { useNotify } from '../notify/store'
 import { useQuick } from '../quick/store'
+import { useAgents } from '../agents/store'
 import { useAI } from '../ai/store'
 import { useHistory } from '../history/store'
 import type { Prefs } from '../preferences/engine'
@@ -61,7 +62,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       try { storage.setItem(KEY, serializeSetup({ done: s.done, step: s.step, reached: s.reached, profile: s.profile, grant: s.grant, provider: s.provider, aiSkipped: s.aiSkipped })) } catch { /* storage blocked: still runs, unsaved */ }
     }
     const patch = (p: Partial<SessionState>) => { set(p); save() }
-    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop(); useNotify.getState().idle(); useQuick.getState().idle(); useSoftware.getState().idle(); useMemory.getState().idle(); useModes.getState().idle() }
+    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop(); useNotify.getState().idle(); useQuick.getState().idle(); useSoftware.getState().idle(); useMemory.getState().idle(); useModes.getState().idle(); useAgents.getState().idle() }
     const restoreEntryPrefs = () => {
       if (!entryPrefs) return
       usePreferences.getState().set(entryPrefs)
@@ -77,6 +78,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       useSoftware.getState().visit()
       useMemory.getState().visit()
       useModes.getState().visit()
+      useAgents.getState().visit()
       if (ai) usePreferences.setState({ ai }) // not persisted: a reload returns to the saved choice
     }
     const unhide = () => {
@@ -89,6 +91,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       useQuick.getState().leave()
       useMemory.getState().leave()
       useModes.getState().leave()
+      useAgents.getState().leave()
       stash = null
     }
     const clearTimers = () => { scheduler.cancel(fade); scheduler.cancel(pause); tries = 0 }
@@ -178,7 +181,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         if (a === 'safe') { hide('off'); return go('desktop', { mode: 'safe' }) }
         hide() // fresh: empty windows; the preferences and History stay as they were
         if (stash) { usePreferences.setState({ ai: stash.ai }); useHistory.setState({ entries: stash.entries, seq: stash.seq }) }
-        useNotify.getState().leave(); useQuick.getState().leave(); useSoftware.getState().leave(); useMemory.getState().leave(); useModes.getState().leave()
+        useNotify.getState().leave(); useQuick.getState().leave(); useSoftware.getState().leave(); useMemory.getState().leave(); useModes.getState().leave(); useAgents.getState().leave()
         go('desktop', { mode: null })
         stash = null
       },
@@ -201,6 +204,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         useSoftware.getState().leave()
         useMemory.getState().leave()
         useModes.getState().leave()
+        useAgents.getState().leave()
         set({ phase: 'desktop', step: 'welcome', reached: 0, done: true, profile: { ...SAMPLE }, grant: [], provider: null, aiSkipped: false, mode: null, own: false, leaving: false, paused: false, editing: false })
       },
     }
