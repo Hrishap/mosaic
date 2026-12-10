@@ -44,7 +44,7 @@ html[data-contrast="on"][data-theme="light"], html[data-contrast="on"] [data-the
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
   --cut-s:9px; --cut-m:14px; --cut-l:16px;
   --spine-w:68px; --tab-h:34px; --tab-slant:20px; --tab-min:300px; --win-min-w:340px; --win-min-h:220px; --menu-w:272px;
-  --app-web:#9CC3D4; --app-term:#C5D0D6; --app-mem:#8FD9C9; --app-files:#D9C39A; --app-notes:#EFE9DC; --app-ledger:#B4C4CD; --app-settings:#8EA1AD; --amb2:#DB9C55;
+  --app-web:#9CC3D4; --app-term:#C5D0D6; --app-mem:#8FD9C9; --app-files:#D9C39A; --app-notes:#EFE9DC; --app-ledger:#B4C4CD; --app-settings:#8EA1AD; --app-hub:#B7D8CF; --amb2:#DB9C55;
   --sw-sage:#A9CF9E; --sw-sand:#D3C7A5; --sw-lilac:#C7BDE2; --sw-clay:#D9B4A8; --sw-mauve:#B8AFD0; --sw-indigo:#8FA6D6;
   /* Illustrative app previews and the Software Center sheet: the same in both themes. */
   --art-bg:#141B22; --art-p1:#1F2A33; --art-p2:#2B3945; --art-mu:#5D7381; --art-hi:#E8EEEC; --art-deep:#0E1318; --art-black:#0B0F13; --art-night:#0A1119; --art-model:#1A232B; --art-track:#18222A; --art-screen:#24323B; --art-stage:#252F39; --art-ground:#1B2830;

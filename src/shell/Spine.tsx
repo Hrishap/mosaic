@@ -17,7 +17,7 @@ import css from "./Spine.module.css";
 const DESTS: { id: string; label: string; d: string; phase: number | null; app?: AppId; layer?: "spaces" | "search" | "command"; tone?: "mint" | "amb" }[] = [
   { id: "home", label: "Show desktop", d: "M3 11L12 3L21 11V21H14V15H10V21H3Z", phase: null },
   { id: "spaces", label: "Spaces", d: "M2 3H14V12H2ZM16 3H22V17H16ZM2 14H8V21H2ZM10 14H14V19H22V21H10Z", phase: null, layer: "spaces" },
-  { id: "agents", label: "Agent Hub", d: "M3 3H21V21H3ZM6 8V10.500L7.500 12L6 13.500V16L10 12ZM12 14V17H18V14Z", phase: 5 },
+  { id: "agents", label: "Agent Hub", d: "M3 3H21V21H3ZM6 8V10.500L7.500 12L6 13.500V16L10 12ZM12 14V17H18V14Z", phase: null, app: "hub" },
   { id: "search", label: "Search · Ctrl K", d: "M3 3H16V16H3ZM6 6V13H13V6ZM15 17L17 15L22 20L20 22Z", phase: null, layer: "search" },
   { id: "command", label: "MOSAIC AI · Ctrl Space", d: "M3 3H21V9H9V21H3ZM12 12H21V21H12Z", phase: null, layer: "command", tone: "mint" },
   { id: "memory", label: "Memory", d: "M3 4H21V8H3ZM5 10H19V14H5ZM7 16H17V20H7Z", phase: null, app: "memory" },
@@ -51,13 +51,13 @@ export function Spine() {
   const st = useShell.getState;
   const later = (label: string, phase: number) => () =>
     st().say(`Not built yet (Phase ${phase})`, `${label} arrives in Phase ${phase}. This prototype is simulated.`, "neutral");
-  // History, Memory and Safe Space have their own buttons above, so they get no second tile (Desktop.dc.html spineIds).
+  // History, Memory, Safe Space, Modes and Agent Hub have their own buttons above, so they get no second tile (Desktop.dc.html spineIds).
   const soft = useSoftware((s) => s.apps);
   const pinned = (a: AppId) => {
     const id = a.startsWith("x-") ? (a.slice(2) as SoftId) : null;
     return !!id && !!soft[id]?.pin && !CATALOG[id].noOpen;
   };
-  const tiles = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && a !== "memory" && a !== "modes" && (pinned(a) || wins.some((w) => w.app === a)));
+  const tiles = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && a !== "memory" && a !== "modes" && a !== "hub" && (pinned(a) || wins.some((w) => w.app === a)));
   const rh = Math.min(44, Math.floor(288 / Math.max(1, tiles.length)));
   const { hh, mm, day } = formatClock(FICTIONAL_NOW);
 

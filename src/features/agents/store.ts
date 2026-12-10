@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import type { Scheduler } from '../../sim/scheduler'
-import type { AppId } from '../../shell/types'
 import { appScheduler, useShell } from '../../store/shell'
 import { useHistory } from '../history/store'
 import { useNotify } from '../notify/store'
@@ -93,7 +92,7 @@ export function createAgentStore(
       openHub(page = 'home', detail) {
         get().show(page, detail)
         const sh = useShell.getState()
-        sh.open('hub' as string as AppId) // 'hub' joins AppId with its window
+        sh.open('hub')
         sh.setPanel(null)
         sh.closeToast()
       },

@@ -6,6 +6,7 @@ import FilesApp from "../apps/files/App";
 import BrowserApp from "../apps/browser/App"
 import GitApp from '../apps/git/App'
 import LogsApp from '../apps/logs/App'
+import HubApp from '../apps/hub/App'
 import ModesApp from '../apps/modes/App'
 import MemoryApp from '../apps/memory/App'
 import NotesApp from '../apps/notes/App'
@@ -36,6 +37,7 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   modes: ModesApp,
   git: GitApp,
   logs: LogsApp,
+  hub: HubApp,
   ...perSoft((id) => function SoftWindow() { return <SoftApp id={id} /> }),
 };
 

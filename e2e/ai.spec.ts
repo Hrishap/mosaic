@@ -168,7 +168,7 @@ test("questions: sources, hidden chips, nothing to fix, suggestions", async ({ p
   await boot(page);
   await openAI(page);
   await button(page, /^Start an Agent Room for DevPulse/).click();
-  await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 5)");
+  await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 6)");
   await ask(page, "what is failing?");
   await expect(log(page)).toContainText("From pulse.ts, pulse.test.ts · Terminal: npm test");
   const chip = dialog(page).getByRole("group", { name: "What MOSAIC can see" }).getByRole("button", { name: /^Code/ });
