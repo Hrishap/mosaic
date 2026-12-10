@@ -37,6 +37,7 @@ type Actions = {
   makeDefault(id: AgentId): void
   edit(patch: Partial<Draft>): void
   savePrefs(): void
+  clearFinished(): void
   idle(): void
   visit(): void
   leave(): void
@@ -166,6 +167,8 @@ export function createAgentStore(
         const { def, ...opts } = d
         put({ def: engine.setDefault(get(), def).def, opts, draft: null, saved: true })
       },
+      // 'done' and 'stopped' are finished; a blocked session still needs the person.
+      clearFinished: () => put({ sessions: get().sessions.filter((q) => q.phase === 'blocked') }),
       // Sign out, restart or a visit: no install or sign-in carries on.
       idle() {
         stopAll()

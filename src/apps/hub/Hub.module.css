@@ -25,6 +25,7 @@
 .by { display: block; font-size: 12px; color: var(--mu); }
 
 .tile { flex: none; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-weight: 700; color: var(--on-mint); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); }
+.t26 { --cut: var(--cut-s); width: 26px; height: 26px; font-size: 9px; }
 .t30 { --cut: var(--cut-s); width: 30px; height: 30px; font-size: 10px; }
 .t40 { --cut: var(--cut-s); width: 40px; height: 40px; font-size: 14px; }
 .t46 { --cut: var(--cut-m); width: 46px; height: 46px; font-size: 16px; }
@@ -135,3 +136,42 @@
 .root .level[data-level="allow"]:focus-visible { outline-color: var(--on-mint); }
 .root .level[data-level="ask"]:focus-visible { outline-color: var(--on-amb); }
 .anything { margin-top: 10px; font-size: 12px; }
+
+/* Preferences. The footer stays at the bottom of the window. */
+.prefs { display: flex; flex-direction: column; min-height: 100%; }
+.prefs > .page { flex: 1; }
+.prefCols { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 6px 40px; margin-top: 6px; }
+.prefHead { margin: 18px 0 4px; font-size: 14px; }
+.ruled { margin-top: 14px; padding-top: var(--space-2); border-top: 2px solid var(--tx); }
+.prefRow { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.select { width: 100%; height: 32px; padding: 0 var(--space-2); font: inherit; background: var(--win3); color: var(--tx); border: 0; border-radius: 0; }
+.spaceSelect { width: 190px; }
+.select:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.segs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.root .seg { height: 30px; padding: 0 var(--space-3); font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--win3); }
+.root .seg[aria-pressed="true"] { background: var(--hi); color: var(--hit); }
+.root .seg[aria-pressed="true"]:focus-visible { outline-color: var(--hit); }
+.root .seg:disabled { cursor: not-allowed; opacity: .5; }
+.root .onOff { width: 56px; }
+.prefFoot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: var(--space-3) 28px; background: var(--win2); }
+.resetNote { max-width: 260px; }
+.status { flex: 1; text-align: right; font-weight: 600; color: var(--mintx); }
+
+/* Agent Rooms */
+.filters { display: flex; flex-wrap: wrap; gap: 2px; margin-top: var(--space-3); }
+.roomHead { margin-top: 14px; padding-bottom: 5px; font-size: 13px; border-bottom: 2px solid var(--tx); }
+.roomHead span { font-weight: 400; }
+.root .room { display: flex; align-items: center; gap: 14px; width: 100%; padding: 11px 12px 11px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+.room:hover { filter: brightness(1.12); }
+.tiles { display: flex; gap: 2px; width: 112px; flex: none; }
+.roomName { display: block; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.roomMeta { display: block; overflow: hidden; font-size: 12px; color: var(--mu); white-space: nowrap; text-overflow: ellipsis; }
+.roomState { width: 150px; flex: none; }
+/* --hit flips with the theme, as the red and muted fills do; mint and amber fills do not. */
+.chip { display: inline-block; padding: 3px 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap; color: var(--hit); }
+.chip[data-tone="--mint"] { background: var(--mint); color: var(--on-mint); }
+.chip[data-tone="--amb"] { background: var(--amb); color: var(--on-amb); }
+.chip[data-tone="--red"] { background: var(--red); }
+.chip[data-tone="--mu"] { background: var(--mu); }
+.roomReview { display: block; margin-top: 3px; font-size: 11.5px; color: var(--mu); }
+.last { width: 96px; flex: none; text-align: right; font: 400 11.5px var(--font-mono); color: var(--mu); }

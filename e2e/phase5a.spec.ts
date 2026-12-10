@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const open = async (page: Page, scene = "") => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -102,4 +102,92 @@ test("a secret in a custom command is refused", async ({ page }) => {
   await hub.getByRole("button", { name: "Add this program" }).click();
   await expect(hub.getByRole("alert")).toContainText("Leave keys and passwords out");
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("token=1");
+});
+
+const navTo = (page: Page, name: string) => hubOf(page).getByRole("navigation", { name: "Agent Hub sections" }).getByRole("button", { name }).click();
+const stored = (page: Page) => page.evaluate(() => localStorage.getItem("mosaic.agents.v1"));
+const openPrefs = async (page: Page) => {
+  await open(page);
+  await page.getByRole("button", { name: "Agent Hub", exact: true }).click();
+  await navTo(page, "Preferences");
+  return hubOf(page);
+};
+
+test("preferences save only when asked", async ({ page }) => {
+  const hub = await openPrefs(page);
+  const before = await stored(page);
+  await hub.getByRole("combobox", { name: "Default agent" }).selectOption("gemini");
+  await expect(hub.getByRole("status")).toHaveText("Unsaved changes");
+  expect(await stored(page)).toBe(before);
+  await hub.getByRole("button", { name: "Save preferences" }).click();
+  await expect(hub.getByRole("status")).toHaveText("Preferences saved");
+  expect(JSON.parse((await stored(page))!).def).toBe("gemini");
+  await navTo(page, "Overview");
+  await expect(hub.getByTestId("default-agent")).toHaveText("Gemini CLI");
+});
+
+test("leaving preferences drops unsaved changes", async ({ page }) => {
+  const hub = await openPrefs(page);
+  await hub.getByRole("combobox", { name: "Default agent" }).selectOption("gemini");
+  await hub.getByRole("button", { name: "Keep 25 sessions" }).click();
+  await navTo(page, "Overview");
+  await navTo(page, "Preferences");
+  await expect(hub.getByRole("combobox", { name: "Default agent" })).toHaveValue("claude");
+  await expect(hub.getByRole("button", { name: "Keep 10 sessions" })).toHaveAttribute("aria-pressed", "true");
+  await expect(hub.getByRole("status")).toHaveText("");
+});
+
+test("clear finished and reset work on the sample sessions", async ({ page }) => {
+  const hub = await openPrefs(page);
+  await hub.getByRole("button", { name: "Clear finished" }).click();
+  await navTo(page, "Overview");
+  await expect(hub.getByRole("button", { name: /^Open session / })).toHaveCount(1);
+  await navTo(page, "Preferences");
+  await hub.getByRole("button", { name: "Reset agent demo data" }).click();
+  await expect(page.locator("[data-toast]")).toContainText("Agent demo data reset");
+  await expect(hub.getByRole("button", { name: /^Open session / })).toHaveCount(3);
+});
+
+test("opening a room says Rooms arrive in Phase 6", async ({ page }) => {
+  await open(page, "agentrooms");
+  const hub = hubOf(page);
+  await expect(hub).toContainText("No agent process, worktree or merge is real.");
+  await hub.getByRole("button", { name: /^DevPulse — API v2 .*Review required/ }).click();
+  await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 6)");
+  await expect(page.locator("[data-toast]")).toContainText("Agent Rooms arrive in Phase 6. This prototype is simulated.");
+});
+
+test("keyboard only: Spine to a saved preference", async ({ page }) => {
+  await open(page);
+  const tabTo = async (target: Locator) => {
+    for (let i = 0; i < 80; i++) {
+      if (await target.evaluate((el) => el === document.activeElement)) return;
+      await page.keyboard.press("Tab");
+    }
+    throw new Error("not reachable with Tab");
+  };
+  const hub = hubOf(page);
+  await tabTo(page.getByRole("button", { name: "Agent Hub", exact: true }));
+  await page.keyboard.press("Enter");
+  await tabTo(hub.getByRole("button", { name: "Preferences", exact: true }));
+  await page.keyboard.press("Enter");
+  await tabTo(hub.getByRole("button", { name: "Tell me when I stop a session" }));
+  await page.keyboard.press("Enter");
+  await tabTo(hub.getByRole("button", { name: "Save preferences" }));
+  await page.keyboard.press("Enter");
+  await expect(hub.getByRole("status")).toHaveText("Preferences saved");
+  expect(JSON.parse((await stored(page))!).opts.stop).toBe(true);
+});
+
+test("Settings: Reset demo setup also clears the saved agent data", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    localStorage.setItem("mosaic.agents.v1", '{"v":1,"def":"gemini"}');
+    (window as unknown as { __shell: { getState(): { open(app: string): void } } }).__shell.getState().open("settings");
+  });
+  const win = page.getByTestId("win-settings");
+  await win.getByRole("navigation", { name: "Settings categories" }).getByRole("button", { name: /^Users and startup/ }).click();
+  await win.getByRole("button", { name: "Reset…" }).click();
+  await Promise.all([page.waitForEvent("load"), win.getByRole("button", { name: "Reset and reload" }).click()]);
+  expect(await stored(page)).toBeNull();
 });

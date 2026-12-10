@@ -8,6 +8,8 @@ import { Add } from "./Add";
 import { Detail } from "./Detail";
 import { Home, sessionsLater } from "./Home";
 import css from "./Hub.module.css";
+import { Prefs } from "./Prefs";
+import { Rooms } from "./Rooms";
 
 // A null page is Sessions, which arrives in Phase 5b.
 const NAV: [Page | null, string][] = [["home", "Overview"], [null, "Sessions"], ["add", "Add agent"], ["prefs", "Preferences"], ["rooms", "Agent Rooms"]];
@@ -40,12 +42,7 @@ export default function HubApp() {
         <p className={css.foot}>Providers own their agents, models and sign-in. MOSAIC manages the desktop and what each session may touch.<br /><br /><strong>Prototype:</strong> every connection and session is simulated.</p>
       </div>
       <div ref={scroller} className={css.scroll} tabIndex={-1} data-hub-scroll="">
-        {page === "home" ? <Home /> : page === "add" ? <Add /> : page === "detail" ? <Detail key={detail} /> : (
-          <div className={css.page}>
-            <h1 className={css.h1small}>{page === "prefs" ? "Preferences" : "Agent Rooms"}</h1>
-            <p className={css.intro}>Not built yet. This page arrives later in Phase 5a. Nothing here is connected or run.</p>
-          </div>
-        )}
+        {page === "home" ? <Home /> : page === "add" ? <Add /> : page === "detail" ? <Detail key={detail} /> : page === "prefs" ? <Prefs /> : <Rooms />}
       </div>
     </div>
   );

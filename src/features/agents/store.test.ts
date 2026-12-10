@@ -197,3 +197,10 @@ describe('what is kept', () => {
     useSession.getState().reset()
   })
 })
+
+describe('recent history', () => {
+  it('Clear finished keeps sessions that still need something', () => {
+    s.getState().clearFinished()
+    expect(s.getState().sessions.map((q) => q.phase)).toEqual(['blocked'])
+  })
+})
