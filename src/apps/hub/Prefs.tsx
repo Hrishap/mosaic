@@ -38,6 +38,7 @@ export function Prefs() {
             <h2 className={`${css.prefHead} ${css.ruled}`}><label htmlFor={`${uid}def`}>Default agent</label></h2>
             <select id={`${uid}def`} className={css.select} value={d.def} onChange={(e) => s.edit({ def: e.target.value as AgentId })}>{options}</select>
             <h2 className={css.prefHead}>Preferred per workspace</h2>
+            <p className={css.desc}>Saved now, used once simulated sessions arrive.</p>
             {SPACES.map(([id, name]) => (
               <label key={id} className={css.prefRow}>
                 <span className={css.grow}>{name}</span>
@@ -50,6 +51,7 @@ export function Prefs() {
           </div>
           <div>
             <h2 className={`${css.prefHead} ${css.ruled}`}>Default permission profile</h2>
+            <p className={css.desc}>Saved now, used once simulated sessions arrive.</p>
             <div className={css.segs} role="group" aria-label="Default permission profile">
               {(Object.keys(PROFILES) as ProfileId[]).map((id) => (
                 <button key={id} type="button" className={css.seg} aria-pressed={d.profile === id} onClick={() => s.edit({ profile: id })}>{PROFILES[id].name}</button>
