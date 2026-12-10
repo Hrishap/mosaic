@@ -31,7 +31,10 @@ export function initialData(): AgentData {
 export const agentName = (d: AgentData, id: AgentId): string => (id === 'custom' && d.custom.name.trim()) || AGENTS[id].name
 
 export function looksSecret(text: string): boolean {
-  if (/(api[_-]?key|token|password|secret)\s*[:=]/i.test(text)) return true
+  // name=value or name: value, including compound names such as AWS_SECRET_ACCESS_KEY
+  if (/(api[_-]?key|token|password|secret)[A-Za-z0-9_-]*\s*[:=]/i.test(text)) return true
+  // --flag value
+  if (/--([A-Za-z0-9]+[_-])*(api[_-]?key|token|password|secret)\s+\S/i.test(text)) return true
   if (/\b(sk-|ghp_|github_pat_|AKIA|AIza)[A-Za-z0-9_-]{16,}/.test(text)) return true
   return (text.match(/[A-Za-z0-9_-]{32,}/g) ?? []).some((run) => /[A-Za-z]/.test(run) && /\d/.test(run))
 }
@@ -107,7 +110,8 @@ export function parseAgents(text: string | null): AgentData | null {
       if (level) d.limits[id] = { ...d.limits[id], [key]: level }
     }
   }
-  d.def = pick(AGENT_IDS.filter((id) => id !== 'agy'), raw.def, d.def)
+  const usable = AGENT_IDS.filter((id) => id !== 'agy')
+  d.def = pick(usable, raw.def, d.def)
 
   const custom = obj(raw.custom)
   d.custom = safeCustom({ name: str(custom.name), cmd: str(custom.cmd) })
@@ -117,7 +121,7 @@ export function parseAgents(text: string | null): AgentData | null {
 
   const o = obj(raw.opts)
   const spaces = obj(o.bySpace)
-  const space = (key: string) => pick(AGENT_IDS, spaces[key], '' as const)
+  const space = (key: string) => pick(usable, spaces[key], '' as const)
   const base = d.opts
   checked.opts = {
     bySpace: { dev: space('dev'), study: space('study'), reel: space('reel') },

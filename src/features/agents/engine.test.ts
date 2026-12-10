@@ -13,8 +13,8 @@ test('limits only narrow', () => {
   expect(cap({ edit: 'allow', run: 'off', net: 'allow' }, p)).toEqual({ read: 'allow', edit: 'off', run: 'off', net: 'off' })
   expect(cap(undefined, p)).toEqual(p)
 })
-test.each(['my-agent --api_key=abc', 'run TOKEN=1', 'password: hunter2', 'x secret=y', 'a sk-abcdefghijklmnopqrstuvwx', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'])('refuses a secret: %s', (s) => expect(looksSecret(s)).toBe(true))
-test.each(['my-agent --workspace .', 'Add a score trend to getPulse', 'tokenizer tests'])('allows: %s', (s) => expect(looksSecret(s)).toBe(false))
+test.each(['my-agent --api_key=abc', 'run TOKEN=1', 'password: hunter2', 'x secret=y', 'a sk-abcdefghijklmnopqrstuvwx', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'x --api-key abc123', 'x --token abc123', 'x --password abc123', 'x --secret abc123', 'x --client-secret abc123', 'AWS_SECRET_ACCESS_KEY=abc'])('refuses a secret: %s', (s) => expect(looksSecret(s)).toBe(true))
+test.each(['my-agent --workspace .', 'Add a score trend to getPulse', 'tokenizer tests', 'refresh the token flow'])('allows: %s', (s) => expect(looksSecret(s)).toBe(false))
 test('custom program needs both fields and no secret', () => {
   const d = initialData()
   expect(addCustom(d)).toEqual({ error: 'Give the agent a name and the command that starts it.' })
@@ -56,6 +56,11 @@ describe('rules the brief states without a test', () => {
   })
   test('a secret typed but not added is never written out', () => {
     expect(serializeAgents({ ...initialData(), custom: { name: 'x', cmd: 'x token=1' } })).not.toContain('token=1')
+  })
+  test('a space cannot be given the agent that is not simulated', () => {
+    const bad = JSON.parse(serializeAgents(initialData()))
+    bad.opts.bySpace = { dev: 'agy', study: 'gemini', reel: '' }
+    expect(parseAgents(JSON.stringify(bad))?.opts.bySpace).toEqual({ dev: '', study: 'gemini', reel: '' })
   })
   test('what is saved comes back; sessions are not saved', () => {
     const d = cycleLimit(setDefault(initialData(), 'gemini'), 'gemini', 'net')
