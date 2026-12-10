@@ -2,7 +2,7 @@
   color-scheme: dark;
   --ink:#12171D; --spine:#0D1116; --win:#1C242D; --win2:#252F39; --win3:#33414D; --tab:#303D48;
   --line:rgba(241,244,242,.09); --tx:#F1F4F2; --mu:#9FB1BB; --hi:#F1F4F2; --hit:#151A20;
-  --focus:#70D6C2; --mint:#70D6C2; --mintx:#70D6C2; --amb:#E9AD69; --ambx:#E9AD69; --on-amb:#231605; --on-mint:#151A20; --red:#F28B82; --coral:#E0A090;
+  --focus:#70D6C2; --mint:#70D6C2; --mintx:#70D6C2; --amb:#E9AD69; --ambx:#E9AD69; --on-amb:#231605; --on-mint:#151A20; --red:#F28B82; --coral:#E0A090; --agent-agy:#C9D39A;
   --mintbg:rgba(112,214,194,.14); --ambbg:rgba(233,173,105,.15);
   --code:#161C23; --kw:#70D6C2; --str:#E9AD69; --fn:#9CC3D4;
   --shadow-active:16px 16px 0 rgba(6,9,12,.48);
@@ -20,7 +20,7 @@
   color-scheme: light;
   --ink:#DCE2DE; --spine:#F6F8F5; --win:#FBFCFA; --win2:#EDF1EE; --win3:#DDE4E0; --tab:#C3CEC8;
   --line:rgba(21,26,32,.12); --tx:#151A20; --mu:#46565F; --hi:#151A20; --hit:#F1F4F2;
-  --focus:#0B5E51; --mint:#70D6C2; --mintx:#0B5E51; --amb:#E9AD69; --ambx:#7A490B; --on-amb:#231605; --on-mint:#151A20; --red:#A8231C;
+  --focus:#0B5E51; --mint:#70D6C2; --mintx:#0B5E51; --amb:#E9AD69; --ambx:#7A490B; --on-amb:#231605; --on-mint:#151A20; --red:#A8231C; --agent-agy:#C9D39A;
   --mintbg:rgba(31,150,130,.14); --ambbg:rgba(200,130,50,.18);
   --code:#FBFCFA; --kw:#0B6B5C; --str:#8A4F0C; --fn:#235F8A;
   --shadow-active:16px 16px 0 rgba(6,9,12,.22);
@@ -44,7 +44,7 @@ html[data-contrast="on"][data-theme="light"], html[data-contrast="on"] [data-the
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
   --cut-s:9px; --cut-m:14px; --cut-l:16px;
   --spine-w:68px; --tab-h:34px; --tab-slant:20px; --tab-min:300px; --win-min-w:340px; --win-min-h:220px; --menu-w:272px;
-  --app-web:#9CC3D4; --app-term:#C5D0D6; --app-mem:#8FD9C9; --app-files:#D9C39A; --app-notes:#EFE9DC; --app-ledger:#B4C4CD; --app-settings:#8EA1AD; --amb2:#DB9C55;
+  --app-web:#9CC3D4; --app-term:#C5D0D6; --app-mem:#8FD9C9; --app-files:#D9C39A; --app-notes:#EFE9DC; --app-ledger:#B4C4CD; --app-settings:#8EA1AD; --app-hub:#B7D8CF; --amb2:#DB9C55;
   --sw-sage:#A9CF9E; --sw-sand:#D3C7A5; --sw-lilac:#C7BDE2; --sw-clay:#D9B4A8; --sw-mauve:#B8AFD0; --sw-indigo:#8FA6D6;
   /* Illustrative app previews and the Software Center sheet: the same in both themes. */
   --art-bg:#141B22; --art-p1:#1F2A33; --art-p2:#2B3945; --art-mu:#5D7381; --art-hi:#E8EEEC; --art-deep:#0E1318; --art-black:#0B0F13; --art-night:#0A1119; --art-model:#1A232B; --art-track:#18222A; --art-screen:#24323B; --art-stage:#252F39; --art-ground:#1B2830;

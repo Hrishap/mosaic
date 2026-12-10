@@ -68,6 +68,10 @@ const pairs: [string, string][] = [
   // Menu and toast: items (--tx/--win2), hover and focus fill (--tx/--win3, --mu/--win3). The destructive item is --red on
   // --win2 at rest and on --win when hovered or focused (--red on --win3 is 4.39 in dark). The focus bar is non-text.
   ["--red", "--win2"],
+  // Agent Hub: connection words on the lead card and the Add cards (--win3, --win2).
+  ["--mintx", "--win2"],
+  ["--mintx", "--win3"],
+  ["--ambx", "--win3"],
   // Arrange panel: title --tx/--win2, presets --tx/--win (hover --win3), descriptions --mu/--win (hover --win3), buttons
   // --tx/--win3, unavailable buttons --mu/--win3, notes --mu/--win2, Save layout --on-mint/--mint. All listed above; none is new.
   // Reader app: page text, byline, simulated label and diagram labels reuse --tx/--mu/--ambx on --win and the

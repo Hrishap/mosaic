@@ -69,14 +69,14 @@ test("snooze moves a note to Snoozed; Show now brings it back", async ({ page })
   await expect(note(page, "dl-invoice")).toBeAttached();
 });
 
-test("opening a note marks it read and leads to its app, or says which phase builds it", async ({ page }) => {
+test("opening a note marks it read and leads to its app or access request", async ({ page }) => {
   await open(page, "notify");
   await note(page, "term-tests").getByRole("button", { name: "Open terminal" }).click();
   await expect(centre(page)).toHaveCount(0);
   await expect(page.getByTestId("win-term")).toBeVisible();
   await open(page, "notify");
   await note(page, "ag-folder").getByRole("button", { name: "Review request" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Not built yet (Phase 6)" })).toBeVisible();
+  await expect(page.getByRole("alertdialog", { name: "Let Claude Code work in DevPulse?" })).toBeVisible();
 });
 
 test("noteprefs: banners off shows no banner; previews off hides the text", async ({ page }) => {

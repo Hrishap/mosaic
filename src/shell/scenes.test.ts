@@ -13,6 +13,12 @@ describe('sceneFromSearch', () => {
   it('non-string input falls back to work', () => {
     expect(sceneFromSearch(undefined as unknown as string).id).toBe('work')
   })
+  it('agent scenes open the Hub window and name the page', () => {
+    expect(sceneFromSearch('?scene=agentadd').agents).toBe('agentadd')
+    expect(sceneFromSearch('?scene=hub').state.sets.dev.find((w) => w.app === 'hub')).toMatchObject({ x: 112, y: 52, w: 1180, h: 800 })
+    expect(sceneFromSearch('?scene=agentadd').state.sets.dev.find((w) => w.app === 'hub')).toMatchObject({ x: 112, y: 40, w: 1160, h: 820 })
+    expect(sceneFromSearch('').agents).toBeNull()
+  })
   it('arrange: build preset on dev with panel', () => {
     for (const q of ['?scene=arrange', 'scene=arrange']) {
       const { id, state } = sceneFromSearch(q)

@@ -24,6 +24,7 @@ import { Banners } from "../panels/Banners";
 import { Notifications } from "../panels/Notifications";
 import { useNotify } from "../features/notify/store";
 import { Quick } from "../panels/Quick";
+import { AgentSheet } from "../panels/AgentSheet";
 import { OfferCard } from "../panels/OfferCard";
 import { ModeCard, ModeStatus } from "../panels/ModeCard";
 import { Screen } from "../panels/Screen";
@@ -40,6 +41,7 @@ import { SessionLayer } from "../system/SessionLayer";
 import { useHistory } from "../features/history/store";
 import { useMemory } from "../features/memory/store";
 import { useModes } from "../features/modes/store";
+import { useAgents } from "../features/agents/store";
 import { useProject } from "../store/project";
 import { swapScheduler, useShell } from "../store/shell";
 
@@ -58,7 +60,7 @@ export default function Home() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") {
       // Test hooks. __scheduler.manual() swaps the toast timer for one the test steps by hand.
-      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __software: typeof useSoftware; __memory: typeof useMemory; __modes: typeof useModes; __scheduler: { manual(): void; step(ms: number): void } };
+      const w = window as unknown as { __shell: typeof useShell; __history: typeof useHistory; __project: typeof useProject; __session: typeof useSession; __notify: typeof useNotify; __ai: typeof useAI; __software: typeof useSoftware; __memory: typeof useMemory; __modes: typeof useModes; __agents: typeof useAgents; __scheduler: { manual(): void; step(ms: number): void } };
       w.__shell = useShell;
       w.__history = useHistory;
       w.__project = useProject;
@@ -68,6 +70,7 @@ export default function Home() {
       w.__software = useSoftware;
       w.__memory = useMemory;
       w.__modes = useModes;
+      w.__agents = useAgents;
       let manual = createManualScheduler();
       w.__scheduler = { manual: () => swapScheduler((manual = createManualScheduler())), step: (ms) => manual.step(ms) };
     }
@@ -79,6 +82,7 @@ export default function Home() {
     useSoftware.getState().load(scene.software);
     useMemory.getState().scene(scene.memory);
     useModes.getState().load(scene.modes); // like Memory: a named scene writes nothing
+    useAgents.getState().load(scene.agents);
     if (scene.id === "locknotes") usePreferences.setState({ lockPreview: "full" });
     if (scene.id === "command") useAI.getState().load("prepare");
   }, []);
@@ -125,6 +129,7 @@ export default function Home() {
           <OfferCard />
           <ModeCard />
           <ModeStatus />
+          <AgentSheet />
           {layer === "launcher" && <Launcher />}
           {layer === "spaces" && <Spaces />}
           {layer === "search" && <Search />}

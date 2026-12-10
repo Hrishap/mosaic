@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useAgents } from '../agents/store'
 import { appScheduler, useShell } from '../../store/shell'
 import type { Scheduler } from '../../sim/scheduler'
 import { useAI } from '../ai/store'
@@ -131,10 +132,13 @@ export function createNotifyStore(scheduler: Scheduler, storage?: Storage_, phas
           if (d.ai === 'organize') useAI.getState().load('organize')
           return sh.setLayer('command')
         }
-        const later = (what: string, phase: number) => sh.say(`Not built yet (Phase ${phase})`, `${what} arrives in Phase ${phase}. This prototype is simulated.`, 'neutral')
         if (d.store) return useSoftware.getState().openStore({ tab: d.store as Tab }) // stored text: an unknown tab shows Sources
         if (d.quick) { useQuick.getState().setView('bt'); return sh.setPanel('control') }
-        if (d.app === 'hub') return later('Agent Hub', 6)
+        if (d.app === 'hub') {
+          useAgents.getState().openHub()
+          if (d.sheet === 'grant' && !n.resolved) useAgents.getState().ask({ kind: 'grant', agent: 'claude' })
+          return
+        }
         if (d.app === 'memory') return useMemory.getState().show()
         if (d.app) sh.open(d.app)
       },

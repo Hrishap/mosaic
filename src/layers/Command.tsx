@@ -235,7 +235,7 @@ export function Command() {
                       key={g.title}
                       type="button"
                       className={css.suggestion}
-                      onClick={() => (g.task ? choose(g.task) : g.layer ? st().setLayer(g.layer) : st().say("Not built yet (Phase 5)", "Agent Rooms arrive in Phase 5. This prototype is simulated.", "neutral"))}
+                      onClick={() => (g.task ? choose(g.task) : g.layer ? st().setLayer(g.layer) : st().say("Not built yet (Phase 6)", "Agent Rooms arrive in Phase 6. This prototype is simulated.", "neutral"))}
                     >
                       <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d={g.d} fill="var(--mintx)" /></svg>
                       <span className={css.what}>

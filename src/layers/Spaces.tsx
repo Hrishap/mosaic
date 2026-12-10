@@ -26,6 +26,7 @@ const HOLDS: Record<AppId, string> = {
   modes: "Adaptive modes",
   git: "Sample changes",
   logs: "Sample output",
+  hub: "Simulated agents",
   ...perSoft(() => "Simulated application"),
 };
 

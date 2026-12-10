@@ -123,3 +123,11 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Open it from the Spine, the launcher, Settings, Modes, Quick Settings (Switch mode) or Ctrl Alt M. A mode never applies by itself: every switch shows a review first, and Undo sits in History and next to the result.
 - Saved in this browser: `mosaic.modes.v1` (your modes, suggestions on or off, the "never suggest" list, remembered layouts). Guest and safe startup start with no active mode and save nothing. Reset modes in Settings clears it.
 - Not real: windows, apps, drives and calendar events are sample data, nothing is opened on a device, the meeting suggestion is a demo control, and the Git and Logs windows are labelled samples.
+
+## Phase 5a: Agent Hub (simulated)
+
+- Scenes: `/?scene=hub`, `agentadd`, `agentconnect`, `agentprefs`, `agentrooms`. Scenes save nothing.
+- Open it from the Spine. Add, install, locate, connect and set limits for Claude Code, Codex, Gemini CLI, Antigravity or your own program, and choose a default. Granting workspace access, installing and locating ask first.
+- Saved in this browser: `mosaic.agents.v1` (agent status, limits, sharing, preferences). Reset demo setup clears it.
+- Not real: no provider is contacted, nothing is installed or run, no permission is enforced and no password, key or token is asked for.
+- Not built yet: sessions and their approvals (Phase 5b), Agent Rooms (Phase 6). The sessions listed are samples.

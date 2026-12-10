@@ -1,0 +1,29 @@
+/* Attached to the Spine; above windows and panels, below the Spine itself. */
+.sheet { position: absolute; left: var(--spine-w); top: 40px; z-index: 660; width: 760px; max-height: 820px; display: flex; flex-direction: column; background: var(--win); color: var(--tx); font: 400 13px/1.45 var(--font-ui); box-shadow: var(--shadow-sheet); animation: slide var(--t-layer) var(--ease); }
+.hazard { flex: none; height: 14px; background: repeating-linear-gradient(135deg, var(--amb) 0 14px, var(--on-mint) 14px 28px); }
+.head { flex: none; display: flex; align-items: flex-start; gap: 18px; padding: 22px var(--space-6) var(--space-4); }
+.grow { flex: 1; min-width: 0; }
+.kind { font-size: 12px; font-weight: 700; color: var(--ambx); }
+.title { margin-top: 5px; font-size: 30px; font-weight: 600; line-height: 1.1; letter-spacing: -.035em; }
+.sub { margin-top: 7px; color: var(--mu); }
+.body { min-height: 0; overflow: auto; padding: 0 var(--space-6); }
+.body:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.command { padding: 14px var(--space-4); background: var(--art-deep); color: var(--art-hi); font: 500 14px/1.6 var(--font-mono); overflow-wrap: anywhere; user-select: text; }
+.command p { margin-top: var(--space-1); font-size: 11px; font-weight: 400; color: var(--mu); }
+.rows { margin-top: var(--space-4); border-top: 2px solid var(--tx); }
+.rows > div { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.rows > div[data-hot] { padding-left: 10px; padding-right: 10px; background: var(--ambbg); box-shadow: inset 5px 0 0 var(--amb); }
+.rows dt { width: 168px; flex: none; font-weight: 600; }
+.rows dd { flex: 1; min-width: 0; margin: 0; }
+.rows .badge { flex: none; min-width: 76px; padding: var(--space-1) var(--space-2); text-align: center; font-size: 11px; font-weight: 700; background: var(--amb); color: var(--on-amb); }
+.rows .badge[data-badge="Allowed"] { background: var(--mint); color: var(--on-mint); }
+.rows .badge[data-badge="Blocked"] { background: var(--win3); color: var(--tx); }
+.warning { margin: 14px 0 var(--space-1); color: var(--mu); }
+.actions { flex: none; display: flex; align-items: center; gap: 10px; padding: 18px var(--space-6) 22px; }
+.sheet .deny { background: var(--hi); color: var(--hit); }
+/* Three classes, so the house button's hover fill cannot win by load order. */
+.sheet .actions .deny:hover { background: var(--hi); filter: brightness(1.12); }
+.sheet .deny:focus-visible { outline-color: var(--hit); }
+.sheet .later { background: transparent; color: var(--mu); font-weight: 400; }
+.sheet .actions .later:hover { background: transparent; color: var(--tx); }
+@keyframes slide { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }

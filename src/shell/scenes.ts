@@ -45,7 +45,9 @@ export const MEM_SCENES = ['memory', 'memorySources', 'memorySearch', 'memoryAsk
 export type MemScene = (typeof MEM_SCENES)[number]
 export const MODE_SCENES = ['modes', 'modeReview', 'modeBuilder', 'modeSwitcher', 'modeSuggest', 'modeSuggestions', 'modeMeeting'] as const
 export type ModeScene = (typeof MODE_SCENES)[number]
-export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene | SwScene | MemScene | ModeScene
+export const AGENT_SCENES = ['hub', 'agentadd', 'agentconnect', 'agentprefs', 'agentrooms'] as const
+export type AgentScene = (typeof AGENT_SCENES)[number]
+export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene | SwScene | MemScene | ModeScene | AgentScene
 
 // Panel layers sit over a blurred desktop; the others cover it.
 export const isPanelLayer = (layer: ShellState['layer']) => layer === 'search' || layer === 'command'
@@ -73,6 +75,13 @@ function modeScene(id: ModeScene): ShellState {
   return s
 }
 
+// `hub` sits a little lower and larger than the other Agent Hub scenes, as in the source.
+function agentScene(id: AgentScene): ShellState {
+  const s = initialShell()
+  s.sets.dev = [...s.sets.dev, { uid: nextUid(), app: 'hub', x: 112, ...(id === 'hub' ? { y: 52, w: 1180, h: 800 } : { y: 40, w: 1160, h: 820 }), z: topZ(s.sets.dev), min: false, max: false, group: null }]
+  return s
+}
+
 const SCENES: Record<SceneId, () => ShellState> = {
   ...(Object.fromEntries(SESSION_SCENE_IDS.map((id) => [id, initialShell])) as Record<SceneId, () => ShellState>), // session scenes show the desktop under their screen
   work: initialShell,
@@ -87,6 +96,7 @@ const SCENES: Record<SceneId, () => ShellState> = {
   ...(Object.fromEntries(SW_SCENES.map((id) => [id, () => bigScene('store')])) as Record<SwScene, () => ShellState>), // the view inside the window is the software store's
   ...(Object.fromEntries(MEM_SCENES.map((id) => [id, () => bigScene('memory')])) as Record<MemScene, () => ShellState>), // likewise Memory's
   ...(Object.fromEntries(MODE_SCENES.map((id) => [id, () => modeScene(id)])) as Record<ModeScene, () => ShellState>), // the state inside is the modes store's
+  ...(Object.fromEntries(AGENT_SCENES.map((id) => [id, () => agentScene(id)])) as Record<AgentScene, () => ShellState>), // the page inside is the agents store's
   launcher: () => ({ ...initialShell(), layer: 'launcher' }),
   spaces: () => ({ ...initialShell(), layer: 'spaces' }),
   search: () => ({ ...initialShell(), layer: 'search' }),
@@ -109,9 +119,9 @@ const SCENES: Record<SceneId, () => ShellState> = {
 }
 
 // Pure: reads only the given string, never preferences or storage.
-export function sceneFromSearch(search: string): { id: SceneId; state: ShellState; session: SceneSession | null; notify: string | null; software: string | null; memory: SceneId | null; modes: SceneId | null } {
+export function sceneFromSearch(search: string): { id: SceneId; state: ShellState; session: SceneSession | null; notify: string | null; software: string | null; memory: SceneId | null; modes: SceneId | null; agents: SceneId | null } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
   const id = (Object.hasOwn(SCENES, v) ? v : 'work') as SceneId
-  return { id, state: SCENES[id](), session: sceneSession(id), notify: id === 'locknotes' || (NOTE_SCENES as readonly string[]).includes(id) ? id : null, software: (SW_SCENES as readonly string[]).includes(id) ? id : null, memory: Object.hasOwn(SCENES, v) ? id : null, modes: Object.hasOwn(SCENES, v) ? id : null } // null only without a scene: no scene writes Memory data
+  return { id, state: SCENES[id](), session: sceneSession(id), notify: id === 'locknotes' || (NOTE_SCENES as readonly string[]).includes(id) ? id : null, software: (SW_SCENES as readonly string[]).includes(id) ? id : null, memory: Object.hasOwn(SCENES, v) ? id : null, modes: Object.hasOwn(SCENES, v) ? id : null, agents: Object.hasOwn(SCENES, v) ? id : null } // null only without a scene: no scene writes Memory, Modes or agent data
 }
