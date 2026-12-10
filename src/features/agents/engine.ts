@@ -68,7 +68,11 @@ export function addCustom(d: AgentData): { data: AgentData } | { error: string }
   return { data: setStatus({ ...d, custom: { name, cmd } }, 'custom', 'signedout') }
 }
 
-export const removeCustom = (d: AgentData): AgentData => ({ ...disconnect(d, 'custom', 'missing'), custom: { name: '', cmd: '' }, def: d.def === 'custom' ? 'claude' : d.def })
+export function removeCustom(d: AgentData): AgentData {
+  const bySpace = { ...d.opts.bySpace }
+  for (const key of Object.keys(bySpace) as (keyof Opts['bySpace'])[]) if (bySpace[key] === 'custom') bySpace[key] = ''
+  return { ...disconnect(d, 'custom', 'missing'), custom: { name: '', cmd: '' }, def: d.def === 'custom' ? 'claude' : d.def, opts: { ...d.opts, bySpace } }
+}
 
 export const setDefault = (d: AgentData, id: AgentId): AgentData => (id === 'agy' ? d : { ...d, def: id })
 
@@ -121,7 +125,7 @@ export function parseAgents(text: string | null): AgentData | null {
 
   const o = obj(raw.opts)
   const spaces = obj(o.bySpace)
-  const space = (key: string) => pick(usable, spaces[key], '' as const)
+  const space = (key: string) => pick(added ? usable : usable.filter((id) => id !== 'custom'), spaces[key], '' as const)
   const base = d.opts
   checked.opts = {
     bySpace: { dev: space('dev'), study: space('study'), reel: space('reel') },

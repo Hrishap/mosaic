@@ -68,3 +68,11 @@ describe('rules the brief states without a test', () => {
     expect(serializeAgents(d)).not.toContain('sessions')
   })
 })
+
+test('a program that is not added is no workspace preference', () => {
+  const d = initialData()
+  d.opts = { ...d.opts, bySpace: { dev: 'custom', study: 'gemini', reel: '' } }
+  const kept = { dev: '', study: 'gemini', reel: '' }
+  expect(removeCustom(d).opts.bySpace).toEqual(kept)
+  expect(parseAgents(serializeAgents(d))!.opts.bySpace).toEqual(kept)
+})
