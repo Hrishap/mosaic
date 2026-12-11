@@ -204,3 +204,235 @@ describe('recent history', () => {
     expect(s.getState().sessions.map((q) => q.phase)).toEqual(['blocked'])
   })
 })
+
+describe('sessions', () => {
+  const g = () => s.getState()
+  const get = (id = 's4') => g().sessions.find((q) => q.id === id)!
+  const asks = () => useNotify.getState().list.filter((n) => n.dest.session && n.type === 'approval')
+  const open = () => asks().filter((n) => !n.resolved)
+  const begin = (patch = {}) => { g().newSession('claude', 'moodmenu'); g().setForm(patch); g().start([]) }
+  const toAsk = () => { begin(); sched.step(3 * 2400) } // moodmenu: read, write, ask to run
+  const review = () => { toAsk(); g().review('s4') }
+  /** Nothing is left to fire and nothing is left to answer. */
+  const quiet = () => {
+    const before = JSON.stringify(g().sessions)
+    sched.step(60_000)
+    expect(JSON.stringify(g().sessions)).toBe(before)
+    expect(open()).toEqual([])
+  }
+
+  beforeEach(() => useShell.setState({ open: () => {} }))
+
+  it('the form follows the project and profile', () => {
+    g().newSession()
+    expect(g()).toMatchObject({ page: 'launch', formError: '', form: { agent: 'claude', project: 'devpulse' } })
+    g().setForm({ context: ['a'] }); g().setForm({ project: 'moodmenu' })
+    expect(g().form).toMatchObject({ dir: '~/Projects/moodmenu', task: 'Write tests for menu scoring', context: [] })
+    g().setForm({ task: 'mine' }); g().setForm({ project: 'parallel' })
+    expect(g().form!.task).toBe('mine')
+    g().setForm({ profile: 'readonly' })
+    expect(g().form!.perms).toMatchObject({ edit: 'off', run: 'off' })
+    g().setForm({ perms: { ...g().form!.perms, run: 'ask' } })
+    expect(g().form!.profile).toBe('custom')
+    g().setForm({ share: true }); g().setForm({ agent: 'gemini' })
+    expect(g().form).toMatchObject({ why: 'chosen by you', share: false })
+  })
+  it('a refused form starts nothing', () => {
+    begin({ task: '' })
+    expect(g().formError).toBe('Describe the first task.')
+    expect(g().sessions).toHaveLength(3)
+  })
+  it('start runs one step per 2400 ms and records it', () => {
+    begin()
+    expect(get()).toMatchObject({ phase: 'working', i: 0 })
+    expect(g()).toMatchObject({ page: 'sessions', picked: 's4', form: null })
+    expect(entry()).toMatchObject({ title: 'Started a Claude Code session', detail: 'Write tests for menu scoring · MoodMenu · Developer', before: 'No session', after: 'Session running (simulated)', can: false })
+    sched.step(2399); expect(get().i).toBe(0)
+    sched.step(1); expect(get().i).toBe(1)
+    sched.step(2400); expect(get().i).toBe(2)
+  })
+  it('turning sharing on from the form is in History', () => {
+    g().signedIn('codex'); g().answer('no')
+    g().newSession('codex'); g().setForm({ share: true }); g().start([])
+    expect(g().share.codex).toBe(true)
+    expect(useHistory.getState().entries[1]).toMatchObject({ title: 'Turned on sharing for Codex', before: 'Sharing off', after: 'Sharing with OpenAI', can: false })
+  })
+  it('a waiting session does not move and notifies once', () => {
+    toAsk()
+    expect(get()).toMatchObject({ phase: 'waiting' })
+    sched.step(60_000)
+    expect(get()).toMatchObject({ phase: 'waiting', i: 2 })
+    expect(open()).toHaveLength(1)
+    expect(open()[0]).toMatchObject({ title: 'Claude Code is waiting for your approval', body: 'It asks to run a command: npm test', action: 'Review request', dest: { app: 'agent', session: 's4' } })
+  })
+  it('with asking switched off it waits without a notification', () => {
+    g().edit({ ask: false }); g().savePrefs(); toAsk()
+    expect(get().phase).toBe('waiting')
+    expect(asks()).toEqual([])
+  })
+  it('review opens the sheet only for a waiting session', () => {
+    begin(); g().review('s4'); expect(g().sheet).toBeNull()
+    sched.step(3 * 2400); g().review('s4')
+    expect(g().sheet).toEqual({ kind: 'session', agent: 'claude', sid: 's4' })
+    g().answer('yes') // the other sheet's answer never touches it
+    expect(g()).toMatchObject({ st: { claude: 'ready' }, sheet: { kind: 'session' } })
+    expect(get().phase).toBe('waiting')
+  })
+  it('allow once resolves, records and continues', () => {
+    review(); g().decide('once')
+    expect(g().sheet).toBeNull()
+    expect(open()).toEqual([])
+    expect(asks()[0].resolved).toBe('Allowed once')
+    expect(entry()).toMatchObject({ title: 'Allowed once: npm test', detail: 'Claude Code · Write tests for menu scoring', before: 'Session paused', after: 'Allowed once', can: false })
+    sched.step(2 * 2400)
+    expect(get()).toMatchObject({ phase: 'done' })
+    expect(entry()).toMatchObject({ title: 'Claude Code finished a session', after: '3 files changed (simulated)' })
+    expect(useNotify.getState().list[0]).toMatchObject({ type: 'task', action: 'View summary', dest: { app: 'agent', session: 's4' } })
+  })
+  it.each([['deny', 'Denied'], ['always', 'Allowed for this session']] as const)('%s is recorded as such', (v, word) => {
+    review(); g().decide(v)
+    expect(entry().title).toBe(`${word}: npm test`)
+    expect(asks()[0].resolved).toBe(word)
+  })
+  it.each(['once', 'always'] as const)('an Allow a limit turned down is recorded as denied (%s)', (v) => {
+    review(); g().cycleLimit('claude', 'run'); g().cycleLimit('claude', 'run') // off
+    g().decide(v)
+    expect(entry()).toMatchObject({ title: 'Denied: npm test', after: 'Denied', why: 'A limit or the sharing setting now forbids it, so it was not done.' })
+    expect(asks()[0].resolved).toBe('Denied')
+    expect(get().grants).toEqual({})
+  })
+  it('later, being away, or a request that is gone change nothing', () => {
+    review()
+    const kept = get(), n = useHistory.getState().entries.length
+    at.onDesktop = false; g().decide('once')
+    expect(get()).toBe(kept)
+    at.onDesktop = true; g().decide('later')
+    expect(g().sheet).toBeNull()
+    expect(get()).toBe(kept)
+    expect(open()).toHaveLength(1)
+    expect(useHistory.getState().entries).toHaveLength(n)
+    g().review('s4'); g().decide('once')
+    const answered = get(), m = useHistory.getState().entries.length
+    s.setState({ sheet: { kind: 'session', agent: 'claude', sid: 's4' } }); g().decide('once')
+    expect(get()).toBe(answered)
+    expect(g().sheet).toBeNull()
+    expect(useHistory.getState().entries).toHaveLength(m)
+  })
+  it('stop ends it, resolves the request and records it', () => {
+    review(); g().stopSession('s4')
+    expect(get()).toMatchObject({ phase: 'stopped', op: 'Stopped by you' })
+    expect(get().log.at(-1)![0]).toBe('Stopped by you. Changes made so far are kept.')
+    expect(g().sheet).toBeNull()
+    expect(asks()[0].resolved).toBe('Stopped')
+    expect(entry()).toMatchObject({ title: 'Stopped a Claude Code session', after: 'Session ended' })
+    quiet()
+  })
+  it('a stop notifies only if asked to', () => {
+    g().edit({ stop: true }); g().savePrefs(); begin(); g().stopSession('s4')
+    expect(useNotify.getState().list[0]).toMatchObject({ title: 'Claude Code session stopped', dest: { app: 'agent', session: 's4' } })
+  })
+  it.each(['disconnect', 'forget'] as const)('%s stops that agent’s sessions', (how) => {
+    toAsk(); g()[how]('claude')
+    expect(get().phase).toBe('stopped')
+    quiet()
+  })
+  it('removing the custom program stops its sessions', () => {
+    g().setCustom({ name: 'x', cmd: 'x --serve' }); g().addCustom(); g().signedIn('custom'); g().answer('yes')
+    g().newSession('custom'); g().start([]); g().removeCustom()
+    expect(get().phase).toBe('stopped')
+    quiet()
+  })
+  it.each(['idle', 'visit'] as const)('%s leaves nothing running or answerable', (how) => {
+    toAsk(); begin()
+    g()[how]()
+    if (how === 'idle') expect([get().phase, get('s5').phase]).toEqual(['stopped', 'stopped'])
+    quiet()
+  })
+  it('sign out stops a session that is blocked, but not a sample one', () => {
+    g().cycleLimit('claude', 'edit'); begin(); sched.step(2 * 2400)
+    expect(get().phase).toBe('blocked')
+    g().idle()
+    expect(get().phase).toBe('stopped')
+    expect(get('s3').phase).toBe('blocked')
+  })
+  it('reset drops the sessions and their notifications', () => {
+    toAsk(); g().reset()
+    expect(g().sessions).toHaveLength(3)
+    expect(useNotify.getState().list.filter((n) => n.dest.session)).toEqual([])
+    quiet()
+  })
+  it('a reload comes back stopped with nothing to answer', () => {
+    toAsk()
+    const next = make()
+    next.getState().load(null)
+    expect(next.getState().sessions[0].phase).toBe('stopped')
+    expect(asks()[0].resolved).toBe('Stopped')
+  })
+  it('a visit’s sessions are never saved and leaving restores the person’s', () => {
+    begin()
+    const kept = storage.data.get(KEY)
+    g().idle(); const stoppedData = storage.data.get(KEY)
+    at.visiting = true; g().visit(); begin(); sched.step(60_000)
+    expect(storage.data.get(KEY)).toBe(stoppedData)
+    g().leave(); at.visiting = false
+    expect(stoppedData).not.toBe(kept)
+    expect(g().sessions.map((q) => q.id)).toEqual(['s4', 's2', 's1', 's3'])
+    expect(get().phase).toBe('stopped')
+  })
+  it('clearFinished keeps live sessions; remove refuses them', () => {
+    begin(); g().removeSession('s4'); expect(get()).toBeDefined()
+    g().clearFinished()
+    expect(g().sessions.map((q) => q.id)).toEqual(['s4', 's3'])
+    g().stopSession('s4'); g().pick('s4'); g().focusSession('s4'); g().removeSession('s4')
+    expect(g()).toMatchObject({ picked: null, focus: null })
+    expect(g().sessions.map((q) => q.id)).toEqual(['s3'])
+  })
+  it('keep trims the oldest finished sessions, never a live one', () => {
+    g().edit({ keep: 5 }); g().savePrefs()
+    begin()
+    for (let n = 0; n < 5; n++) { begin(); g().stopSession(g().picked!) }
+    expect(g().sessions).toHaveLength(5)
+    expect(get().phase).toBe('working')
+  })
+  it('a blocked session goes on only the allowed way', () => {
+    g().cycleLimit('claude', 'edit'); begin(); sched.step(2 * 2400)
+    g().unblockSession('s4', 'allow') // the limit forbids it
+    expect(get().phase).toBe('blocked')
+    g().unblockSession('s4', 'ro')
+    expect(get()).toMatchObject({ phase: 'working', ro: true })
+    sched.step(2400); expect(get().i).toBe(2)
+  })
+  it('an unblocked sample counts as open, and needs a free place', () => {
+    g().signedIn('codex'); g().answer('yes')
+    begin(); begin(); begin()
+    g().unblockSession('s3', 'continue')
+    expect(get('s3').phase).toBe('blocked')
+    g().stopSession('s4'); g().unblockSession('s3', 'continue')
+    expect(get('s3')).toMatchObject({ phase: 'working', sample: false })
+  })
+  it('an instruction is noted; a secret is refused and not stored', () => {
+    begin(); g().instruct('s4', 'use token=abc123')
+    expect(storage.data.get(KEY)).not.toContain('abc123')
+    expect(useShell.getState().toast).toMatchObject({ tone: 'amb' })
+    g().instruct('s4', '  keep it small  ')
+    expect(get().log.map((l) => l[0])).toContain('› keep it small')
+    expect(get().activity[0][1]).toBe('You added an instruction')
+  })
+  it('the sessions scene is still until the person acts', () => {
+    g().load('agentsessions')
+    expect(g()).toMatchObject({ page: 'sessions', picked: 's4', focus: 's4', st: { codex: 'ready' }, share: { codex: true } })
+    expect(g().sessions.map((q) => q.id)).toEqual(['s4', 's5', 's2', 's1', 's3'])
+    expect(get()).toMatchObject({ name: 'Score trend', phase: 'waiting', agent: 'claude' })
+    expect(get('s5')).toMatchObject({ name: 'Scoring review', phase: 'working', i: 2, agent: 'codex' })
+    sched.step(60_000)
+    expect(get('s5').i).toBe(2)
+    g().focusSession('s5'); sched.step(2400)
+    expect(get('s5').i).toBe(2) // step 3 asks to run the tests
+    expect(get('s5').phase).toBe('waiting')
+    expect(storage.getItem(KEY)).toBeNull()
+  })
+  it('the launch scene has its form', () => {
+    g().load('agentlaunch')
+    expect(g()).toMatchObject({ page: 'launch', form: { agent: 'claude', project: 'devpulse' } })
+  })
+})

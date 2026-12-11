@@ -113,12 +113,18 @@ export function advance(d: AgentData, s: Session): Session {
   return note({ ...n, i: n.i + 1, log: [...n.log, ...(x.say ?? [])], changes: merge(n.changes, x.ch), read: x.read ?? n.read }, x.op)
 }
 
+/** Whether this answer really lets the step run: a limit or sharing turned off beats "Allow". */
+export function allows(d: AgentData, s: Session, v: 'deny' | 'once' | 'always'): boolean {
+  const need = SCRIPTS[s.project][s.i]?.need
+  const now = eff(d, s)
+  return v !== 'deny' && !!need && now.read === 'allow' && now[key(need.cat)] !== 'off' && d.share[s.agent]
+}
+
 /** A second answer, or one for a session that is not waiting, changes nothing. */
 export function answer(d: AgentData, s: Session, v: 'deny' | 'once' | 'always'): Session {
   const need = SCRIPTS[s.project][s.i]?.need
   if (s.phase !== 'waiting' || !s.req || !need) return s
-  const now = eff(d, s)
-  const yes = v !== 'deny' && now.read === 'allow' && now[key(need.cat)] !== 'off' && d.share[s.agent]
+  const yes = allows(d, s, v)
   const how = v === 'deny' ? 'denied by you' : !yes ? 'denied: a limit or the sharing setting now forbids it' : v === 'always' ? 'allowed by you for this session' : 'allowed once by you'
   return apply(yes && v === 'always' ? { ...s, grants: { ...s.grants, [need.cat]: true } } : s, need, yes, how)
 }
@@ -141,6 +147,9 @@ export function unblock(d: AgentData, s: Session, how: 'allow' | 'ro' | 'continu
 }
 
 export const stopped = (s: Session, op: string, line: string): Session => note({ ...s, phase: 'stopped', req: null, op, log: [...s.log, ['', ''], [line, 'warn']] }, op)
+
+/** An added instruction is only noted: the script does not change. */
+export const said = (s: Session, text: string): Session => note({ ...s, log: [...s.log, [`› ${text}`, 'task'], ['  noted. This sample session keeps following its prepared script.', 'dim']] }, 'You added an instruction')
 
 // ---- stored sessions: validated, and nothing that was running comes back running ----
 const isChange = (c: unknown): c is Change => {

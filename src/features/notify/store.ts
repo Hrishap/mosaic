@@ -24,6 +24,7 @@ type Actions = {
   deliver(spec: Spec): string | null
   arrive(): void
   resolve(id: string, answer: string): void
+  dropSessions(): void
   go(id: string): void
   dismiss(id: string): void
   hideBanner(id: string): void
@@ -121,6 +122,11 @@ export function createNotifyStore(scheduler: Scheduler, storage?: Storage_, phas
         if (!n || n.resolved) return
         put({ list: mark(id, { resolved: answer, read: true }), banners: dropBanners([id]) })
       },
+      // Agent demo reset: its sessions are gone, so nothing may lead to them.
+      dropSessions() {
+        const mine = (n: Note) => !!n.dest.session
+        put({ list: get().list.filter((n) => !mine(n)), trash: get().trash.filter((n) => !mine(n)), banners: dropBanners(get().list.filter(mine).map((n) => n.id)) })
+      },
       go(id) {
         const n = get().list.find((x) => x.id === id)
         if (!n) return
@@ -139,6 +145,7 @@ export function createNotifyStore(scheduler: Scheduler, storage?: Storage_, phas
           if (d.sheet === 'grant' && !n.resolved) useAgents.getState().ask({ kind: 'grant', agent: 'claude' })
           return
         }
+        if (d.app === 'agent') return useAgents.getState().openHub() // the agent terminal opens it once it exists
         if (d.app === 'memory') return useMemory.getState().show()
         if (d.app) sh.open(d.app)
       },

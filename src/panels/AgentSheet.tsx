@@ -20,10 +20,11 @@ export function AgentSheet() {
   const q = useAgents((s) => s.sheet);
   const here = useSession((s) => s.phase === "desktop");
   const covered = useShell((s) => !!s.layer);
-  return q && here && !covered ? <Sheet key={`${q.kind}-${q.agent}`} q={q} /> : null;
+  // A session's request has its own sheet, not built yet: it must never fall through to the install or locate one.
+  return q && q.kind !== "session" && here && !covered ? <Sheet key={`${q.kind}-${q.agent}`} q={q} /> : null;
 }
 
-function Sheet({ q }: { q: Question }) {
+function Sheet({ q }: { q: Exclude<Question, { kind: "session" }> }) {
   const s = useAgents();
   const uid = useId();
   const later = useRef<HTMLButtonElement>(null);
