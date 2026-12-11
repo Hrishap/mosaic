@@ -146,7 +146,7 @@ export function unblock(d: AgentData, s: Session, how: 'allow' | 'ro' | 'continu
   return note({ ...s, ...go, log: [...s.log, [b === 'auth' ? 'Signed in again. Continuing.' : 'Sending to the provider is on again. Continuing.', 'ok']] }, 'Continued')
 }
 
-export const stopped = (s: Session, op: string, line: string): Session => note({ ...s, phase: 'stopped', req: null, op, log: [...s.log, ['', ''], [line, 'warn']] }, op)
+export const stopped = (s: Session, op: string, line: string, did = op): Session => note({ ...s, phase: 'stopped', req: null, op, log: [...s.log, ['', ''], [line, 'warn']] }, did)
 
 /** An added instruction is only noted: the script does not change. */
 export const said = (s: Session, text: string): Session => note({ ...s, log: [...s.log, [`› ${text}`, 'task'], ['  noted. This sample session keeps following its prepared script.', 'dim']] }, 'You added an instruction')

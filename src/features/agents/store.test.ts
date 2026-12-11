@@ -322,6 +322,7 @@ describe('sessions', () => {
     review(); g().stopSession('s4')
     expect(get()).toMatchObject({ phase: 'stopped', op: 'Stopped by you' })
     expect(get().log.at(-1)![0]).toBe('Stopped by you. Changes made so far are kept.')
+    expect(get().activity[0][1]).toBe('You stopped the session')
     expect(g().sheet).toBeNull()
     expect(asks()[0].resolved).toBe('Stopped')
     expect(entry()).toMatchObject({ title: 'Stopped a Claude Code session', after: 'Session ended' })
@@ -347,6 +348,13 @@ describe('sessions', () => {
     g()[how]()
     if (how === 'idle') expect([get().phase, get('s5').phase]).toEqual(['stopped', 'stopped'])
     quiet()
+  })
+  it('allowing a blocked session on is one History entry', () => {
+    g().edit({ profile: 'readonly' }); g().savePrefs(); begin(); sched.step(2 * 2400)
+    const n = useHistory.getState().entries.length
+    g().unblockSession('s4', 'allow')
+    expect(useHistory.getState().entries).toHaveLength(n + 1)
+    expect(entry()).toMatchObject({ cat: 'Agent', title: 'Allowed editing for this session', detail: 'Claude Code · Write tests for menu scoring', before: 'Session blocked', after: 'Allowed for this session', can: false })
   })
   it('sign out stops a session that is blocked, but not a sample one', () => {
     g().cycleLimit('claude', 'edit'); begin(); sched.step(2 * 2400)

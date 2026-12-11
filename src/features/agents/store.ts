@@ -299,7 +299,7 @@ export function createAgentStore(
         halt(id)
         settle('Stopped', id)
         const sheet = get().sheet
-        put({ sessions: swapped(stopped(q, 'Stopped by you', 'Stopped by you. Changes made so far are kept.')), sheet: sheet?.kind === 'session' && sheet.sid === id ? null : sheet })
+        put({ sessions: swapped(stopped(q, 'Stopped by you', 'Stopped by you. Changes made so far are kept.', 'You stopped the session')), sheet: sheet?.kind === 'session' && sheet.sid === id ? null : sheet })
         const who = agentName(get(), q.agent)
         record(`Stopped a ${who} session`, q.name, 'Session running', 'Session ended', 'Changes made so far stay in the simulated project.')
         if (get().opts.stop) tell(q, { type: 'system', title: `${who} session stopped`, body: q.name, action: 'Open session' })
@@ -316,6 +316,10 @@ export function createAgentStore(
         // A sample that goes on becomes the person's own, and takes one of the three places.
         if (!isOpen(q) && get().sessions.filter(isOpen).length >= 3) return say('Three sessions are already open', 'Stop one first.', 'amb')
         put({ sessions: swapped({ ...n, sample: false }) })
+        if (how === 'allow') {
+          const word = q.block === 'read' ? 'reading' : 'editing'
+          record(`Allowed ${word} for this session`, `${agentName(get(), q.agent)} · ${q.name}`, 'Session blocked', 'Allowed for this session', 'What a change has done cannot be taken back from here.')
+        }
         kick()
       },
       instruct(id, text) {

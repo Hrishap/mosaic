@@ -123,5 +123,5 @@ export function sceneFromSearch(search: string): { id: SceneId; state: ShellStat
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
   const id = (Object.hasOwn(SCENES, v) ? v : 'work') as SceneId
-  return { id, state: SCENES[id](), session: sceneSession(id), notify: id === 'locknotes' || (NOTE_SCENES as readonly string[]).includes(id) ? id : null, software: (SW_SCENES as readonly string[]).includes(id) ? id : null, memory: Object.hasOwn(SCENES, v) ? id : null, modes: Object.hasOwn(SCENES, v) ? id : null, agents: Object.hasOwn(SCENES, v) ? id : null } // null only without a scene: no scene writes Memory, Modes or agent data
+  return { id, state: SCENES[id](), session: sceneSession(id), notify: id === 'locknotes' || ([...NOTE_SCENES, ...AGENT_SCENES] as readonly string[]).includes(id) ? id : null, software: (SW_SCENES as readonly string[]).includes(id) ? id : null, memory: Object.hasOwn(SCENES, v) ? id : null, modes: Object.hasOwn(SCENES, v) ? id : null, agents: Object.hasOwn(SCENES, v) ? id : null } // null only without a scene: no scene writes Memory, Modes or agent data
 }

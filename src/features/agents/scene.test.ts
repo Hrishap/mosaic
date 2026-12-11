@@ -1,0 +1,29 @@
+import { expect, it, vi } from 'vitest'
+import { sceneFromSearch } from '../../shell/scenes'
+import { createManualScheduler } from '../../sim/scheduler'
+import { swapScheduler } from '../../store/shell'
+import { useNotify } from '../notify/store'
+import { useAgents } from './store'
+
+// The app stores take their storage when imported, so it has to exist before that.
+const data = vi.hoisted(() => {
+  const data = new Map<string, string>()
+  Object.assign(globalThis, { window: { localStorage: { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) } } })
+  return data
+})
+
+it('acting in an agent scene leaves the stored notifications alone', () => {
+  const sched = createManualScheduler()
+  swapScheduler(sched)
+  useNotify.getState().readAll() // the person's own stored notifications
+  const stored = data.get('mosaic.notify.v1')
+  expect(stored).toBeDefined()
+
+  useNotify.getState().load(sceneFromSearch('?scene=hub').notify) // as page.tsx does
+  useAgents.getState().load('agentsessions')
+  useAgents.getState().focusSession('s5')
+  sched.step(2400)
+  expect(useNotify.getState().list[0]).toMatchObject({ type: 'approval', dest: { session: 's5' } })
+  useAgents.getState().stopSession('s5')
+  expect(data.get('mosaic.notify.v1')).toBe(stored)
+})
