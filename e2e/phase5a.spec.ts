@@ -18,9 +18,9 @@ test("the Spine opens Agent Hub with agents grouped by state", async ({ page }) 
   await expect(hub.getByTestId("default-agent")).toHaveText("Gemini CLI");
 });
 
-test("starting a session says it is not built yet", async ({ page }) => {
+test("the session manager says it is not built yet", async ({ page }) => {
   await open(page, "hub");
-  await hubOf(page).getByRole("button", { name: "New session" }).click();
+  await hubOf(page).getByRole("button", { name: "All sessions" }).click();
   await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 5b)");
 });
 

@@ -176,3 +176,42 @@
 .chip[data-tone="--mu"] { background: var(--mu); }
 .roomReview { display: block; margin-top: 3px; font-size: 11.5px; color: var(--mu); }
 .last { width: 96px; flex: none; text-align: right; font: 400 11.5px var(--font-mono); color: var(--mu); }
+
+/* New session. The form scrolls on its own so Start stays in view. */
+.launch { display: flex; height: 100%; }
+.launchMain { flex: 1; min-width: 0; overflow: auto; padding: 18px 22px 24px 26px; }
+.why { font-weight: 400; color: var(--mu); }
+.picks { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.root .pick { padding: var(--space-2) var(--space-3); text-align: left; background: var(--win2); }
+.root .pick[aria-pressed="true"] { background: var(--hi); color: var(--hit); }
+.root .pick[aria-pressed="true"]:focus-visible { outline-color: var(--hit); }
+.root .agentPick { display: flex; align-items: center; gap: 10px; padding-left: var(--space-2); }
+.root .projectPick { flex: 1; }
+.pick strong { display: block; }
+.pickNote { display: block; font-size: 11.5px; }
+.notReady { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--ambbg); box-shadow: inset 5px 0 0 var(--amb); }
+.launchFields { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: var(--space-3); }
+.field { display: flex; flex-direction: column; gap: 3px; margin-top: 2px; font-weight: 600; }
+.field input, .field textarea { min-width: 0; padding: 7px 10px; font: inherit; font-weight: 400; background: var(--win2); color: var(--tx); border: 0; border-bottom: 2px solid var(--mu); border-radius: 0; resize: none; }
+.field input:focus-visible, .field textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.field input.path, .path { font-family: var(--font-mono); font-size: 12px; }
+.profiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.customCats { margin-top: var(--space-2); padding: 6px var(--space-3); background: var(--win2); }
+.catRow { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) 0; }
+.root .level3 { min-width: 58px; }
+.network { margin-top: var(--space-3); }
+.context { margin-top: 6px; margin-bottom: var(--space-2); }
+.root .link2 { height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; color: var(--mintx); }
+.able { width: 300px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 18px; background: var(--win2); }
+.able h2 { font-size: 17px; letter-spacing: -.02em; }
+.ableBody { flex: 1; min-height: 0; overflow: auto; }
+.level4 { color: var(--mu); }
+.level4[data-level="allow"] { color: var(--mintx); }
+.level4[data-level="ask"] { color: var(--ambx); }
+.capped { margin-top: var(--space-2); font-size: 12px; font-weight: 600; color: var(--ambx); }
+.root .capped button { padding: 0; color: inherit; font: inherit; text-decoration: underline; }
+.folder { margin-top: var(--space-2); font-size: 12px; }
+.folder span { display: block; overflow-wrap: anywhere; }
+.root .share { width: 100%; margin-top: 10px; padding: 9px 10px; text-align: left; font-weight: 600; background: var(--ambbg); box-shadow: inset 5px 0 0 var(--amb); }
+.root .share[aria-pressed="true"] { box-shadow: inset 5px 0 0 var(--mint); }
+.able > button { flex: none; }

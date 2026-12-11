@@ -45,7 +45,7 @@ function Row({ id }: { id: AgentId }) {
           <span> · {INSTALL(st)} · {used ? `last used ${used}` : "never used"} · 0 active sessions</span>
         </p>
         <div className={css.actions}>
-          {st === "ready" ? <>{btn("Launch", sessionsLater, lead ? "primary" : undefined)}{btn("Configure", detail)}{!isDef && btn("Set as default", () => s.makeDefault(id))}</>
+          {st === "ready" ? <>{btn("Launch", () => s.newSession(id), lead ? "primary" : undefined)}{btn("Configure", detail)}{!isDef && btn("Set as default", () => s.makeDefault(id))}</>
             : tone === "amb" ? <>{btn(st === "failed" ? "Try again" : "Sign in", detail, "amber")}{btn("Configure", detail)}</>
             : btn("Set up", detail)}
         </div>
@@ -67,7 +67,7 @@ export function Home() {
         </div>
         <Button onClick={() => s.show("prefs")}>Agent preferences</Button>
         <Button onClick={() => s.show("add")}>Add agent</Button>
-        <Button variant="primary" onClick={sessionsLater}>New session</Button>
+        <Button variant="primary" onClick={() => s.newSession()}>New session</Button>
       </div>
       <div className={css.stats}>
         <p className={css.stat}><span className={`${css.num} ${css.mint}`}>{AGENT_IDS.filter((id) => s.st[id] === "ready").length}</span><span className={css.mu}>connected<br />agents</span></p>

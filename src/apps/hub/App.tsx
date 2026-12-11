@@ -8,6 +8,7 @@ import { Add } from "./Add";
 import { Detail } from "./Detail";
 import { Home, sessionsLater } from "./Home";
 import css from "./Hub.module.css";
+import { Launch } from "./Launch";
 import { Prefs } from "./Prefs";
 import { Rooms } from "./Rooms";
 
@@ -35,14 +36,14 @@ export default function HubApp() {
     <div className={css.root} onFocus={onFocus}>
       <div className={css.rail}>
         <nav aria-label="Agent Hub sections" className={css.nav}>
-          {NAV.map(([id, name]) => (
+          {[...NAV, ...(page === "launch" ? [["launch", "New session"] as const] : [])].map(([id, name]) => (
             <button key={name} type="button" className={css.navBtn} aria-current={id === page || (id === "home" && page === "detail") ? "page" : undefined} onClick={() => (id ? useAgents.getState().show(id) : sessionsLater())}>{name}</button>
           ))}
         </nav>
         <p className={css.foot}>Providers own their agents, models and sign-in. MOSAIC manages the desktop and what each session may touch.<br /><br /><strong>Prototype:</strong> every connection and session is simulated.</p>
       </div>
       <div ref={scroller} className={css.scroll} tabIndex={-1} data-hub-scroll="">
-        {page === "home" ? <Home /> : page === "add" ? <Add /> : page === "detail" ? <Detail key={detail} /> : page === "prefs" ? <Prefs /> : <Rooms />}
+        {page === "home" ? <Home /> : page === "add" ? <Add /> : page === "detail" ? <Detail key={detail} /> : page === "prefs" ? <Prefs /> : page === "launch" ? <Launch /> : <Rooms />}
       </div>
     </div>
   );

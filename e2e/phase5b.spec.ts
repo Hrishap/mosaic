@@ -145,3 +145,79 @@ for (const theme of ["dark", "light"] as const)
     // Scoped to the new surfaces: past 9 unread the Spine clock has an older label mismatch.
     expect((await new AxeBuilder({ page }).include("[data-testid=win-agent]").include("[role=alertdialog]").analyze()).violations).toEqual([]);
   });
+
+// Task 4: the New session form.
+const hub = (page: Page) => page.getByTestId("win-hub");
+const able = (page: Page) => hub(page).getByRole("complementary", { name: "This session will be able to" });
+const start = (page: Page) => hub(page).getByRole("button", { name: "Start Session" });
+const group = (page: Page, name: string) => hub(page).getByRole("group", { name, exact: true });
+
+async function launch(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?scene=agentlaunch");
+  await page.waitForFunction(() => "__agents" in window);
+  await expect(hub(page).getByRole("heading", { name: "New session" })).toBeVisible();
+}
+
+test("the launch form starts a session in the agent terminal", async ({ page }) => {
+  await launch(page);
+  await expect(hub(page).getByRole("button", { name: "New session" })).toHaveAttribute("aria-current", "page");
+  await expect(hub(page)).toContainText("Simulated: no process or command starts.");
+  expect((await new AxeBuilder({ page }).include("[data-testid=win-hub]").analyze()).violations).toEqual([]);
+  await hub(page).getByLabel("Initial task").fill("Tidy the pulse types");
+  await start(page).click();
+  await expect(log(page)).toContainText("Tidy the pulse types");
+});
+
+test("an agent that is not signed in offers Connect; profiles and limits change the summary", async ({ page }) => {
+  await launch(page);
+  await hub(page).getByRole("button", { name: /^Codex/ }).click();
+  await expect(hub(page)).toContainText("Codex needs authentication before it can start.");
+  await expect(hub(page).getByRole("button", { name: "Connect", exact: true })).toBeVisible();
+  await hub(page).getByRole("button", { name: /^Claude Code/ }).click();
+  await group(page, "Permission profile").getByRole("button", { name: /^Custom/ }).click();
+  await hub(page).getByRole("button", { name: "Terminal commands Off" }).click();
+  await hub(page).getByRole("button", { name: "Edit files Deny" }).click();
+  await expect(able(page)).toContainText(/Edit files\s*Deny/);
+  await expect(able(page)).toContainText(/Terminal commands\s*Off/);
+  await expect(able(page)).not.toContainText("Narrowed by");
+  await page.evaluate(() => (window as unknown as { __agents: { setState(s: object): void } }).__agents.setState({ limits: { claude: { net: "off" } } }));
+  await expect(able(page)).toContainText("Narrowed by Claude Code’s access settings: Internet access.");
+});
+
+test("a folder outside the project and a fourth open session are refused", async ({ page }) => {
+  await launch(page);
+  await hub(page).getByLabel("Working directory").fill("~/Documents");
+  await start(page).click();
+  await expect(hub(page).getByRole("alert")).toHaveText("That folder is not available inside DevPulse. Use ~/Projects/devpulse or a folder in it.");
+  await page.evaluate(() => {
+    const a = (window as unknown as Hooks).__agents.getState;
+    for (let i = 0; i < 3; i++) { a().newSession("claude", "devpulse"); a().start([]); }
+    a().newSession("claude", "devpulse");
+  });
+  await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: /Agent Hub/ }).click();
+  await start(page).click();
+  await expect(hub(page).getByRole("alert")).toHaveText("Three sessions are already open. Stop one first.");
+});
+
+test("Memory context is opt-in and never lists an excluded item", async ({ page }) => {
+  await launch(page);
+  const note = hub(page).getByRole("button", { name: "Include pulse-api-notes.md" });
+  await expect(note).toHaveAttribute("aria-pressed", "false");
+  await expect(hub(page).getByRole("button", { name: "Include pulse.ts" })).toBeVisible();
+  await note.click();
+  await page.evaluate(() => (window as unknown as { __memory: { getState(): { exclude(k: string, v: string): void } } }).__memory.getState().exclude("File type", "*.md"));
+  await expect(note).toHaveCount(0);
+  await start(page).click();
+  await expect(log(page)).toContainText("Add a score trend to getPulse");
+  await expect(log(page)).not.toContainText("context you approved");
+});
+
+test("keyboard only: reach and press Start Session", async ({ page }) => {
+  await launch(page);
+  await hub(page).getByLabel("Initial task").focus();
+  for (let i = 0; i < 40 && !(await start(page).evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(start(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(log(page)).toContainText("Add a score trend to getPulse");
+});

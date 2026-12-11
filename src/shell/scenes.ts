@@ -45,7 +45,7 @@ export const MEM_SCENES = ['memory', 'memorySources', 'memorySearch', 'memoryAsk
 export type MemScene = (typeof MEM_SCENES)[number]
 export const MODE_SCENES = ['modes', 'modeReview', 'modeBuilder', 'modeSwitcher', 'modeSuggest', 'modeSuggestions', 'modeMeeting'] as const
 export type ModeScene = (typeof MODE_SCENES)[number]
-export const AGENT_SCENES = ['hub', 'agentadd', 'agentconnect', 'agentprefs', 'agentrooms'] as const
+export const AGENT_SCENES = ['hub', 'agentadd', 'agentconnect', 'agentprefs', 'agentrooms', 'agentlaunch'] as const
 export type AgentScene = (typeof AGENT_SCENES)[number]
 export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene | SwScene | MemScene | ModeScene | AgentScene
 
