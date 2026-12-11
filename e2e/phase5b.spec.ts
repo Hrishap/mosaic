@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // Task 3: the agent terminal and the session approval sheet. All of it is simulated.
 type S = { id: string; phase: string };
@@ -142,8 +142,8 @@ for (const theme of ["dark", "light"] as const)
     await page.evaluate((t) => (window as unknown as Hooks).__shell.setState({ themeOverride: t }), theme);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await review(page);
-    // Scoped to the new surfaces: past 9 unread the Spine clock has an older label mismatch.
-    expect((await new AxeBuilder({ page }).include("[data-testid=win-agent]").include("[role=alertdialog]").analyze()).violations).toEqual([]);
+    // Whole page: past 9 unread, so the Spine clock label is checked too.
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 
 // Task 4: the New session form.
@@ -299,7 +299,7 @@ for (const theme of ["dark", "light"] as const)
     await manager(page);
     await page.evaluate((t) => (window as unknown as Hooks).__shell.setState({ themeOverride: t }), theme);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    const scan = async () => (await new AxeBuilder({ page }).include("[data-testid=win-hub]").analyze()).violations;
+    const scan = async () => (await new AxeBuilder({ page }).analyze()).violations;
     expect(await scan()).toEqual([]);
     await rail(page, "Overview").click();
     expect(await scan()).toEqual([]);
@@ -317,4 +317,74 @@ test("a second Enter after Remove does not remove the next session", async ({ pa
   await expect(rows(page)).toHaveCount(4);
   await expect(remove).toHaveAccessibleDescription("Removing a session cannot be undone.");
   await expect(hub(page).getByRole("button", { name: "Remove finished" })).toHaveAccessibleDescription("Removing a session cannot be undone.");
+});
+// ---- Task 6: acceptance ----
+const noPassword = (page: Page) => expect(page.locator("input[type=password]")).toHaveCount(0);
+
+for (const theme of ["dark", "light"] as const)
+  test(`axe: agentlaunch ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await launch(page);
+    await page.evaluate((t) => (window as unknown as Hooks).__shell.setState({ themeOverride: t }), theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+
+for (const off of [null, "motion", "transparency"] as const)
+  test(`session views with ${off ? `Reduce ${off}` : "effects on"}`, async ({ page }) => {
+    if (off) await page.addInitScript((k) => localStorage.setItem("mosaic.system.v1", JSON.stringify({ v: 1, [k]: "off" })), off);
+    const check = async () => {
+      const got = await page.evaluate(() => {
+        const roots = "[data-testid=win-hub], [data-testid=win-agent], [role=alertdialog]";
+        const all = [...document.querySelectorAll(roots)].flatMap((r) => [r, ...r.querySelectorAll("*")]).map((e) => getComputedStyle(e));
+        return {
+          moving: all.filter((s) => s.animationName !== "none" || s.transitionDuration.split(",").some((d) => parseFloat(d) > 0)).length,
+          blurred: all.filter((s) => s.backdropFilter !== "none" || /blur\([1-9]/.test(s.filter)).length,
+          ambient: all.filter((s) => s.boxShadow.includes("48px")).length,
+        };
+      });
+      if (off === "motion") expect(got.moving).toBe(0);
+      else expect(got.moving).toBeGreaterThan(0);
+      expect(got.blurred).toBe(0);
+      if (off) expect(got.ambient).toBe(0);
+    };
+    await seed(page);
+    await review(page);
+    await check(); // terminal and sheet
+    await sheetOf(page).getByRole("button", { name: "Decide later" }).click();
+    await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: /Agent Hub/ }).click();
+    await rail(page, "Sessions").click();
+    await check();
+    await hub(page).getByRole("button", { name: "New session", exact: true }).click();
+    await check();
+  });
+
+test("keyboard only: Spine to an answered request, with no password field on the way", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.waitForFunction(() => "__agents" in window);
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+  const press = async (target: Locator) => {
+    for (let i = 0; i < 100; i++) {
+      if (await target.evaluate((el) => el === document.activeElement)) return page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+    }
+    throw new Error("not reachable with Tab");
+  };
+  await press(page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: "Agent Hub", exact: true }));
+  await press(rail(page, "Sessions"));
+  await noPassword(page); // manager
+  await press(hub(page).getByRole("button", { name: "New session", exact: true }));
+  await noPassword(page); // launch form
+  await press(start(page));
+  await expect(log(page)).toContainText("Add a score trend to getPulse");
+  await page.evaluate(() => { for (let i = 0; i < 3; i++) (window as unknown as Hooks).__scheduler.step(2400); });
+  await expect(term(page).getByText("Paused for your approval")).toBeVisible();
+  await noPassword(page); // terminal
+  await press(term(page).getByRole("button", { name: "Review request" }));
+  await expect(sheetOf(page).getByRole("button", { name: "Decide later" })).toBeFocused();
+  await noPassword(page); // session sheet
+  await press(sheetOf(page).getByRole("button", { name: "Allow once" }));
+  await expect(sheetOf(page)).toHaveCount(0);
+  await expect(log(page)).toContainText("allowed once by you");
 });
