@@ -4,6 +4,7 @@
 import { useId } from "react";
 import { AGENT_IDS, agentName, type AgentId, type Opts, type ProfileId } from "../../features/agents/engine";
 import { PROFILES } from "../../features/agents/fixtures";
+import { isLive } from "../../features/agents/sessions";
 import { useAgents } from "../../features/agents/store";
 import { Button } from "../../ui/Button";
 import css from "./Hub.module.css";
@@ -62,7 +63,7 @@ export function Prefs() {
             <div className={css.segs}>
               <span className={css.grow}>Sessions kept</span>
               {chips("keep", [5, 10, 25], (n) => `Keep ${n} sessions`)}
-              <button type="button" className={css.seg} disabled={!s.sessions.some((q) => q.phase !== "blocked")} aria-describedby={`${uid}clear`} onClick={s.clearFinished}>Clear finished</button>
+              <button type="button" className={css.seg} disabled={!s.sessions.some((q) => !isLive(q))} aria-describedby={`${uid}clear`} onClick={s.clearFinished}>Clear finished</button>
             </div>
             <p id={`${uid}clear`} className={css.note}>Removes completed and stopped sessions. Only the samples come back with Reset.</p>
             <h2 className={css.prefHead}>Display</h2>

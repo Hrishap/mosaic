@@ -66,7 +66,7 @@ function Empty({ sessions }: { sessions: Session[] }) {
               <AgentTile id={x.agent} size={30} />
               <span className={css.grow}>
                 <span className={css.cut}>{x.name}</span>
-                <span className={css.word}>{PROJECTS[x.project].name} · {x.last} · {PHASE[x.phase][0]}</span>
+                <span className={css.word}>{PROJECTS[x.project].name} · <span className={css.mono}>{x.last}</span> · {PHASE[x.phase][0]}</span>
               </span>
             </button>
           </li>
@@ -99,7 +99,7 @@ function View({ q }: { q: Session }) {
         <div className={css.segs} aria-hidden="true">
           {Array.from({ length: steps }, (_, i) => <span key={i} style={{ background: i < at ? `var(${a.tone})` : i === at && live ? `var(${tone})` : "var(--win3)" }} />)}
         </div>
-        <p><span className={css.cut}>{q.op}</span><span className={css.mu}>Step {Math.min(steps, at + (live ? 1 : 0))} of {steps} · {q.mins < 1 ? "under 1 min" : `${q.mins} min`}</span></p>
+        <p><span className={css.cut}>{q.op}</span><span className={`${css.mu} ${css.mono}`}>Step {Math.min(steps, at + (live ? 1 : 0))} of {steps} · {q.mins < 1 ? "under 1 min" : `${q.mins} min`}</span></p>
       </div>
       <div className={css.scroll} tabIndex={0} role="group" aria-label="Session scrollback">
         <div className={css.inner} role="log" aria-label="Session output" style={{ fontSize: s.opts.text }}>
@@ -119,7 +119,7 @@ function View({ q }: { q: Session }) {
       {q.phase === "blocked" && <Blocked q={q} name={name} />}
       {!live && (
         <div role="status" className={css.ended}>
-          <strong className={css.grow}>{q.phase === "done" ? `Session completed · ${q.changes.length} files changed` : "Session stopped · changes so far are kept"}</strong>
+          <strong className={css.grow}>{q.phase === "done" ? <>Session completed · <span className={css.mono}>{q.changes.length}</span> files changed</> : "Session stopped · changes so far are kept"}</strong>
           <Button size={32} variant="primary" onClick={held}>View summary</Button>
           <Button size={32} onClick={held}>View changes</Button>
         </div>

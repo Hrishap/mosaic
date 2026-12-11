@@ -157,7 +157,7 @@ export function createAgentStore(
         stopAll()
         own = null
         set({ ...((scene === null && stored()) || initialData()), ...VIEW, ...(scene === null ? {} : sceneState(scene)), persist: scene === null })
-        settle('Stopped') // a request from before the reload can no longer be answered
+        if (scene === null) settle('Stopped') // a request from before the reload can no longer be answered; a scene writes nothing
       },
       show: (page, detail) => set({ page, detail: detail ?? get().detail, draft: null, saved: false, error: '', formError: '' }),
       openHub(page = 'home', detail) {

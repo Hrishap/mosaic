@@ -244,6 +244,11 @@ describe('review findings', () => {
     expect([back[0].id, back[0].phase, back[0].op]).toEqual(['s4', 'stopped', 'Stopped when the desktop session ended'])
     expect(back.find((q) => q.id === 's3')!.phase).toBe('blocked')
   })
+  test('grants are not restored from storage', () => {
+    const { d, s } = start(initialData())
+    const back = parseAgents(serializeAgents({ ...d, sessions: [{ ...s, grants: { run: true, edit: true } }] }))!.sessions
+    expect(back[0].grants).toEqual({})
+  })
   test('consent given on the form turns sharing on', () => {
     const d = { ...initialData(), share: { ...initialData().share, claude: false } }
     const r = start(d, { share: true })

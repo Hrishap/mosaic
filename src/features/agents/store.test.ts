@@ -382,6 +382,11 @@ describe('sessions', () => {
     expect(next.getState().sessions[0].phase).toBe('stopped')
     expect(asks()[0].resolved).toBe('Stopped')
   })
+  it('a named scene leaves stored requests alone', () => {
+    toAsk()
+    make().getState().load('hub')
+    expect(open()).toHaveLength(1)
+  })
   it('a visit’s sessions are never saved and leaving restores the person’s', () => {
     begin()
     const kept = storage.data.get(KEY)

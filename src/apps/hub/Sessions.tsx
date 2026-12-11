@@ -75,7 +75,7 @@ function Row({ q, on }: { q: Session; on: boolean }) {
         <span className={css.grow}>
           <span className={css.sessionName}>{q.name}</span>
           <span className={css.line1}>{agentName(s, q.agent)} · {PROJECTS[q.project].name} · {q.task}</span>
-          <span className={css.line1}>Last activity {q.last} · {q.activity[0]?.[1] ?? q.op}</span>
+          <span className={css.line1}>Last activity <span className={css.mono}>{q.last}</span> · {q.activity[0]?.[1] ?? q.op}</span>
         </span>
         <span className={css.sessionSide}>
           <span className={css.sessionState} style={{ color: `var(${tone})` }}>{word}</span>
@@ -99,7 +99,7 @@ function Details({ q }: { q: Session }) {
       <p className={css.pickedState} style={{ color: `var(${tone})` }}>{word} · {need?.cmd ?? q.op}</p>
       <p className={css.pickedTask}>{q.task}</p>
       <dl className={`${css.facts} ${css.sessionFacts}`}>
-        {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={k === "Agent" || k === "Project" ? undefined : css.mono}>{v}</dd></div>)}
       </dl>
       {/* Keys keep "Stop" and "Remove" separate buttons, so a second Enter after stopping removes nothing. */}
       <div className={css.sessionActions}>

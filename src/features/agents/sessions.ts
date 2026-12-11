@@ -7,8 +7,7 @@ import { PROJECT_IDS, PROJECTS, SCRIPTS, type Need } from './scripts'
 export type ProjectId = (typeof PROJECT_IDS)[number]
 const PHASES = ['working', 'waiting', 'blocked', 'done', 'stopped'] as const
 export type Phase = (typeof PHASES)[number]
-const CATS = ['folder', 'run', 'edit', 'net'] as const
-export type Cat = (typeof CATS)[number]
+export type Cat = 'folder' | 'run' | 'edit' | 'net'
 const CLASSES = ['', 'dim', 'task', 'ok', 'warn', 'err', 'ask', 'done'] as const
 export type LogClass = (typeof CLASSES)[number]
 const BLOCKS = ['read', 'edit', 'share', 'auth'] as const
@@ -165,7 +164,6 @@ export function parseSession(v: unknown): Session | null {
   if (!agent || !project || !phase || !str(r.id) || looksSecret(str(r.name)) || looksSecret(str(r.task))) return null
   const P = PROJECTS[project]
   const perms = obj(r.perms)
-  const grants = obj(r.grants)
   const flags = obj(r.flags)
   const block = pick(BLOCKS, r.block, undefined)
   const steps = SCRIPTS[project].length
@@ -175,7 +173,8 @@ export function parseSession(v: unknown): Session | null {
   const s: Session = {
     id: str(r.id), agent, project, dir: str(r.dir) === P.dir || str(r.dir).startsWith(`${P.dir}/`) ? str(r.dir) : P.dir, name: str(r.name), task: str(r.task), profile: pick(Object.keys(PROFILES) as ProfileId[], r.profile, 'developer'),
     perms: Object.fromEntries(PERM_KEYS.map((k) => [k, pick(levelsFor(k), perms[k], PROFILES.developer.perms![k])])) as Perms,
-    context: Array.isArray(r.context) ? r.context.filter((c): c is string => typeof c === 'string') : [], grants: Object.fromEntries(CATS.filter((c) => grants[c] === true).map((c) => [c, true])),
+    context: Array.isArray(r.context) ? r.context.filter((c): c is string => typeof c === 'string') : [], grants: {}, // consent is never read back from storage
+   
     flags: Object.fromEntries((['tested', 'covered'] as const).filter((f) => typeof flags[f] === 'boolean').map((f) => [f, flags[f]])), phase, block, i, req: null, ro: r.ro === true,
     changes: Array.isArray(r.changes) ? r.changes.filter(isChange) : [], read: Array.isArray(r.read) ? r.read.filter((c): c is string => typeof c === 'string') : [], log, activity,
     started: str(r.started), mins: typeof r.mins === 'number' && Number.isFinite(r.mins) ? Math.max(0, Math.trunc(r.mins)) : 0, last: str(r.last), op: str(r.op), sample: r.sample === true,

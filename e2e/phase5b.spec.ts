@@ -388,3 +388,11 @@ test("keyboard only: Spine to an answered request, with no password field on the
   await expect(sheetOf(page)).toHaveCount(0);
   await expect(log(page)).toContainText("allowed once by you");
 });
+
+test("Clear finished is disabled once every session left is live", async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => (window as unknown as { __agents: { getState(): { openHub(p: string): void } } }).__agents.getState().openHub("prefs"));
+  const clear = page.getByRole("button", { name: "Clear finished" });
+  await clear.click();
+  await expect(clear).toBeDisabled();
+});
