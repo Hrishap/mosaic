@@ -27,6 +27,7 @@ const HOLDS: Record<AppId, string> = {
   git: "Sample changes",
   logs: "Sample output",
   hub: "Simulated agents",
+  agent: "Simulated agent sessions",
   ...perSoft(() => "Simulated application"),
 };
 

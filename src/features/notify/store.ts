@@ -145,7 +145,11 @@ export function createNotifyStore(scheduler: Scheduler, storage?: Storage_, phas
           if (d.sheet === 'grant' && !n.resolved) useAgents.getState().ask({ kind: 'grant', agent: 'claude' })
           return
         }
-        if (d.app === 'agent') return useAgents.getState().openHub() // the agent terminal opens it once it exists
+        if (d.app === 'agent') {
+          const a = useAgents.getState()
+          if (!a.sessions.some((q) => q.id === d.session)) return a.openHub() // trimmed or cleared since
+          return a.openSession(d.session!, n.type === 'approval' && !n.resolved)
+        }
         if (d.app === 'memory') return useMemory.getState().show()
         if (d.app) sh.open(d.app)
       },

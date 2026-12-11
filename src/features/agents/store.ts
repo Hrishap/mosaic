@@ -51,6 +51,7 @@ type Actions = {
   removeSession(id: string): void
   review(id: string): void
   focusSession(id: string): void
+  openSession(id: string, sheet?: boolean): void
   setFilter(filter: AgentState['filter']): void
   pick(id: string): void
   idle(): void
@@ -274,7 +275,7 @@ export function createAgentStore(
         const q = data.sessions.find((x) => x.id === id)!
         record(`Started a ${name} session`, `${where(q)} · ${PROFILES[q.profile].name}`, 'No session', 'Session running (simulated)', 'Stop it from the session window.')
         put({ ...data, picked: id, page: 'sessions', form: null, formError: '' })
-        kick()
+        get().openSession(id)
       },
       decide(v) {
         const sheet = get().sheet
@@ -343,6 +344,20 @@ export function createAgentStore(
       focusSession(id) {
         if (find(id)) put({ focus: id })
         kick()
+      },
+      // The terminal in the project's space, Agent Hub out of the way. The sheet only for a request still waiting.
+      openSession(id, sheet) {
+        const q = find(id)
+        if (!q) return
+        const space = PROJECTS[q.project].space, now = get().sheet
+        if (space && space !== useShell.getState().current) useShell.getState().setSpace(space)
+        const sh = useShell.getState()
+        sh.open('agent')
+        sh.minimize('hub')
+        sh.setPanel(null)
+        sh.closeToast()
+        set({ sheet: sheet && q.phase === 'waiting' ? { kind: 'session', agent: q.agent, sid: id } : now?.kind === 'session' ? null : now })
+        get().focusSession(id)
       },
       setFilter: (filter) => set({ filter, picked: null }),
       pick: (picked) => set({ picked }),

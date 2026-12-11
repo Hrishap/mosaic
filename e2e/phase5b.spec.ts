@@ -1,0 +1,147 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+// Task 3: the agent terminal and the session approval sheet. All of it is simulated.
+type S = { id: string; phase: string };
+type Agents = { getState(): { newSession(a: string, p: string): void; setForm(p: object): void; start(c: string[]): void; sessions: S[]; instruct(id: string, t: string): void } };
+type Hooks = {
+  __agents: Agents;
+  __scheduler: { manual(): void; step(ms: number): void };
+  __shell: { setState(s: object): void };
+  __session: { setState(s: { phase: string }): void };
+  __notify: { getState(): { list: { id: string; type: string; title: string; resolved?: string; dest: { session?: string } }[]; go(id: string): void } };
+};
+
+const term = (page: Page) => page.getByTestId("win-agent");
+const log = (page: Page) => term(page).getByRole("log");
+const sheetOf = (page: Page) => page.getByRole("alertdialog");
+
+/** A real session, run up to its first request (the second folder). */
+async function seed(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.waitForFunction(() => "__agents" in window);
+  await page.evaluate(() => {
+    const w = window as unknown as Hooks;
+    w.__scheduler.manual();
+    const a = w.__agents.getState;
+    a().newSession("claude", "devpulse");
+    a().setForm({ share: true });
+    a().start([]);
+    for (let i = 0; i < 3; i++) w.__scheduler.step(2400);
+  });
+  await expect(term(page).getByText("Paused for your approval")).toBeVisible();
+}
+const review = async (page: Page) => {
+  await term(page).getByRole("button", { name: "Review request" }).click();
+  await expect(sheetOf(page).getByRole("button", { name: "Decide later" })).toBeFocused();
+};
+const ask = (page: Page) => page.evaluate(() => (window as unknown as Hooks).__notify.getState().list.find((n) => n.type === "approval" && n.dest.session)!.resolved ?? null);
+
+test("a started session opens the terminal; Allow once runs the step", async ({ page }) => {
+  await seed(page);
+  await expect(term(page)).toContainText("Sample session drawn by MOSAIC. Not the provider’s interface.");
+  await expect(term(page).getByRole("button", { name: /Claude Code.*Waiting for approval/ })).toBeVisible();
+  await expect(page.getByTestId("win-hub")).toBeHidden();
+  await review(page);
+  const sheet = sheetOf(page);
+  await expect(sheet).toContainText("Current access");
+  await expect(sheet).toContainText("Only the project folder is open");
+  await expect(sheet).toContainText("Potential impact");
+  await expect(sheet.getByRole("button", { name: "Allow in this session" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Allow once" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(log(page)).toContainText("allowed once by you");
+  expect(await ask(page)).toBe("Allowed once");
+});
+
+test("Deny is shown in the log", async ({ page }) => {
+  await seed(page);
+  await review(page);
+  await sheetOf(page).getByRole("button", { name: "Deny", exact: true }).click();
+  await expect(log(page)).toContainText("denied by you");
+});
+
+test("Escape decides later: still waiting, notification unanswered", async ({ page }) => {
+  await seed(page);
+  await review(page);
+  await page.keyboard.press("Escape");
+  await expect(sheetOf(page)).toHaveCount(0);
+  await expect(term(page).getByText("Paused for your approval")).toBeVisible();
+  expect(await ask(page)).toBeNull();
+});
+
+test("a locked screen shows no sheet", async ({ page }) => {
+  await seed(page);
+  await review(page);
+  await page.keyboard.press("Control+Alt+l");
+  await expect(sheetOf(page)).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Hooks).__session.setState({ phase: "desktop" }));
+  await expect(sheetOf(page)).toBeVisible();
+});
+
+test("Stop closes the open sheet and ends the session; its notification opens the terminal and no sheet", async ({ page }) => {
+  await seed(page);
+  await review(page);
+  const note = await page.evaluate(() => (window as unknown as Hooks).__notify.getState().list.find((n) => n.type === "approval" && n.dest.session)!.id);
+  await term(page).getByRole("button", { name: "Stop session" }).click();
+  await expect(sheetOf(page)).toHaveCount(0);
+  await expect(log(page)).toContainText("Stopped by you. Changes made so far are kept.");
+  await expect(term(page).getByRole("textbox", { name: "Instruction for the agent" })).toBeDisabled();
+  await page.evaluate((id) => {
+    const w = window as unknown as Hooks;
+    w.__shell.setState({ sets: { dev: [], study: [], reel: [] } });
+    w.__notify.getState().go(id);
+  }, note);
+  await expect(term(page)).toBeVisible();
+  await expect(sheetOf(page)).toHaveCount(0);
+});
+
+test("an unanswered approval notification opens the terminal and the sheet", async ({ page }) => {
+  await seed(page);
+  await page.evaluate(() => {
+    const w = window as unknown as Hooks;
+    w.__shell.setState({ sets: { dev: [], study: [], reel: [] } });
+    const n = w.__notify.getState();
+    n.go(n.list.find((x) => x.type === "approval" && x.dest.session)!.id);
+  });
+  await expect(term(page)).toBeVisible();
+  await expect(sheetOf(page)).toBeVisible();
+});
+
+test("a secret typed as an instruction is refused and never stored", async ({ page }) => {
+  await seed(page);
+  const input = term(page).getByRole("textbox", { name: "Instruction for the agent" });
+  await input.fill("use token=abc123");
+  await input.press("Enter");
+  await expect(page.locator("[data-toast]")).toContainText("Instruction not added");
+  await expect(input).toHaveValue("");
+  await expect(log(page)).not.toContainText("abc123");
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("abc123");
+  await input.fill("keep it small");
+  await input.press("Enter");
+  await expect(log(page)).toContainText("keep it small");
+});
+
+test("with no session focused the terminal lists the sessions", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.waitForFunction(() => "__shell" in window);
+  await page.evaluate(() => (window as unknown as { __shell: { getState(): { open(a: string): void } } }).__shell.getState().open("agent"));
+  await expect(term(page)).toContainText("No session selected");
+  await expect(term(page)).toContainText("Sample session drawn by MOSAIC. Not the provider’s interface.");
+  await term(page).getByRole("button", { name: /Review API v2/ }).click();
+  await expect(term(page)).toContainText("Codex needs you to sign in with OpenAI");
+  await expect(term(page).getByRole("button", { name: "Open Agent Hub" })).toBeVisible();
+});
+
+for (const theme of ["dark", "light"] as const)
+  test(`axe: terminal and session sheet ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await seed(page);
+    await page.evaluate((t) => (window as unknown as Hooks).__shell.setState({ themeOverride: t }), theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await review(page);
+    // Scoped to the new surfaces: past 9 unread the Spine clock has an older label mismatch.
+    expect((await new AxeBuilder({ page }).include("[data-testid=win-agent]").include("[role=alertdialog]").analyze()).violations).toEqual([]);
+  });
