@@ -223,6 +223,12 @@ describe('sessions', () => {
 
   beforeEach(() => useShell.setState({ open: () => {} }))
 
+  it('Antigravity CLI gets no session form', () => {
+    g().newSession('agy')
+    expect(g()).toMatchObject({ page: 'home', form: null })
+    expect(useShell.getState().toast).toMatchObject({ title: 'Not simulated', tone: 'amb' })
+  })
+
   it('the form follows the project and profile', () => {
     g().newSession()
     expect(g()).toMatchObject({ page: 'launch', formError: '', form: { agent: 'claude', project: 'devpulse' } })

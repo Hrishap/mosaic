@@ -127,7 +127,7 @@ export function Launch() {
           <p className={css.note}>{s.share[id] || f.share ? `Prompts, code it reads and command output go to ${by}.` : `Nothing is sent to ${by} unless you allow it.`} Other external data sharing stays off.</p>
         </div>
         {s.formError && <p role="alert" className={css.error}>{s.formError}</p>}
-        <Button size={46} variant="primary" className={css.start} onClick={() => s.start(context.filter((c) => f.context.includes(c.id)).map((c) => c.name))}>Start Session</Button>
+        <Button size={46} variant="primary" onClick={() => s.start(context.filter((c) => f.context.includes(c.id)).map((c) => c.name))}>Start Session</Button>
         <Button onClick={() => s.show("home")}>Cancel</Button>
         <p className={css.note}>Simulated: no process or command starts.</p>
       </aside>

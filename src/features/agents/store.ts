@@ -247,6 +247,7 @@ export function createAgentStore(
         kick()
       },
       newSession(agent, project) {
+        if (agent === 'agy') return say('Not simulated', 'Antigravity CLI sessions are not part of this prototype.', 'amb')
         const form = newForm(get(), useShell.getState().current, agent, project)
         get().openHub('launch')
         set({ form })
