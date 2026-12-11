@@ -241,7 +241,7 @@ test("the session manager lists five sessions with counts and the chosen one", a
   await expect(rows(page)).toHaveCount(5);
   for (const [name, n] of [["All", 5], ["Running", 1], ["Waiting for approval", 1], ["Completed", 1], ["Stopped", 1], ["Blocked", 1]] as const)
     await expect(tab(page, name)).toHaveText(`${name} ${n}`);
-  await expect(rail(page, "Sessions")).toHaveText("Sessions1");
+  await expect(rail(page, "Sessions")).toHaveText("Sessions!1 waiting for approval");
   await expect(detail(page).getByRole("heading", { name: "Score trend" })).toBeVisible();
   await expect(detail(page)).toContainText("Waiting for approval · read ~/Projects/shared-types");
   await expect(detail(page)).toContainText("Claude Code by Anthropic");
@@ -304,3 +304,17 @@ for (const theme of ["dark", "light"] as const)
     await rail(page, "Overview").click();
     expect(await scan()).toEqual([]);
   });
+
+test("a second Enter after Remove does not remove the next session", async ({ page }) => {
+  await manager(page);
+  // Stop the first row, so the one selected after a removal is removable too.
+  await detail(page).getByRole("button", { name: "Stop session" }).click();
+  await hub(page).getByRole("button", { name: /^Menu scoring tests/ }).click();
+  const remove = detail(page).getByRole("button", { name: "Remove from recent" });
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(rows(page)).toHaveCount(4);
+  await expect(remove).toHaveAccessibleDescription("Removing a session cannot be undone.");
+  await expect(hub(page).getByRole("button", { name: "Remove finished" })).toHaveAccessibleDescription("Removing a session cannot be undone.");
+});

@@ -20,6 +20,7 @@ const FILTERS: [AgentState["filter"], name: string, emptyTitle: string, emptyTex
   ["stopped", "Stopped", "No stopped sessions", "Sessions you stop are listed here."],
   ["blocked", "Blocked", "Nothing is blocked", "A session is blocked when a permission or sign-in is missing."],
 ];
+const UNDONE = "sessions-undone";
 const later = () => useShell.getState().say("Not built yet (Phase 5c)", "The agent workspace arrives in the next part. This prototype is simulated.", "neutral");
 const duration = (q: Session) => (q.mins < 1 ? "under 1 min" : `${q.mins} min`);
 
@@ -34,9 +35,10 @@ export function Sessions() {
       <div className={css.sessions}>
         <div className={css.head}>
           <h1 className={`${css.h1small} ${css.grow}`}>Sessions</h1>
-          <Button size={32} onClick={s.clearFinished}>Remove finished</Button>
+          <Button size={32} aria-describedby={UNDONE} onClick={s.clearFinished}>Remove finished</Button>
           <Button variant="primary" onClick={() => s.newSession()}>New session</Button>
         </div>
+        <p id={UNDONE} className={css.note}>Removing a session cannot be undone.</p>
         <TabList label="Filter sessions" className={css.sessionTabs}>
           {FILTERS.map(([id, name]) => (
             <Tab key={id} id={`sessions-${id}`} controls="sessions-list" className={css.filter} active={id === s.filter} onSelect={() => s.setFilter(id)}
@@ -55,7 +57,8 @@ export function Sessions() {
         </div>
       </div>
       <aside className={css.able} aria-label="Session details">
-        {sel ? <Details q={sel} /> : <p className={css.mu}>Choose a session to see its details.</p>}
+        {/* Keyed: focused buttons must not carry over to another session, or a second Enter acts on it. */}
+        {sel ? <Details key={sel.id} q={sel} /> : <p className={css.mu}>Choose a session to see its details.</p>}
       </aside>
     </div>
   );
@@ -106,7 +109,7 @@ function Details({ q }: { q: Session }) {
         <Button key="changes" onClick={later}>View changes</Button>
         {isLive(q)
           ? <Button key="stop" onClick={() => s.stopSession(q.id)}>Stop session</Button>
-          : <Button key="remove" onClick={() => s.removeSession(q.id)}>Remove from recent</Button>}
+          : <Button key="remove" aria-describedby={UNDONE} onClick={() => s.removeSession(q.id)}>Remove from recent</Button>}
       </div>
       <h3 className={css.activity}>Activity</h3>
       <ul className={css.activityList}>

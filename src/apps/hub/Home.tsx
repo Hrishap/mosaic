@@ -82,7 +82,7 @@ export function Home() {
         </div>
       </div>
       {wait && (
-        <div role="status" className={css.waiting}>
+        <div className={css.waiting}>
           <p className={css.grow}><strong>{agentName(s, wait.agent)} is waiting for your approval</strong><br /><span className={css.mu}>{wait.name} · {SCRIPTS[wait.project][wait.i].need!.cmd}</span></p>
           <Button size={32} variant="amber" onClick={() => s.openSession(wait.id, true)}>Review request</Button>
         </div>

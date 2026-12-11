@@ -43,7 +43,9 @@ export default function HubApp() {
           {[...NAV, ...(page === "launch" ? [["launch", "New session"] as const] : [])].map(([id, name]) => (
             <button key={name} type="button" className={css.navBtn} aria-current={id === page || (id === "home" && page === "detail") ? "page" : undefined} onClick={() => useAgents.getState().show(id)}>
               <span className={css.navName}>{name}</span>
-              {id === "sessions" && (waiting || open) > 0 && <span className={css.badge} data-wait={waiting ? "" : undefined}>{waiting || open}</span>}
+              {id === "sessions" && (waiting || open) > 0 && <span className={css.badge} data-wait={waiting ? "" : undefined}>
+                {waiting > 0 && <span aria-hidden="true">!</span>}{waiting || open}<span className={css.sr}>{waiting ? " waiting for approval" : " open"}</span>
+              </span>}
             </button>
           ))}
         </nav>

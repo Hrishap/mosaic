@@ -64,7 +64,7 @@ export function Prefs() {
               {chips("keep", [5, 10, 25], (n) => `Keep ${n} sessions`)}
               <button type="button" className={css.seg} disabled={!s.sessions.some((q) => q.phase !== "blocked")} aria-describedby={`${uid}clear`} onClick={s.clearFinished}>Clear finished</button>
             </div>
-            <p id={`${uid}clear`} className={css.note}>Removes completed and stopped sample sessions. Reset agent demo data brings them back.</p>
+            <p id={`${uid}clear`} className={css.note}>Removes completed and stopped sessions. Only the samples come back with Reset.</p>
             <h2 className={css.prefHead}>Display</h2>
             <div className={css.segs}>
               <span className={css.grow}>Terminal text size</span>
