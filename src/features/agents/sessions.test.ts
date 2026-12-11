@@ -32,7 +32,7 @@ describe('scripted runs', () => {
   })
   test('always answers a later ask of the same category by itself', () => {
     const { d, s } = start(initialData(), { name: 'x' })
-    // moodmenu has one run ask, so give a session two by hand: grants carry to the same category
+    // each script asks once per category, so replay the same step: the grant answers it the second time
     const q = answer(d, { ...s, phase: 'waiting', i: 4, req: { cat: 'run', setting: 'Ask' } }, 'always')
     expect(q.grants.run).toBe(true)
     const again = advance(d, { ...q, i: 4 })
@@ -226,5 +226,47 @@ describe('persistence', () => {
     const { d, s } = start(initialData())
     const raw = JSON.parse(serializeAgents({ ...d, sessions: [{ ...s, phase: 'done', changes: [{ path: 'a', st: 'A', add: 1, del: 0, diff: [['+', 'x']] }, { path: 3 }] as never }] }))
     expect(parseAgents(JSON.stringify(raw))!.sessions[0].changes).toHaveLength(1)
+  })
+})
+
+describe('review findings', () => {
+  test('a read-only continuation writes nothing even after the edit limit is lifted', () => {
+    const d = initialData()
+    const s = start(d).s
+    const tight = { ...d, limits: { claude: { edit: 'off' as const } } }
+    const ro = unblock(tight, run(tight, s), 'ro')!
+    const q = run(d, ro)
+    expect([q.phase, q.changes]).toEqual(['done', []])
+  })
+  test('a blocked session that is not a sample stops on reload', () => {
+    const { d, s } = start(initialData(), { perms: { read: 'off', edit: 'allow', run: 'ask', net: 'ask' } })
+    const back = parseAgents(serializeAgents({ ...d, sessions: [advance(d, s), ...d.sessions.slice(1)] }))!.sessions
+    expect([back[0].id, back[0].phase, back[0].op]).toEqual(['s4', 'stopped', 'Stopped when the desktop session ended'])
+    expect(back.find((q) => q.id === 's3')!.phase).toBe('blocked')
+  })
+  test('consent given on the form turns sharing on', () => {
+    const d = { ...initialData(), share: { ...initialData().share, claude: false } }
+    const r = start(d, { share: true })
+    expect(r.d.share.claude).toBe(true)
+    expect(advance(r.d, r.s).phase).toBe('working')
+    expect(start(d).d.share.claude).toBe(false)
+  })
+  test('the keep trim never drops an open session', () => {
+    let d = initialData()
+    d = { ...d, opts: { ...d.opts, keep: 5 } }
+    d = createSession(d, form(d, { name: 'old and open' }), []).data
+    for (let n = 0; n < 6; n++) {
+      d = createSession(d, form(d), []).data
+      d = { ...d, sessions: d.sessions.map((q, i) => (i ? q : stopped(q, 'Stopped by you', 'x'))) }
+    }
+    expect(d.sessions).toHaveLength(5)
+    expect(d.sessions.map((q) => q.id)).toEqual(['s10', 's9', 's8', 's7', 's4'])
+  })
+  test('a read limit set while a command waits denies it', () => {
+    const d = initialData()
+    let q = start(d).s
+    while (q.req?.cat !== 'run') q = q.phase === 'waiting' ? answer(d, q, 'once') : advance(d, q)
+    q = answer({ ...d, limits: { claude: { read: 'off' } } }, q, 'once')
+    expect(q.flags.tested).toBe(false)
   })
 })

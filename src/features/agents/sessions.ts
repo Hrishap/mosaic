@@ -66,7 +66,11 @@ export function createSession(d: AgentData, f: Form, context: string[]): { data:
       ...(context.length ? [[`  context you approved: ${context.join(', ')}`, 'dim'] as [string, LogClass]] : []), ...(f.note.trim() ? [[`  your note: ${f.note.trim()}`, 'dim'] as [string, LogClass]] : [])],
     activity: [['14:20', 'Session started']],
   }
-  return { id, data: { ...d, seq, focus: id, sessions: [s, ...d.sessions].slice(0, Math.max(d.opts.keep, 4)), used: { ...d.used, [f.agent]: 'Today, 14:20' } } }
+  const all = [s, ...d.sessions]
+  // trimming only ever drops sessions that are not open, oldest first (the list is newest first)
+  let room = Math.max(d.opts.keep, 4) - all.filter(isOpen).length
+  const share = f.share ? { ...d.share, [f.agent]: true } : d.share
+  return { id, data: { ...d, seq, share, focus: id, sessions: all.filter((q) => isOpen(q) || room-- > 0), used: { ...d.used, [f.agent]: 'Today, 14:20' } } }
 }
 
 function apply(s: Session, need: Need, yes: boolean, how: string): Session {
@@ -89,7 +93,7 @@ export function advance(d: AgentData, s: Session): Session {
   if (!x) return finish(s)
   const n: Session = { ...s, mins: s.mins + 1, op: x.op }
   const granted = (c: Cat) => !!n.grants[c] && p[key(c)] !== 'off' // a grant never outlives a limit
-  if (x.writes && p.edit !== 'allow' && !granted('edit')) {
+  if (x.writes && (n.ro || (p.edit !== 'allow' && !granted('edit')))) {
     if (!n.ro) return blocked(n, 'edit', 'Editing is denied', 'Blocked: the next step edits files, and this session may not edit.', 'Blocked: editing is denied')
     const verb = { A: 'create', M: 'edit', D: 'delete' }
     return note({ ...n, i: n.i + 1, op: `${x.op} (plan only)`, log: [...n.log, ...(x.ch ?? []).map((c): [string, LogClass] => [`  would ${verb[c.st]} ${c.path} (not written)`, 'warn'])] }, `${x.op} described, nothing written`)
@@ -113,7 +117,8 @@ export function advance(d: AgentData, s: Session): Session {
 export function answer(d: AgentData, s: Session, v: 'deny' | 'once' | 'always'): Session {
   const need = SCRIPTS[s.project][s.i]?.need
   if (s.phase !== 'waiting' || !s.req || !need) return s
-  const yes = v !== 'deny' && eff(d, s)[key(need.cat)] !== 'off' && d.share[s.agent]
+  const now = eff(d, s)
+  const yes = v !== 'deny' && now.read === 'allow' && now[key(need.cat)] !== 'off' && d.share[s.agent]
   const how = v === 'deny' ? 'denied by you' : !yes ? 'denied: a limit or the sharing setting now forbids it' : v === 'always' ? 'allowed by you for this session' : 'allowed once by you'
   return apply(yes && v === 'always' ? { ...s, grants: { ...s.grants, [need.cat]: true } } : s, need, yes, how)
 }
@@ -167,7 +172,7 @@ export function parseSession(v: unknown): Session | null {
     started: str(r.started), mins: typeof r.mins === 'number' && Number.isFinite(r.mins) ? Math.max(0, Math.trunc(r.mins)) : 0, last: str(r.last), op: str(r.op), sample: r.sample === true,
   }
   // A request is never read back: what was waiting or working stopped with the desktop session.
-  if (phase === 'working' || phase === 'waiting' || (phase === 'blocked' && !block)) return { ...s, phase: 'stopped', block: undefined, op: 'Stopped when the desktop session ended', log: [...log, ['Stopped: you signed out or restarted.', 'warn']] }
+  if (phase === 'working' || phase === 'waiting' || (phase === 'blocked' && (!block || !s.sample))) return { ...s, phase: 'stopped', block: undefined, op: 'Stopped when the desktop session ended', log: [...log, ['Stopped: you signed out or restarted.', 'warn']] }
   return s
 }
 
