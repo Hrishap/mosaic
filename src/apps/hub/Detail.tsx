@@ -7,7 +7,7 @@ import { useAgents } from "../../features/agents/store";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
 import { AgentTile } from "./AgentTile";
-import { CONNECTION, INSTALL, sessionsLater } from "./Home";
+import { CONNECTION, INSTALL } from "./Home";
 import css from "./Hub.module.css";
 
 const WORD: Record<Level, string> = { allow: "Allow", ask: "Ask", off: "Off" };
@@ -38,7 +38,7 @@ export function Detail() {
     : st === "signedout" ? [btn(custom ? "Connect program" : `Connect with ${a.by}`, () => s.connect(id), "primary"), custom && btn("Remove", s.removeCustom)]
     : st === "failed" ? [btn("Try again", () => s.connect(id), "primary"), btn("Back to not authenticated", () => s.cancelConnect(id))]
     : st === "ready" ? [
-        id !== "agy" && btn("Launch session", sessionsLater, "primary"),
+        id !== "agy" && btn("Launch session", () => s.newSession(id), "primary"),
         id !== "agy" && btn(s.def === id ? "Default agent ✓" : "Make default", () => { if (s.def !== id) s.makeDefault(id); }, undefined, s.def === id),
         btn("Disconnect", () => s.disconnect(id)),
       ]

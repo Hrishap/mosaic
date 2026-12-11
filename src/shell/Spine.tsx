@@ -44,6 +44,7 @@ export function Spine() {
   const panel = useShell((s) => s.panel);
   const layer = useShell((s) => s.layer);
   const UNREAD = useNotify(unreadCount);
+  const badge = UNREAD > 9 ? "9+" : UNREAD; // also in the clock's label, which must contain the visible text
   const act = activeApp(wins);
   const q = useQuick();
   const net = q.airplane ? "airplane mode" : online(q) ? "Wi-Fi connected" : "Wi-Fi off or not connected";
@@ -135,10 +136,10 @@ export function Spine() {
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d={q.muted ? "M0 4H3L6 1V11L3 8H0ZM7 4L8 3L12 8L11 9ZM11 3L12 4L8 9L7 8Z" : "M0 4H3L6 1V11L3 8H0ZM8 3H9.500V9H8ZM10.500 1H12V11H10.500Z"} fill="currentColor" /></svg>
         {q.focus && <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M0 0H8L12 4V12H0ZM3 5V7H9V5Z" fill="var(--mint)" fillRule="evenodd" /></svg>}
       </button>
-      <button type="button" className={`${css.btn} ${css.clock}`} aria-label={`${hh} ${mm} ${day} ${UNREAD} unread notifications. Friday 27 November, ${hh}:${mm} (simulated)`} onClick={() => st().setPanel(panel === "notify" ? null : "notify")}>
+      <button type="button" className={`${css.btn} ${css.clock}`} aria-label={`${hh} ${mm} ${day} ${badge} unread notifications. Friday 27 November, ${hh}:${mm} (simulated)`} onClick={() => st().setPanel(panel === "notify" ? null : "notify")}>
         <span className={css.time}><span>{hh}</span>{" "}<span className={css.mm}>{mm}</span></span>
         {" "}<span className={css.day}>{day}</span>{" "}
-        {UNREAD > 0 && <span className={css.badge} data-testid="spine-badge">{UNREAD > 9 ? "9+" : UNREAD}</span>}
+        {UNREAD > 0 && <span className={css.badge} data-testid="spine-badge">{badge}</span>}
       </button>
     </nav>
   );

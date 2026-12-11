@@ -130,4 +130,12 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Open it from the Spine. Add, install, locate, connect and set limits for Claude Code, Codex, Gemini CLI, Antigravity or your own program, and choose a default. Granting workspace access, installing and locating ask first.
 - Saved in this browser: `mosaic.agents.v1` (agent status, limits, sharing, preferences). Reset demo setup clears it.
 - Not real: no provider is contacted, nothing is installed or run, no permission is enforced and no password, key or token is asked for.
-- Not built yet: sessions and their approvals (Phase 5b), Agent Rooms (Phase 6). The sessions listed are samples.
+- Not built yet: Agent Rooms (Phase 6).
+
+## Phase 5b: Agent sessions (simulated)
+
+- Scenes: `/?scene=agentlaunch`, `agentsessions`. Scenes save nothing.
+- Start a session from Agent Hub, watch it in the agent terminal, answer its requests on the Spine sheet (Deny, Allow once, Allow in this session, Decide later), stop it, and manage it under Sessions. At most three are open at once.
+- Sessions are saved in `mosaic.agents.v1`. Sign out, restart and reload stop live ones.
+- Not real: no process, command, network, file or Git change. Output follows a prepared script.
+- Not built yet: the agent workspace, including session summary and changes (Phase 5c).

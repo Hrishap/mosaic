@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 // Kept apart from APPS: app bodies may use the stores, and the stores read APPS.
+import AgentApp from '../apps/agent/App'
 import CodeApp from '../apps/code/App'
 import HistoryApp from '../apps/history/App'
 import FilesApp from "../apps/files/App";
@@ -38,6 +39,7 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   git: GitApp,
   logs: LogsApp,
   hub: HubApp,
+  agent: AgentApp,
   ...perSoft((id) => function SoftWindow() { return <SoftApp id={id} /> }),
 };
 

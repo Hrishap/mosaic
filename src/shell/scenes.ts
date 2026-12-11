@@ -45,7 +45,7 @@ export const MEM_SCENES = ['memory', 'memorySources', 'memorySearch', 'memoryAsk
 export type MemScene = (typeof MEM_SCENES)[number]
 export const MODE_SCENES = ['modes', 'modeReview', 'modeBuilder', 'modeSwitcher', 'modeSuggest', 'modeSuggestions', 'modeMeeting'] as const
 export type ModeScene = (typeof MODE_SCENES)[number]
-export const AGENT_SCENES = ['hub', 'agentadd', 'agentconnect', 'agentprefs', 'agentrooms'] as const
+export const AGENT_SCENES = ['hub', 'agentadd', 'agentconnect', 'agentprefs', 'agentrooms', 'agentlaunch', 'agentsessions'] as const
 export type AgentScene = (typeof AGENT_SCENES)[number]
 export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene | SwScene | MemScene | ModeScene | AgentScene
 
@@ -123,5 +123,5 @@ export function sceneFromSearch(search: string): { id: SceneId; state: ShellStat
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
   const v = all.length === 1 ? all[0] : ''
   const id = (Object.hasOwn(SCENES, v) ? v : 'work') as SceneId
-  return { id, state: SCENES[id](), session: sceneSession(id), notify: id === 'locknotes' || (NOTE_SCENES as readonly string[]).includes(id) ? id : null, software: (SW_SCENES as readonly string[]).includes(id) ? id : null, memory: Object.hasOwn(SCENES, v) ? id : null, modes: Object.hasOwn(SCENES, v) ? id : null, agents: Object.hasOwn(SCENES, v) ? id : null } // null only without a scene: no scene writes Memory, Modes or agent data
+  return { id, state: SCENES[id](), session: sceneSession(id), notify: id === 'locknotes' || ([...NOTE_SCENES, ...AGENT_SCENES] as readonly string[]).includes(id) ? id : null, software: (SW_SCENES as readonly string[]).includes(id) ? id : null, memory: Object.hasOwn(SCENES, v) ? id : null, modes: Object.hasOwn(SCENES, v) ? id : null, agents: Object.hasOwn(SCENES, v) ? id : null } // null only without a scene: no scene writes Memory, Modes or agent data
 }

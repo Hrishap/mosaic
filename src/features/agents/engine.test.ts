@@ -63,10 +63,10 @@ describe('rules the brief states without a test', () => {
     bad.opts.bySpace = { dev: 'agy', study: 'gemini', reel: '' }
     expect(parseAgents(JSON.stringify(bad))?.opts.bySpace).toEqual({ dev: '', study: 'gemini', reel: '' })
   })
-  test('what is saved comes back; sessions are not saved', () => {
+  test('what is saved comes back; sessions are saved too', () => {
     const d = cycleLimit(setDefault(initialData(), 'gemini'), 'gemini', 'net')
     expect(parseAgents(serializeAgents(d))).toEqual(d)
-    expect(serializeAgents(d)).not.toContain('sessions')
+    expect(JSON.parse(serializeAgents(d)).sessions).toHaveLength(3)
   })
 })
 

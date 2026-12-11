@@ -1,5 +1,7 @@
 // Sample agents, ported from design/source (HubDetail, HubAdd, Desktop agName/agBy/agProfiles/agSamples/agView, rmSamples). Nothing here is installed, signed in or run.
-import type { AgentId, Perms, ProfileId, SampleSession } from './engine'
+import type { AgentId, Perms, ProfileId } from './engine'
+import { PROJECTS, SCRIPTS } from './scripts'
+import type { Phase, Session } from './sessions'
 
 export type Agent = {
   name: string; short: string; by: string
@@ -20,6 +22,9 @@ export const AGENTS: Record<AgentId, Agent> = {
   agy: { name: 'Antigravity CLI', short: 'AG', by: 'Google', tone: '--agent-agy', text: 'Google’s newer command-line agent. Not simulated here.', how: ['Get it from Google’s official download page.', 'Locate the install on this computer.', 'Sign in with Google when the program asks.'], sign: 'Complete sign-in with Google.', fail: 'Sign-in was not completed.', cmd: 'agy', install: '', account: 'Google’s newer agent for personal accounts.', source: 'antigravity.google/download' },
 }
 
+/** The word, and the colour of it as text. Blocked is amber: red is for destructive actions only. */
+export const PHASE: Record<Phase, [word: string, tone: string]> = { working: ['Running', '--mintx'], waiting: ['Waiting for approval', '--ambx'], blocked: ['Blocked', '--ambx'], done: ['Completed', '--tx'], stopped: ['Stopped', '--mu'] }
+
 export const PROFILES: Record<ProfileId, { name: string; text: string; perms: Perms | null }> = {
   readonly: { name: 'Read-only', perms: { read: 'allow', edit: 'off', run: 'off', net: 'off' }, text: 'Reads the project and explains. Changes nothing, runs nothing, no internet.' },
   developer: { name: 'Developer', perms: { read: 'allow', edit: 'allow', run: 'ask', net: 'ask' }, text: 'Reads and edits the project. Asks before every command and before using the internet.' },
@@ -27,10 +32,14 @@ export const PROFILES: Record<ProfileId, { name: string; text: string; perms: Pe
   custom: { name: 'Custom', perms: null, text: 'You set each category for this session.' },
 }
 
-export const SESSIONS: SampleSession[] = [
-  { id: 's2', agent: 'gemini', project: 'MoodMenu', name: 'Menu scoring tests', last: 'Wed 25 Nov 20:52', phase: 'done' },
-  { id: 's1', agent: 'claude', project: 'ParallelLives', name: 'Timeline ordering', last: 'Tue 24 Nov 17:09', phase: 'stopped' },
-  { id: 's3', agent: 'codex', project: 'DevPulse', name: 'Review API v2', last: 'Tue 24 Nov 11:31', phase: 'blocked' },
+type Sample = Partial<Session> & Pick<Session, 'id' | 'agent' | 'project' | 'name' | 'task' | 'phase' | 'i' | 'started' | 'mins' | 'last' | 'op' | 'log' | 'activity'>
+const base = (more: Sample): Session => ({ context: [], grants: {}, flags: {}, req: null, ro: false, changes: [], read: [], dir: PROJECTS[more.project].dir, perms: { ...PROFILES.developer.perms! }, profile: 'developer', sample: true, ...more })
+
+// Ported from agSamples.
+export const SESSIONS: Session[] = [
+  base({ id: 's2', agent: 'gemini', project: 'moodmenu', name: 'Menu scoring tests', task: PROJECTS.moodmenu.task, phase: 'done', i: 4, started: 'Wed 25 Nov 20:41', mins: 11, last: 'Wed 25 Nov 20:52', op: 'Finished', flags: { tested: true }, changes: SCRIPTS.moodmenu.flatMap((x) => x.ch ?? []), log: [['› ' + PROJECTS.moodmenu.task, 'task'], ['  create tests/score.edge.test.ts', 'ok'], ['  $ npm test', ''], ['  14 passed', 'ok'], ['Done. 3 files changed.', 'done']], activity: [['20:52', 'Finished'], ['20:49', 'You allowed npm test once'], ['20:41', 'Started']] }),
+  base({ id: 's1', agent: 'claude', project: 'parallel', name: 'Timeline ordering', task: PROJECTS.parallel.task, phase: 'stopped', i: 1, started: 'Tue 24 Nov 17:05', mins: 4, last: 'Tue 24 Nov 17:09', op: 'Stopped by you', log: [['› ' + PROJECTS.parallel.task, 'task'], ['  read   src/story/timeline.ts', ''], ['Stopped by you.', 'warn']], activity: [['17:09', 'You stopped the session'], ['17:05', 'Started']] }),
+  base({ id: 's3', context: ['pulse-api-notes.md'], agent: 'codex', project: 'devpulse', name: 'Review API v2', task: 'Review the v2 request code', phase: 'blocked', i: 0, started: 'Tue 24 Nov 11:30', mins: 1, last: 'Tue 24 Nov 11:31', op: 'Sign-in needed', block: 'auth', log: [['› Review the v2 request code', 'task'], ['Blocked: Codex is no longer signed in.', 'err']], activity: [['11:31', 'Blocked: sign-in needed'], ['11:30', 'Started']] }),
 ]
 
 export const ROOMS: Room[] = [

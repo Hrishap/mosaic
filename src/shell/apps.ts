@@ -6,7 +6,7 @@ export const perSoft = <T>(make: (id: SoftId) => T) =>
   Object.fromEntries(SOFT_IDS.map((id) => [`x-${id}`, make(id)])) as Record<`x-${SoftId}`, T>
 
 // Windows the AI never sees: no chip, no drop target, no "Ask MOSAIC AI" menu item.
-export const AI_BLIND: AppId[] = ['settings', 'safe', 'store', 'memory', 'viewer', 'modes', 'git', 'logs', 'hub', ...SOFT_IDS.map((id) => `x-${id}` as const)]
+export const AI_BLIND: AppId[] = ['settings', 'safe', 'store', 'memory', 'viewer', 'modes', 'git', 'logs', 'hub', 'agent', ...SOFT_IDS.map((id) => `x-${id}` as const)]
 
 // Source: Desktop.dc.html extApps(). Kinds without a glyph of their own use the editor's.
 const CODE_GLYPH = 'M7 12L12 17L7 22V18L8.500 17L7 16ZM14 20H24V23H14Z'
@@ -45,6 +45,7 @@ export const APPS: Record<
   git: { name: 'Changes', color: '--mint', glyph: 'M7 5H12V27H7ZM15 9H26V13H15ZM19 5H22V17H19ZM15 21H26V25H15Z', title: 'devpulse worktrees', w: 640, h: 400 },
   logs: { name: 'Logs', color: '--amb', glyph: 'M6 8H10V11H6ZM12 8H26V11H12ZM6 15H10V18H6ZM12 15H22V18H12ZM6 22H10V25H6ZM12 22H25V25H12Z', title: 'dev server output · sample', w: 660, h: 380 },
   hub: { name: 'Agent Hub', color: '--app-hub', glyph: 'M5 5H15V15H5ZM18 5H27V10H18ZM18 13H27V27H18ZM5 18H15V27H5Z', title: 'third-party coding agents', w: 1160, h: 820 },
+  agent: { name: 'Agent Terminal', color: '--sw-clay', glyph: 'M5 5H20V9H5ZM7 14L13 19L7 24V20.500L9 19L7 17.500ZM15 22H26V25H15Z', title: 'agent sessions', w: 632, h: 522 },
   viewer: { name: 'Preview', color: '--app-term', glyph: 'M7 6H25V26H7ZM10 10V22H22V10Z', title: 'original file', w: 560, h: 700 },
   ...perSoft((id) => ({ name: CATALOG[id].name, color: CATALOG[id].color, glyph: KIND_GLYPHS[CATALOG[id].kind] ?? CODE_GLYPH, title: 'simulated application', w: 760, h: 540 })),
 }

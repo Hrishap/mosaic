@@ -6,6 +6,8 @@ import { AgentTile } from "../apps/hub/AgentTile";
 import { agentName, cap, type Level } from "../features/agents/engine";
 import { AGENTS, PROFILES } from "../features/agents/fixtures";
 import { useAgents, type AgentSheet as Question } from "../features/agents/store";
+import { PROJECTS, SCRIPTS } from "../features/agents/scripts";
+import type { Session } from "../features/agents/sessions";
 import { useSession } from "../features/session/store";
 import { useShell } from "../store/shell";
 import { Button } from "../ui/Button";
@@ -14,13 +16,42 @@ import { usePanelFocus } from "./focus";
 
 const BADGE: Record<Level, string> = { allow: "Allowed", ask: "Asks", off: "Blocked" };
 type Row = { k: string; v: string; badge?: string; hot?: boolean };
+const CATEGORY = { run: ["Terminal commands", "terminal command"], net: ["Internet access", "internet access"], edit: ["Edit files", "protected file change"], folder: ["Project folders", "folder access"] } as const;
+
+/** Only for a waiting session: the caller has checked. */
+function sessionCopy(q: Session, name: string) {
+  const need = SCRIPTS[q.project][q.i].need!, P = PROJECTS[q.project], [category, kind] = CATEGORY[need.cat];
+  const rows: Row[] = [
+    { k: "Requesting agent", v: `${name} by ${AGENTS[q.agent].by} · session “${q.name}”` },
+    { k: "Action", v: need.title.charAt(0).toUpperCase() + need.title.slice(1) },
+    { k: "Target project", v: `${P.name} · ${P.dir}` },
+    { k: "Permission category", v: category, badge: "Asking now", hot: true },
+    { k: "Current access", v: q.req!.setting },
+    { k: "Potential impact", v: need.impact },
+  ];
+  return {
+    kind,
+    title: `${name} wants to ${need.title}`,
+    sub: `It is waiting. Nothing happens until you answer. Reason given: ${need.reason}`,
+    command: `${need.cat === "run" || need.cat === "net" ? "$ " : ""}${need.cmd}`,
+    cwd: `Working directory ${q.dir} · sample request, nothing will really run`,
+    rows,
+    warning: `Allow once covers only this action. Allow in this session covers later ${category.toLowerCase()} requests from this session until it ends.`,
+    yes: "Allow once",
+    no: "Deny",
+    always: "Allow in this session",
+  };
+}
 
 /** Not modal and never answered by itself: a lock, a session screen or an open layer takes it down until the desktop is back. */
 export function AgentSheet() {
   const q = useAgents((s) => s.sheet);
   const here = useSession((s) => s.phase === "desktop");
   const covered = useShell((s) => !!s.layer);
-  return q && here && !covered ? <Sheet key={`${q.kind}-${q.agent}`} q={q} /> : null;
+  // A request that ended takes its sheet with it.
+  const asking = useAgents((s) => (q?.kind === "session" ? s.sessions.find((x) => x.id === q.sid && x.phase === "waiting") : undefined));
+  if (!q || !here || covered || (q.kind === "session" && !asking)) return null;
+  return <Sheet key={q.kind === "session" ? `${q.sid}-${asking!.i}` : `${q.kind}-${q.agent}`} q={q} />;
 }
 
 function Sheet({ q }: { q: Question }) {
@@ -28,13 +59,14 @@ function Sheet({ q }: { q: Question }) {
   const uid = useId();
   const later = useRef<HTMLButtonElement>(null);
   // Focus starts on "Decide later", so Enter never approves.
-  usePanelFocus(later, "[data-hub-scroll]", '[data-spine-app="hub"]');
+  const app = q.kind === "session" ? "agent" : "hub";
+  usePanelFocus(later, app === "agent" ? "[data-agent-body]" : "[data-hub-scroll]", `[data-spine-app="${app}"]`);
 
   const id = q.agent, a = AGENTS[id], name = agentName(s, id);
   const by = id === "custom" ? "your program" : a.by;
   const p = cap(s.limits[id], PROFILES.developer.perms!);
-  const c: { kind: string; title: string; sub: string; command: string; cwd: string; rows: Row[]; warning: string; yes: string; no: string } =
-    q.kind === "grant" ? {
+  const c: { kind: string; title: string; sub: string; command: string; cwd: string; rows: Row[]; warning: string; yes: string; no: string; always?: string } =
+    q.kind === "session" ? sessionCopy(s.sessions.find((x) => x.id === q.sid)!, name) : q.kind === "grant" ? {
       kind: "workspace access",
       title: `Let ${name} work in DevPulse?`,
       sub: `${id === "custom" ? "Your own program." : `A third-party agent by ${by}.`} Check what it can reach before its first session.`,
@@ -81,10 +113,12 @@ function Sheet({ q }: { q: Question }) {
       no: "Cancel",
     };
 
+  const reply = (v: "yes" | "no" | "later") =>
+    q.kind === "session" ? s.decide(v === "yes" ? "once" : v === "no" ? "deny" : "later") : s.answer(v);
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
     e.preventDefault(); // the desktop's own Escape must not also act
-    s.answer("later");
+    reply("later");
   };
 
   return (
@@ -105,17 +139,18 @@ function Sheet({ q }: { q: Question }) {
             <div key={r.k} data-hot={r.hot || undefined}>
               <dt>{r.k}</dt>
               <dd>{r.v}</dd>
-              <dd className={css.badge} data-badge={r.badge}>{r.badge}</dd>
+              {r.badge && <dd className={css.badge} data-badge={r.badge}>{r.badge}</dd>}
             </div>
           ))}
         </dl>
         <p className={css.warning}>{c.warning}</p>
       </div>
       <div className={css.actions}>
-        <Button size={46} className={css.deny} onClick={() => s.answer("no")}>{c.no}</Button>
-        <Button size={46} className={css.later} ref={later} onClick={() => s.answer("later")}>Decide later</Button>
+        <Button size={46} className={css.deny} onClick={() => reply("no")}>{c.no}</Button>
+        <Button size={46} className={css.later} ref={later} onClick={() => reply("later")}>Decide later</Button>
         <span className={css.grow} />
-        <Button size={46} variant="amber" onClick={() => s.answer("yes")}>{c.yes}</Button>
+        {c.always && <Button size={46} onClick={() => s.decide("always")}>{c.always}</Button>}
+        <Button size={46} variant="amber" onClick={() => reply("yes")}>{c.yes}</Button>
       </div>
     </div>
   );

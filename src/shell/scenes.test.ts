@@ -17,6 +17,7 @@ describe('sceneFromSearch', () => {
     expect(sceneFromSearch('?scene=agentadd').agents).toBe('agentadd')
     expect(sceneFromSearch('?scene=hub').state.sets.dev.find((w) => w.app === 'hub')).toMatchObject({ x: 112, y: 52, w: 1180, h: 800 })
     expect(sceneFromSearch('?scene=agentadd').state.sets.dev.find((w) => w.app === 'hub')).toMatchObject({ x: 112, y: 40, w: 1160, h: 820 })
+    expect(sceneFromSearch('?scene=agentlaunch').notify).toBe('agentlaunch')
     expect(sceneFromSearch('').agents).toBeNull()
   })
   it('arrange: build preset on dev with panel', () => {
