@@ -38,7 +38,6 @@ export function Prefs() {
             <h2 className={`${css.prefHead} ${css.ruled}`}><label htmlFor={`${uid}def`}>Default agent</label></h2>
             <select id={`${uid}def`} className={css.select} value={d.def} onChange={(e) => s.edit({ def: e.target.value as AgentId })}>{options}</select>
             <h2 className={css.prefHead}>Preferred per workspace</h2>
-            <p className={css.desc}>Saved now, used once simulated sessions arrive.</p>
             {SPACES.map(([id, name]) => (
               <label key={id} className={css.prefRow}>
                 <span className={css.grow}>{name}</span>
@@ -51,7 +50,6 @@ export function Prefs() {
           </div>
           <div>
             <h2 className={`${css.prefHead} ${css.ruled}`}>Default permission profile</h2>
-            <p className={css.desc}>Saved now, used once simulated sessions arrive.</p>
             <div className={css.segs} role="group" aria-label="Default permission profile">
               {(Object.keys(PROFILES) as ProfileId[]).map((id) => (
                 <button key={id} type="button" className={css.seg} aria-pressed={d.profile === id} onClick={() => s.edit({ profile: id })}>{PROFILES[id].name}</button>
@@ -59,7 +57,6 @@ export function Prefs() {
             </div>
             <p className={css.note}>{d.profile === "custom" ? "Starts from Developer, and you adjust each category when launching." : PROFILES[d.profile].text}</p>
             <h2 className={css.prefHead}>Session notifications</h2>
-            <p className={css.desc}>Saved now, used once simulated sessions arrive.</p>
             {NOTES.map(([key, name]) => toggle(key, name))}
             <h2 className={css.prefHead}>Recent agent history</h2>
             <div className={css.segs}>
@@ -68,14 +65,13 @@ export function Prefs() {
               <button type="button" className={css.seg} disabled={!s.sessions.some((q) => q.phase !== "blocked")} aria-describedby={`${uid}clear`} onClick={s.clearFinished}>Clear finished</button>
             </div>
             <p id={`${uid}clear`} className={css.note}>Removes completed and stopped sample sessions. Reset agent demo data brings them back.</p>
-            <p className={css.desc}>Saved now, used once simulated sessions arrive.</p>
             <h2 className={css.prefHead}>Display</h2>
             <div className={css.segs}>
               <span className={css.grow}>Terminal text size</span>
               {chips("text", [11, 12, 14], (n) => `Text size ${n}`)}
             </div>
             {DISPLAY.map(([key, name]) => toggle(key, name))}
-            <p className={css.desc}>Saved now, used once simulated sessions arrive.</p>
+            <p className={css.desc}>Saved now, used by the agent workspace in a later part.</p>
           </div>
         </div>
       </div>

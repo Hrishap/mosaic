@@ -1,7 +1,7 @@
 // Sample agents, ported from design/source (HubDetail, HubAdd, Desktop agName/agBy/agProfiles/agSamples/agView, rmSamples). Nothing here is installed, signed in or run.
 import type { AgentId, Perms, ProfileId } from './engine'
 import { PROJECTS, SCRIPTS } from './scripts'
-import type { Session } from './sessions'
+import type { Phase, Session } from './sessions'
 
 export type Agent = {
   name: string; short: string; by: string
@@ -21,6 +21,9 @@ export const AGENTS: Record<AgentId, Agent> = {
   custom: { name: 'Custom Agent', short: '+', by: 'your own program', tone: '--sw-sage', text: 'Any command-line agent you already trust.', how: ['You name the program and the command that starts it.', 'MOSAIC checks that the command exists. It does not review the program.', 'The program signs in its own way, if it needs to.'], sign: 'MOSAIC would start your program and wait for it to report ready.', fail: 'The program did not report ready. Check the command and that it runs in a terminal.', cmd: 'not set', install: '', account: 'Whatever your program requires.', source: 'Chosen by you · not verified by MOSAIC' },
   agy: { name: 'Antigravity CLI', short: 'AG', by: 'Google', tone: '--agent-agy', text: 'Google’s newer command-line agent. Not simulated here.', how: ['Get it from Google’s official download page.', 'Locate the install on this computer.', 'Sign in with Google when the program asks.'], sign: 'Complete sign-in with Google.', fail: 'Sign-in was not completed.', cmd: 'agy', install: '', account: 'Google’s newer agent for personal accounts.', source: 'antigravity.google/download' },
 }
+
+/** The word, and the colour of it as text. Blocked is amber: red is for destructive actions only. */
+export const PHASE: Record<Phase, [word: string, tone: string]> = { working: ['Running', '--mintx'], waiting: ['Waiting for approval', '--ambx'], blocked: ['Blocked', '--ambx'], done: ['Completed', '--tx'], stopped: ['Stopped', '--mu'] }
 
 export const PROFILES: Record<ProfileId, { name: string; text: string; perms: Perms | null }> = {
   readonly: { name: 'Read-only', perms: { read: 'allow', edit: 'off', run: 'off', net: 'off' }, text: 'Reads the project and explains. Changes nothing, runs nothing, no internet.' },

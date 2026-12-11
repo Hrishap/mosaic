@@ -3,9 +3,9 @@
 // Source: design/source/AgentTerm.dc.html. A drawing of a session, not the provider's interface: the rules live in features/agents.
 import { useEffect, useRef, useState } from "react";
 import { agentName } from "../../features/agents/engine";
-import { AGENTS } from "../../features/agents/fixtures";
+import { AGENTS, PHASE } from "../../features/agents/fixtures";
 import { PROJECTS, SCRIPTS } from "../../features/agents/scripts";
-import { canAllow, isLive, isOpen, type Phase, type Session } from "../../features/agents/sessions";
+import { canAllow, isLive, isOpen, type Session } from "../../features/agents/sessions";
 import { useAgents } from "../../features/agents/store";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
@@ -13,7 +13,6 @@ import { useHeldFocus } from "../../ui/useHeldFocus";
 import { AgentTile } from "../hub/AgentTile";
 import css from "./App.module.css";
 
-const PHASE: Record<Phase, [word: string, tone: string]> = { working: ["Running", "--mint"], waiting: ["Waiting for approval", "--amb"], blocked: ["Blocked", "--amb"], done: ["Completed", "--tx"], stopped: ["Stopped", "--mu"] };
 const held = () => useShell.getState().say("Not built yet (Phase 5c)", "The agent workspace arrives in the next part. This prototype is simulated.", "neutral");
 
 export default function AgentApp() {

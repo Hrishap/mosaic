@@ -221,3 +221,86 @@ test("keyboard only: reach and press Start Session", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(log(page)).toContainText("Add a score trend to getPulse");
 });
+
+// Task 5: the session manager and the Overview.
+const rows = (page: Page) => hub(page).locator("[data-session]");
+const detail = (page: Page) => hub(page).getByRole("complementary", { name: "Session details" });
+const tab = (page: Page, name: string) => hub(page).getByRole("tab", { name: new RegExp(`^${name} \\d`) });
+const rail = (page: Page, name: string) => hub(page).getByRole("navigation", { name: "Agent Hub sections" }).getByRole("button", { name: new RegExp(`^${name}`) });
+
+async function manager(page: Page) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?scene=agentsessions");
+  await page.waitForFunction(() => "__agents" in window);
+  await expect(hub(page).getByRole("heading", { name: "Sessions" })).toBeVisible();
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
+}
+
+test("the session manager lists five sessions with counts and the chosen one", async ({ page }) => {
+  await manager(page);
+  await expect(rows(page)).toHaveCount(5);
+  for (const [name, n] of [["All", 5], ["Running", 1], ["Waiting for approval", 1], ["Completed", 1], ["Stopped", 1], ["Blocked", 1]] as const)
+    await expect(tab(page, name)).toHaveText(`${name} ${n}`);
+  await expect(rail(page, "Sessions")).toHaveText("Sessions1");
+  await expect(detail(page).getByRole("heading", { name: "Score trend" })).toBeVisible();
+  await expect(detail(page)).toContainText("Waiting for approval · read ~/Projects/shared-types");
+  await expect(detail(page)).toContainText("Claude Code by Anthropic");
+  await expect(detail(page)).toContainText("Asked for folder access");
+  await hub(page).getByRole("button", { name: /^Review API v2/ }).click();
+  await expect(detail(page).getByRole("heading", { name: "Review API v2" })).toBeVisible();
+});
+
+test("filter, stop, remove from recent and remove finished", async ({ page }) => {
+  await manager(page);
+  await tab(page, "All").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(tab(page, "Waiting for approval")).toHaveAttribute("aria-selected", "true");
+  await expect(rows(page)).toHaveCount(1);
+  await detail(page).getByRole("button", { name: "Stop session" }).click();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(hub(page)).toContainText("No pending approvals");
+  await expect(hub(page)).toContainText("When an agent needs permission, it pauses and shows up here.");
+  await tab(page, "Stopped").click();
+  await expect(rows(page)).toHaveCount(2);
+  await detail(page).getByRole("button", { name: "Remove from recent" }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await tab(page, "All").click();
+  await hub(page).getByRole("button", { name: "Remove finished" }).click();
+  await expect(rows(page)).toHaveCount(2); // the running one and the blocked one
+  await expect(tab(page, "Completed")).toHaveText("Completed 0");
+});
+
+test("View changes is held for 5c and Open goes to the terminal", async ({ page }) => {
+  await manager(page);
+  await detail(page).getByRole("button", { name: "View changes" }).click();
+  await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 5c)");
+  await hub(page).getByRole("button", { name: "Open Menu scoring tests" }).click();
+  await expect(log(page)).toContainText("14 passed");
+});
+
+test("the Overview shows the waiting request and Review opens the sheet", async ({ page }) => {
+  await manager(page);
+  await rail(page, "Overview").click();
+  await expect(hub(page)).toContainText("Claude Code is waiting for your approval");
+  await expect(hub(page)).toContainText("2runningsessions");
+  await expect(hub(page).locator('[data-agent="Claude Code"]')).toContainText("1 active session");
+  await hub(page).getByRole("button", { name: "All sessions" }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await rail(page, "Overview").click();
+  await hub(page).getByRole("button", { name: "Review request" }).click();
+  await expect(sheetOf(page)).toBeVisible();
+});
+
+for (const theme of ["dark", "light"] as const)
+  test(`axe: session manager and Overview ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await manager(page);
+    await page.evaluate((t) => (window as unknown as Hooks).__shell.setState({ themeOverride: t }), theme);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const scan = async () => (await new AxeBuilder({ page }).include("[data-testid=win-hub]").analyze()).violations;
+    expect(await scan()).toEqual([]);
+    await rail(page, "Overview").click();
+    expect(await scan()).toEqual([]);
+  });

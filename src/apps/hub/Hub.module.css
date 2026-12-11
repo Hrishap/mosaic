@@ -68,8 +68,6 @@
 .sessionName { display: block; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .sessionMeta { display: block; font-size: 11.5px; color: var(--mu); }
 .sessionState { display: block; font-size: 11.5px; font-weight: 700; }
-.sessionState[data-tone="mu"] { color: var(--mu); }
-.sessionState[data-tone="amb"] { color: var(--ambx); }
 .all { width: 100%; margin-top: 10px; }
 
 /* Add agent */
@@ -215,3 +213,36 @@
 .root .share { width: 100%; margin-top: 10px; padding: 9px 10px; text-align: left; font-weight: 600; background: var(--ambbg); box-shadow: inset 5px 0 0 var(--amb); }
 .root .share[aria-pressed="true"] { box-shadow: inset 5px 0 0 var(--mint); }
 .able > button { flex: none; }
+
+/* Session manager. The detail panel reuses .able, the list scrolls on its own. */
+.sessions { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 18px 18px 0 26px; }
+.root .sessionTabs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: var(--space-3); border-bottom: 2px solid var(--tx); }
+/* The filters are flat, not window tabs. */
+.root .filter { padding: 0 10px; clip-path: none; background: transparent; color: var(--mu); }
+.root .filter[aria-selected="true"] { background: var(--hi); color: var(--hit); }
+.root .filter[aria-selected="true"]:focus-visible { outline-color: var(--hit); }
+.count { font: 700 11px var(--font-mono); }
+.sessionList { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--space-4); }
+.none { max-width: 420px; padding: 34px 0; }
+.none h2 { font-size: 20px; }
+.none p { margin: 6px 0 14px; }
+.sessionRow { display: flex; align-items: center; gap: var(--space-3); padding: 10px var(--space-2) 10px var(--space-3); border-bottom: 1px solid var(--line); }
+.sessionRow[data-on] { background: var(--win2); }
+.root .sessionPick { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-3); padding: 0; text-align: left; }
+.line1 { display: block; overflow: hidden; font-size: 11.5px; color: var(--mu); white-space: nowrap; text-overflow: ellipsis; }
+.sessionSide { width: 130px; flex: none; }
+.pickedName { margin-top: 10px; overflow-wrap: anywhere; }
+.pickedState { margin-top: var(--space-1); font-weight: 700; overflow-wrap: anywhere; }
+.pickedTask { margin-top: var(--space-2); overflow-wrap: anywhere; }
+.facts.sessionFacts div { grid-template-columns: 84px 1fr; gap: 10px; }
+.sessionFacts { font-size: 12px; }
+.sessionActions { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.activity { margin-top: 14px; padding-top: 6px; border-top: 2px solid var(--tx); font-size: 13px; }
+.activityList li { display: flex; gap: var(--space-2); padding: 3px 0; font-size: 12px; }
+.activityList span { font: 400 11px var(--font-mono); color: var(--mu); }
+
+.navBtn { display: flex; align-items: center; gap: var(--space-2); }
+.navName { flex: 1; }
+.badge { min-width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; font: 700 11px var(--font-mono); background: var(--mint); color: var(--on-mint); }
+.badge[data-wait] { background: var(--amb); color: var(--on-amb); }
+.waiting { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 10px 14px; background: var(--ambbg); box-shadow: inset 6px 0 0 var(--amb); }

@@ -6,18 +6,22 @@ import { useAgents, type Page } from "../../features/agents/store";
 import { useHeldFocus } from "../../ui/useHeldFocus";
 import { Add } from "./Add";
 import { Detail } from "./Detail";
-import { Home, sessionsLater } from "./Home";
+import { Home } from "./Home";
 import css from "./Hub.module.css";
 import { Launch } from "./Launch";
 import { Prefs } from "./Prefs";
 import { Rooms } from "./Rooms";
+import { Sessions } from "./Sessions";
+import { isOpen } from "../../features/agents/sessions";
 
-// A null page is Sessions, which arrives in Phase 5b.
-const NAV: [Page | null, string][] = [["home", "Overview"], [null, "Sessions"], ["add", "Add agent"], ["prefs", "Preferences"], ["rooms", "Agent Rooms"]];
+const NAV: [Page, string][] = [["home", "Overview"], ["sessions", "Sessions"], ["add", "Add agent"], ["prefs", "Preferences"], ["rooms", "Agent Rooms"]];
 
 export default function HubApp() {
   const page = useAgents((s) => s.page);
   const detail = useAgents((s) => s.detail);
+  // The badge counts the requests waiting for the person, or else the open sessions.
+  const waiting = useAgents((s) => s.sessions.filter((q) => q.phase === "waiting").length);
+  const open = useAgents((s) => s.sessions.filter(isOpen).length);
 
   // A new page starts at the top, and takes the focus if the button that led there went away.
   const scroller = useRef<HTMLDivElement>(null);
@@ -37,13 +41,16 @@ export default function HubApp() {
       <div className={css.rail}>
         <nav aria-label="Agent Hub sections" className={css.nav}>
           {[...NAV, ...(page === "launch" ? [["launch", "New session"] as const] : [])].map(([id, name]) => (
-            <button key={name} type="button" className={css.navBtn} aria-current={id === page || (id === "home" && page === "detail") ? "page" : undefined} onClick={() => (id ? useAgents.getState().show(id) : sessionsLater())}>{name}</button>
+            <button key={name} type="button" className={css.navBtn} aria-current={id === page || (id === "home" && page === "detail") ? "page" : undefined} onClick={() => useAgents.getState().show(id)}>
+              <span className={css.navName}>{name}</span>
+              {id === "sessions" && (waiting || open) > 0 && <span className={css.badge} data-wait={waiting ? "" : undefined}>{waiting || open}</span>}
+            </button>
           ))}
         </nav>
         <p className={css.foot}>Providers own their agents, models and sign-in. MOSAIC manages the desktop and what each session may touch.<br /><br /><strong>Prototype:</strong> every connection and session is simulated.</p>
       </div>
       <div ref={scroller} className={css.scroll} tabIndex={-1} data-hub-scroll="">
-        {page === "home" ? <Home /> : page === "add" ? <Add /> : page === "detail" ? <Detail key={detail} /> : page === "prefs" ? <Prefs /> : page === "launch" ? <Launch /> : <Rooms />}
+        {page === "home" ? <Home /> : page === "add" ? <Add /> : page === "detail" ? <Detail key={detail} /> : page === "prefs" ? <Prefs /> : page === "launch" ? <Launch /> : page === "sessions" ? <Sessions /> : <Rooms />}
       </div>
     </div>
   );
