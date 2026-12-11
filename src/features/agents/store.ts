@@ -53,7 +53,7 @@ const SCENES: Record<string, Partial<View>> = {
 }
 
 const browserStorage = (): Storage_ | undefined => { try { return typeof window !== 'undefined' ? window.localStorage : undefined } catch { return undefined } }
-const dataOf = ({ st, def, share, limits, custom, used, opts, sessions }: AgentData): AgentData => ({ st, def, share, limits, custom, used, opts, sessions })
+const dataOf = ({ st, def, share, limits, custom, used, opts, sessions, focus, seq }: AgentData): AgentData => ({ st, def, share, limits, custom, used, opts, sessions, focus, seq })
 const record = (title: string, detail: string, before: string, after: string, why: string) =>
   useHistory.getState().record({ cat: 'Agent', title, detail, before, after, can: false, why })
 const say = (title: string, body: string, tone: 'mint' | 'amb') => useShell.getState().say(title, body, tone)

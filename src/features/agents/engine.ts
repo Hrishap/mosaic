@@ -1,4 +1,5 @@
 import { AGENTS, SESSIONS } from './fixtures'
+import { parseSessions, type Session } from './sessions'
 
 export const AGENT_IDS = ['claude', 'gemini', 'codex', 'custom', 'agy'] as const
 export type AgentId = (typeof AGENT_IDS)[number]
@@ -6,14 +7,13 @@ const STATUSES = ['ready', 'signedout', 'signingin', 'failed', 'missing', 'insta
 export type Status = (typeof STATUSES)[number]
 const LEVELS = ['allow', 'ask', 'off'] as const // loosest first
 export type Level = (typeof LEVELS)[number]
-const PERM_KEYS = ['read', 'edit', 'run', 'net'] as const
+export const PERM_KEYS = ['read', 'edit', 'run', 'net'] as const
 export type PermKey = (typeof PERM_KEYS)[number]
 export type Perms = Record<PermKey, Level> // read and edit are only 'allow' | 'off'
 const PROFILE_IDS = ['readonly', 'developer', 'restricted', 'custom'] as const
 export type ProfileId = (typeof PROFILE_IDS)[number]
 export type Opts = { bySpace: Record<'dev' | 'study' | 'reel', AgentId | ''>; profile: ProfileId; done: boolean; ask: boolean; stop: boolean; keep: 5 | 10 | 25; text: 11 | 12 | 14; layout: boolean; spine: boolean }
-export type SampleSession = { id: string; agent: AgentId; project: string; name: string; last: string; phase: 'done' | 'stopped' | 'blocked' }
-export type AgentData = { st: Record<AgentId, Status>; def: AgentId; share: Record<AgentId, boolean>; limits: Partial<Record<AgentId, Partial<Perms>>>; custom: { name: string; cmd: string }; used: Partial<Record<AgentId, string>>; opts: Opts; sessions: SampleSession[] }
+export type AgentData = { st: Record<AgentId, Status>; def: AgentId; share: Record<AgentId, boolean>; limits: Partial<Record<AgentId, Partial<Perms>>>; custom: { name: string; cmd: string }; used: Partial<Record<AgentId, string>>; opts: Opts; sessions: Session[]; focus: string | null; seq: number }
 
 export function initialData(): AgentData {
   return {
@@ -25,6 +25,8 @@ export function initialData(): AgentData {
     used: { claude: 'Today, 14:05', codex: 'Tue 24 Nov', gemini: 'Wed 25 Nov' },
     opts: { bySpace: { dev: '', study: '', reel: '' }, profile: 'developer', done: true, ask: true, stop: false, keep: 10, text: 12, layout: true, spine: true },
     sessions: SESSIONS,
+    focus: null,
+    seq: 3,
   }
 }
 
@@ -48,7 +50,7 @@ export function cap(limits: Partial<Perms> | undefined, perms: Perms): Perms {
   return out
 }
 
-const levelsFor = (key: PermKey): readonly Level[] => (key === 'read' || key === 'edit' ? ['allow', 'off'] : LEVELS)
+export const levelsFor = (key: PermKey): readonly Level[] => (key === 'read' || key === 'edit' ? ['allow', 'off'] : LEVELS)
 
 export function cycleLimit(d: AgentData, id: AgentId, key: PermKey): AgentData {
   const levels = levelsFor(key)
@@ -80,14 +82,14 @@ export const setDefault = (d: AgentData, id: AgentId): AgentData => (id === 'agy
 const safeCustom = ({ name, cmd }: AgentData['custom']) => (looksSecret(name) || looksSecret(cmd) ? { name: '', cmd: '' } : { name, cmd })
 
 export function serializeAgents(d: AgentData): string {
-  const { st, def, share, limits, used, opts } = d
-  return JSON.stringify({ v: 1, st, def, share, limits, custom: safeCustom(d.custom), used, opts })
+  const { st, def, share, limits, used, opts, sessions, focus, seq } = d
+  return JSON.stringify({ v: 1, st, def, share, limits, custom: safeCustom(d.custom), used, opts, sessions, focus, seq })
 }
 
-const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
-const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+export const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
+export const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback)
-const pick = <T, F>(list: readonly T[], v: unknown, fallback: F): T | F => (list.includes(v as T) ? (v as T) : fallback)
+export const pick = <T, F>(list: readonly T[], v: unknown, fallback: F): T | F => (list.includes(v as T) ? (v as T) : fallback)
 
 export function parseAgents(text: string | null): AgentData | null {
   let raw: Record<string, unknown>
@@ -137,6 +139,14 @@ export function parseAgents(text: string | null): AgentData | null {
     text: pick([11, 12, 14] as const, o.text, base.text),
     layout: bool(o.layout, base.layout),
     spine: bool(o.spine, base.spine),
+  }
+  const sessions = parseSessions(raw.sessions)
+  if (sessions) {
+    checked.sessions = sessions
+    checked.focus = sessions.some((s) => s.id === raw.focus) ? (raw.focus as string) : null
+    // a new id must never repeat one that is stored
+    const top = Math.max(0, ...sessions.map((s) => Number(/^s(\d+)$/.exec(s.id)?.[1] ?? 0)))
+    checked.seq = Math.max(top, typeof raw.seq === 'number' && Number.isFinite(raw.seq) ? Math.trunc(raw.seq) : 3)
   }
   return checked
 }

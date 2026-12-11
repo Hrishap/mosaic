@@ -1,12 +1,14 @@
 "use client";
 
 // Source: design/source/HubHome.dc.html. Every connection and session shown here is sample data.
-import { AGENT_IDS, agentName, type AgentId, type SampleSession, type Status } from "../../features/agents/engine";
+import { AGENT_IDS, agentName, type AgentId, type Status } from "../../features/agents/engine";
 import { AGENTS } from "../../features/agents/fixtures";
 import { useAgents } from "../../features/agents/store";
 import { useModes } from "../../features/modes/store";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
+import { PROJECTS } from "../../features/agents/scripts";
+import type { Phase } from "../../features/agents/sessions";
 import { AgentTile } from "./AgentTile";
 import css from "./Hub.module.css";
 
@@ -16,7 +18,7 @@ export const CONNECTION: Record<Status, string> = { ready: "Connected", signedou
 export const INSTALL = (st: Status) => (st === "missing" ? "Not installed" : st === "installing" ? "Installing" : "Installed");
 export const toneOf = (st: Status) => (st === "ready" ? "mint" : st === "missing" || st === "installing" ? "mu" : "amb");
 
-const PHASE: Record<SampleSession["phase"], [string, string]> = { done: ["Completed", "tx"], stopped: ["Stopped", "mu"], blocked: ["Blocked", "amb"] };
+const PHASE: Record<Phase, [string, string]> = { working: ["Working", "mint"], waiting: ["Waiting for approval", "amb"], blocked: ["Blocked", "amb"], done: ["Completed", "tx"], stopped: ["Stopped", "mu"] };
 const GROUPS = [["Connected", "mint"], ["Installed, needs sign-in", "amb"], ["Available", "mu"]] as const;
 
 function Row({ id }: { id: AgentId }) {
@@ -97,7 +99,7 @@ export function Home() {
               <AgentTile id={q.agent} size={30} />
               <span className={css.grow}>
                 <span className={css.sessionName}>{q.name}</span>
-                <span className={css.sessionMeta}>{q.project} · {q.last}</span>
+                <span className={css.sessionMeta}>{PROJECTS[q.project].name} · {q.last}</span>
                 <span className={css.sessionState} data-tone={PHASE[q.phase][1]}>{PHASE[q.phase][0]}</span>
               </span>
             </button>
