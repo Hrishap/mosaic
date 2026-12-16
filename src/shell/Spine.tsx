@@ -60,7 +60,7 @@ export function Spine() {
     const id = a.startsWith("x-") ? (a.slice(2) as SoftId) : null;
     return !!id && !!soft[id]?.pin && !CATALOG[id].noOpen;
   };
-  const tiles = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && a !== "memory" && a !== "modes" && a !== "hub" && a !== "project" && a !== "session" && (pinned(a) || wins.some((w) => w.app === a)));
+  const tiles = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && a !== "memory" && a !== "modes" && a !== "hub" && a !== "session" && (pinned(a) || wins.some((w) => w.app === a)));
   const ag = useAgents();
   const live = ag.opts.spine ? ag.sessions.filter(isOpen).slice(0, 3) : [];
   // The unread badge makes the clock 24 px taller, which the 288 px for tiles has to give back.
@@ -112,7 +112,8 @@ export function Spine() {
             onClick={() => ag.openSession(q.id, q.phase === "waiting")}
           >
             <span className={css.agentTile} aria-hidden="true" data-short={AGENTS[q.agent].short} style={{ width: side, height: side, background: `var(${AGENTS[q.agent].tone})` }} />
-            <span className={css.agentMark} aria-hidden="true" style={{ bottom: Math.max(2, (rh - side) / 2 - 2) }} />
+            <span className={css.agentMark} data-state-mark="" aria-hidden="true" style={{ bottom: Math.max(2, (rh - side) / 2 - 2) }} />
+            {ag.focus === q.id && <span className={css.mark} data-focus-mark="" aria-hidden="true" />}
             <span className={css.tip} aria-hidden="true">{label}</span>
           </button>
         );

@@ -142,14 +142,32 @@ test("with many apps and three sessions every Spine button stays inside the stag
     const w = window as unknown as { __agents: { getState(): { newSession(a: string, p: string): void; start(c: string[]): void } }; __shell: { getState(): { open(a: string): void } } };
     w.__agents.getState().newSession("claude", "devpulse");
     w.__agents.getState().start([]);
-    for (const app of ["code", "web", "term", "files", "agent", "git"]) w.__shell.getState().open(app);
+    for (const app of ["code", "web", "term", "files", "agent", "git", "project", "session"]) w.__shell.getState().open(app);
   });
   await expect(spine(page).locator("[data-agent-state]")).toHaveCount(3);
-  expect(await spine(page).locator("button[data-state]").count()).toBeGreaterThanOrEqual(6);
-  await expect(spine(page).locator('[data-spine-app="session"], [data-spine-app="project"]')).toHaveCount(0);
+  expect(await spine(page).locator("button[data-state]").count()).toBeGreaterThanOrEqual(7);
+  await expect(spine(page).locator('[data-spine-app="project"]')).toHaveCount(1);
+  await expect(spine(page).locator('[data-spine-app="session"]')).toHaveCount(0);
   for (const b of await spine(page).getByRole("button").all()) {
     const box = (await b.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(900);
   }
+});
+
+test("a blocked session says so in its label and mark; only the focused tile has the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?scene=agentwork");
+  await page.waitForFunction(() => "__agents" in window);
+  await page.evaluate(() => {
+    const w = window as unknown as { __agents: { getState(): { toggleShare(a: string): void; focusSession(id: string): void } }; __scheduler: { manual(): void; step(ms: number): void } };
+    w.__scheduler.manual();
+    w.__agents.getState().toggleShare("codex");
+    w.__agents.getState().focusSession("s5"); // the step it schedules finds sharing off
+    w.__scheduler.step(2400);
+  });
+  const tile = spine(page).getByRole("button", { name: "Codex · blocked · Scoring review" });
+  await expect(tile.locator("[data-state-mark]")).toHaveCSS("height", "4px");
+  await expect(tile.locator("[data-focus-mark]")).toHaveCount(1);
+  await expect(spine(page).locator("[data-focus-mark]")).toHaveCount(1);
 });
