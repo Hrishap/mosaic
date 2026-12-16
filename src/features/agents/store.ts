@@ -77,19 +77,22 @@ const SCENES: Record<string, Partial<View>> = {
 /** Scenes that need data too. Nothing here is saved, notified or timed. */
 function sceneState(scene: string): Partial<AgentState> {
   if (scene === 'agentlaunch') return { page: 'launch', form: newForm(initialData(), 'dev', 'claude', 'devpulse') }
-  if (scene !== 'agentsessions') return SCENES[scene] ?? {}
+  if (scene !== 'agentsessions' && scene !== 'agentwork') return SCENES[scene] ?? {}
   let d = initialData()
   d = { ...d, st: { ...d.st, codex: 'ready' }, share: { ...d.share, codex: true } }
-  const make = (agent: AgentId, project: ProjectId, name: string, steps: number) => {
+  const make = (agent: AgentId, project: ProjectId, name: string, steps: number, answers: 'once'[] = []) => {
     const r = createSession(d, { ...newForm(d, 'dev', agent, project), name }, [])
     let q = r.data.sessions[0]
-    for (let n = 0; n < steps && q.phase === 'working'; n++) q = advance(r.data, q)
+    for (let n = 0; n < steps && q.phase === 'working'; n++) {
+      q = advance(r.data, q)
+      if (q.phase === 'waiting' && answers.length) q = answer(r.data, q, answers.shift()!)
+    }
     d = { ...r.data, sessions: r.data.sessions.map((x) => (x.id === r.id ? q : x)) }
     return q
   }
-  const a = make('claude', 'devpulse', 'Score trend', SCRIPTS.devpulse.length)
+  const a = make('claude', 'devpulse', 'Score trend', scene === 'agentwork' ? 9 : SCRIPTS.devpulse.length, scene === 'agentwork' ? ['once'] : [])
   const b = make('codex', 'moodmenu', 'Scoring review', 2)
-  return { ...d, sessions: [a, b, ...d.sessions.slice(2)], focus: a.id, picked: a.id, page: 'sessions' }
+  return { ...d, sessions: [a, b, ...d.sessions.slice(2)], focus: a.id, ...(scene === 'agentwork' ? { fileView: true } : { picked: a.id, page: 'sessions' }) }
 }
 
 const browserStorage = (): Storage_ | undefined => { try { return typeof window !== 'undefined' ? window.localStorage : undefined } catch { return undefined } }

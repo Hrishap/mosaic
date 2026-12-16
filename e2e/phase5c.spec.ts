@@ -108,3 +108,48 @@ test("a short added line is tinted across the whole scroll width", async ({ page
   expect(size.scroll).toBeGreaterThan(size.client); // otherwise the check proves nothing
   expect(size.row).toBe(size.scroll);
 });
+
+const spine = (page: Page) => page.getByRole("navigation", { name: "Spine" });
+const CC = "Claude Code · waiting for approval · Score trend";
+const CX = "Codex · running · Scoring review";
+
+test("agent tiles on the Spine name agent, state and session, and open the request", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?scene=agentwork");
+  await expect(spine(page).getByRole("button", { name: CX })).toBeVisible();
+  await expect(spine(page).locator("[data-agent-state]")).toHaveCount(2);
+  await spine(page).getByRole("button", { name: CC }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+});
+
+test("with the preference off the Spine has no agent tiles", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?scene=agentwork");
+  await expect(spine(page).locator("[data-agent-state]")).toHaveCount(2);
+  await page.evaluate(() => {
+    const a = (window as unknown as Hooks).__agents.getState;
+    a().edit({ spine: false });
+    a().savePrefs();
+  });
+  await expect(spine(page).locator("[data-agent-state]")).toHaveCount(0);
+});
+
+test("with many apps and three sessions every Spine button stays inside the stage", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?scene=agentwork");
+  await page.waitForFunction(() => "__agents" in window && "__shell" in window);
+  await page.evaluate(() => {
+    const w = window as unknown as { __agents: { getState(): { newSession(a: string, p: string): void; start(c: string[]): void } }; __shell: { getState(): { open(a: string): void } } };
+    w.__agents.getState().newSession("claude", "devpulse");
+    w.__agents.getState().start([]);
+    for (const app of ["code", "web", "term", "files", "agent", "git"]) w.__shell.getState().open(app);
+  });
+  await expect(spine(page).locator("[data-agent-state]")).toHaveCount(3);
+  expect(await spine(page).locator("button[data-state]").count()).toBeGreaterThanOrEqual(6);
+  await expect(spine(page).locator('[data-spine-app="session"], [data-spine-app="project"]')).toHaveCount(0);
+  for (const b of await spine(page).getByRole("button").all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
+  }
+});

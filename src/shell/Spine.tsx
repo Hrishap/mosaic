@@ -3,6 +3,10 @@
 import type { CSSProperties } from "react";
 import { FICTIONAL_NOW, formatClock } from "../sim/clock";
 import { unreadCount, useNotify } from "../features/notify/store";
+import { agentName } from "../features/agents/engine";
+import { AGENTS, PHASE } from "../features/agents/fixtures";
+import { isOpen } from "../features/agents/sessions";
+import { useAgents } from "../features/agents/store";
 import { useMemory } from "../features/memory/store";
 import { online, useQuick } from "../features/quick/store";
 import { CATALOG, type SoftId } from "../features/software/fixtures";
@@ -56,8 +60,11 @@ export function Spine() {
     const id = a.startsWith("x-") ? (a.slice(2) as SoftId) : null;
     return !!id && !!soft[id]?.pin && !CATALOG[id].noOpen;
   };
-  const tiles = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && a !== "memory" && a !== "modes" && a !== "hub" && (pinned(a) || wins.some((w) => w.app === a)));
-  const rh = Math.min(44, Math.floor(288 / Math.max(1, tiles.length)));
+  const tiles = APP_ORDER.filter((a) => a !== "ledger" && a !== "settings" && a !== "safe" && a !== "memory" && a !== "modes" && a !== "hub" && a !== "project" && a !== "session" && (pinned(a) || wins.some((w) => w.app === a)));
+  const ag = useAgents();
+  const live = ag.opts.spine ? ag.sessions.filter(isOpen).slice(0, 3) : [];
+  // The unread badge makes the clock 24 px taller, which the 288 px for tiles has to give back.
+  const rh = Math.min(44, Math.floor((UNREAD > 0 ? 264 : 288) / Math.max(1, tiles.length + live.length)));
   const { hh, mm, day } = formatClock(FICTIONAL_NOW);
 
   return (
@@ -90,6 +97,26 @@ export function Spine() {
         </button>
       ))}
       <div className={css.rule} aria-hidden="true" />
+      {live.map((q) => {
+        const label = `${agentName(ag, q.agent)} · ${PHASE[q.phase][0].toLowerCase()} · ${q.name}`;
+        const side = Math.min(28, rh - 6);
+        return (
+          <button
+            key={q.id}
+            type="button"
+            className={`${css.btn} ${css.agent}`}
+            data-agent-state={q.phase}
+            aria-label={label}
+            aria-current={ag.focus === q.id ? "true" : undefined}
+            style={{ height: rh }}
+            onClick={() => ag.openSession(q.id, q.phase === "waiting")}
+          >
+            <span className={css.agentTile} aria-hidden="true" data-short={AGENTS[q.agent].short} style={{ width: side, height: side, background: `var(${AGENTS[q.agent].tone})` }} />
+            <span className={css.agentMark} aria-hidden="true" style={{ bottom: Math.max(2, (rh - side) / 2 - 2) }} />
+            <span className={css.tip} aria-hidden="true">{label}</span>
+          </button>
+        );
+      })}
       {tiles.map((app) => {
         const w = wins.find((q) => q.app === app);
         const on = !!w && app === act;
