@@ -9,6 +9,7 @@ import { agentName, initialData, parseAgents, serializeAgents, setStatus, type A
 import { AGENTS, PROFILES } from './fixtures'
 import { PROJECTS, SCRIPTS } from './scripts'
 import { advance, allows, answer, createSession, isLive, isOpen, newForm, said, stopped, unblock, validate, type Form, type Phase, type ProjectId, type Session } from './sessions'
+import { focusOf } from './view'
 
 const KEY = 'mosaic.agents.v1'
 const INSTALL_MS = 2600
@@ -18,7 +19,7 @@ type Storage_ = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 export type Page = 'home' | 'add' | 'detail' | 'prefs' | 'rooms' | 'sessions' | 'launch'
 export type AgentSheet = { kind: 'grant' | 'install' | 'locate'; agent: AgentId } | { kind: 'session'; agent: AgentId; sid: string }
 export type Draft = Opts & { def: AgentId }
-type View = { page: Page; detail: AgentId; sheet: AgentSheet | null; draft: Draft | null; saved: boolean; error: string; form: Form | null; formError: string; filter: 'all' | Phase; picked: string | null }
+type View = { page: Page; detail: AgentId; sheet: AgentSheet | null; draft: Draft | null; saved: boolean; error: string; form: Form | null; formError: string; filter: 'all' | Phase; picked: string | null; file: Record<string, string>; fileView: boolean; openChange: string }
 export type AgentState = AgentData & View & { persist: boolean }
 type Actions = {
   load(scene: string | null): void
@@ -54,13 +55,16 @@ type Actions = {
   openSession(id: string, sheet?: boolean): void
   setFilter(filter: AgentState['filter']): void
   pick(id: string): void
+  showFile(path: string): void
+  ownEditor(): void
+  pickChange(path: string): void
   idle(): void
   visit(): void
   leave(): void
   reset(): void
 }
 
-const VIEW: View = { page: 'home', detail: 'claude', sheet: null, draft: null, saved: false, error: '', form: null, formError: '', filter: 'all', picked: null }
+const VIEW: View = { page: 'home', detail: 'claude', sheet: null, draft: null, saved: false, error: '', form: null, formError: '', filter: 'all', picked: null, file: {}, fileView: false, openChange: '' }
 const SCENES: Record<string, Partial<View>> = {
   agentadd: { page: 'add' },
   agentconnect: { page: 'detail', detail: 'codex' },
@@ -362,6 +366,14 @@ export function createAgentStore(
       },
       setFilter: (filter) => set({ filter, picked: null }),
       pick: (picked) => set({ picked }),
+      showFile(path) {
+        const q = focusOf(get())
+        if (!q) return
+        set({ file: { ...get().file, [q.id]: path }, fileView: true })
+        useShell.getState().open('code')
+      },
+      ownEditor: () => set({ fileView: false }),
+      pickChange: (path) => set({ openChange: get().openChange === path ? '' : path }),
       // Sign out, restart or a visit: no install or sign-in carries on.
       idle() {
         stopAll()

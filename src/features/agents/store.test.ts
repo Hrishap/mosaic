@@ -455,3 +455,25 @@ describe('sessions', () => {
     expect(g()).toMatchObject({ page: 'launch', form: { agent: 'claude', project: 'devpulse' } })
   })
 })
+
+describe('workspace view', () => {
+  it('showFile keeps one file per session and opens Code; ownEditor goes back', () => {
+    s.getState().showFile('package.json')
+    expect(s.getState().fileView).toBe(false) // no session focused
+    s.getState().focusSession('s2')
+    s.getState().showFile('src/menu/score.ts')
+    expect(s.getState().file).toEqual({ s2: 'src/menu/score.ts' })
+    expect(s.getState().fileView).toBe(true)
+    expect(useShell.getState().sets[useShell.getState().current].some((w) => w.app === 'code' && !w.min)).toBe(true)
+    s.getState().ownEditor()
+    expect(s.getState().fileView).toBe(false)
+  })
+  it('pickChange toggles the open diff and leaves the Session manager pick alone', () => {
+    s.getState().pick('s2')
+    s.getState().pickChange('a.ts')
+    expect(s.getState().openChange).toBe('a.ts')
+    s.getState().pickChange('a.ts')
+    expect(s.getState().openChange).toBe('')
+    expect(s.getState().picked).toBe('s2')
+  })
+})

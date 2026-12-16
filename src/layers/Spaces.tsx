@@ -28,6 +28,8 @@ const HOLDS: Record<AppId, string> = {
   logs: "Sample output",
   hub: "Simulated agents",
   agent: "Simulated agent sessions",
+  project: "Session project · simulated",
+  session: "Session overview · simulated",
   ...perSoft(() => "Simulated application"),
 };
 
