@@ -108,3 +108,4 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Scenes: `/?scene=agentwork`, `agentapproval`. Scenes save nothing.
 - Starting a session arranges Project, Agent Terminal, Changes, Session, Code and Browser (Arrange can undo it). Running agents have tiles on the Spine, and an Adaptive Mode can prefer an agent.
 - Not real: the files, diffs, branch and browser page are sample data. No file is read or written.
+- The approval sheet dims the desktop as the source does, but unlike the source lets clicks through, because the sheet is not modal and only its own buttons answer.

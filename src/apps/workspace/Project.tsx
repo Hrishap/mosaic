@@ -40,7 +40,6 @@ export default function Project() {
           });
           return [...dirs,
             <button key={f.path} type="button" className={css.node} aria-pressed={f.path === open} data-read={f.read || undefined}
-             
               style={{ ...indent(parts.length - 1), ...(f.read ? { boxShadow: `inset 4px 0 0 var(${AGENTS[q.agent].tone})` } : {}) }}
               onClick={() => useAgents.getState().showFile(f.path)}>
               <span className={css.cut} data-st={f.mark === "D" ? "D" : undefined}>{name}</span>

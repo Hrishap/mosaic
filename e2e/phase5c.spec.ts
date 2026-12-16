@@ -213,6 +213,7 @@ test("?scene=agentapproval opens the sheet on Decide later; Esc leaves it waitin
 test("keyboard only: open the tile, review, allow once, open a changed file, your editor, stop", async ({ page }) => {
   await scene(page, "agentwork");
   const press = async (b: Locator) => {
+    expect(await b.getAttribute("tabindex")).not.toBe("-1"); // focus() would reach it anyway
     await b.focus();
     await expect(b).toBeFocused();
     await page.keyboard.press("Enter");
@@ -225,7 +226,11 @@ test("keyboard only: open the tile, review, allow once, open a changed file, you
   await press(win(page, "agent").getByRole("button", { name: "Review request" }));
   await press(sheet.getByRole("button", { name: "Allow once" }));
   await expect(win(page, "agent").getByRole("log")).toContainText("allowed once by you");
+  // Not the file the scene opens with (trend.ts), so this fails if nothing happens.
+  await expect(win(page, "code")).not.toContainText("src/api/pulse.ts");
+  await press(win(page, "git").getByRole("group", { name: "Changed files" }).getByRole("button", { name: /pulse\.ts/ }));
   await press(win(page, "git").getByRole("button", { name: "Open in editor" }));
+  await expect(win(page, "code")).toContainText("src/api/pulse.ts");
   await press(win(page, "code").getByRole("button", { name: "Your editor" }));
   await expect(win(page, "code").getByRole("button", { name: "Your editor" })).toHaveCount(0);
   await press(win(page, "agent").getByRole("button", { name: "Stop session" }));
@@ -241,6 +246,8 @@ for (const id of ["agentwork", "agentapproval"] as const)
       await page.waitForFunction(() => "__shell" in window);
       await page.evaluate((t) => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: t }), theme);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+      await expect(page.locator("html")).toHaveAttribute("data-transparency", "off");
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       await noPassword(page);
     });
