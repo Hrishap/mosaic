@@ -221,6 +221,23 @@ describe('preferred coding agent', () => {
     m().undo()
     expect(def()).toBe('gemini')
   })
+  const halfway = () => { prefer(); m().review('study'); m().apply(); sched.step(400); m().stop() }
+  it('lists an agent disconnected during an interrupted switch as not offered, not as applied', () => {
+    halfway()
+    const planned = m().run!.items.length
+    useAgents.getState().disconnect('gemini')
+    m().resume(); run()
+    expect(def()).toBe('claude')
+    expect(m().run!.items.some((i) => i.key === 'agent')).toBe(false)
+    expect(m().run!.blocked).toContain('Make Gemini CLI the default agent')
+    expect(m().run!.at).toBe(planned - 1)
+  })
+  it('keeps a default picked by hand when Undo comes before the agent item ran', () => {
+    halfway()
+    useAgents.getState().makeDefault('codex')
+    m().abandon(true)
+    expect(def()).toBe('codex')
+  })
   it('is not changed by a quiet switch, which has no preview', () => {
     prefer()
     m().quickSwitch('study'); run()

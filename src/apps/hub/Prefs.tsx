@@ -58,6 +58,7 @@ export function Prefs() {
                 <select className={`${css.select} ${css.spaceSelect}`} aria-label={`Preferred agent for ${m.name} mode`} value={d.byMode?.[m.id] ?? m.agent} onChange={(e) => s.edit({ byMode: { ...d.byMode, [m.id]: e.target.value as AgentId | "" } })}>
                   <option value="">Use the default</option>
                   {options}
+                  {m.agent && !agents.includes(m.agent) && <option value={m.agent}>{agentName(s, m.agent)} (not connected)</option>}
                 </select>
               </label>
             ))}
@@ -91,7 +92,7 @@ export function Prefs() {
       </div>
       <div className={css.prefFoot}>
         <Button aria-describedby={`${uid}reset`} onClick={s.reset}>Reset agent demo data</Button>
-        <p id={`${uid}reset`} className={`${css.desc} ${css.resetNote}`}>Restores the sample data. Your agent connections, limits and preferences are lost. This cannot be undone.</p>
+        <p id={`${uid}reset`} className={`${css.desc} ${css.resetNote}`}>Restores the sample data. Your agent connections, limits and preferences are lost. Per-mode agent choices are kept in Adaptive Modes. This cannot be undone.</p>
         <p role="status" className={css.status} data-draft={s.draft ? "" : undefined}>{s.draft ? "Unsaved changes" : s.saved ? "Preferences saved" : ""}</p>
         <Button variant="primary" onClick={s.savePrefs}>Save preferences</Button>
       </div>

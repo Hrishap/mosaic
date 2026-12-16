@@ -88,7 +88,7 @@ export function ModeReview() {
                         <span className={css.what}><span className={css.title} data-on={i.on}>{i.title}</span><span className={css.detail}>{i.detail}</span></span>
                       </button>
                       <span className={css.word}>{i.on ? "Apply" : "Skip"}</span>
-                      <Button size={32} aria-label={`Edit setting: ${i.title}`} onClick={() => fix("edit", { id: rev.id, step: i.step - 1 }, rev.id)}>Edit</Button>
+                      <Button size={32} aria-label={`Edit setting: ${i.title}`} onClick={() => fix("edit", { id: rev.id, step: i.step }, rev.id)}>Edit</Button>
                     </div>
                   ))}
                 </section>

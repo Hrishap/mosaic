@@ -30,7 +30,7 @@ type Storage_ = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 export type Before = {
   current: SpaceId; sets: Record<SpaceId, Win[]>; rules: Rules
   focus: boolean; focusMin: number; focusPreset: string; custom: { min: number; allow: Record<string, boolean> }
-  agent: AgentId | null // the default agent before the switch; null when the switch does not change it
+  agent: AgentId | null // the default agent before the switch changed it; null until it does
   keep: Pick<ModesData, 'term' | 'web' | 'brk' | 'coll' | 'muted' | 'silenced' | 'hid' | 'startedFocus' | 'allowBy' | 'presenting' | 'active' | 'previous'>
 }
 export type Run = { id: string; source: 'config' | 'memory'; items: Item[]; at: number; state: 'running' | 'interrupted' | 'done'; quiet: boolean; before: Before; skipped: string[]; blocked: string[] }
@@ -168,8 +168,7 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
       if (kind === 'focus') { setFocus(!!op.v, Number((op as { min?: number }).min ?? 0)); return put({ startedFocus: !!op.v }) }
       if (kind === 'break') return put({ brk: Number(op.v) })
       if (kind === 'colls') return put({ coll: op.v as unknown as string[] })
-      // Still ready: an interrupted switch can be finished after the agent was disconnected.
-      if (kind === 'agent' && useAgents.getState().st[op.v as AgentId] === 'ready') useAgents.getState().makeDefault(op.v as AgentId, true)
+      if (kind === 'agent') useAgents.getState().makeDefault(op.v as AgentId, true)
     }
 
     const interrupt = () => { stop('run'); const r = get().run; if (r?.state === 'running') set({ run: { ...r, state: 'interrupted' } }) }
@@ -181,10 +180,21 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
       if (run.at >= run.items.length) return finish()
       // Moving to another workspace or opening an app clears the layer; if the person was watching, put the review back.
       const watching = useShell.getState().layer === 'modereview'
-      doItem(run.items[run.at], run)
+      const item = run.items[run.at]
+      let { before } = run
+      if (item.key === 'agent') {
+        // An interrupted switch can be finished after the agent was disconnected: then it is not applied, or counted.
+        const a = useAgents.getState()
+        if (a.st[(item.op as { v: AgentId }).v] !== 'ready') {
+          set({ run: { ...run, items: run.items.filter((i) => i !== item), blocked: [...run.blocked, item.title] } })
+          return tick()
+        }
+        before = { ...before, agent: a.def } // noted only when it really changes, so Undo leaves a hand-picked default alone
+      }
+      doItem(item, run)
       if (watching && useShell.getState().layer !== 'modereview') open('modereview')
       const now = get().run
-      if (now) set({ run: { ...now, at: now.at + 1 } })
+      if (now) set({ run: { ...now, before, at: now.at + 1 } })
       tick()
     }
     const finish = () => {
@@ -210,7 +220,7 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
       // A quiet switch is settings only: windows, workspace and layout are never touched, whatever the list holds.
       // Neither is the default agent, which changes only after a preview.
       const items = p.items.filter((i) => i.on && !(quiet && QUIET_SKIPS.includes(i.key.split(':')[0])))
-      put({ run: { id, source, items, at: 0, state: 'running', quiet, before: { ...before(), agent: items.some((i) => i.key === 'agent') ? useAgents.getState().def : null }, skipped: p.items.filter((i) => !items.includes(i)).map((i) => i.title), blocked: p.blocked.map((b) => b.title) }, card: null })
+      put({ run: { id, source, items, at: 0, state: 'running', quiet, before: { ...before(), agent: null }, skipped: p.items.filter((i) => !items.includes(i)).map((i) => i.title), blocked: p.blocked.map((b) => b.title) }, card: null })
       if (!quiet) open('modereview')
       tick()
     }
