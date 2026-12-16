@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { initialData } from './engine'
 import { advance, answer, createSession, newForm } from './sessions'
 import { sourceOf } from './source'
-import { fileOf, focusOf, totals, tree } from './view'
+import { fileOf, focusOf, subtitleOf, totals, tree } from './view'
 
 /** devpulse, answered once at every ask, stopped at the `npm test` request. */
 const atTests = () => {
@@ -22,6 +22,9 @@ describe('workspace view', () => {
     expect(mark('package.json')).toBeNull()
     expect(tree(s).find((f) => f.path === 'tests/pulse.test.ts')!.read).toBe(true)
     expect(tree(s).at(-1)!.path).toBe('src/api/trend.ts') // added paths follow the project tree
+  })
+  it('the Project window says so with no session, instead of a sample project name', () => {
+    expect(subtitleOf({ ...initialData(), fileView: false, file: {} }, 'project')).toBe('no session selected')
   })
   it('totals counts by kind', () => expect(totals(s)).toEqual({ added: 1, modified: 1, deleted: 1 }))
   it('fileOf picks the chosen file, else the first change', () => {
