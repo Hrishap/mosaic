@@ -75,3 +75,6 @@
 .event span:first-child { flex: none; width: 40px; font: 400 11px var(--font-mono); color: var(--mu); }
 .foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 16px; background: var(--win2); }
 .push { margin-left: auto; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The five openers stay on one row in the 436 px Session window. */
+.root .foot button { padding-inline: var(--space-2); }

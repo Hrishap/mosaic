@@ -37,7 +37,7 @@ export default function Changes() {
             {list.map((c) => {
               const parts = c.path.split("/");
               return (
-                <button key={c.path} type="button" className={css.change} aria-pressed={c === sel} aria-label={`${WORD[c.st]} ${c.path}`} onClick={() => useAgents.getState().pickChange(c.path)}>
+                <button key={c.path} type="button" className={css.change} aria-pressed={c === sel} onClick={() => useAgents.getState().pickChange(c.path)}>
                   <span className={css.badge} data-st={c.st}>{c.st}</span>
                   <span className={css.grow}>
                     <span className={css.cut}><strong>{parts[parts.length - 1]}</strong></span>

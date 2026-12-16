@@ -78,7 +78,7 @@ const SCENES: Record<string, Partial<View>> = {
 /** Scenes that need data too. Nothing here is saved, notified or timed. */
 function sceneState(scene: string): Partial<AgentState> {
   if (scene === 'agentlaunch') return { page: 'launch', form: newForm(initialData(), 'dev', 'claude', 'devpulse') }
-  if (scene !== 'agentsessions' && scene !== 'agentwork') return SCENES[scene] ?? {}
+  if (scene !== 'agentsessions' && scene !== 'agentwork' && scene !== 'agentapproval') return SCENES[scene] ?? {}
   let d = initialData()
   d = { ...d, st: { ...d.st, codex: 'ready' }, share: { ...d.share, codex: true } }
   const make = (agent: AgentId, project: ProjectId, name: string, steps: number, answers: 'once'[] = []) => {
@@ -91,9 +91,10 @@ function sceneState(scene: string): Partial<AgentState> {
     d = { ...r.data, sessions: r.data.sessions.map((x) => (x.id === r.id ? q : x)) }
     return q
   }
-  const a = make('claude', 'devpulse', 'Score trend', scene === 'agentwork' ? 9 : SCRIPTS.devpulse.length, scene === 'agentwork' ? ['once'] : [])
+  // agentwork answers the first request and stops at the second; agentapproval stops at the first.
+  const a = make('claude', 'devpulse', 'Score trend', scene === 'agentsessions' ? SCRIPTS.devpulse.length : 9, scene === 'agentwork' ? ['once'] : [])
   const b = make('codex', 'moodmenu', 'Scoring review', 2)
-  return { ...d, sessions: [a, b, ...d.sessions.slice(2)], focus: a.id, ...(scene === 'agentwork' ? { fileView: true } : { picked: a.id, page: 'sessions' }) }
+  return { ...d, sessions: [a, b, ...d.sessions.slice(2)], focus: a.id, ...(scene === 'agentsessions' ? { picked: a.id, page: 'sessions' } : { fileView: true, sheet: scene === 'agentapproval' ? { kind: 'session', agent: a.agent, sid: a.id } : null }) }
 }
 
 const browserStorage = (): Storage_ | undefined => { try { return typeof window !== 'undefined' ? window.localStorage : undefined } catch { return undefined } }

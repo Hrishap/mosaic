@@ -115,3 +115,14 @@ describe('software scenes', () => {
   })
   it('other scenes carry no software view', () => expect(sceneFromSearch('?scene=settings').software).toBeNull())
 })
+
+describe('agent workspace scenes', () => {
+  it.each(['agentwork', 'agentapproval'])('%s: the workspace arrangement on dev, no Hub', (id) => {
+    const r = sceneFromSearch(`?scene=${id}`)
+    expect(r.id).toBe(id)
+    expect([r.agents, r.notify]).toEqual([id, id])
+    const open = r.state.sets.dev.filter((w) => !w.min).map((w) => w.app).sort()
+    expect(open).toEqual(['agent', 'code', 'git', 'project', 'session', 'web'])
+    expect(r.state.sets.dev.some((w) => w.app === 'hub')).toBe(false)
+  })
+})

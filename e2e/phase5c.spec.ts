@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // The agent workspace. All of it is simulated.
 type Hooks = {
@@ -171,3 +172,75 @@ test("a blocked session says so in its label and mark; only the focused tile has
   await expect(tile.locator("[data-focus-mark]")).toHaveCount(1);
   await expect(spine(page).locator("[data-focus-mark]")).toHaveCount(1);
 });
+
+// ---- Task 5: scenes and acceptance ----
+async function scene(page: Page, id: "agentwork" | "agentapproval", url = `/?scene=${id}`) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url);
+  await page.waitForFunction(() => "__agents" in window);
+}
+const stored = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStorage }));
+const noPassword = (page: Page) => expect(page.locator("input[type=password]")).toHaveCount(0);
+
+test("?scene=agentwork shows step 5 of 9 waiting on npm test and writes nothing", async ({ page }) => {
+  await boot(page);
+  const before = await stored(page);
+  await scene(page, "agentwork");
+  for (const app of APPS) await expect(win(page, app)).toBeVisible();
+  await expect(win(page, "hub")).toHaveCount(0);
+  await expect(win(page, "agent")).toContainText("Step 5 of 9");
+  await expect(win(page, "agent")).toContainText("Waiting for your approval");
+  await expect(win(page, "agent").getByRole("button", { name: "Review request" })).toBeVisible();
+  await expect(win(page, "agent").getByRole("log")).toContainText("asks to run a command: npm test");
+  await noPassword(page);
+  expect(await stored(page)).toBe(before);
+});
+
+test("?scene=agentapproval opens the sheet on Decide later; Esc leaves it waiting", async ({ page }) => {
+  await boot(page);
+  const before = await stored(page);
+  await scene(page, "agentapproval");
+  const sheet = page.getByRole("alertdialog", { name: "Claude Code wants to read another folder" });
+  await expect(sheet.getByRole("button", { name: "Decide later" })).toBeFocused();
+  await expect(page.getByTestId("sheet-veil")).toBeVisible();
+  await noPassword(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(win(page, "agent")).toContainText("Waiting for your approval");
+  expect(await stored(page)).toBe(before);
+});
+
+test("keyboard only: open the tile, review, allow once, open a changed file, your editor, stop", async ({ page }) => {
+  await scene(page, "agentwork");
+  const press = async (b: Locator) => {
+    await b.focus();
+    await expect(b).toBeFocused();
+    await page.keyboard.press("Enter");
+  };
+  const sheet = page.getByRole("alertdialog");
+  await press(spine(page).getByRole("button", { name: CC }));
+  await expect(sheet.getByRole("button", { name: "Decide later" })).toBeFocused();
+  await page.keyboard.press("Enter"); // Enter on the default never approves
+  await expect(sheet).toHaveCount(0);
+  await press(win(page, "agent").getByRole("button", { name: "Review request" }));
+  await press(sheet.getByRole("button", { name: "Allow once" }));
+  await expect(win(page, "agent").getByRole("log")).toContainText("allowed once by you");
+  await press(win(page, "git").getByRole("button", { name: "Open in editor" }));
+  await press(win(page, "code").getByRole("button", { name: "Your editor" }));
+  await expect(win(page, "code").getByRole("button", { name: "Your editor" })).toHaveCount(0);
+  await press(win(page, "agent").getByRole("button", { name: "Stop session" }));
+  await expect(win(page, "agent")).toContainText("Stopped by you");
+  await expect(spine(page).getByRole("button", { name: CC })).toHaveCount(0);
+});
+
+for (const id of ["agentwork", "agentapproval"] as const)
+  for (const theme of ["dark", "light"] as const)
+    test(`axe: ${id} ${theme}, Reduce motion and transparency`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("mosaic.system.v1", JSON.stringify({ v: 1, motion: "off", transparency: "off" })));
+      await scene(page, id);
+      await page.waitForFunction(() => "__shell" in window);
+      await page.evaluate((t) => (window as unknown as { __shell: { setState(s: object): void } }).__shell.setState({ themeOverride: t }), theme);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await noPassword(page);
+    });

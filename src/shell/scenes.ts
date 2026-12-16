@@ -45,7 +45,7 @@ export const MEM_SCENES = ['memory', 'memorySources', 'memorySearch', 'memoryAsk
 export type MemScene = (typeof MEM_SCENES)[number]
 export const MODE_SCENES = ['modes', 'modeReview', 'modeBuilder', 'modeSwitcher', 'modeSuggest', 'modeSuggestions', 'modeMeeting'] as const
 export type ModeScene = (typeof MODE_SCENES)[number]
-export const AGENT_SCENES = ['hub', 'agentadd', 'agentconnect', 'agentprefs', 'agentrooms', 'agentlaunch', 'agentsessions', 'agentwork'] as const
+export const AGENT_SCENES = ['hub', 'agentadd', 'agentconnect', 'agentprefs', 'agentrooms', 'agentlaunch', 'agentsessions', 'agentwork', 'agentapproval'] as const
 export type AgentScene = (typeof AGENT_SCENES)[number]
 export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene | SwScene | MemScene | ModeScene | AgentScene
 
@@ -78,7 +78,7 @@ function modeScene(id: ModeScene): ShellState {
 // `hub` sits a little lower and larger than the other Agent Hub scenes, as in the source.
 function agentScene(id: AgentScene): ShellState {
   const s = initialShell()
-  if (id === 'agentwork') return s // the workspace, not the Hub
+  if (id === 'agentwork' || id === 'agentapproval') { s.sets.dev = applyPreset('workspace', s.sets.dev); return s } // the workspace, not the Hub
   s.sets.dev = [...s.sets.dev, { uid: nextUid(), app: 'hub', x: 112, ...(id === 'hub' ? { y: 52, w: 1180, h: 800 } : { y: 40, w: 1160, h: 820 }), z: topZ(s.sets.dev), min: false, max: false, group: null }]
   return s
 }

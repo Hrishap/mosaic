@@ -37,3 +37,11 @@ it('agentwork: Claude is waiting at its second request, Codex is running', () =>
   expect([focus, fileView]).toEqual(['s4', true])
   expect(sceneFromSearch('?scene=agentwork').state.sets.dev.some((w) => w.app === 'hub')).toBe(false)
 })
+
+it('agentapproval: Claude is stopped at its first request with the sheet open', () => {
+  swapScheduler(createManualScheduler())
+  useAgents.getState().load('agentapproval')
+  const { sessions, sheet } = useAgents.getState()
+  expect(sessions.slice(0, 2).map((q) => [q.id, q.phase])).toEqual([['s4', 'waiting'], ['s5', 'working']])
+  expect(sheet).toEqual({ kind: 'session', agent: 'claude', sid: 's4' })
+})

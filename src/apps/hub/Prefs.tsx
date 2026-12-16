@@ -86,7 +86,6 @@ export function Prefs() {
               {chips("text", [11, 12, 14], (n) => `Text size ${n}`)}
             </div>
             {DISPLAY.map(([key, name]) => toggle(key, name))}
-            <p className={css.desc}>Saved now, used by the agent workspace in a later part.</p>
           </div>
         </div>
       </div>
