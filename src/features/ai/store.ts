@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { move, type Outcome } from '../../apps/files/filesEngine'
 import type { Scheduler } from '../../sim/scheduler'
 import { applyPreset, openApp } from '../../shell/engine'
-import { AI_BLIND, APPS } from '../../shell/apps'
+import { aiBlind, APPS } from '../../shell/apps'
 import type { AppId, Win } from '../../shell/types'
 import { useFiles } from '../../store/files'
 import { useIntent } from '../../store/intent'
@@ -74,7 +74,7 @@ const PLAN_SOURCE: Record<TaskId, AppId> = { prepare: 'notes', organize: 'files'
 const isOff = (off: AIState['off'], sent: AIState['sent'], app: AppId) => off[app] ?? (sent !== null && app !== sent)
 
 export const chipsOf = (wins: Win[], off: AIState['off'], sent: AIState['sent'] = null): Chip[] =>
-  wins.filter((w) => !w.min && !AI_BLIND.includes(w.app)).map((w) => {
+  wins.filter((w) => !w.min && !aiBlind(w.app)).map((w) => {
     const hide = isOff(off, sent, w.app)
     return { app: w.app, name: APPS[w.app].name, sub: APPS[w.app].title, on: !hide, only: hide && !off[w.app] ? APPS[sent!].name : undefined }
   })
@@ -147,6 +147,8 @@ export function createAIStore(scheduler: Scheduler) {
     // Why the task's source may not be read right now, or null. Checked when planning, approving and before each step.
     const blocked = (task: TaskId) => {
       const source = PLAN_SOURCE[task]
+      // In session mode the window shows the agent's file, so the person's own app may not be planned from or cited.
+      if (aiBlind(source)) return `${APPS[source].name} is showing a session file; choose Your editor.`
       const { off, sent } = get()
       if (!isOff(off, sent, source)) return null
       // The exclusion outlives the chip: a window not open, minimized or in another space has none to press.

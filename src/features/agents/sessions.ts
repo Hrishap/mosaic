@@ -31,10 +31,11 @@ const note = (s: Session, text: string): Session => ({ ...s, last: stamp(s), act
 const merge = (list: Change[], add: Change[] = []): Change[] => add.reduce((out, c) => [...out.filter((x) => x.path !== c.path), c], list)
 const blocked = (s: Session, block: NonNullable<Session['block']>, op: string, line: string, text: string): Session => note({ ...s, phase: 'blocked', block, op, log: [...s.log, [line, 'err']] }, text)
 
-export function newForm(d: AgentData, space: string, agent?: AgentId, project: ProjectId = 'devpulse'): Form {
+export function newForm(d: AgentData, space: string, agent?: AgentId, project: ProjectId = 'devpulse', mode?: { agent: AgentId | ''; name: string }): Form {
   const P = PROJECTS[project]
   const pref = d.opts.bySpace[(P.space || space) as keyof AgentData['opts']['bySpace']]
-  const by = pref && d.st[pref] === 'ready' ? { id: pref, why: 'preferred in this space' } : { id: d.def, why: 'your default agent' }
+  const by = mode?.agent && d.st[mode.agent] === 'ready' ? { id: mode.agent, why: `preferred in ${mode.name} mode` }
+    : pref && d.st[pref] === 'ready' ? { id: pref, why: 'preferred in this space' } : { id: d.def, why: 'your default agent' }
   const profile = d.opts.profile
   return { agent: agent ?? by.id, why: agent && agent !== by.id ? 'chosen by you' : by.why, project, dir: P.dir, name: '', task: P.task, profile, perms: { ...(PROFILES[profile].perms ?? PROFILES.developer.perms!) }, context: [], note: '', share: false }
 }

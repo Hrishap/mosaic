@@ -41,12 +41,13 @@ export function openApp(wins: Win[], app: AppId): Win[] {
 
 type Place = Partial<Record<AppId, readonly [number, number, number, number, number]>>
 
-export function applyPreset(kind: 'build' | 'review' | 'focus', wins: Win[]): Win[] {
+export function applyPreset(kind: 'build' | 'review' | 'focus' | 'workspace', wins: Win[]): Win[] {
   const top = topZ(wins)
   const place = ({
     build: { code: [16, 16, 808, 868, 3], web: [840, 16, 516, 488, 1], term: [840, 520, 516, 364, 2] },
     review: { web: [16, 16, 872, 868, 3], code: [904, 16, 452, 560, 2], notes: [904, 592, 452, 292, 1] },
     focus: { [activeApp(wins) ?? 'code']: [190, 24, 992, 852, 3] },
+    workspace: { project: [16, 16, 220, 868, 2], agent: [248, 16, 660, 596, 7], git: [248, 624, 660, 260, 3], session: [920, 16, 436, 392, 4], code: [920, 420, 436, 252, 5], web: [920, 684, 436, 200, 1] },
   } satisfies Record<string, Place>)[kind] as Place
   let out = wins
   for (const app of Object.keys(place) as AppId[]) {

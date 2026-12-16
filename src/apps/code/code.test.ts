@@ -1,11 +1,13 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { APP_BODY } from "../../shell/appBody";
-import CodeApp from "./App";
 import { BANNER, FILES, STATUS, project, text } from "./fixtures";
 import { openFile, goToBanner } from "./highlight";
 
 describe("code app data", () => {
-  it("is registered for the code window", () => expect(APP_BODY.code).toBe(CodeApp));
+  // The window wraps the editor, which stays underneath while a session file is shown.
+  it("is registered for the code window", () => expect(renderToStaticMarkup(createElement(APP_BODY.code))).toContain("Simulated: read-only sample project"));
   it("banner target line really requests /v1", () => {
     expect(text("pulse.test.ts", BANNER.line)).toContain("/v1/");
     expect(BANNER.text).toBe("pulse.test.ts:18 still requests /v1");

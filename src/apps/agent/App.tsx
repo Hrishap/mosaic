@@ -6,20 +6,24 @@ import { agentName } from "../../features/agents/engine";
 import { AGENTS, PHASE } from "../../features/agents/fixtures";
 import { PROJECTS, SCRIPTS } from "../../features/agents/scripts";
 import { canAllow, isLive, isOpen, type Session } from "../../features/agents/sessions";
-import { useAgents } from "../../features/agents/store";
+import { arranged, useAgents } from "../../features/agents/store";
+import { useWindowSpace } from "../../shell/Window";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
 import { useHeldFocus } from "../../ui/useHeldFocus";
 import { AgentTile } from "../hub/AgentTile";
 import css from "./App.module.css";
 
-const held = () => useShell.getState().say("Not built yet (Phase 5c)", "The agent workspace arrives in the next part. This prototype is simulated.", "neutral");
-
 export default function AgentApp() {
   const sessions = useAgents((s) => s.sessions);
   const focus = useAgents((s) => s.focus);
   const q = sessions.find((x) => x.id === focus);
   const tabs = sessions.filter((x) => isOpen(x) || x.id === focus);
+  // With the arrangement off in Agent Hub, the person can still ask for it here, until it is in place.
+  const off = useAgents((s) => !s.opts.layout);
+  const space = useWindowSpace();
+  const placed = useShell((s) => arranged(s.sets[space]));
+  const offer = !!q && off && !placed;
 
   const root = useRef<HTMLDivElement>(null);
   const onFocus = useHeldFocus(root);
@@ -33,6 +37,8 @@ export default function AgentApp() {
     <div ref={root} className={css.root} data-theme="dark" data-agent-body="" tabIndex={-1} onFocus={onFocus}>
       <div className={css.tabs} role="group" aria-label="Open agent sessions">
         {tabs.map((x) => <Tab key={x.id} q={x} on={x.id === focus} />)}
+        {offer && <button type="button" className={`${css.more} ${css.push}`} onClick={() => useAgents.getState().arrange(q.id)}>Open beside editor</button>}
+        <button type="button" className={`${css.more} ${offer ? "" : css.push}`} onClick={() => useAgents.getState().newSession()}>+ New session</button>
       </div>
       <p className={css.label}>Sample session drawn by MOSAIC. Not the provider’s interface.</p>
       {q ? <View q={q} /> : <Empty sessions={sessions} />}
@@ -120,8 +126,9 @@ function View({ q }: { q: Session }) {
       {!live && (
         <div role="status" className={css.ended}>
           <strong className={css.grow}>{q.phase === "done" ? <>Session completed · <span className={css.mono}>{q.changes.length}</span> files changed</> : "Session stopped · changes so far are kept"}</strong>
-          <Button size={32} variant="primary" onClick={held}>View summary</Button>
-          <Button size={32} onClick={held}>View changes</Button>
+          <Button size={32} variant="primary" onClick={() => s.openSession(q.id, false, "session")}>View summary</Button>
+          <Button size={32} onClick={() => s.openSession(q.id, false, "git")}>View changes</Button>
+          <Button size={32} onClick={() => { s.newSession(q.agent, q.project); useAgents.getState().setForm({ task: q.task, name: q.name }); }}>Start again</Button>
         </div>
       )}
       <form className={css.input} onSubmit={(e) => { e.preventDefault(); s.instruct(q.id, draft); setDrafts({ ...drafts, [q.id]: "" }); }}>

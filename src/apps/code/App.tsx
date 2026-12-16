@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { useAgents } from "../../features/agents/store";
 import { Tab, TabList } from "../../ui/Tab";
 import { useWindowSpace } from "../../shell/Window";
 import { takeIntent } from "../../store/intent";
@@ -18,7 +19,7 @@ export default function CodeApp() {
   const id = (n: string, kind: string) => `${uid}${kind}-${n.replace(/\W/g, "-")}`;
   const { fixed, ran } = useProject();
   const space = useWindowSpace();
-  useEffect(() => takeIntent("code", space, (i) => setView(openFile(i.file))), [space]);
+  useEffect(() => takeIntent("code", space, (i) => { setView(openFile(i.file)); useAgents.getState().ownEditor(); }), [space]);
   const { source, files, banner, status, passed } = project(fixed, ran);
   const warn = view.file === "pulse.test.ts" && !passed;
   const [branch, changed, tests] = status.split(" · ");

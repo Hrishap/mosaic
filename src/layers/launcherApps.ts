@@ -11,8 +11,8 @@ export function launcherApps(wins: Win[], query: string, installed: Installed): 
   const q = query.trim().toLowerCase()
   const soft = (a: AppId) => (a.startsWith('x-') ? (a.slice(2) as SoftId) : null)
   const pinned = (a: AppId) => { const id = soft(a); return !!id && !!installed[id]?.lpin }
-  // Git and Logs open only from a mode's layout;
-const HIDDEN: AppId[] = ['viewer', 'git', 'logs']
+  // Git and Logs open only from a mode's layout, Project and Session only from the agent workspace;
+const HIDDEN: AppId[] = ['viewer', 'git', 'logs', 'project', 'session']
 // A catalogue app is listed once installed, if it has a window; the Software Center and Memory only when searched for; the viewer never.
   const listed = (a: AppId) => { const id = soft(a); return id ? !!installed[id] && !CATALOG[id].noOpen : !HIDDEN.includes(a) && ((a !== 'store' && a !== 'memory') || !!q) }
   return [...here, ...rest]

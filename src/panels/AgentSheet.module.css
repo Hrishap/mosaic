@@ -1,5 +1,7 @@
 /* Attached to the Spine; above windows and panels, below the Spine itself. */
 .sheet { position: absolute; left: var(--spine-w); top: 40px; z-index: 660; width: 760px; max-height: 820px; display: flex; flex-direction: column; background: var(--win); color: var(--tx); font: 400 13px/1.45 var(--font-ui); box-shadow: var(--shadow-sheet); animation: slide var(--t-layer) var(--ease); }
+/* Dims the desktop as in the source; clicks pass through, the sheet stays not modal. */
+.veil { position: absolute; inset: 0 0 0 var(--spine-w); z-index: 650; background: var(--veil-sheet); pointer-events: none; }
 .hazard { flex: none; height: 14px; background: repeating-linear-gradient(135deg, var(--amb) 0 14px, var(--on-mint) 14px 28px); }
 .head { flex: none; display: flex; align-items: flex-start; gap: 18px; padding: 22px var(--space-6) var(--space-4); }
 .grow { flex: 1; min-width: 0; }

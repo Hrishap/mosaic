@@ -6,7 +6,8 @@ import { check, defaultData, hintFor, memoryOf, parseModes, plan, serializeModes
 const win = (app: string, o: Partial<Win> = {}): Win => ({ uid: 1, app: app as Win['app'], x: 0, y: 0, w: 400, h: 300, z: 1, min: false, max: false, group: null, ...o })
 const world = (o: Partial<World> = {}): World => ({
   current: 'dev', sets: { dev: [], study: [], reel: [] }, installed: () => true, folderOk: () => true, appName: (a) => a, collName: (c) => `coll ${c}`,
-  display: false, rules: { ...DEFAULT_RULES, allow: { calendar: true } }, focus: false, focusMin: 50, brk: 0, notifyOn: true, ...o,
+  display: false, rules: { ...DEFAULT_RULES, allow: { calendar: true } }, focus: false, focusMin: 50, brk: 0, notifyOn: true,
+  agents: { def: 'claude', name: (a) => a, ready: () => true, busy: [] }, ...o,
 })
 const d = defaultData()
 const keys = (p: NonNullable<ReturnType<typeof plan>>) => p.items.map((i) => i.key)
@@ -111,5 +112,37 @@ describe('parseModes', () => {
     const out = parseModes(JSON.stringify(raw))!
     expect(out.list.some((m) => m.id === 'study')).toBe(true)
     expect(out.active).toBeNull()
+  })
+})
+
+describe('preferred coding agent', () => {
+  const withAgent = (agent: 'codex' | 'claude') => ({ ...d, list: d.list.map((x) => (x.id === 'developer' ? { ...x, agent } : x)) })
+  const agents = (o: Partial<World['agents']> = {}): World['agents'] => ({ def: 'claude', name: (a) => a, ready: () => true, busy: [], ...o })
+  it('offers to make a ready agent the default', () => {
+    const p = plan(withAgent('codex'), world(), 'developer', 'config', {})!
+    expect(p.items.find((i) => i.key === 'agent')).toMatchObject({ kind: 'setting', step: 4, op: { v: 'codex' }, title: 'Make codex the default agent' })
+  })
+  it('blocks one that is not set up, with a way to Agent Hub', () => {
+    const p = plan(withAgent('codex'), world({ agents: agents({ ready: () => false }) }), 'developer', 'config', {})!
+    expect(keys(p)).not.toContain('agent')
+    expect(p.blocked.find((b) => b.act === 'hub')).toMatchObject({ title: 'codex is not set up', v: 'codex', label: 'Open Agent Hub' })
+  })
+  it('says nothing when it is already the default', () => {
+    const p = plan(withAgent('claude'), world({ agents: agents({ ready: () => false }) }), 'developer', 'config', {})!
+    expect(keys(p)).not.toContain('agent')
+    expect(p.blocked.some((b) => b.act === 'hub')).toBe(false)
+  })
+  it('notes agents at work, and offers to let their approvals through Focus', () => {
+    const w = world({ agents: agents({ busy: ['claude'] }) })
+    expect(plan(d, w, 'study', 'config', {})!.notes[0]).toMatchObject({ title: 'claude is still at work', label: 'Let agent approvals through', act: 'allowAgent' })
+    const p = plan(d, w, 'study', 'config', { '+agent': true })!
+    expect(p.notes[0]).toMatchObject({ label: '', tone: 'mint' })
+    expect((p.items.find((i) => i.key === 'allow')!.op as { v: Record<string, boolean> }).v.agent).toBe(true)
+  })
+  it('keeps a known stored agent and drops an unknown one', () => {
+    const read = (agent: string) => parseModes(JSON.stringify({ v: 1, ...d, list: [{ ...d.list[0], agent }] }))!.list[0].agent
+    expect(read('codex')).toBe('codex')
+    expect(read('nope')).toBe('')
+    expect(read('agy')).toBe('')
   })
 })

@@ -5,6 +5,7 @@ import { Preview } from "../apps/modes/Preview";
 import { plan as makePlan, type Item, type Plan } from "../features/modes/engine";
 import { SPACES } from "../features/modes/fixtures";
 import { previewOf } from "../features/modes/preview";
+import { useAgents } from "../features/agents/store";
 import { appName, fix, installed, readWorld, useModes, type Run } from "../features/modes/store";
 import { useMemory } from "../features/memory/store";
 import { useNotify } from "../features/notify/store";
@@ -43,10 +44,11 @@ export function ModeReview() {
   const m = useModes();
   // Re-read when anything the plan depends on changes.
   useShell((s) => s.sets); useShell((s) => s.current); useQuick((s) => s.focus); useNotify((s) => s.rules); useSoftware((s) => s.apps); useMemory((s) => s.src);
+  const ag = useAgents(); // the plan reads the default agent, who is ready and who is busy
   const { rev, run } = m;
   const p = useMemo(() => (rev && !run ? makePlan(useModes.getState(), readWorld(m.display, m.brk), rev.id, rev.source, rev.skip, rev.layout) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the stores above are the inputs
-    [rev, run, m.list, m.display, m.brk, m.memory, m.coll, m.muted, m.silenced, m.hid, m.startedFocus, m.term, m.web]);
+    [rev, run, ag.def, ag.st, ag.sessions, m.list, m.display, m.brk, m.memory, m.coll, m.muted, m.silenced, m.hid, m.startedFocus, m.term, m.web]);
   const close = () => m.closeReview();
   if (run) return <Running run={run} onClose={close} />;
   if (!rev || !p) return null;
@@ -86,7 +88,7 @@ export function ModeReview() {
                         <span className={css.what}><span className={css.title} data-on={i.on}>{i.title}</span><span className={css.detail}>{i.detail}</span></span>
                       </button>
                       <span className={css.word}>{i.on ? "Apply" : "Skip"}</span>
-                      <Button size={32} aria-label={`Edit setting: ${i.title}`} onClick={() => fix("edit", { id: rev.id, step: i.step - 1 }, rev.id)}>Edit</Button>
+                      <Button size={32} aria-label={`Edit setting: ${i.title}`} onClick={() => fix("edit", { id: rev.id, step: i.step }, rev.id)}>Edit</Button>
                     </div>
                   ))}
                 </section>

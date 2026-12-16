@@ -281,3 +281,26 @@ for (const theme of ["", "light"]) for (const scene of ["modes", "modeReview", "
     const AxeBuilder = (await import("@axe-core/playwright")).default;
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
+
+test("Edit on the agent row opens the Preferred coding agent group; applying changes the default and starts nothing", async ({ page }) => {
+  await open(page);
+  type Agents = { getState(): { def: string; sessions: unknown[] } };
+  const agents = () => page.evaluate(() => { const a = (window as unknown as { __agents: Agents }).__agents.getState(); return { def: a.def, sessions: a.sessions.length }; });
+  const before = await agents();
+  const preview = () => page.evaluate(() => (window as unknown as Hooks).__modes.getState().review("developer"));
+  await page.evaluate(() => {
+    const m = (window as unknown as Hooks).__modes;
+    m.getState().editMode("developer");
+    m.getState().field("agent", "gemini");
+    m.getState().save();
+  });
+  await preview();
+  const dialog = page.getByRole("dialog", { name: "Review mode changes" });
+  await dialog.getByRole("button", { name: "Edit setting: Make Gemini CLI the default agent" }).click();
+  await expect(win(page).getByRole("heading", { name: "Preferred coding agent" })).toBeVisible();
+  expect(await agents()).toEqual(before);
+  await preview();
+  await dialog.getByRole("button", { name: /^Apply/ }).click();
+  await expect(dialog).toContainText("Developer Mode is on");
+  expect(await agents()).toEqual({ def: "gemini", sessions: before.sessions });
+});

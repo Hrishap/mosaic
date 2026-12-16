@@ -1,11 +1,12 @@
 "use client";
 
-// Source: design/source/HubPrefs.dc.html. Preferred agent per Adaptive Mode arrives in 5c.
+// Source: design/source/HubPrefs.dc.html.
 import { useId } from "react";
 import { AGENT_IDS, agentName, type AgentId, type Opts, type ProfileId } from "../../features/agents/engine";
 import { PROFILES } from "../../features/agents/fixtures";
 import { isLive } from "../../features/agents/sessions";
 import { useAgents } from "../../features/agents/store";
+import { useModes } from "../../features/modes/store";
 import { Button } from "../../ui/Button";
 import css from "./Hub.module.css";
 
@@ -16,6 +17,7 @@ const DISPLAY = [["layout", "Arrange the workspace when a session opens"], ["spi
 export function Prefs() {
   const s = useAgents();
   const uid = useId();
+  const modes = useModes((m) => m.list);
   const d = s.draft ?? { def: s.def, ...s.opts };
   // A program that has not been added would be dropped as a default on reload.
   const agents = AGENT_IDS.filter((id) => id !== "agy" && (id !== "custom" || s.st.custom !== "missing"));
@@ -48,6 +50,18 @@ export function Prefs() {
                 </select>
               </label>
             ))}
+            <h2 className={css.prefHead}>Preferred per Adaptive Mode</h2>
+            <p className={css.note}>An active mode’s preference comes before the workspace one.</p>
+            {modes.map((m) => (
+              <label key={m.id} className={css.prefRow}>
+                <span className={css.grow}>{m.name}</span>
+                <select className={`${css.select} ${css.spaceSelect}`} aria-label={`Preferred agent for ${m.name} mode`} value={d.byMode?.[m.id] ?? m.agent} onChange={(e) => s.edit({ byMode: { ...d.byMode, [m.id]: e.target.value as AgentId | "" } })}>
+                  <option value="">Use the default</option>
+                  {options}
+                  {m.agent && !agents.includes(m.agent) && <option value={m.agent}>{agentName(s, m.agent)} (not connected)</option>}
+                </select>
+              </label>
+            ))}
           </div>
           <div>
             <h2 className={`${css.prefHead} ${css.ruled}`}>Default permission profile</h2>
@@ -72,13 +86,12 @@ export function Prefs() {
               {chips("text", [11, 12, 14], (n) => `Text size ${n}`)}
             </div>
             {DISPLAY.map(([key, name]) => toggle(key, name))}
-            <p className={css.desc}>Saved now, used by the agent workspace in a later part.</p>
           </div>
         </div>
       </div>
       <div className={css.prefFoot}>
         <Button aria-describedby={`${uid}reset`} onClick={s.reset}>Reset agent demo data</Button>
-        <p id={`${uid}reset`} className={`${css.desc} ${css.resetNote}`}>Restores the sample data. Your agent connections, limits and preferences are lost. This cannot be undone.</p>
+        <p id={`${uid}reset`} className={`${css.desc} ${css.resetNote}`}>Restores the sample data. Your agent connections, limits and preferences are lost. Per-mode agent choices are kept in Adaptive Modes. This cannot be undone.</p>
         <p role="status" className={css.status} data-draft={s.draft ? "" : undefined}>{s.draft ? "Unsaved changes" : s.saved ? "Preferences saved" : ""}</p>
         <Button variant="primary" onClick={s.savePrefs}>Save preferences</Button>
       </div>

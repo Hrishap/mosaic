@@ -29,6 +29,9 @@ Work is spread across editors, browsers, terminals and notes, and you keep rebui
 | Software Center | Install and permission review |
 | Memory and Modes | Opt-in file index; previewed, undoable mode switches |
 | Agent Hub | Coding agents as guests with limited access |
+| Agent workspace | A session beside its project files, changes, editor and browser |
+
+![The agent workspace, a session paused for approval](docs/images/agentwork.jpg)
 
 ![Agent sessions, one waiting for approval](docs/images/agentsessions.jpg)
 
@@ -45,7 +48,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. `Ctrl Space` opens MOSAIC AI and `Ctrl K` opens Search. You can jump to a screen with a scene link such as `/?scene=command`, `/?scene=memory` or `/?scene=agentsessions`.
+Open http://localhost:3000. `Ctrl Space` opens MOSAIC AI and `Ctrl K` opens Search. You can jump to a screen with a scene link such as `/?scene=command`, `/?scene=memory` or `/?scene=agentwork`.
 
 The AI follows a few scripted requests: "Prepare my DevPulse workspace", "Organize my Downloads folder" and "Fix the failing test".
 
@@ -57,7 +60,7 @@ Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run e2e` (first ti
 
 ## Roadmap
 
-1. **Web prototype (now).** Still to come: the agent workspace, Agent Rooms (parallel agents in separate Git worktrees) and a release pass.
+1. **Web prototype (now).** Still to come: Agent Rooms (parallel agents in separate Git worktrees) and a release pass.
 2. **Real desktop (later).** A shell on KDE Plasma and Wayland with a permission broker between the AI and the system. This is a proposal in [docs/08](docs/08-os-architecture.md), not yet built or tested.
 
 ## Documentation

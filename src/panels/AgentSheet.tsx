@@ -122,36 +122,39 @@ function Sheet({ q }: { q: Question }) {
   };
 
   return (
-    <div role="alertdialog" aria-labelledby={`${uid}title`} aria-describedby={`${uid}sub`} className={css.sheet} onKeyDownCapture={onKey}>
-      <div aria-hidden="true" className={css.hazard} />
-      <div className={css.head}>
-        <AgentTile id={id} size={60} />
-        <div className={css.grow}>
-          <p className={css.kind}>MOSAIC system request · {c.kind} · simulated</p>
-          <h2 id={`${uid}title`} className={css.title}>{c.title}</h2>
-          <p id={`${uid}sub`} className={css.sub}>{c.sub}</p>
+    <>
+      <div aria-hidden="true" className={css.veil} data-testid="sheet-veil" />
+      <div role="alertdialog" aria-labelledby={`${uid}title`} aria-describedby={`${uid}sub`} className={css.sheet} onKeyDownCapture={onKey}>
+        <div aria-hidden="true" className={css.hazard} />
+        <div className={css.head}>
+          <AgentTile id={id} size={60} />
+          <div className={css.grow}>
+            <p className={css.kind}>MOSAIC system request · {c.kind} · simulated</p>
+            <h2 id={`${uid}title`} className={css.title}>{c.title}</h2>
+            <p id={`${uid}sub`} className={css.sub}>{c.sub}</p>
+          </div>
+        </div>
+        <div className={css.body} tabIndex={0} role="group" aria-label="Request details">
+          <div className={css.command} data-theme="dark">{c.command}<p>{c.cwd}</p></div>
+          <dl className={css.rows}>
+            {c.rows.map((r) => (
+              <div key={r.k} data-hot={r.hot || undefined}>
+                <dt>{r.k}</dt>
+                <dd>{r.v}</dd>
+                {r.badge && <dd className={css.badge} data-badge={r.badge}>{r.badge}</dd>}
+              </div>
+            ))}
+          </dl>
+          <p className={css.warning}>{c.warning}</p>
+        </div>
+        <div className={css.actions}>
+          <Button size={46} className={css.deny} onClick={() => reply("no")}>{c.no}</Button>
+          <Button size={46} className={css.later} ref={later} onClick={() => reply("later")}>Decide later</Button>
+          <span className={css.grow} />
+          {c.always && <Button size={46} onClick={() => s.decide("always")}>{c.always}</Button>}
+          <Button size={46} variant="amber" onClick={() => reply("yes")}>{c.yes}</Button>
         </div>
       </div>
-      <div className={css.body} tabIndex={0} role="group" aria-label="Request details">
-        <div className={css.command} data-theme="dark">{c.command}<p>{c.cwd}</p></div>
-        <dl className={css.rows}>
-          {c.rows.map((r) => (
-            <div key={r.k} data-hot={r.hot || undefined}>
-              <dt>{r.k}</dt>
-              <dd>{r.v}</dd>
-              {r.badge && <dd className={css.badge} data-badge={r.badge}>{r.badge}</dd>}
-            </div>
-          ))}
-        </dl>
-        <p className={css.warning}>{c.warning}</p>
-      </div>
-      <div className={css.actions}>
-        <Button size={46} className={css.deny} onClick={() => reply("no")}>{c.no}</Button>
-        <Button size={46} className={css.later} ref={later} onClick={() => reply("later")}>Decide later</Button>
-        <span className={css.grow} />
-        {c.always && <Button size={46} onClick={() => s.decide("always")}>{c.always}</Button>}
-        <Button size={46} variant="amber" onClick={() => reply("yes")}>{c.yes}</Button>
-      </div>
-    </div>
+    </>
   );
 }

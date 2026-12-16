@@ -1,14 +1,17 @@
 import { create } from 'zustand'
 import type { Scheduler } from '../../sim/scheduler'
 import { appScheduler, useShell } from '../../store/shell'
+import { useModes } from '../modes/store'
 import { useHistory } from '../history/store'
 import { useNotify } from '../notify/store'
 import { useSession } from '../session/store'
 import * as engine from './engine'
+import { blindWhile } from '../../shell/apps'
 import { agentName, initialData, parseAgents, serializeAgents, setStatus, type AgentData, type AgentId, type Opts, type PermKey } from './engine'
 import { AGENTS, PROFILES } from './fixtures'
 import { PROJECTS, SCRIPTS } from './scripts'
 import { advance, allows, answer, createSession, isLive, isOpen, newForm, said, stopped, unblock, validate, type Form, type Phase, type ProjectId, type Session } from './sessions'
+import { focusOf } from './view'
 
 const KEY = 'mosaic.agents.v1'
 const INSTALL_MS = 2600
@@ -17,8 +20,8 @@ type Storage_ = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 export type Page = 'home' | 'add' | 'detail' | 'prefs' | 'rooms' | 'sessions' | 'launch'
 export type AgentSheet = { kind: 'grant' | 'install' | 'locate'; agent: AgentId } | { kind: 'session'; agent: AgentId; sid: string }
-export type Draft = Opts & { def: AgentId }
-type View = { page: Page; detail: AgentId; sheet: AgentSheet | null; draft: Draft | null; saved: boolean; error: string; form: Form | null; formError: string; filter: 'all' | Phase; picked: string | null }
+export type Draft = Opts & { def: AgentId; byMode?: Record<string, AgentId | ''> }
+type View = { page: Page; detail: AgentId; sheet: AgentSheet | null; draft: Draft | null; saved: boolean; error: string; form: Form | null; formError: string; filter: 'all' | Phase; picked: string | null; file: Record<string, string>; fileView: boolean; openChange: string }
 export type AgentState = AgentData & View & { persist: boolean }
 type Actions = {
   load(scene: string | null): void
@@ -37,7 +40,7 @@ type Actions = {
   removeCustom(): void
   cycleLimit(id: AgentId, key: PermKey): void
   toggleShare(id: AgentId): void
-  makeDefault(id: AgentId): void
+  makeDefault(id: AgentId, quiet?: boolean): void
   edit(patch: Partial<Draft>): void
   savePrefs(): void
   clearFinished(): void
@@ -51,16 +54,20 @@ type Actions = {
   removeSession(id: string): void
   review(id: string): void
   focusSession(id: string): void
-  openSession(id: string, sheet?: boolean): void
+  openSession(id: string, sheet?: boolean, show?: 'git' | 'session'): void
+  arrange(id: string): void
   setFilter(filter: AgentState['filter']): void
   pick(id: string): void
+  showFile(path: string): void
+  ownEditor(): void
+  pickChange(path: string): void
   idle(): void
   visit(): void
   leave(): void
   reset(): void
 }
 
-const VIEW: View = { page: 'home', detail: 'claude', sheet: null, draft: null, saved: false, error: '', form: null, formError: '', filter: 'all', picked: null }
+const VIEW: View = { page: 'home', detail: 'claude', sheet: null, draft: null, saved: false, error: '', form: null, formError: '', filter: 'all', picked: null, file: {}, fileView: false, openChange: '' }
 const SCENES: Record<string, Partial<View>> = {
   agentadd: { page: 'add' },
   agentconnect: { page: 'detail', detail: 'codex' },
@@ -71,19 +78,23 @@ const SCENES: Record<string, Partial<View>> = {
 /** Scenes that need data too. Nothing here is saved, notified or timed. */
 function sceneState(scene: string): Partial<AgentState> {
   if (scene === 'agentlaunch') return { page: 'launch', form: newForm(initialData(), 'dev', 'claude', 'devpulse') }
-  if (scene !== 'agentsessions') return SCENES[scene] ?? {}
+  if (scene !== 'agentsessions' && scene !== 'agentwork' && scene !== 'agentapproval') return SCENES[scene] ?? {}
   let d = initialData()
   d = { ...d, st: { ...d.st, codex: 'ready' }, share: { ...d.share, codex: true } }
-  const make = (agent: AgentId, project: ProjectId, name: string, steps: number) => {
+  const make = (agent: AgentId, project: ProjectId, name: string, steps: number, answers: 'once'[] = []) => {
     const r = createSession(d, { ...newForm(d, 'dev', agent, project), name }, [])
     let q = r.data.sessions[0]
-    for (let n = 0; n < steps && q.phase === 'working'; n++) q = advance(r.data, q)
+    for (let n = 0; n < steps && q.phase === 'working'; n++) {
+      q = advance(r.data, q)
+      if (q.phase === 'waiting' && answers.length) q = answer(r.data, q, answers.shift()!)
+    }
     d = { ...r.data, sessions: r.data.sessions.map((x) => (x.id === r.id ? q : x)) }
     return q
   }
-  const a = make('claude', 'devpulse', 'Score trend', SCRIPTS.devpulse.length)
+  // agentwork answers the first request and stops at the second; agentapproval stops at the first.
+  const a = make('claude', 'devpulse', 'Score trend', scene === 'agentsessions' ? SCRIPTS.devpulse.length : 9, scene === 'agentwork' ? ['once'] : [])
   const b = make('codex', 'moodmenu', 'Scoring review', 2)
-  return { ...d, sessions: [a, b, ...d.sessions.slice(2)], focus: a.id, picked: a.id, page: 'sessions' }
+  return { ...d, sessions: [a, b, ...d.sessions.slice(2)], focus: a.id, ...(scene === 'agentsessions' ? { picked: a.id, page: 'sessions' } : { fileView: true, sheet: scene === 'agentapproval' ? { kind: 'session', agent: a.agent, sid: a.id } : null }) }
 }
 
 const browserStorage = (): Storage_ | undefined => { try { return typeof window !== 'undefined' ? window.localStorage : undefined } catch { return undefined } }
@@ -91,6 +102,9 @@ const dataOf = ({ st, def, share, limits, custom, used, opts, sessions, focus, s
 const record = (title: string, detail: string, before: string, after: string, why: string) =>
   useHistory.getState().record({ cat: 'Agent', title, detail, before, after, can: false, why })
 const say = (title: string, body: string, tone: 'mint' | 'amb') => useShell.getState().say(title, body, tone)
+
+/** Whether a space already holds the session workspace. */
+export const arranged = (wins: { app: string }[]) => wins.some((w) => w.app === 'session') && wins.some((w) => w.app === 'agent')
 
 /** `visiting` and `onDesktop` are read at call time so tests can pass their own. */
 export function createAgentStore(
@@ -228,7 +242,8 @@ export function createAgentStore(
       },
       cycleLimit: (id, key) => put(engine.cycleLimit(get(), id, key)),
       toggleShare: (id) => put({ share: { ...get().share, [id]: !get().share[id] } }),
-      makeDefault(id) {
+      makeDefault(id, quiet) {
+        if (quiet) return put(engine.setDefault(get(), id)) // a mode switch or its Undo: the switch says it
         if (id === 'agy') return say('Not simulated', 'Antigravity CLI cannot be the default in this prototype.', 'amb')
         put(engine.setDefault(get(), id))
         say(`${agentName(get(), id)} is the default`, 'New agent terminals and “Ask agent” start with it.', 'mint')
@@ -237,7 +252,8 @@ export function createAgentStore(
       savePrefs() {
         const d = get().draft
         if (!d) return set({ saved: true })
-        const { def, ...opts } = d
+        const { def, byMode, ...opts } = d
+        if (byMode) useModes.getState().setAgents(byMode)
         put({ def: engine.setDefault(get(), def).def, opts, draft: null, saved: true })
       },
       // 'done' and 'stopped' are finished; a live session still needs the person.
@@ -248,7 +264,8 @@ export function createAgentStore(
       },
       newSession(agent, project) {
         if (agent === 'agy') return say('Not simulated', 'Antigravity CLI sessions are not part of this prototype.', 'amb')
-        const form = newForm(get(), useShell.getState().current, agent, project)
+        const modes = useModes.getState()
+        const form = newForm(get(), useShell.getState().current, agent, project, modes.list.find((m) => m.id === modes.active))
         get().openHub('launch')
         set({ form })
       },
@@ -346,22 +363,43 @@ export function createAgentStore(
         if (find(id)) put({ focus: id })
         kick()
       },
-      // The terminal in the project's space, Agent Hub out of the way. The sheet only for a request still waiting.
-      openSession(id, sheet) {
+      // Only a click leads here: the workspace (or just the terminal), Agent Hub out of the way. The sheet only for a request still waiting.
+      openSession(id, sheet, show) {
         const q = find(id)
         if (!q) return
         const space = PROJECTS[q.project].space, now = get().sheet
         if (space && space !== useShell.getState().current) useShell.getState().setSpace(space)
         const sh = useShell.getState()
-        sh.open('agent')
+        if (get().opts.layout && !arranged(sh.sets[sh.current])) get().arrange(id)
+        else sh.open('agent')
         sh.minimize('hub')
+        if (show) sh.open(show)
+        sh.setLayer(null)
         sh.setPanel(null)
         sh.closeToast()
-        set({ sheet: sheet && q.phase === 'waiting' ? { kind: 'session', agent: q.agent, sid: id } : now?.kind === 'session' ? null : now })
+        set({ fileView: true, sheet: sheet && q.phase === 'waiting' ? { kind: 'session', agent: q.agent, sid: id } : now?.kind === 'session' ? null : now })
         get().focusSession(id)
+      },
+      // Only from a click: openSession, or the terminal's "Open beside editor".
+      arrange(id) {
+        const q = find(id)
+        if (!q) return
+        const sh = useShell.getState(), wins = sh.sets[sh.current]
+        sh.applyPreset('workspace') // through the shell, so Arrange can undo it
+        if (q.project !== 'devpulse' && !wins.some((w) => w.app === 'web')) sh.minimize('web')
+        sh.minimize('hub')
+        set({ fileView: true })
       },
       setFilter: (filter) => set({ filter, picked: null }),
       pick: (picked) => set({ picked }),
+      showFile(path) {
+        const q = focusOf(get())
+        if (!q) return
+        set({ file: { ...get().file, [q.id]: path }, fileView: true })
+        useShell.getState().open('code')
+      },
+      ownEditor: () => set({ fileView: false }),
+      pickChange: (openChange) => set({ openChange }),
       // Sign out, restart or a visit: no install or sign-in carries on.
       idle() {
         stopAll()
@@ -399,3 +437,6 @@ export function createAgentStore(
 }
 
 export const useAgents = createAgentStore(appScheduler, browserStorage())
+
+// The same condition under which the Code window swaps in the session file (appBody).
+blindWhile((app) => app === 'code' && useAgents.getState().fileView && !!focusOf(useAgents.getState()))

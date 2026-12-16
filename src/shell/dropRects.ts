@@ -1,4 +1,4 @@
-import { AI_BLIND } from './apps'
+import { aiBlind } from './apps'
 import { MAX_FRAME } from './engine'
 import { SPACE_IDS, type SpaceId } from './fixtures'
 import type { AppId, Rect } from './types'
@@ -11,7 +11,7 @@ export type DropId = SpaceId | 'ai'
 
 // Desktop coordinates: a centred row, 118 px above the bottom (Desktop.dc.html line 183). Drawn and hit-tested from here.
 export function dropRects(current: SpaceId, app: AppId): (Rect & { id: DropId })[] {
-  const ids: DropId[] = [...SPACE_IDS.filter((id) => id !== current), ...(AI_BLIND.includes(app) ? [] : ['ai' as const])]
+  const ids: DropId[] = [...SPACE_IDS.filter((id) => id !== current), ...(aiBlind(app) ? [] : ['ai' as const])]
   const left = (MAX_FRAME.w - ids.length * W - (ids.length - 1) * GAP) / 2
   return ids.map((id, i) => ({ id, x: left + i * (W + GAP), y: MAX_FRAME.h - 118 - H, w: W, h: H }))
 }

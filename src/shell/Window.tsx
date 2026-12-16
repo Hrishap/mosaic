@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useAgents } from "../features/agents/store";
+import { subtitleOf } from "../features/agents/view";
 import { useShell } from "../store/shell";
 import { APPS } from "./apps";
 import { activeApp, MAX_FRAME, tabWidth } from "./engine";
@@ -49,6 +51,7 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
   const active = useShell((s) => activeApp(s.sets[space]) === app);
   const dragging = useShell((s) => s.drag !== null);
   const isDragged = useShell((s) => s.current === space && s.drag?.app === app);
+  const subtitle = useAgents((s) => subtitleOf(s, app));
   const scale = useStageScale();
   const getRect = useStageRect();
   const [leave, setLeave] = useState<"min" | "close" | null>(null);
@@ -104,7 +107,7 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
   const g = win.max ? MAX_FRAME : win;
   const tabW = tabWidth(g.w);
   const linked = win.group !== null;
-  const sub = (linked ? "Linked · " : "") + title; // the accessible name must contain the visible text
+  const sub = (linked ? "Linked · " : "") + (subtitle ?? title); // the accessible name must contain the visible text
 
   const begin = (mode: "move" | "e" | "s" | "se") => (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || !e.isPrimary || st().drag) return;

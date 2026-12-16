@@ -1,4 +1,6 @@
 import type { ComponentType } from 'react'
+import { useAgents } from '../features/agents/store'
+import { focusOf } from '../features/agents/view'
 // Kept apart from APPS: app bodies may use the stores, and the stores read APPS.
 import AgentApp from '../apps/agent/App'
 import CodeApp from '../apps/code/App'
@@ -18,12 +20,27 @@ import StoreApp from '../apps/store/App'
 import SettingsApp from '../apps/settings/App'
 import TerminalApp from '../apps/terminal/App'
 import ViewerApp from '../apps/viewer/App'
+import Changes from '../apps/workspace/Changes'
+import File from '../apps/workspace/File'
+import Overview from '../apps/workspace/Overview'
+import Project from '../apps/workspace/Project'
+import Swap from '../apps/workspace/Swap'
 import { perSoft } from './apps'
 import type { AppId } from './types'
 
+// With a session focused these windows show it; the person's own app stays mounted underneath.
+function GitWindow() {
+  const on = useAgents((s) => !!focusOf(s))
+  return <Swap own={<GitApp />} view={on && <Changes />} />
+}
+function CodeWindow() {
+  const on = useAgents((s) => s.fileView && !!focusOf(s))
+  return <Swap own={<CodeApp />} view={on && <File />} />
+}
+
 // Window content per app.
 export const APP_BODY: Record<AppId, ComponentType> = {
-  code: CodeApp,
+  code: CodeWindow,
   web: BrowserApp,
   files: FilesApp,
   notes: NotesApp,
@@ -36,10 +53,12 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   memory: MemoryApp,
   viewer: ViewerApp,
   modes: ModesApp,
-  git: GitApp,
+  git: GitWindow,
   logs: LogsApp,
   hub: HubApp,
   agent: AgentApp,
+  project: Project,
+  session: Overview,
   ...perSoft((id) => function SoftWindow() { return <SoftApp id={id} /> }),
 };
 

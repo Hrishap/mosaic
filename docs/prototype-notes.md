@@ -101,4 +101,11 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Start a session from Agent Hub, watch it in the agent terminal, answer its requests on the Spine sheet (Deny, Allow once, Allow in this session, Decide later), stop it, and manage it under Sessions. At most three are open at once.
 - Sessions are saved in `mosaic.agents.v1`. Sign out, restart and reload stop live ones.
 - Not real: no process, command, network, file or Git change. Output follows a prepared script.
-- Not built yet: the agent workspace, including session summary and changes (Phase 5c).
+- The agent workspace, session summary and changes came in Phase 5c.
+
+## Phase 5c: Agent workspace (simulated)
+
+- Scenes: `/?scene=agentwork`, `agentapproval`. Scenes save nothing.
+- Starting a session arranges Project, Agent Terminal, Changes, Session, Code and Browser (Arrange can undo it). Running agents have tiles on the Spine, and an Adaptive Mode can prefer an agent.
+- Not real: the files, diffs, branch and browser page are sample data. No file is read or written.
+- The approval sheet dims the desktop as the source does, but unlike the source lets clicks through, because the sheet is not modal and only its own buttons answer.

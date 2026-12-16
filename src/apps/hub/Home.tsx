@@ -23,6 +23,7 @@ function Row({ id }: { id: AgentId }) {
   const isDef = s.def === id, lead = isDef && st === "ready", tone = toneOf(st);
   const used = s.used[id];
   const active = s.sessions.filter((q) => q.agent === id && isOpen(q)).length;
+  const preferred = useModes((m) => m.list.filter((x) => x.agent === id).map((x) => x.name).join(", "));
   const btn = (label: string, onClick: () => void, variant?: "primary" | "amber") => (
     <Button size={lead && variant ? 40 : 32} variant={variant} aria-label={`${label} ${name}`} onClick={onClick}>{label}</Button>
   );
@@ -41,6 +42,7 @@ function Row({ id }: { id: AgentId }) {
           <span className={css.conn} data-tone={tone}>{CONNECTION[st]}</span>
           <span> · {INSTALL(st)} · {used ? `last used ${used}` : "never used"} · {active} active {active === 1 ? "session" : "sessions"}</span>
         </p>
+        {preferred && <p className={`${css.meta} ${css.mint}`}>Preferred in {preferred}</p>}
         <div className={css.actions}>
           {st === "ready" ? <>{btn("Launch", () => s.newSession(id), lead ? "primary" : undefined)}{btn("Configure", detail)}{!isDef && btn("Set as default", () => s.makeDefault(id))}</>
             : tone === "amb" ? <>{btn(st === "failed" ? "Try again" : "Sign in", detail, "amber")}{btn("Configure", detail)}</>

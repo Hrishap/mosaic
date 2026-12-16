@@ -1,5 +1,6 @@
 // Sample Adaptive Modes data, ported from design/source/Desktop.dc.html (modeBase, modeSeeds, modeRoles, modeSpaces, modeLayouts, modeDefault).
 // App ids are plain strings here: the shell's AppId does not know every role app yet.
+import type { AgentId } from '../agents/engine'
 import type { AppKey } from '../notify/engine'
 import type { Remembered } from './engine'
 
@@ -12,7 +13,7 @@ export type Mode = {
   space: string; switchSpace: boolean; projectDir: string; termDir: string; webUrl: string; docsUrl: string; tabs: string; outDir: string
   layouts: string[]; layout: string; saved: (Layout & { id: string })[]; display: 'here' | 'external'
   allow: Partial<Record<AppKey, boolean>>; sound: 'keep' | 'silent' | 'allowed'; previews: 'keep' | 'hide' | 'show'
-  focus: 'keep' | 'on' | 'off'; focusMin: number; breakEvery: number; colls: string[]; docs: string[]
+  focus: 'keep' | 'on' | 'off'; focusMin: number; breakEvery: number; colls: string[]; docs: string[]; agent: AgentId | ''
 }
 export type ModesData = {
   list: Mode[]; active: string | null; previous: string | null; recent: string[]; suggest: { on: boolean; never: string[] }
@@ -22,7 +23,7 @@ export type ModesData = {
 
 export const modeBase = (id: string, name: string, desc: string, icon: string, more: Partial<Mode> = {}): Mode => ({
   id, name, desc, icon, custom: false, roles: {}, open: {}, space: '', switchSpace: false, projectDir: '', termDir: '', webUrl: '', docsUrl: '', tabs: '', outDir: '',
-  layouts: [], layout: '', saved: [], display: 'here', allow: {}, sound: 'keep', previews: 'keep', focus: 'keep', focusMin: 50, breakEvery: 0, colls: [], docs: [], ...more,
+  layouts: [], layout: '', saved: [], display: 'here', allow: {}, sound: 'keep', previews: 'keep', focus: 'keep', focusMin: 50, breakEvery: 0, colls: [], docs: [], agent: '', ...more,
 })
 
 export const seeds = (): Mode[] => [

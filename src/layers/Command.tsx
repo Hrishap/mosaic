@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { TaskId } from "../features/ai/plans";
+import { useAgents } from "../features/agents/store";
 import { chipsOf, rows, useAI } from "../features/ai/store";
 import { details, summary } from "../features/ai/summary";
 import { useProject } from "../store/project";
 import { useHistory } from "../features/history/store";
-import { APPS } from "../shell/apps";
+import { aiBlind, APPS } from "../shell/apps";
 import { SPACES } from "../shell/fixtures";
 import { focusWindow } from "../shell/Spine";
 import { usePreferences } from "../store/preferences";
@@ -32,6 +33,7 @@ export function Command() {
   const current = useShell((x) => x.current);
   const wins = useShell((x) => x.sets[x.current]);
   const mode = usePreferences((x) => x.ai);
+  useAgents(() => aiBlind("code")); // the chips change when Code starts or stops showing a session file
   const [typed, setTyped] = useState<string | null>(null); // null: show the plan's own request
   const field = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
