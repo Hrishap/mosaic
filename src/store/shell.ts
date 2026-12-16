@@ -38,7 +38,7 @@ type Actions = {
   releaseToast(): void
   say(title: string, body: string, tone: string, action?: Toast['action']): void
   applyScene(state: ShellState): void
-  applyPreset(kind: 'build' | 'review' | 'focus'): void
+  applyPreset(kind: 'build' | 'review' | 'focus' | 'workspace'): void
   linkFront(): void
   saveLayout(): void
   loadLayout(): void

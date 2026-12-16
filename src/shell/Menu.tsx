@@ -3,7 +3,7 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useSession } from "../features/session/store";
 import { useShell } from "../store/shell";
-import { AI_BLIND, APPS } from "./apps";
+import { aiBlind, APPS } from "./apps";
 import { activeApp } from "./engine";
 import { focusWindow } from "./Spine";
 import { SPACES } from "./fixtures";
@@ -66,7 +66,7 @@ function build(m: MenuState): { title: string; sub: string; items: Item[] } | nu
         ...(Object.keys(SPACES) as (keyof typeof SPACES)[])
           .filter((id) => id !== st.current)
           .map((id) => ({ label: `Move to ${SPACES[id].name}`, key: SPACES[id].num, run: () => st.moveWindow(app, id) })),
-        ...(AI_BLIND.includes(app) ? [] : [{
+        ...(aiBlind(app) ? [] : [{
           label: `Ask MOSAIC AI about ${APPS[app].name}`,
           run() {
             // The panel returns focus to whatever holds it as it opens, and this menu is about to vanish.

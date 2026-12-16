@@ -44,6 +44,12 @@ describe('active / focus', () => {
 })
 
 describe('applyPreset', () => {
+  it('workspace places the session windows, minimises the rest and closes nothing', () => {
+    const out = applyPreset('workspace', [W('notes', 1), W('hub', 2)])
+    expect(frame(by(out, 'agent'))).toEqual([248, 16, 660, 596])
+    expect(by(out, 'notes')?.min).toBe(true)
+    expect(out.map((w) => w.app).sort()).toEqual(['agent', 'code', 'git', 'hub', 'notes', 'project', 'session', 'web'])
+  })
   const base = [W('code', 1), W('web', 2), W('term', 3), W('files', 4)]
   it('build', () => {
     const top = topZ(base)

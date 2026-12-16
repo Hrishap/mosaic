@@ -14,6 +14,10 @@
 .tab[aria-pressed="true"] { background: var(--art-deep); }
 .tab:hover, .row:hover { filter: brightness(1.12); }
 .tab:focus-visible, .row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.more { flex: none; border: 0; padding: 0 12px; background: transparent; color: var(--mintx); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.more:hover { filter: brightness(1.12); }
+.more:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.push { margin-left: auto; }
 .word { display: block; font-size: 11px; font-weight: 700; color: var(--mu); }
 .label { flex: none; padding: var(--space-1) 14px; font-size: 11px; color: var(--ambx); background: var(--code); }
 

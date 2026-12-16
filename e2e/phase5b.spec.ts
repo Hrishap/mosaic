@@ -272,10 +272,11 @@ test("filter, stop, remove from recent and remove finished", async ({ page }) =>
   await expect(tab(page, "Completed")).toHaveText("Completed 0");
 });
 
-test("View changes is held for 5c and Open goes to the terminal", async ({ page }) => {
+test("View changes opens Changes and Open goes to the terminal", async ({ page }) => {
   await manager(page);
   await detail(page).getByRole("button", { name: "View changes" }).click();
-  await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 5c)");
+  await expect(page.getByTestId("win-git")).toBeVisible();
+  await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: /Agent Hub/ }).click();
   await hub(page).getByRole("button", { name: "Open Menu scoring tests" }).click();
   await expect(log(page)).toContainText("14 passed");
 });

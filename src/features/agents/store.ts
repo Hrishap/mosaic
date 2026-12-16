@@ -5,6 +5,7 @@ import { useHistory } from '../history/store'
 import { useNotify } from '../notify/store'
 import { useSession } from '../session/store'
 import * as engine from './engine'
+import { blindWhile } from '../../shell/apps'
 import { agentName, initialData, parseAgents, serializeAgents, setStatus, type AgentData, type AgentId, type Opts, type PermKey } from './engine'
 import { AGENTS, PROFILES } from './fixtures'
 import { PROJECTS, SCRIPTS } from './scripts'
@@ -52,7 +53,7 @@ type Actions = {
   removeSession(id: string): void
   review(id: string): void
   focusSession(id: string): void
-  openSession(id: string, sheet?: boolean): void
+  openSession(id: string, sheet?: boolean, show?: 'git' | 'session'): void
   setFilter(filter: AgentState['filter']): void
   pick(id: string): void
   showFile(path: string): void
@@ -350,18 +351,24 @@ export function createAgentStore(
         if (find(id)) put({ focus: id })
         kick()
       },
-      // The terminal in the project's space, Agent Hub out of the way. The sheet only for a request still waiting.
-      openSession(id, sheet) {
+      // Only a click leads here: the workspace (or just the terminal), Agent Hub out of the way. The sheet only for a request still waiting.
+      openSession(id, sheet, show) {
         const q = find(id)
         if (!q) return
         const space = PROJECTS[q.project].space, now = get().sheet
         if (space && space !== useShell.getState().current) useShell.getState().setSpace(space)
-        const sh = useShell.getState()
-        sh.open('agent')
+        const sh = useShell.getState(), wins = sh.sets[sh.current]
+        const has = wins.some((w) => w.app === 'session') && wins.some((w) => w.app === 'agent')
+        if (get().opts.layout && !has) {
+          sh.applyPreset('workspace') // through the shell, so Arrange can undo it
+          if (q.project !== 'devpulse' && !wins.some((w) => w.app === 'web')) sh.minimize('web')
+        } else sh.open('agent')
         sh.minimize('hub')
+        if (show) sh.open(show)
+        sh.setLayer(null)
         sh.setPanel(null)
         sh.closeToast()
-        set({ sheet: sheet && q.phase === 'waiting' ? { kind: 'session', agent: q.agent, sid: id } : now?.kind === 'session' ? null : now })
+        set({ fileView: true, sheet: sheet && q.phase === 'waiting' ? { kind: 'session', agent: q.agent, sid: id } : now?.kind === 'session' ? null : now })
         get().focusSession(id)
       },
       setFilter: (filter) => set({ filter, picked: null }),
@@ -411,3 +418,6 @@ export function createAgentStore(
 }
 
 export const useAgents = createAgentStore(appScheduler, browserStorage())
+
+// The same condition under which the Code window swaps in the session file (appBody).
+blindWhile((app) => app === 'code' && useAgents.getState().fileView && !!focusOf(useAgents.getState()))

@@ -8,6 +8,12 @@ export const perSoft = <T>(make: (id: SoftId) => T) =>
 // Windows the AI never sees: no chip, no drop target, no "Ask MOSAIC AI" menu item.
 export const AI_BLIND: AppId[] = ['settings', 'safe', 'store', 'memory', 'viewer', 'modes', 'git', 'logs', 'hub', 'agent', 'project', 'session', ...SOFT_IDS.map((id) => `x-${id}` as const)]
 
+// A window showing session content in place of the person's own app is blind too. The agent store says when: it
+// cannot be imported here, because the stores read this file.
+let showsSession: (app: AppId) => boolean = () => false
+export const blindWhile = (test: typeof showsSession): void => { showsSession = test }
+export const aiBlind = (app: AppId): boolean => AI_BLIND.includes(app) || showsSession(app)
+
 // Source: Desktop.dc.html extApps(). Kinds without a glyph of their own use the editor's.
 const CODE_GLYPH = 'M7 12L12 17L7 22V18L8.500 17L7 16ZM14 20H24V23H14Z'
 const KIND_GLYPHS: Record<string, string> = {

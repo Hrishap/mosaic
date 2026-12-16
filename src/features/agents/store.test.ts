@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createManualScheduler } from '../../sim/scheduler'
+import { activeApp } from '../../shell/engine'
 import { initialShell } from '../../shell/scenes'
 import { swapScheduler, useShell } from '../../store/shell'
 import { useHistory } from '../history/store'
@@ -221,7 +222,9 @@ describe('sessions', () => {
     expect(open()).toEqual([])
   }
 
+  const realOpen = useShell.getState().open
   beforeEach(() => useShell.setState({ open: () => {} }))
+  afterEach(() => useShell.setState({ open: realOpen }))
 
   it('Antigravity CLI gets no session form', () => {
     g().newSession('agy')
@@ -475,5 +478,43 @@ describe('workspace view', () => {
     s.getState().pickChange('a.ts')
     expect(s.getState().openChange).toBe('a.ts')
     expect(s.getState().picked).toBe('s2')
+  })
+})
+
+describe('the workspace', () => {
+  const shell = () => useShell.getState()
+  const wins = () => shell().sets[shell().current]
+  const win = (app: string) => wins().find((w) => w.app === app)
+  const run = (project: 'devpulse' | 'moodmenu' = 'devpulse') => {
+    s.getState().newSession('claude', project)
+    s.getState().setForm({ share: true })
+    s.getState().start([])
+    return s.getState().focus!
+  }
+
+  it('with layout off, opening a session opens only the terminal', () => {
+    s.setState({ opts: { ...s.getState().opts, layout: false } })
+    run()
+    expect(win('agent')).toBeDefined()
+    expect(win('project')).toBeUndefined()
+    expect(s.getState().fileView).toBe(true)
+  })
+  it('arranges once: a second call leaves a moved window where the person put it', () => {
+    const id = run()
+    expect(win('agent')).toMatchObject({ x: 248, y: 16, w: 660, h: 596 })
+    expect(win('hub')?.min).toBe(true)
+    shell().nudge('agent', 16, 0)
+    s.getState().openSession(id)
+    expect(win('agent')?.x).toBe(264)
+  })
+  it('for another project, a Browser that was not open starts minimised', () => {
+    useShell.setState({ sets: { ...shell().sets, dev: [] } })
+    run('moodmenu')
+    expect(win('web')?.min).toBe(true)
+  })
+  it('raises the window asked for after arranging', () => {
+    const id = run()
+    s.getState().openSession(id, false, 'git')
+    expect(activeApp(wins())).toBe('git')
   })
 })

@@ -6,7 +6,6 @@ import { AGENTS, PHASE } from "../../features/agents/fixtures";
 import { PROJECTS, SCRIPTS } from "../../features/agents/scripts";
 import { isLive, type Session } from "../../features/agents/sessions";
 import { useAgents, type AgentState } from "../../features/agents/store";
-import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
 import { Tab, TabList } from "../../ui/Tab";
 import { AgentTile } from "./AgentTile";
@@ -21,7 +20,6 @@ const FILTERS: [AgentState["filter"], name: string, emptyTitle: string, emptyTex
   ["blocked", "Blocked", "Nothing is blocked", "A session is blocked when a permission or sign-in is missing."],
 ];
 const UNDONE = "sessions-undone";
-const later = () => useShell.getState().say("Not built yet (Phase 5c)", "The agent workspace arrives in the next part. This prototype is simulated.", "neutral");
 const duration = (q: Session) => (q.mins < 1 ? "under 1 min" : `${q.mins} min`);
 
 export function Sessions() {
@@ -105,8 +103,8 @@ function Details({ q }: { q: Session }) {
       <div className={css.sessionActions}>
         {need && <Button key="review" variant="amber" onClick={() => s.openSession(q.id, true)}>Review request</Button>}
         <Button key="open" variant="primary" onClick={() => s.openSession(q.id)}>Open session</Button>
-        <Button key="summary" onClick={later}>View summary</Button>
-        <Button key="changes" onClick={later}>View changes</Button>
+        <Button key="summary" onClick={() => s.openSession(q.id, false, "session")}>View summary</Button>
+        <Button key="changes" onClick={() => s.openSession(q.id, false, "git")}>View changes</Button>
         {isLive(q)
           ? <Button key="stop" onClick={() => s.stopSession(q.id)}>Stop session</Button>
           : <Button key="remove" aria-describedby={UNDONE} onClick={() => s.removeSession(q.id)}>Remove from recent</Button>}
