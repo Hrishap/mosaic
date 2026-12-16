@@ -5,7 +5,8 @@ import { swapScheduler, useShell } from '../../store/shell'
 import { useHistory } from '../history/store'
 import { useNotify } from '../notify/store'
 import { useQuick } from '../quick/store'
-import { createModesStore } from './store'
+import { useAgents } from '../agents/store'
+import { createModesStore, useModes } from './store'
 
 const KEY = 'mosaic.modes.v1'
 const memory = () => {
@@ -36,6 +37,8 @@ beforeEach(() => {
   useHistory.setState(initialHistory, true)
   useNotify.getState().reset()
   useQuick.getState().reset()
+  useAgents.getState().reset()
+  useModes.getState().reset()
   useShell.getState().applyScene(initialShell())
 })
 
@@ -193,5 +196,45 @@ describe('visits and scenes', () => {
     m().reset()
     expect(storage.data.has(KEY)).toBe(false)
     expect(m().active).toBe('developer')
+  })
+})
+
+describe('preferred coding agent', () => {
+  const prefer = () => { m().editMode('study'); m().field('agent', 'gemini'); m().save() }
+  const def = () => useAgents.getState().def
+
+  it('changes the default only when the previewed change is applied, starts and sends nothing, and Undo restores it', () => {
+    prefer()
+    const sessions = useAgents.getState().sessions, notes = useNotify.getState().list
+    m().review('study')
+    expect(def()).toBe('claude')
+    m().apply(); run()
+    expect(def()).toBe('gemini')
+    expect(useAgents.getState().sessions).toBe(sessions)
+    expect(useNotify.getState().list).toBe(notes)
+    m().undo()
+    expect(def()).toBe('claude')
+  })
+  it('leaves a default chosen by hand alone when the switch did not change it', () => {
+    done()
+    useAgents.getState().makeDefault('gemini')
+    m().undo()
+    expect(def()).toBe('gemini')
+  })
+  it('is not changed by a quiet switch, which has no preview', () => {
+    prefer()
+    m().quickSwitch('study'); run()
+    expect(m().run?.state).toBe('done')
+    expect(def()).toBe('claude')
+  })
+  it('preferences save per mode, and a new session follows the active mode', () => {
+    const a = useAgents.getState()
+    a.edit({ byMode: { developer: 'gemini' } }); a.savePrefs()
+    const g = useModes.getState()
+    expect(g.list.find((x) => x.id === 'developer')!.agent).toBe('gemini')
+    expect(useAgents.getState().opts).not.toHaveProperty('byMode')
+    useModes.setState({ active: 'developer' })
+    useAgents.getState().newSession()
+    expect(useAgents.getState().form).toMatchObject({ agent: 'gemini', why: 'preferred in Developer mode' })
   })
 })

@@ -147,6 +147,15 @@ describe('starting', () => {
     expect(newForm(d, 'dev', 'codex')).toMatchObject({ agent: 'codex', why: 'chosen by you' })
     expect(newForm(d, 'dev', 'claude').why).toBe('your default agent')
   })
+  test('an active mode comes before the space and the default, when its agent is ready', () => {
+    const d = initialData()
+    const pref = { ...d, opts: { ...d.opts, bySpace: { ...d.opts.bySpace, dev: 'claude' as const } } }
+    const mode = { agent: 'gemini' as const, name: 'Developer' }
+    expect(newForm(pref, 'dev', undefined, 'devpulse', mode)).toMatchObject({ agent: 'gemini', why: 'preferred in Developer mode' })
+    expect(newForm(pref, 'dev', undefined, 'devpulse', { ...mode, agent: 'codex' })).toMatchObject({ agent: 'claude', why: 'preferred in this space' })
+    const ready = { ...d, st: { ...d.st, codex: 'ready' as const } }
+    expect(newForm(ready, 'dev', undefined, 'devpulse', { ...mode, agent: 'codex' })).toMatchObject({ agent: 'codex', why: 'preferred in Developer mode' })
+  })
   test.each([
     [{ agent: 'codex' as const }, 'Codex is not connected. Connect it first.'],
     [{ dir: '~/Projects/other' }, 'That folder is not available inside DevPulse. Use ~/Projects/devpulse or a folder in it.'],

@@ -1,11 +1,12 @@
 "use client";
 
-// Source: design/source/HubPrefs.dc.html. Preferred agent per Adaptive Mode arrives in 5c.
+// Source: design/source/HubPrefs.dc.html.
 import { useId } from "react";
 import { AGENT_IDS, agentName, type AgentId, type Opts, type ProfileId } from "../../features/agents/engine";
 import { PROFILES } from "../../features/agents/fixtures";
 import { isLive } from "../../features/agents/sessions";
 import { useAgents } from "../../features/agents/store";
+import { useModes } from "../../features/modes/store";
 import { Button } from "../../ui/Button";
 import css from "./Hub.module.css";
 
@@ -16,6 +17,7 @@ const DISPLAY = [["layout", "Arrange the workspace when a session opens"], ["spi
 export function Prefs() {
   const s = useAgents();
   const uid = useId();
+  const modes = useModes((m) => m.list);
   const d = s.draft ?? { def: s.def, ...s.opts };
   // A program that has not been added would be dropped as a default on reload.
   const agents = AGENT_IDS.filter((id) => id !== "agy" && (id !== "custom" || s.st.custom !== "missing"));
@@ -43,6 +45,17 @@ export function Prefs() {
               <label key={id} className={css.prefRow}>
                 <span className={css.grow}>{name}</span>
                 <select className={`${css.select} ${css.spaceSelect}`} aria-label={`Preferred agent for ${name}`} value={d.bySpace[id]} onChange={(e) => s.edit({ bySpace: { ...d.bySpace, [id]: e.target.value as AgentId | "" } })}>
+                  <option value="">Use the default</option>
+                  {options}
+                </select>
+              </label>
+            ))}
+            <h2 className={css.prefHead}>Preferred per Adaptive Mode</h2>
+            <p className={css.note}>An active mode’s preference comes before the workspace one.</p>
+            {modes.map((m) => (
+              <label key={m.id} className={css.prefRow}>
+                <span className={css.grow}>{m.name}</span>
+                <select className={`${css.select} ${css.spaceSelect}`} aria-label={`Preferred agent for ${m.name} mode`} value={d.byMode?.[m.id] ?? m.agent} onChange={(e) => s.edit({ byMode: { ...d.byMode, [m.id]: e.target.value as AgentId | "" } })}>
                   <option value="">Use the default</option>
                   {options}
                 </select>

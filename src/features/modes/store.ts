@@ -9,6 +9,8 @@ import { registerModeUndo, type UndoResult } from '../../store/undo'
 import { usePreferences } from '../../store/preferences'
 import { appScheduler, useShell } from '../../store/shell'
 import { useHistory } from '../history/store'
+import { agentName, type AgentId } from '../agents/engine'
+import { useAgents } from '../agents/store'
 import { canRead } from '../memory/engine'
 import { useMemory } from '../memory/store'
 import type { AppKey, Rules } from '../notify/engine'
@@ -28,6 +30,7 @@ type Storage_ = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 export type Before = {
   current: SpaceId; sets: Record<SpaceId, Win[]>; rules: Rules
   focus: boolean; focusMin: number; focusPreset: string; custom: { min: number; allow: Record<string, boolean> }
+  agent: AgentId | null // the default agent before the switch; null when the switch does not change it
   keep: Pick<ModesData, 'term' | 'web' | 'brk' | 'coll' | 'muted' | 'silenced' | 'hid' | 'startedFocus' | 'allowBy' | 'presenting' | 'active' | 'previous'>
 }
 export type Run = { id: string; source: 'config' | 'memory'; items: Item[]; at: number; state: 'running' | 'interrupted' | 'done'; quiet: boolean; before: Before; skipped: string[]; blocked: string[] }
@@ -39,7 +42,8 @@ export type ModesState = ModesData & {
 }
 type Actions = {
   review(id: string, o?: { source?: 'config' | 'memory'; layout?: string }): void
-  toggle(key: string): void; skipAll(off: boolean): void; setSource(s: 'config' | 'memory'): void; pickLayout(id: string): void
+  toggle(key: string): void; letAgents(): void; skipAll(off: boolean): void; setSource(s: 'config' | 'memory'): void; pickLayout(id: string): void
+  setAgents(by: Partial<Record<string, Mode['agent']>>): void
   apply(): void; stop(): void; resume(): void; abandon(undo: boolean): void; undo(): void; closeReview(): void
   quickSwitch(id: string): void
   newDraft(): void; editMode(id: string, step?: number): void; field(k: string, v?: unknown): void; capture(): void; save(): void; discard(): void
@@ -60,6 +64,7 @@ const dataOf = (s: ModesData): ModesData => ({
   muted: s.muted, silenced: s.silenced, hid: s.hid, startedFocus: s.startedFocus, allowBy: s.allowBy, presenting: s.presenting, n: s.n,
 })
 const WINDOW_KINDS = ['space', 'open', 'doc', 'layout']
+const QUIET_SKIPS = [...WINDOW_KINDS, 'agent']
 const KEEP = ['term', 'web', 'brk', 'coll', 'muted', 'silenced', 'hid', 'startedFocus', 'allowBy', 'presenting', 'active', 'previous'] as const
 
 // Effects on the other stores sit up here so the engine and the rest of this file stay plain.
@@ -73,7 +78,12 @@ const nameOf = (d: ModesData, id: string | null) => d.list.find((m) => m.id === 
 /** What is true on the desktop right now: the engine reads this and nothing else. */
 export function readWorld(display: boolean, brk: number): World {
   const sh = useShell.getState(), q = useQuick.getState(), rules = useNotify.getState().rules
+  const a = useAgents.getState()
   return {
+    agents: {
+      def: a.def, name: (id) => agentName(a, id), ready: (id) => a.st[id] === 'ready',
+      busy: [...new Set(a.sessions.filter((s) => s.phase === 'working' || s.phase === 'waiting').map((s) => s.agent))],
+    },
     current: sh.current, sets: sh.sets, installed, appName, collName, display, rules, focus: q.focus, focusMin: q.focusMin,
     brk, notifyOn: rules.on, folderOk: (path) => canRead(useMemory.getState(), path),
   }
@@ -109,7 +119,7 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
     const byId = (id: string | null) => get().list.find((m) => m.id === id)
     const world = () => readWorld(get().display, get().brk)
     const planFor = (id: string, source: 'config' | 'memory', skip: Record<string, boolean>, layout?: string | null): Plan | null => plan(get(), world(), id, source, skip, layout)
-    const before = (): Before => {
+    const before = (): Omit<Before, 'agent'> => {
       const sh = useShell.getState(), q = useQuick.getState(), s = get()
       return {
         current: sh.current, sets: copy(sh.sets), rules: copy(useNotify.getState().rules), focus: q.focus, focusMin: q.focusMin, focusPreset: q.focusPreset, custom: copy(q.custom) as Before['custom'],
@@ -158,6 +168,8 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
       if (kind === 'focus') { setFocus(!!op.v, Number((op as { min?: number }).min ?? 0)); return put({ startedFocus: !!op.v }) }
       if (kind === 'break') return put({ brk: Number(op.v) })
       if (kind === 'colls') return put({ coll: op.v as unknown as string[] })
+      // Still ready: an interrupted switch can be finished after the agent was disconnected.
+      if (kind === 'agent' && useAgents.getState().st[op.v as AgentId] === 'ready') useAgents.getState().makeDefault(op.v as AgentId, true)
     }
 
     const interrupt = () => { stop('run'); const r = get().run; if (r?.state === 'running') set({ run: { ...r, state: 'interrupted' } }) }
@@ -196,8 +208,9 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
       const p = planFor(id, source, skip, layout)
       if (!p) return
       // A quiet switch is settings only: windows, workspace and layout are never touched, whatever the list holds.
-      const items = p.items.filter((i) => i.on && !(quiet && WINDOW_KINDS.includes(i.key.split(':')[0])))
-      put({ run: { id, source, items, at: 0, state: 'running', quiet, before: before(), skipped: p.items.filter((i) => !items.includes(i)).map((i) => i.title), blocked: p.blocked.map((b) => b.title) }, card: null })
+      // Neither is the default agent, which changes only after a preview.
+      const items = p.items.filter((i) => i.on && !(quiet && QUIET_SKIPS.includes(i.key.split(':')[0])))
+      put({ run: { id, source, items, at: 0, state: 'running', quiet, before: { ...before(), agent: items.some((i) => i.key === 'agent') ? useAgents.getState().def : null }, skipped: p.items.filter((i) => !items.includes(i)).map((i) => i.title), blocked: p.blocked.map((b) => b.title) }, card: null })
       if (!quiet) open('modereview')
       tick()
     }
@@ -224,6 +237,7 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
       const keep = { ...b.keep }
       if (keep.active && !get().list.some((m) => m.id === keep.active)) keep.active = null
       if (keep.previous && !get().list.some((m) => m.id === keep.previous)) keep.previous = null
+      if (b.agent) useAgents.getState().makeDefault(b.agent, true)
       put({ ...keep, undoable: null, run: null })
     }
 
@@ -256,6 +270,7 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
         if (off) for (let n = 0; n < 4; n++) planFor(r.id, r.source, skip, r.layout)?.items.forEach((i) => { skip[i.key] = true })
         set({ rev: { ...r, skip } })
       },
+      letAgents() { const r = get().rev; if (r) set({ rev: { ...r, skip: { ...r.skip, '+agent': true, allow: false } } }) },
       setSource(source) { const r = get().rev; if (r) set({ rev: { ...r, source, skip: {} } }) },
       pickLayout(id) { const r = get().rev; if (r) set({ rev: { ...r, layout: id, skip: { ...r.skip, layout: false } } }) },
       apply() {
@@ -294,6 +309,7 @@ export function createModesStore(scheduler: Scheduler, storage?: Storage_, deps 
         start(id, 'config', {}, null, true)
       },
 
+      setAgents(by) { put({ list: get().list.map((m) => ({ ...m, agent: by[m.id] ?? m.agent })) }) },
       newDraft() { const id = `c${get().n + 1}`; ui({ page: 'edit', step: 0, msg: '', confirm: null }, { draft: blank(id), n: get().n + 1 }) },
       editMode(id, step = 0) { const m = byId(id); if (m) ui({ page: 'edit', sel: id, step, msg: '', confirm: null }, { draft: copy(m), rev: null }) },
       field(k, v) {
@@ -472,6 +488,7 @@ registerModeUndo((entry) => useModes.getState().undoEntry(entry))
 export function openTarget(act: string, v: unknown) {
   const sh = useShell.getState()
   if (act === 'store') { useSoftware.getState().openStore({ tab: 'discover', app: String(v).replace(/^x-/, '') as SoftId }); sh.open('store') }
+  else if (act === 'hub') useAgents.getState().openHub('detail', v as AgentId)
   else if (act === 'memory') useMemory.getState().show({ section: (typeof v === 'string' ? v : 'sources') as 'sources' })
   else if (act === 'notePrefs') { useNotify.getState().setView('prefs', 'general'); sh.setPanel('notify') }
   else if (act === 'capture') useModes.getState().capture()
@@ -482,6 +499,7 @@ export function fix(act: string, v: unknown, modeId: string) {
   const m = useModes.getState()
   if (act === 'important') return useNotify.getState().setRule({ important: true })
   if (act === 'display') return m.toggleDisplay()
+  if (act === 'allowAgent') return m.letAgents()
   m.closeReview()
   if (act === 'edit') { const o = v as { id?: string; step?: number } | null; m.editMode(o?.id ?? modeId, o?.step ?? 0); useShell.getState().open('modes') }
   else openTarget(act, v)

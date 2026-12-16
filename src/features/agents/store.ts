@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Scheduler } from '../../sim/scheduler'
 import { appScheduler, useShell } from '../../store/shell'
+import { useModes } from '../modes/store'
 import { useHistory } from '../history/store'
 import { useNotify } from '../notify/store'
 import { useSession } from '../session/store'
@@ -19,7 +20,7 @@ type Storage_ = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 export type Page = 'home' | 'add' | 'detail' | 'prefs' | 'rooms' | 'sessions' | 'launch'
 export type AgentSheet = { kind: 'grant' | 'install' | 'locate'; agent: AgentId } | { kind: 'session'; agent: AgentId; sid: string }
-export type Draft = Opts & { def: AgentId }
+export type Draft = Opts & { def: AgentId; byMode?: Record<string, AgentId | ''> }
 type View = { page: Page; detail: AgentId; sheet: AgentSheet | null; draft: Draft | null; saved: boolean; error: string; form: Form | null; formError: string; filter: 'all' | Phase; picked: string | null; file: Record<string, string>; fileView: boolean; openChange: string }
 export type AgentState = AgentData & View & { persist: boolean }
 type Actions = {
@@ -39,7 +40,7 @@ type Actions = {
   removeCustom(): void
   cycleLimit(id: AgentId, key: PermKey): void
   toggleShare(id: AgentId): void
-  makeDefault(id: AgentId): void
+  makeDefault(id: AgentId, quiet?: boolean): void
   edit(patch: Partial<Draft>): void
   savePrefs(): void
   clearFinished(): void
@@ -240,7 +241,8 @@ export function createAgentStore(
       },
       cycleLimit: (id, key) => put(engine.cycleLimit(get(), id, key)),
       toggleShare: (id) => put({ share: { ...get().share, [id]: !get().share[id] } }),
-      makeDefault(id) {
+      makeDefault(id, quiet) {
+        if (quiet) return put(engine.setDefault(get(), id)) // a mode switch or its Undo: the switch says it
         if (id === 'agy') return say('Not simulated', 'Antigravity CLI cannot be the default in this prototype.', 'amb')
         put(engine.setDefault(get(), id))
         say(`${agentName(get(), id)} is the default`, 'New agent terminals and “Ask agent” start with it.', 'mint')
@@ -249,7 +251,8 @@ export function createAgentStore(
       savePrefs() {
         const d = get().draft
         if (!d) return set({ saved: true })
-        const { def, ...opts } = d
+        const { def, byMode, ...opts } = d
+        if (byMode) useModes.getState().setAgents(byMode)
         put({ def: engine.setDefault(get(), def).def, opts, draft: null, saved: true })
       },
       // 'done' and 'stopped' are finished; a live session still needs the person.
@@ -260,7 +263,8 @@ export function createAgentStore(
       },
       newSession(agent, project) {
         if (agent === 'agy') return say('Not simulated', 'Antigravity CLI sessions are not part of this prototype.', 'amb')
-        const form = newForm(get(), useShell.getState().current, agent, project)
+        const modes = useModes.getState()
+        const form = newForm(get(), useShell.getState().current, agent, project, modes.list.find((m) => m.id === modes.active))
         get().openHub('launch')
         set({ form })
       },

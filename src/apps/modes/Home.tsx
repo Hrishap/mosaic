@@ -4,6 +4,7 @@ import { iconPath, SPACES, tintOf } from "../../features/modes/fixtures";
 import { docsOf, layoutIds, summaryOf } from "../../features/modes/form";
 import { previewOf } from "../../features/modes/preview";
 import { appName, installed, openTarget, readWorld, useModes } from "../../features/modes/store";
+import { useAgents } from "../../features/agents/store";
 import { useMemory } from "../../features/memory/store";
 import { useNotify } from "../../features/notify/store";
 import { useQuick } from "../../features/quick/store";
@@ -17,8 +18,9 @@ export function Home() {
   const m = useModes();
   const ctx = useCtx();
   useShell((s) => s.sets); useQuick((s) => s.focus); useNotify((s) => s.rules);
+  const def = useAgents((s) => s.def), st = useAgents((s) => s.st);
   const sel = m.list.find((x) => x.id === m.ui.sel) ?? m.list[0];
-  const pending = useMemo(() => plan(useModes.getState(), readWorld(m.display, m.brk), sel.id, "config", {}), [m, sel.id]);
+  const pending = useMemo(() => plan(useModes.getState(), readWorld(m.display, m.brk), sel.id, "config", {}), [m, sel.id, def, st]); // eslint-disable-line react-hooks/exhaustive-deps -- readWorld reads them
   const lay = m.ui.look?.id === sel.id ? m.ui.look.layout : sel.layout;
   const L = layoutIds(sel);
   const active = m.active === sel.id;

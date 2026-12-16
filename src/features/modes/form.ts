@@ -1,4 +1,5 @@
 // What the Modes window reads: the summary lines and the builder's steps. Pure; ported from Desktop.dc.html (modeSummary, modeForm, modeDocs, modeLayoutsFor).
+import type { AgentId } from '../agents/engine'
 import { APPS as NOTIFY_APPS } from '../notify/fixtures'
 import type { AppKey } from '../notify/engine'
 import { allowText, layoutOf, type Mode } from './engine'
@@ -9,6 +10,7 @@ export type Ctx = {
   colls: { id: string; name: string; n: number; files: string[] }[]
   folders: string[]; files: { id: string; name: string; path: string; ws: string }[]
   important: boolean; display: boolean
+  agentName(id: AgentId): string; agentReady(id: AgentId): boolean
 }
 export type Opt = { v: string | number; l: string; on?: boolean }
 export type Row =
@@ -46,11 +48,12 @@ export function summaryOf(d: Mode, ctx: Ctx): { k: string; v: string }[] {
     { k: 'Gets through Focus', v: allowText(d.allow).replace('nothing', 'No app') + ', plus system alerts as you set them' },
     { k: 'Sound and previews', v: (d.sound === 'silent' ? 'Notification sounds off' : d.sound === 'allowed' ? 'Only allowed sources chime' : 'Sound unchanged') + ' · ' + (d.previews === 'hide' ? 'previews hidden' : d.previews === 'show' ? 'previews shown' : 'previews unchanged') },
     { k: 'Focus', v: d.focus === 'on' ? `${d.focusMin} minutes of Do Not Disturb${d.breakEvery ? `, break reminder every ${d.breakEvery}` : ''}` : d.focus === 'off' ? 'Off' : 'Unchanged' },
+    { k: 'Default agent', v: d.agent ? ctx.agentName(d.agent) + (ctx.agentReady(d.agent) ? '' : ' (not set up)') : 'Unchanged' },
     { k: 'Memory highlights', v: d.colls.map((c) => ctx.colls.find((x) => x.id === c)?.name).filter(Boolean).join(', ') || 'None' },
   ]
 }
 
-const WHY: Partial<Record<AppKey, string>> = { terminal: 'Builds, test failures and git results', calendar: 'Events and meeting requests', system: 'Everyday system notices', downloads: 'Finished downloads and renders', browser: 'Page and site notices', software: 'Installs and updates', ai: 'Assistant results' }
+const WHY: Partial<Record<AppKey, string>> = { terminal: 'Builds, test failures and git results', agent: 'Coding agent approvals', calendar: 'Events and meeting requests', system: 'Everyday system notices', downloads: 'Finished downloads and renders', browser: 'Page and site notices', software: 'Installs and updates', ai: 'Assistant results' }
 const BASE: Record<string, string[]> = { developer: ['editor', 'terminal', 'browser', 'database', 'apitool', 'docs', 'git', 'logs'], study: ['reader', 'notes', 'browser', 'refs', 'writer'], creator: ['image', 'video', 'audio', 'design', 'three', 'files', 'browser', 'assets'], meeting: ['meeting', 'calendar', 'notes', 'slides', 'comms'] }
 
 /** The groups of one builder step (0 to 4). Step 5 is the review. */
@@ -106,6 +109,9 @@ export function formOf(d: Mode, step: number, ctx: Ctx): Group[] {
       seg('breakEvery', 'Break reminder', d.breakEvery, [[0, 'Off'], [25, 'Every 25'], [50, 'Every 50']]),
     ])
   } else if (step === 4) {
+    // A preference set in Agent preferences may be outside the usual three; it still has to show as chosen.
+    const agents = [...new Set<AgentId>(['claude', 'codex', 'gemini', ...(d.agent ? [d.agent] : [])])]
+    G('Preferred coding agent', 'Sets the default. Modes never start an agent or send it anything.', [seg('agent', 'Default agent', d.agent, [['', 'Unchanged'], ...agents.map((a): [string, string] => [a, ctx.agentName(a) + (ctx.agentReady(a) ? '' : ' · not set up')])])])
     G('Memory', 'Highlights material you already allowed. A mode never widens access.', [
       ...ctx.colls.map((c) => check(`coll:${c.id}`, c.name, d.colls.includes(c.id), `${c.n} ${c.n === 1 ? 'item' : 'items'}`)),
       ...(ctx.colls.length ? [] : [info('No collections yet', 'Create them in Memory.', 'memory', 'context', 'Open Memory')]),

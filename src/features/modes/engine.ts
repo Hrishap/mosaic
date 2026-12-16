@@ -1,5 +1,6 @@
 // Pure Adaptive Modes rules, ported from design/source/Desktop.dc.html (modePlan, modeCheck, modeHintFor, modeMemoryOf).
 // No store is imported: the caller passes a World snapshot.
+import { AGENT_IDS, type AgentId } from '../agents/engine'
 import { APPS } from '../notify/fixtures'
 import type { AppKey, Rules } from '../notify/engine'
 import type { SpaceId } from '../../shell/fixtures'
@@ -19,15 +20,18 @@ export type World = {
   current: SpaceId; sets: Record<SpaceId, Win[]>
   installed: (app: string) => boolean; folderOk: (path: string) => boolean
   appName: (app: string) => string; collName: (id: string) => string | undefined
+  agents: { def: AgentId; name: (id: AgentId) => string; ready: (id: AgentId) => boolean; busy: AgentId[] }
   spaces?: typeof SPACES; display: boolean; rules: Rules; focus: boolean; focusMin: number; brk: number; notifyOn: boolean
 }
 export type Item = { key: string; kind: 'space' | 'open' | 'layout' | 'doc' | 'setting'; title: string; detail: string; step: 1 | 2 | 3 | 4; op: unknown; on: boolean }
-export type Blocked = { title: string; detail: string; label: string; act: 'edit' | 'store' | 'memory'; v: unknown }
-export type Note = { tone: 'amb' | 'mint'; title: string; detail: string; label: string; act: 'notePrefs' | 'important' | 'display' | ''; v: null }
+export type Blocked = { title: string; detail: string; label: string; act: 'edit' | 'store' | 'memory' | 'hub'; v: unknown }
+export type Note = { tone: 'amb' | 'mint'; title: string; detail: string; label: string; act: 'notePrefs' | 'important' | 'display' | 'allowAgent' | ''; v: null }
 export type Plan = { mode: Mode; target: SpaceId; items: Item[]; blocked: Blocked[]; notes: Note[]; already: string[]; hidden: string[]; fromMem: boolean; layout: Layout | null }
 export type Hint = { key: string; mode: string; title: string; why: string }
 
 const NAME_MAX = 40
+// The agents a mode may prefer: Antigravity cannot be the default in this prototype.
+const MODE_AGENTS: readonly Mode['agent'][] = AGENT_IDS.filter((a) => a !== 'agy')
 const APP_KEYS = Object.keys(APPS) as AppKey[]
 
 export const layoutOf = (mode: Mode, id: string): Layout | null => mode.saved.find((x) => x.id === id) ?? LAYOUTS[id] ?? null
@@ -44,6 +48,7 @@ export function plan(d: ModesData, w: World, id: string, source: 'config' | 'mem
   if (!base) return null
   const mem = d.memory[id], fromMem = source === 'memory' && !!mem
   const mode: Mode = { ...base, ...(fromMem ? mem.cfg : {}) }
+  if (skip['+agent']) mode.allow = { ...mode.allow, agent: true } // "Let agent approvals through"
   const items: Item[] = [], blocked: Blocked[] = [], notes: Note[] = [], already: string[] = [], sk = skip
   const add = (key: string, kind: Item['kind'], title: string, detail: string, step: Item['step'], op: unknown) => items.push({ key, kind, title, detail, step, op, on: !sk[key] })
   const block = (title: string, detail: string, label: string, act: Blocked['act'], v: unknown = null) => blocked.push({ title, detail, label, act, v })
@@ -120,7 +125,17 @@ export function plan(d: ModesData, w: World, id: string, source: 'config' | 'mem
   if (mode.focus === 'on' && (!w.focus || w.focusMin !== mode.focusMin)) add('focus', 'setting', `Start Focus for ${mode.focusMin} minutes`, 'Turns Do Not Disturb on. It never blocks an app, and you can end it at any time.', 3, { v: true, min: mode.focusMin })
   else if (w.focus && (mode.focus === 'off' || (mode.focus === 'keep' && d.startedFocus))) add('focus', 'setting', 'End Focus', mode.focus === 'off' ? 'This mode runs without Do Not Disturb.' : 'The last mode started it.', 3, { v: false })
   if (mode.breakEvery !== w.brk) add('break', 'setting', mode.breakEvery ? `Remind me to take a break every ${mode.breakEvery} minutes` : 'Turn break reminders off', 'A reminder only. Nothing pauses or locks.', 3, { v: mode.breakEvery })
+  const ag = w.agents
+  if (mode.agent && ag.def !== mode.agent) {
+    if (!ag.ready(mode.agent)) block(`${ag.name(mode.agent)} is not set up`, 'It cannot be made the default yet. Nothing is installed or signed in for you.', 'Open Agent Hub', 'hub', mode.agent)
+    else add('agent', 'setting', `Make ${ag.name(mode.agent)} the default agent`, 'Nothing is started and nothing is sent to its provider.', 4, { v: mode.agent })
+  }
   if (mode.colls.join() !== d.coll.join()) { const names = mode.colls.map(w.collName).filter(Boolean); add('colls', 'setting', names.length ? `Highlight in Memory: ${names.join(', ')}` : 'Clear Memory highlights', 'Highlighting only. No folder permission changes.', 4, { v: [...mode.colls] }) }
+  if (ag.busy.length) {
+    const has = (k: string) => items.find((i) => i.on && i.key === k)
+    const focus = has('focus'), held = (focus ? !!(focus.op as { v: boolean }).v : w.focus) && !(has('allow') ? mode.allow : r.allow).agent
+    notes.push({ tone: held ? 'amb' : 'mint', title: `${ag.busy.map(ag.name).join(', ')}${ag.busy.length === 1 ? ' is' : ' are'} still at work`, detail: `The session keeps running through the switch.${held ? ' With these choices its approval requests would be held during Focus.' : ' Its approval requests still reach you.'}`, label: held ? 'Let agent approvals through' : '', act: 'allowAgent', v: null })
+  }
   if (!w.notifyOn) notes.push({ tone: 'amb', title: 'Conflict: notifications are turned off', detail: 'Your system setting wins, so this mode’s allow list has no effect.', label: 'Open notification settings', act: 'notePrefs', v: null })
   if (!r.important) notes.push({ tone: 'amb', title: 'Conflict: important system alerts are held', detail: 'You turned this off in Notification settings. A mode will not change it silently.', label: 'Deliver them again', act: 'important', v: null })
   if ((mode.display === 'external' || layout?.display === 'external') && !w.display) notes.push({ tone: 'amb', title: 'External display not connected', detail: 'This layout was saved for a second screen. It will use this screen, and the saved layout is kept.', label: 'Simulate connecting it', act: 'display', v: null })
@@ -176,7 +191,7 @@ function readMode(x: unknown): Mode | null {
     custom: x.custom === true, roles, open: flags(x.open), space, switchSpace: x.switchSpace === true, projectDir: dirs[0], termDir: dirs[1], outDir: dirs[2], webUrl: str(x.webUrl), docsUrl: str(x.docsUrl), tabs: str(x.tabs),
     layouts: strs(x.layouts), layout: str(x.layout), saved, display: oneOf(['here', 'external'] as const, x.display, 'here'), allow: Object.fromEntries(Object.entries(flags(x.allow)).filter(([k]) => APP_KEYS.some((a) => a === k))),
     sound: oneOf(['keep', 'silent', 'allowed'] as const, x.sound, 'keep'), previews: oneOf(['keep', 'hide', 'show'] as const, x.previews, 'keep'), focus: oneOf(['keep', 'on', 'off'] as const, x.focus, 'keep'),
-    focusMin: num(x.focusMin, 50), breakEvery: num(x.breakEvery, 0), colls: strs(x.colls), docs: strs(x.docs),
+    agent: oneOf(MODE_AGENTS, x.agent, '' as Mode['agent']), focusMin: num(x.focusMin, 50), breakEvery: num(x.breakEvery, 0), colls: strs(x.colls), docs: strs(x.docs),
   })
 }
 
