@@ -147,6 +147,8 @@ export function createAIStore(scheduler: Scheduler) {
     // Why the task's source may not be read right now, or null. Checked when planning, approving and before each step.
     const blocked = (task: TaskId) => {
       const source = PLAN_SOURCE[task]
+      // In session mode the window shows the agent's file, so the person's own app may not be planned from or cited.
+      if (aiBlind(source)) return `${APPS[source].name} is showing a session file; choose Your editor.`
       const { off, sent } = get()
       if (!isOff(off, sent, source)) return null
       // The exclusion outlives the chip: a window not open, minimized or in another space has none to press.

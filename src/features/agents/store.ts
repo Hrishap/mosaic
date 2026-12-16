@@ -54,6 +54,7 @@ type Actions = {
   review(id: string): void
   focusSession(id: string): void
   openSession(id: string, sheet?: boolean, show?: 'git' | 'session'): void
+  arrange(id: string): void
   setFilter(filter: AgentState['filter']): void
   pick(id: string): void
   showFile(path: string): void
@@ -96,6 +97,9 @@ const dataOf = ({ st, def, share, limits, custom, used, opts, sessions, focus, s
 const record = (title: string, detail: string, before: string, after: string, why: string) =>
   useHistory.getState().record({ cat: 'Agent', title, detail, before, after, can: false, why })
 const say = (title: string, body: string, tone: 'mint' | 'amb') => useShell.getState().say(title, body, tone)
+
+/** Whether a space already holds the session workspace. */
+export const arranged = (wins: { app: string }[]) => wins.some((w) => w.app === 'session') && wins.some((w) => w.app === 'agent')
 
 /** `visiting` and `onDesktop` are read at call time so tests can pass their own. */
 export function createAgentStore(
@@ -357,12 +361,9 @@ export function createAgentStore(
         if (!q) return
         const space = PROJECTS[q.project].space, now = get().sheet
         if (space && space !== useShell.getState().current) useShell.getState().setSpace(space)
-        const sh = useShell.getState(), wins = sh.sets[sh.current]
-        const has = wins.some((w) => w.app === 'session') && wins.some((w) => w.app === 'agent')
-        if (get().opts.layout && !has) {
-          sh.applyPreset('workspace') // through the shell, so Arrange can undo it
-          if (q.project !== 'devpulse' && !wins.some((w) => w.app === 'web')) sh.minimize('web')
-        } else sh.open('agent')
+        const sh = useShell.getState()
+        if (get().opts.layout && !arranged(sh.sets[sh.current])) get().arrange(id)
+        else sh.open('agent')
         sh.minimize('hub')
         if (show) sh.open(show)
         sh.setLayer(null)
@@ -370,6 +371,16 @@ export function createAgentStore(
         sh.closeToast()
         set({ fileView: true, sheet: sheet && q.phase === 'waiting' ? { kind: 'session', agent: q.agent, sid: id } : now?.kind === 'session' ? null : now })
         get().focusSession(id)
+      },
+      // Only from a click: openSession, or the terminal's "Open beside editor".
+      arrange(id) {
+        const q = find(id)
+        if (!q) return
+        const sh = useShell.getState(), wins = sh.sets[sh.current]
+        sh.applyPreset('workspace') // through the shell, so Arrange can undo it
+        if (q.project !== 'devpulse' && !wins.some((w) => w.app === 'web')) sh.minimize('web')
+        sh.minimize('hub')
+        set({ fileView: true })
       },
       setFilter: (filter) => set({ filter, picked: null }),
       pick: (picked) => set({ picked }),

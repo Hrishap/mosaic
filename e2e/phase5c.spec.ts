@@ -64,6 +64,47 @@ test("with the arrangement off, the terminal offers to open beside the editor", 
   await expect(win(page, "project")).toHaveCount(0);
   await win(page, "agent").getByRole("button", { name: "Open beside editor" }).click();
   for (const app of APPS) await expect(win(page, app)).toBeVisible();
+  await expect(win(page, "agent").getByRole("button", { name: "Open beside editor" })).toHaveCount(0);
   await win(page, "agent").getByRole("button", { name: "+ New session" }).click();
   await expect(win(page, "hub").getByRole("heading", { name: "New session" })).toBeVisible();
+});
+
+/** The finished sample session, picked in the Session manager. */
+async function sample(page: Page) {
+  await boot(page);
+  await page.getByRole("navigation", { name: "Spine" }).getByRole("button", { name: /Agent Hub/ }).click();
+  const hub = win(page, "hub");
+  await hub.getByRole("navigation", { name: "Agent Hub sections" }).getByRole("button", { name: /^Sessions/ }).click();
+  await hub.getByRole("button", { name: /^Menu scoring tests/ }).click();
+}
+
+test("View summary from the Session manager raises the session overview", async ({ page }) => {
+  await sample(page);
+  await win(page, "hub").getByRole("button", { name: "View summary" }).click();
+  await expect(win(page, "session")).toContainText("3 files changed");
+  await expect(win(page, "session").locator("[data-wintab]")).toHaveAttribute("data-active", "true");
+  await expect(win(page, "hub")).toBeHidden();
+});
+
+test("Start again from the terminal prefills the launch form", async ({ page }) => {
+  await sample(page);
+  await win(page, "hub").getByRole("button", { name: "Open session" }).click();
+  await win(page, "agent").getByRole("button", { name: "Start again" }).click();
+  await expect(win(page, "hub").getByRole("heading", { name: "New session" })).toBeVisible();
+  await expect(win(page, "hub").getByLabel("Initial task")).toHaveValue("Write tests for menu scoring");
+  await expect(win(page, "hub").getByLabel("Session name")).toHaveValue("Menu scoring tests");
+});
+
+test("a short added line is tinted across the whole scroll width", async ({ page }) => {
+  await sample(page);
+  await win(page, "hub").getByRole("button", { name: "View changes" }).click();
+  await page.evaluate(() => (window as unknown as { __shell: { getState(): { nudgeSize(a: string, w: number, h: number): void } } }).__shell.getState().nudgeSize("git", -320, 0));
+  const diff = win(page, "git").getByRole("group", { name: /^Diff of/ });
+  const size = await diff.evaluate((pane) => {
+    const added = [...pane.querySelectorAll<HTMLElement>('[data-d="+"]')];
+    const short = added.reduce((a, b) => (b.textContent!.length < a.textContent!.length ? b : a));
+    return { row: short.offsetWidth, scroll: pane.scrollWidth, client: pane.clientWidth };
+  });
+  expect(size.scroll).toBeGreaterThan(size.client); // otherwise the check proves nothing
+  expect(size.row).toBe(size.scroll);
 });

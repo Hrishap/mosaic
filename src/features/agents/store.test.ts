@@ -512,6 +512,15 @@ describe('the workspace', () => {
     run('moodmenu')
     expect(win('web')?.min).toBe(true)
   })
+  it('arranging on request does what opening does: Browser and Hub out of the way, session file shown', () => {
+    useShell.setState({ sets: { ...shell().sets, dev: [] } })
+    s.setState({ opts: { ...s.getState().opts, layout: false } })
+    const id = run('moodmenu')
+    s.getState().ownEditor()
+    shell().open('hub')
+    s.getState().arrange(id)
+    expect([win('web')?.min, win('hub')?.min, win('project')?.min, s.getState().fileView]).toEqual([true, true, false, true])
+  })
   it('raises the window asked for after arranging', () => {
     const id = run()
     s.getState().openSession(id, false, 'git')

@@ -6,7 +6,8 @@ import { agentName } from "../../features/agents/engine";
 import { AGENTS, PHASE } from "../../features/agents/fixtures";
 import { PROJECTS, SCRIPTS } from "../../features/agents/scripts";
 import { canAllow, isLive, isOpen, type Session } from "../../features/agents/sessions";
-import { useAgents } from "../../features/agents/store";
+import { arranged, useAgents } from "../../features/agents/store";
+import { useWindowSpace } from "../../shell/Window";
 import { useShell } from "../../store/shell";
 import { Button } from "../../ui/Button";
 import { useHeldFocus } from "../../ui/useHeldFocus";
@@ -18,7 +19,11 @@ export default function AgentApp() {
   const focus = useAgents((s) => s.focus);
   const q = sessions.find((x) => x.id === focus);
   const tabs = sessions.filter((x) => isOpen(x) || x.id === focus);
-  const arranges = useAgents((s) => s.opts.layout);
+  // With the arrangement off in Agent Hub, the person can still ask for it here, until it is in place.
+  const off = useAgents((s) => !s.opts.layout);
+  const space = useWindowSpace();
+  const placed = useShell((s) => arranged(s.sets[space]));
+  const offer = !!q && off && !placed;
 
   const root = useRef<HTMLDivElement>(null);
   const onFocus = useHeldFocus(root);
@@ -32,9 +37,8 @@ export default function AgentApp() {
     <div ref={root} className={css.root} data-theme="dark" data-agent-body="" tabIndex={-1} onFocus={onFocus}>
       <div className={css.tabs} role="group" aria-label="Open agent sessions">
         {tabs.map((x) => <Tab key={x.id} q={x} on={x.id === focus} />)}
-        {/* The arrangement is off in Agent Hub: this click is the person asking for it once. */}
-        {q && !arranges && <button type="button" className={`${css.more} ${css.push}`} onClick={() => useShell.getState().applyPreset("workspace")}>Open beside editor</button>}
-        <button type="button" className={`${css.more} ${q && !arranges ? "" : css.push}`} onClick={() => useAgents.getState().newSession()}>+ New session</button>
+        {offer && <button type="button" className={`${css.more} ${css.push}`} onClick={() => useAgents.getState().arrange(q.id)}>Open beside editor</button>}
+        <button type="button" className={`${css.more} ${offer ? "" : css.push}`} onClick={() => useAgents.getState().newSession()}>+ New session</button>
       </div>
       <p className={css.label}>Sample session drawn by MOSAIC. Not the provider’s interface.</p>
       {q ? <View q={q} /> : <Empty sessions={sessions} />}

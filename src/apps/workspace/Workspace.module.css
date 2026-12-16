@@ -49,8 +49,8 @@
 
 .pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--art-deep); color: var(--tx); }
 .paneHead { flex: none; display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-bottom: 1px solid var(--line); font: 400 11px var(--font-mono); color: var(--mu); }
-/* the grid column is as wide as the longest line, so row tints span the whole scroll width */
-.code { display: grid; grid-template-columns: minmax(100%, max-content); align-content: start; flex: 1; min-height: 0; overflow: auto; padding: 6px 0; font-family: var(--font-mono); line-height: 1.75; user-select: text; }
+/* one column, as wide as the pane or the longest line if that is wider, so row tints span the whole scroll width */
+.code { display: grid; grid-template-columns: minmax(max-content, 1fr); align-content: start; flex: 1; min-height: 0; overflow: auto; padding: 6px 0; font-family: var(--font-mono); line-height: 1.75; user-select: text; }
 .line { display: flex; white-space: pre; padding: 0 12px; }
 .line[data-d="+"] { background: var(--mintbg); }
 .line[data-d="-"] { background: color-mix(in srgb, var(--red) 14%, transparent); }
