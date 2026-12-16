@@ -373,7 +373,7 @@ export function createAgentStore(
         useShell.getState().open('code')
       },
       ownEditor: () => set({ fileView: false }),
-      pickChange: (path) => set({ openChange: get().openChange === path ? '' : path }),
+      pickChange: (openChange) => set({ openChange }),
       // Sign out, restart or a visit: no install or sign-in carries on.
       idle() {
         stopAll()

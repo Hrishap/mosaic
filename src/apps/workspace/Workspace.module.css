@@ -27,7 +27,9 @@
 .tree { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; font: 400 12px var(--font-mono); }
 .dir { padding-block: 3px; font-weight: 700; line-height: 20px; color: var(--mu); }
 .node { display: flex; align-items: center; gap: var(--space-2); width: 100%; height: 27px; padding-right: 12px; border: 0; background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; }
-.node[aria-pressed="true"], .change[aria-pressed="true"] { background: var(--win3); }
+/* --red on --win3 is under 4.5:1 in dark, so the tree, which has a red D, selects on --win2 */
+.node[aria-pressed="true"] { background: var(--win2); font-weight: 700; }
+.change[aria-pressed="true"] { background: var(--win3); }
 .node:hover, .change:hover { filter: brightness(1.12); }
 .node > span:first-child { flex: 1; min-width: 0; }
 .node [data-st="D"]:first-child { text-decoration: line-through; }
@@ -48,7 +50,7 @@
 .pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--art-deep); color: var(--tx); }
 .paneHead { flex: none; display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-bottom: 1px solid var(--line); font: 400 11px var(--font-mono); color: var(--mu); }
 .code { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; font-family: var(--font-mono); line-height: 1.75; user-select: text; }
-.line { display: flex; white-space: pre; padding: 0 12px; }
+.line { display: flex; width: max-content; min-width: 100%; white-space: pre; padding: 0 12px; }
 .line[data-d="+"] { background: var(--mintbg); }
 .line[data-d="-"] { background: color-mix(in srgb, var(--red) 14%, transparent); }
 .ln { flex: none; width: 30px; padding-right: 8px; text-align: right; color: var(--mu); }

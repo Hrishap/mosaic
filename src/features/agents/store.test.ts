@@ -468,12 +468,12 @@ describe('workspace view', () => {
     s.getState().ownEditor()
     expect(s.getState().fileView).toBe(false)
   })
-  it('pickChange toggles the open diff and leaves the Session manager pick alone', () => {
+  it('pickChange sets the open diff and leaves the Session manager pick alone', () => {
     s.getState().pick('s2')
     s.getState().pickChange('a.ts')
     expect(s.getState().openChange).toBe('a.ts')
     s.getState().pickChange('a.ts')
-    expect(s.getState().openChange).toBe('')
+    expect(s.getState().openChange).toBe('a.ts')
     expect(s.getState().picked).toBe('s2')
   })
 })

@@ -30,7 +30,7 @@ export default function File() {
             <div key={i} className={css.line} data-d={mark}>
               <span className={css.ln}>{numbers[i]}</span>
               {/* the number column shows removals; additions need their own sign */}
-              <span aria-hidden="true" className={css.sign}>{mark}</span>
+              <span className={css.sign}>{mark === "+" ? mark : ""}</span>
               <span>{line}</span>
             </div>
           ))}
