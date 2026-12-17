@@ -40,7 +40,7 @@ export function Copies({ r, tasks }: { r: Room; tasks: TaskView[] }) {
         )}
         <div className={css.tree}>
           {tasks.map((q) => (
-            <button key={q.id} type="button" className={css.copyRow} style={agentVar(q.colour)} aria-pressed={q.id === t?.id} aria-label={`${q.name} working copy ${q.branch}`} onClick={() => setPick({ tid: q.id })}>
+            <button key={q.id} type="button" className={css.copyRow} style={agentVar(q.colour)} aria-pressed={q.id === t?.id} onClick={() => setPick({ tid: q.id })}>
               <AgentTile id={q.agent} size={30} />
               <span className={css.grow}>
                 <strong className={css.mono}>{q.branch}</strong>
@@ -65,8 +65,8 @@ export function Copies({ r, tasks }: { r: Room; tasks: TaskView[] }) {
                 return (
                   <div key={path}>
                     {dirs.map((d) => <p key={d.dir} style={{ paddingLeft: 14 + d.k * 16 }}><strong>{d.name}/</strong></p>)}
-                    <button type="button" disabled={!f} style={{ paddingLeft: 14 + (parts.length - 1) * 16 }} aria-pressed={f ? cur?.path === path : undefined} aria-label={path + (f ? `, ${KIND[f.st]}` : ", unchanged")} onClick={() => setPick({ tid: t.id, path })}>
-                      <span>{parts.at(-1)}</span><strong>{f?.st}</strong>
+                    <button type="button" disabled={!f} style={{ paddingLeft: 14 + (parts.length - 1) * 16 }} aria-pressed={f ? cur?.path === path : undefined} onClick={() => setPick({ tid: t.id, path })}>
+                      <span>{parts.at(-1)}</span><strong>{f?.st}</strong><span className={hub.sr}>{f ? KIND[f.st] : "unchanged"}</span>
                     </button>
                   </div>
                 );

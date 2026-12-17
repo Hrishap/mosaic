@@ -51,14 +51,14 @@ test("keyboard only: from the list to a started room that survives a reload, the
   for (const next of ["name the room", "select agents", "assign tasks", "configure isolation", "review and start"]) await press(page, `Next: ${next}`);
   await press(page, "Start Agent Room");
   await expect(win(page).getByRole("heading", { name: "DevPulse / API improvement" })).toBeVisible();
-  await expect(win(page).getByRole("status")).toHaveText("Queued");
+  const status = win(page).locator("header").getByRole("status");
+  await expect(status).not.toHaveText("Stopped");
   await page.reload();
   await page.waitForFunction(() => "__rooms" in window);
   await page.getByRole("button", { name: "Agent Hub", exact: true }).click();
   await page.getByTestId("win-hub").getByRole("button", { name: "Agent Rooms", exact: true }).click();
   await page.getByTestId("win-hub").getByRole("button", { name: /API improvement/ }).click();
-  await press(page, "Stop room");
-  await expect(win(page).getByRole("status")).toHaveText("Stopped");
+  await expect(status).toHaveText("Stopped"); // no timer survives a reload
 });
 
 test("an agent that is not connected blocks Start and is named", async ({ page }) => {

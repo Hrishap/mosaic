@@ -1,6 +1,6 @@
 "use client";
 
-// Source: design/source/RoomTracks.dc.html. Project context, one lane per task, activity and the shared instruction.
+// Source: design/source/RoomTracks.dc.html, the detailed overview. Project context, one lane per task, activity and the shared instruction.
 import { useState } from "react";
 import { AGENTS } from "../../features/agents/fixtures";
 import { filesOf, projectsOf, type Room } from "../../features/rooms/engine";
@@ -57,7 +57,7 @@ function Lane({ r, t }: { r: Room; t: TaskView }) {
           <p className={css.mu}>Latest</p>
           <p><strong>{t.st === "queued" ? t.stage : t.op}</strong></p>
           {t.st === "waiting" && <Button size={32} variant="amber" aria-label={`Review request from ${t.name}`} onClick={() => s.ask(r.id, t.id)}>Review request</Button>}
-          {t.st === "failed" && <Button size={32} aria-label={`Retry ${t.name}`} onClick={() => s.act("retry", t.id)}>Retry task</Button>}
+          {t.st === "failed" && <Button size={32} aria-label={`Retry task ${t.name}`} onClick={() => s.act("retry", t.id)}>Retry task</Button>}
         </div>
         <div role="group" aria-label={`${t.name} latest output`} className={css.peek} data-theme="dark">
           {peek(t).map(([text, cls], i) => <p key={i} data-cls={cls}>{text || " "}</p>)}
@@ -81,7 +81,7 @@ export function Tracks({ r, tasks }: { r: Room; tasks: TaskView[] }) {
         <aside aria-label="Shared project context" className={css.context} tabIndex={0}>
           <h2>Agents</h2>
           {tasks.map((t) => (
-            <button key={t.id} type="button" className={css.who} aria-label={`${t.name}, ${t.state}. Open session ${t.n}`} onClick={() => s.openSession(t.id)}>
+            <button key={t.id} type="button" className={css.who} onClick={() => s.openSession(t.id)}>
               <AgentTile id={t.agent} size={26} /><span><strong>{t.name}</strong><span className={css.mu}>{t.state}</span></span>
             </button>
           ))}

@@ -90,10 +90,10 @@ export function RoomView() {
       {s.err && !open && <p role="alert" className={css.alert}>{s.err}</p>}
       {s.msg && <p role="status" className={css.msg}>{s.msg}</p>}
       {open ? <Session key={open.id} r={r} t={open} view={s.ses!.view} file={s.ses!.file} />
-        : tab[0] === "tracks" ? <Tracks r={r} tasks={tasks} />
+        : tab[0] === "tracks" ? <div className={css.fill}><Detailed r={r} tasks={tasks} /></div>
         : tab[0] === "tasks" ? <Tasks r={r} tasks={tasks} />
         : tab[0] === "copies" ? <Copies r={r} tasks={tasks} />
-        : tab[0] === "overview" && detail ? <div className={css.fill}><Detailed r={r} tasks={tasks} /></div>
+        : tab[0] === "overview" && detail ? <Tracks r={r} tasks={tasks} />
         : (
           <div className={css.body}>
             {tab[0] === "overview" ? <Simple r={r} tasks={tasks} detail={() => setDetail(true)} />

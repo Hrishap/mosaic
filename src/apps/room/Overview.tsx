@@ -1,6 +1,6 @@
 "use client";
 
-// Source: design/source/AppRoom.dc.html (simple view) and RoomLive.dc.html (detailed view). Everything shown is simulated.
+// Source: design/source/AppRoom.dc.html (simple view) and RoomLive.dc.html (the Agent tracks tab). Everything shown is simulated.
 import { useState, type CSSProperties } from "react";
 import type { Room } from "../../features/rooms/engine";
 import { useRooms } from "../../features/rooms/store";

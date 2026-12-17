@@ -79,13 +79,13 @@ function Detail({ t, tasks, locked }: { t: TaskView; tasks: TaskView[]; locked: 
       <div className={css.row}>{PICKS.filter((a) => ready[a] === "ready" || a === t.agent).map((a) => <Seg key={a} on={a === t.agent} label={`Assign to ${AGENTS[a].name}`} disabled={locked} onClick={() => s.act("reassign", t.id, a)}>{AGENTS[a].name}</Seg>)}</div>
       <h3 className={css.h2}>Depends on</h3>
       <div className={css.row}>
-        {tasks.filter((o) => o.id !== t.id).map((o) => <Seg key={o.id} on={t.deps.includes(o.id)} label={`Task ${t.n} depends on task ${o.n}`} disabled={locked} onClick={() => s.act("toggleTaskDep", t.id, o.id)}>{t.deps.includes(o.id) ? "✓" : "+"} Task {o.n}: {o.title}</Seg>)}
+        {tasks.filter((o) => o.id !== t.id).map((o) => <Seg key={o.id} on={t.deps.includes(o.id)} disabled={locked} onClick={() => s.act("toggleTaskDep", t.id, o.id)}>{t.deps.includes(o.id) ? "✓" : "+"} Task {o.n}: {o.title}</Seg>)}
         {tasks.length < 2 && <span className={css.mu}>No other task to depend on.</span>}
       </div>
       <h3 className={css.h2}>Changed files</h3>
       {!t.files.length && <p className={css.mu}>None yet.</p>}
       {t.files.map((f) => (
-        <button key={f.path} type="button" className={css.changed} aria-label={`Inspect ${f.path}`} onClick={() => s.openSession(t.id, "changes", f.path)}>
+        <button key={f.path} type="button" className={css.changed} onClick={() => s.openSession(t.id, "changes", f.path)}>
           <strong>{f.st}</strong><span className={css.grow}>{f.path}</span><span className={css.mu}>+{f.add} −{f.del}</span>
         </button>
       ))}
