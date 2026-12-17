@@ -6,6 +6,7 @@ import { effectiveTheme } from "../../shell/scenes";
 import { useSession } from "../../features/session/store";
 import { sources, summary } from "../../features/memory/engine";
 import { useAgents } from "../../features/agents/store";
+import { useRooms } from "../../features/rooms/store";
 import { useMemory } from "../../features/memory/store";
 import { useModes } from "../../features/modes/store";
 import { hintFor } from "../../features/modes/engine";
@@ -248,6 +249,7 @@ function Session() {
     useMemory.getState().reset(); // likewise
     useModes.getState().reset();
     useAgents.getState().reset(); // likewise
+    useRooms.getState().reset();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full reload is the point: it re-reads the cleared storage
     window.location.assign(`${window.location.origin}/`);
   };

@@ -13,6 +13,7 @@ import HubApp from '../apps/hub/App'
 import ModesApp from '../apps/modes/App'
 import MemoryApp from '../apps/memory/App'
 import NotesApp from '../apps/notes/App'
+import RoomApp from '../apps/room/App'
 import ReaderApp from '../apps/reader/App'
 import SafeApp from '../apps/safe/App'
 import SoftApp from '../apps/soft/App'
@@ -56,6 +57,7 @@ export const APP_BODY: Record<AppId, ComponentType> = {
   git: GitWindow,
   logs: LogsApp,
   hub: HubApp,
+  room: RoomApp,
   agent: AgentApp,
   project: Project,
   session: Overview,

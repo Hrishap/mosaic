@@ -8,6 +8,7 @@ import { useModes } from '../modes/store'
 import { useNotify } from '../notify/store'
 import { useQuick } from '../quick/store'
 import { useAgents } from '../agents/store'
+import { useRooms } from '../rooms/store'
 import { useAI } from '../ai/store'
 import { useHistory } from '../history/store'
 import type { Prefs } from '../preferences/engine'
@@ -79,6 +80,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       useMemory.getState().visit()
       useModes.getState().visit()
       useAgents.getState().visit()
+      useRooms.getState().visit()
       if (ai) usePreferences.setState({ ai }) // not persisted: a reload returns to the saved choice
     }
     const unhide = () => {
@@ -92,6 +94,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       useMemory.getState().leave()
       useModes.getState().leave()
       useAgents.getState().leave()
+      useRooms.getState().leave()
       stash = null
     }
     const clearTimers = () => { scheduler.cancel(fade); scheduler.cancel(pause); tries = 0 }
@@ -181,7 +184,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         if (a === 'safe') { hide('off'); return go('desktop', { mode: 'safe' }) }
         hide() // fresh: empty windows; the preferences and History stay as they were
         if (stash) { usePreferences.setState({ ai: stash.ai }); useHistory.setState({ entries: stash.entries, seq: stash.seq }) }
-        useNotify.getState().leave(); useQuick.getState().leave(); useSoftware.getState().leave(); useMemory.getState().leave(); useModes.getState().leave(); useAgents.getState().leave()
+        useNotify.getState().leave(); useQuick.getState().leave(); useSoftware.getState().leave(); useMemory.getState().leave(); useModes.getState().leave(); useAgents.getState().leave(); useRooms.getState().leave()
         go('desktop', { mode: null })
         stash = null
       },
@@ -205,6 +208,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
         useMemory.getState().leave()
         useModes.getState().leave()
         useAgents.getState().leave()
+        useRooms.getState().leave()
         set({ phase: 'desktop', step: 'welcome', reached: 0, done: true, profile: { ...SAMPLE }, grant: [], provider: null, aiSkipped: false, mode: null, own: false, leaving: false, paused: false, editing: false })
       },
     }

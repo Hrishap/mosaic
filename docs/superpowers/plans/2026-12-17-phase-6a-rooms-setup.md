@@ -64,7 +64,7 @@ toggleDep(draft, key, dep): Draft
 
 **Files:** Create `src/features/rooms/store.ts`, `store.test.ts`; `serialize`/`parse` in `engine.ts`.
 
-**Produces:** `useRooms` with `rooms, projects, seq, view: 'list'|'setup'|'room', sel, tab, draft, filter`; actions `load(scene), open(id), list(), create(project?), patch(draft), start(), empty(), stop(), rename(name), remove(), reset(), visit(), leave()`; `createRoomStore(storage, deps)` like `createAgentStore`.
+**Produces:** `useRooms` with `rooms, projects, seq, view: 'list'|'setup'|'room', sel, tab, draft, filter`; actions `load(scene), open(id), list(), create(project?), cancel(), edit(change), newProject(), start(), empty(), stop(), rename(name), remove(), reset(), visit(), leave()`; `createRoomStore(storage, deps)` like `createAgentStore`.
 
 - [ ] Failing tests: round trip; tampered and non-JSON text give samples; secret draft text is not serialized; scene, guest and safe write nothing; `remove` returns to the list; start and stop record History; `reset` restores samples.
 - [ ] Implement; pass; commit.

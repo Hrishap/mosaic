@@ -173,13 +173,12 @@ test("clear finished and reset work on the sample sessions", async ({ page }) =>
   await expect(recent(page)).toHaveCount(3);
 });
 
-test("opening a room says Rooms arrive in Phase 6", async ({ page }) => {
+test("a room in the list opens in the Agent Rooms window", async ({ page }) => {
   await open(page, "agentrooms");
   const hub = hubOf(page);
   await expect(hub).toContainText("No agent process, worktree or merge is real.");
-  await hub.getByRole("button", { name: /^DevPulse — API v2 .*Review required/ }).click();
-  await expect(page.locator("[data-toast]")).toContainText("Not built yet (Phase 6)");
-  await expect(page.locator("[data-toast]")).toContainText("Agent Rooms arrive in Phase 6. This prototype is simulated.");
+  await hub.getByRole("button", { name: /DevPulse — API v2 .*Review required/ }).click();
+  await expect(page.getByTestId("win-room").getByRole("heading", { name: "DevPulse / API v2" })).toBeVisible();
 });
 
 test("keyboard only: Spine to a saved preference", async ({ page }) => {

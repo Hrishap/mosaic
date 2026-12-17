@@ -12,6 +12,7 @@ import { SPACES } from "../shell/fixtures";
 import { focusWindow } from "../shell/Spine";
 import { usePreferences } from "../store/preferences";
 import { useShell } from "../store/shell";
+import { useRooms } from "../features/rooms/store";
 import { Button } from "../ui/Button";
 import { Layer } from "./Layer";
 import css from "./Command.module.css";
@@ -237,7 +238,7 @@ export function Command() {
                       key={g.title}
                       type="button"
                       className={css.suggestion}
-                      onClick={() => (g.task ? choose(g.task) : g.layer ? st().setLayer(g.layer) : st().say("Not built yet (Phase 6)", "Agent Rooms arrive in Phase 6. This prototype is simulated.", "neutral"))}
+                      onClick={() => (g.task ? choose(g.task) : g.layer ? st().setLayer(g.layer) : (st().setLayer(null), useRooms.getState().create("devpulse")))}
                     >
                       <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d={g.d} fill="var(--mintx)" /></svg>
                       <span className={css.what}>

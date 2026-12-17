@@ -27,6 +27,7 @@ const HOLDS: Record<AppId, string> = {
   git: "Sample changes",
   logs: "Sample output",
   hub: "Simulated agents",
+  room: "Simulated agent rooms",
   agent: "Simulated agent sessions",
   project: "Session project · simulated",
   session: "Session overview · simulated",

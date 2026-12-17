@@ -8,11 +8,6 @@ export type Agent = {
   tone: string // CSS custom property name
   text: string; how: string[]; sign: string; fail: string; cmd: string; install: string; account: string; source: string
 }
-export type Room = {
-  id: string; project: string; name: string; agents: AgentId[]; objective: string; status: string
-  tone: string // CSS custom property name
-  review: string; last: string; done: boolean
-}
 
 export const AGENTS: Record<AgentId, Agent> = {
   claude: { name: 'Claude Code', short: 'CC', by: 'Anthropic', tone: '--coral', text: 'Reads a codebase, edits files and runs commands from the terminal.', how: ['Claude Code is found on this computer.', 'You choose Connect; the CLI opens your browser.', 'You sign in on Anthropic’s page and return here.'], sign: 'Your browser would open Anthropic’s sign-in.', fail: 'The browser sign-in was closed before it finished. Try again, and check which account the browser is using.', cmd: 'claude', install: 'curl -fsSL https://claude.ai/install.sh | bash', account: 'Pro, Max, Team, Enterprise or Console account. The free claude.ai plan is not included.', source: 'code.claude.com/docs/en/setup' },
@@ -40,12 +35,4 @@ export const SESSIONS: Session[] = [
   base({ id: 's2', agent: 'gemini', project: 'moodmenu', name: 'Menu scoring tests', task: PROJECTS.moodmenu.task, phase: 'done', i: 4, started: 'Wed 25 Nov 20:41', mins: 11, last: 'Wed 25 Nov 20:52', op: 'Finished', flags: { tested: true }, changes: SCRIPTS.moodmenu.flatMap((x) => x.ch ?? []), log: [['› ' + PROJECTS.moodmenu.task, 'task'], ['  create tests/score.edge.test.ts', 'ok'], ['  $ npm test', ''], ['  14 passed', 'ok'], ['Done. 3 files changed.', 'done']], activity: [['20:52', 'Finished'], ['20:49', 'You allowed npm test once'], ['20:41', 'Started']] }),
   base({ id: 's1', agent: 'claude', project: 'parallel', name: 'Timeline ordering', task: PROJECTS.parallel.task, phase: 'stopped', i: 1, started: 'Tue 24 Nov 17:05', mins: 4, last: 'Tue 24 Nov 17:09', op: 'Stopped by you', log: [['› ' + PROJECTS.parallel.task, 'task'], ['  read   src/story/timeline.ts', ''], ['Stopped by you.', 'warn']], activity: [['17:09', 'You stopped the session'], ['17:05', 'Started']] }),
   base({ id: 's3', context: ['pulse-api-notes.md'], agent: 'codex', project: 'devpulse', name: 'Review API v2', task: 'Review the v2 request code', phase: 'blocked', i: 0, started: 'Tue 24 Nov 11:30', mins: 1, last: 'Tue 24 Nov 11:31', op: 'Sign-in needed', block: 'auth', log: [['› Review the v2 request code', 'task'], ['Blocked: Codex is no longer signed in.', 'err']], activity: [['11:31', 'Blocked: sign-in needed'], ['11:30', 'Started']] }),
-]
-
-export const ROOMS: Room[] = [
-  { id: 'r1', project: 'DevPulse', name: 'API v2', agents: ['claude', 'codex', 'gemini'], objective: 'Make the v2 pulse request fast, safe and tested.', status: 'Review required', tone: '--amb', review: 'Conflict unresolved', last: '13:14', done: false },
-  { id: 'r3', project: 'ParallelLives', name: 'Performance', agents: ['claude'], objective: 'Make long timelines feel instant.', status: 'Working', tone: '--mint', review: 'Not ready', last: '14:07', done: false },
-  { id: 'r5', project: 'MoodMenu', name: 'Offline menu', agents: ['claude', 'gemini'], objective: 'Show saved suggestions without a connection.', status: 'Needs attention', tone: '--red', review: 'Review required', last: '16:21', done: false },
-  { id: 'r4', project: 'DevPulse', name: 'Dependency tidy', agents: [], objective: 'Not planned yet.', status: 'Empty', tone: '--mu', review: 'Nothing to review', last: '09:16', done: false },
-  { id: 'r2', project: 'MoodMenu', name: 'Authentication', agents: ['claude', 'codex'], objective: 'Add sign-in sessions without storing passwords.', status: 'Completed', tone: '--mint', review: 'Merged', last: '18:15', done: true },
 ]

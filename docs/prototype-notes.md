@@ -93,7 +93,8 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Open it from the Spine. Add, install, locate, connect and set limits for Claude Code, Codex, Gemini CLI, Antigravity or your own program, and choose a default. Granting workspace access, installing and locating ask first.
 - Saved in this browser: `mosaic.agents.v1` (agent status, limits, sharing, preferences). Reset demo setup clears it.
 - Not real: no provider is contacted, nothing is installed or run, no permission is enforced and no password, key or token is asked for.
-- Not built yet: Agent Rooms (Phase 6).
+- Agent Rooms (6a): room list, six-step setup, empty room, rename, remove and stop. Scenes `/?scene=rooms`, `roomsetup`, `roomempty` save nothing. Stored in `mosaic.rooms.v1`; no worktree, branch or process is real. A started room holds queued tasks.
+- Not built yet: the live room views (6b), review, tests, merge and summary (6c). The `bench` scene is left out (see the Phase 6 spec).
 
 ## Phase 5b: Agent sessions (simulated)
 
