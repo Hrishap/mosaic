@@ -18,7 +18,7 @@ function Frame({ children }: { children: ReactNode }) {
     if (held.current && document.activeElement === document.body) ref.current?.focus();
   });
   return (
-    <div ref={ref} tabIndex={-1} className={css.frame} onFocus={() => { held.current = true; }} onBlur={(e) => { if (e.relatedTarget) held.current = e.currentTarget.contains(e.relatedTarget); }}>
+    <div ref={ref} tabIndex={-1} data-room-frame className={css.frame} onFocus={() => { held.current = true; }} onBlur={(e) => { if (e.relatedTarget) held.current = e.currentTarget.contains(e.relatedTarget); }}>
       {children}
     </div>
   );

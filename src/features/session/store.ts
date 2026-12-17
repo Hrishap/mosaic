@@ -63,7 +63,7 @@ export function createSessionStore(scheduler: Scheduler, storage?: Storage_) {
       try { storage.setItem(KEY, serializeSetup({ done: s.done, step: s.step, reached: s.reached, profile: s.profile, grant: s.grant, provider: s.provider, aiSkipped: s.aiSkipped })) } catch { /* storage blocked: still runs, unsaved */ }
     }
     const patch = (p: Partial<SessionState>) => { set(p); save() }
-    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop(); useNotify.getState().idle(); useQuick.getState().idle(); useSoftware.getState().idle(); useMemory.getState().idle(); useModes.getState().idle(); useAgents.getState().idle() }
+    const stopWork = () => { useAI.getState().interrupt(); useSafe.getState().stop(); useNotify.getState().idle(); useQuick.getState().idle(); useSoftware.getState().idle(); useMemory.getState().idle(); useModes.getState().idle(); useAgents.getState().idle(); useRooms.getState().idle() }
     const restoreEntryPrefs = () => {
       if (!entryPrefs) return
       usePreferences.getState().set(entryPrefs)

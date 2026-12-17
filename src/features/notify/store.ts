@@ -6,6 +6,7 @@ import { useAI } from '../ai/store'
 import { useQuick } from '../quick/store'
 import { useSession } from '../session/store'
 import { useMemory } from '../memory/store'
+import { useRooms } from '../rooms/store'
 import { useSoftware, type Tab } from '../software/store'
 import { add, BANNER_MS, BANNERS, canSnooze, CAP, clear, DEFAULT_RULES, held, isAsk, parseNotify, quietNow, restore, serializeNotify, SNOOZE_MS, unread, type AppKey, type AppRule, type Dest, type Note, type Rules, type Snooze } from './engine'
 import { samples } from './fixtures'
@@ -151,6 +152,12 @@ export function createNotifyStore(scheduler: Scheduler, storage?: Storage_, phas
           return a.openSession(d.session!, n.type === 'approval' && !n.resolved)
         }
         if (d.app === 'memory') return useMemory.getState().show()
+        if (d.app === 'room') {
+          const ask = n.type === 'approval' && !n.resolved
+          useRooms.getState().open(d.room ?? '', { tab: d.tab, file: d.file, task: n.type === 'approval' ? undefined : d.task })
+          if (ask && d.room && d.task) useRooms.getState().ask(d.room, d.task)
+          return
+        }
         if (d.app) sh.open(d.app)
       },
       dismiss(id) {

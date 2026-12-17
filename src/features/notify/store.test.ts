@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createManualScheduler, type Scheduler } from '../../sim/scheduler'
 import { swapScheduler, useShell } from '../../store/shell'
+import { useRooms } from '../rooms/store'
 import { useSoftware } from '../software/store'
 import { createNotifyStore } from './store'
 
@@ -180,5 +181,20 @@ describe('storage', () => {
     mem.set('mosaic.notify.v1', '{"v":1,"list":"x"}')
     const x = createNotifyStore(sched, { getItem: (k) => mem.get(k) ?? null, setItem: () => {}, removeItem: () => {} }, () => phase, () => false)
     expect(x.getState().list).toHaveLength(14)
+  })
+})
+
+describe('room notifications', () => {
+  it('a room notification opens its room, and asks only while unresolved', () => {
+    useRooms.getState().reset()
+    useRooms.setState({ persist: false })
+    const note = (resolved?: string) => d('ask', { app: 'agent', type: 'approval', dest: { app: 'room', room: 'r4', task: 't1' }, ...(resolved ? { resolved } : {}) })!
+    s().go(note('Stopped'))
+    expect(useRooms.getState()).toMatchObject({ view: 'room', sel: 'r4', asking: null, ses: null })
+    s().go(note())
+    expect(useRooms.getState().asking).toEqual({ rid: 'r4', tid: 't1' })
+    useRooms.getState().decide('later')
+    s().go(d('done', { app: 'agent', type: 'task', dest: { app: 'room', room: 'r1', task: 't2' } })!)
+    expect(useRooms.getState()).toMatchObject({ sel: 'r1', asking: null, ses: { tid: 't2' } })
   })
 })

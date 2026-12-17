@@ -23,6 +23,8 @@ export type Room = {
   id: string; project: string; name: string; desc: string; objective: string; branch: string; phase: (typeof PHASES)[number]
   saved: boolean; started: string; clock: number; last: string; seq: number; tasks: Task[]; events: Event[]
   review: Record<string, Review>; shared: { id: string; text: string; at: string; got: string[] }[]; context: string[]
+  /** Runs on the timer. Set when the person starts or opens it. */
+  live?: boolean
   merge: { stage: (typeof STAGES)[number]; ack: boolean; ok: boolean; snapshot: string }
 }
 export type Project = { id: string; name: string; dir: string; branch: string; head: string; note: string; space: 'dev' | ''; tree: string[] }
@@ -36,8 +38,8 @@ export type RoomFile = {
   state: ReviewState; chosen: string | null; result: string[] | null | undefined; st: FileSt | 'C'; add: number; del: number
 }
 
-const nameOf = (a: AgentId) => AGENTS[a].name
-const OPEN_STATES: TaskState[] = ['queued', 'working', 'waiting', 'paused']
+export const nameOf = (a: AgentId) => AGENTS[a].name
+export const OPEN_STATES: TaskState[] = ['queued', 'working', 'waiting', 'paused']
 
 /* ---------- projects ---------- */
 
@@ -55,7 +57,7 @@ export function projectsOf(own: Project[]): Record<string, Project> {
 
 /* ---------- rooms and events ---------- */
 
-const task = (id: string, agent: AgentId, more: Partial<Task>): Task => ({
+export const task = (id: string, agent: AgentId, more: Partial<Task>): Task => ({
   id, agent, title: '', text: '', priority: 'Normal', expect: '', files: '', context: [], kind: 'generic', branch: '', deps: [],
   st: 'queued', i: 0, grants: {}, denied: [], log: [], tests: null, mins: 0, last: '', error: '', ...more,
 })
@@ -70,7 +72,7 @@ export function addEvent(r: Room, tid: string, text: string, tone = ''): Room {
   const clock = r.clock + 1
   return { ...r, clock, last: hhmm(clock), events: [{ n: r.events.length + 1, at: hhmm(clock), tid, text, tone }, ...r.events].slice(0, 60) }
 }
-const setTask = (r: Room, tid: string, patch: Partial<Task>): Room => ({ ...r, tasks: r.tasks.map((t) => (t.id === tid ? { ...t, ...patch } : t)) })
+export const setTask = (r: Room, tid: string, patch: Partial<Task>): Room => ({ ...r, tasks: r.tasks.map((t) => (t.id === tid ? { ...t, ...patch } : t)) })
 
 function withTasks(r: Room, tasks: Task[]): Room {
   let out = addEvent({ ...r, tasks, seq: tasks.length + 1 }, '', 'Room created')
@@ -93,14 +95,14 @@ export function makeRoom(projects: Record<string, Project>, id: string, project:
 /* ---------- one step of one task ---------- */
 
 /** Why the task may not go on at all, or '' when it may. Commands and internet off only skip their step. */
-function blocked(gate: Gate, a: AgentId): string {
+export function blocked(gate: Gate, a: AgentId): string {
   if (!gate.ready(a)) return `${nameOf(a)} is not connected`
   if (!gate.share(a)) return `Sending content to ${AGENTS[a].by} is off`
   if (gate.limits[a]?.read === 'off') return `Reading the project is off for ${nameOf(a)}`
   if (gate.limits[a]?.edit === 'off') return `Editing files is off for ${nameOf(a)}`
   return ''
 }
-const halt = (r: Room, t: Task, why: string): Room =>
+export const halt = (r: Room, t: Task, why: string): Room =>
   addEvent(setTask(r, t.id, { st: 'stopped', last: why, log: [...t.log, [`Stopped: ${why}. Changes so far are kept.`, 'warn']] }), t.id, `${nameOf(t.agent)} stopped: ${why}`, 'amb')
 const limitedOff = (gate: Gate, a: AgentId, cat: NeedCat) => cat !== 'folder' && gate.limits[a]?.[cat] === 'off'
 
@@ -372,13 +374,13 @@ export const patchSlot = (d: Draft, key: string, patch: Partial<Slot>): Draft =>
 })
 
 /** True when `key` can be reached from `from` by following prerequisites. */
-function reaches(agents: Slot[], from: string, key: string, seen = new Set<string>()): boolean {
+export function reaches(agents: Pick<Slot, 'key' | 'deps'>[], from: string, key: string, seen = new Set<string>()): boolean {
   if (from === key) return true
   if (seen.has(from)) return false
   seen.add(from)
   return (agents.find((g) => g.key === from)?.deps ?? []).some((next) => reaches(agents, next, key, seen))
 }
-const CYCLE = 'That would make the tasks wait for each other.'
+export const CYCLE = 'That would make the tasks wait for each other.'
 export function toggleDep(d: Draft, key: string, dep: string): Draft {
   const s = d.agents.find((g) => g.key === key)!
   const has = s.deps.includes(dep)
@@ -386,7 +388,7 @@ export function toggleDep(d: Draft, key: string, dep: string): Draft {
   return patchSlot(d, key, { deps: has ? s.deps.filter((k) => k !== dep) : [...s.deps, dep] })
 }
 
-const SECRET = 'Leave keys and passwords out of names, descriptions and tasks.'
+export const SECRET = 'Leave keys and passwords out of names, descriptions and tasks.'
 const draftTexts = (d: Draft): [step: number, text: string][] => [
   [1, d.newName], [2, d.name], [2, d.desc], [2, d.objective],
   ...d.agents.flatMap((g): [number, string][] => [[4, g.title], [4, g.text], [4, g.expect], [4, g.files], [4, g.branch]]),
@@ -445,7 +447,7 @@ const isTask = (t: Record<string, unknown>) =>
   Array.isArray(t.log) && t.log.every(strings) && (t.tests === null || (has(obj(t.tests), 'by', 'string') && has(obj(t.tests), 'passed failed skipped', 'number') && strings(obj(t.tests).out)))
 const isRoom = (projects: Record<string, Project>) => (r: Record<string, unknown>) =>
   has(r, 'id project name desc objective branch started last', 'string') && has(r, 'clock seq', 'number') && typeof r.saved === 'boolean' &&
-  Object.hasOwn(projects, str(r.project)) && oneOf(PHASES, r.phase) && list(r.tasks, isTask) && strings(r.context) &&
+  Object.hasOwn(projects, str(r.project)) && oneOf(PHASES, r.phase) && (r.live === undefined || typeof r.live === 'boolean') && list(r.tasks, isTask) && strings(r.context) &&
   list(r.events, (e) => has(e, 'at tid text tone', 'string') && typeof e.n === 'number') &&
   list(r.shared, (n) => has(n, 'id text at', 'string') && strings(n.got)) &&
   typeof r.review === 'object' && r.review !== null &&
@@ -456,7 +458,7 @@ const isSlot = (g: Record<string, unknown>) => has(g, 'key title text priority e
 
 const unique = (ids: string[]) => new Set(ids).size === ids.length
 /** The next free number after ids like r3 or a3: a stored counter must never hand out one that exists. */
-const after = (ids: string[], seq: number) => Math.max(Math.trunc(seq) || 1, ...ids.map((id) => Number(/\d+$/.exec(id)?.[0] ?? 0) + 1))
+export const after = (ids: string[], seq: number) => Math.max(Math.trunc(seq) || 1, ...ids.map((id) => Number(/\d+$/.exec(id)?.[0] ?? 0) + 1))
 // Screens read the script step behind a waiting task, so there has to be one.
 const answerable = (r: Room) => r.tasks.every((t) => t.st !== 'waiting' || !!scriptFor(r.project, t).steps[t.i]?.need)
 
@@ -475,7 +477,11 @@ export function parseRooms(text: string | null): RoomsData | null {
   const stored = raw.rooms as Room[]
   if (!unique(stored.map((r) => r.id)) || !stored.every((r) => unique(r.tasks.map((t) => t.id)) && answerable(r))) return null
   // A merge cut off by a reload goes back to its preview, to be confirmed again.
-  const rooms = stored.map((r): Room => (r.merge.stage === 'merging' ? { ...r, merge: { ...r.merge, stage: 'preview', ok: false } } : r))
+  // No timer survives a reload, so a room that was running is stopped; samples that never ran stay as they are.
+  const rooms = stored.map((r): Room => {
+    const n: Room = r.merge.stage === 'merging' ? { ...r, merge: { ...r.merge, stage: 'preview', ok: false } } : r
+    return n.live && canStop(n) ? stopRoom(n, 'Stopped when the desktop session ended') : n
+  })
   const d = obj(raw.draft)
   const valid = raw.draft && has(d, 'project newName name desc objective err', 'string') && has(d, 'step seq', 'number') && [1, 2, 3, 4, 5, 6].includes(d.step as number) &&
     Object.hasOwn(all, str(d.project)) && list(d.agents, isSlot) && unique((d.agents as Slot[]).map((g) => g.key))
