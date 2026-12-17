@@ -4,7 +4,7 @@ export type AppKey = 'system' | 'calendar' | 'terminal' | 'browser' | 'downloads
 export const APP_KEYS: readonly AppKey[] = ['system', 'calendar', 'terminal', 'browser', 'downloads', 'software', 'ai', 'agent']
 export type Snooze = '' | 'moment' | 'hour' | 'tomorrow'
 // Where a note leads. 'hub' belongs to a later phase: opening it says so.
-export type Dest = { app?: 'code' | 'web' | 'term' | 'files' | 'notes' | 'pdf' | 'ledger' | 'settings' | 'safe' | 'hub' | 'memory' | 'agent'; session?: string; layer?: 'command'; ai?: string; store?: string; quick?: string; sheet?: string }
+export type Dest = { app?: 'code' | 'web' | 'term' | 'files' | 'notes' | 'pdf' | 'ledger' | 'settings' | 'safe' | 'hub' | 'memory' | 'agent' | 'room'; session?: string; room?: string; task?: string; tab?: string; file?: string; layer?: 'command'; ai?: string; store?: string; quick?: string; sheet?: string }
 export type Note = {
   id: string; order: number; app: AppKey; type: Type; priority: Priority; time: string; read: boolean
   title: string; body: string; detail: string; action: string; dest: Dest; canSnooze: boolean
@@ -87,9 +87,10 @@ function cleanNote(v: unknown): Note | null {
   const o = v as Record<string, unknown>
   if (typeof o.id !== 'string' || !APP_KEYS.includes(o.app as AppKey) || !TYPES.includes(o.type as Type) || !PRIOS.includes(o.priority as Priority) || typeof o.order !== 'number') return null
   const d = typeof o.dest === 'object' && o.dest !== null ? (o.dest as Dest) : {}
+  const text = (v: unknown) => (typeof v === 'string' ? v : undefined)
   const type = o.type as Type, priority = o.priority as Priority
   const snooze = o.snooze === 'hour' || o.snooze === 'tomorrow' ? o.snooze : '' // a "moment" snooze does not survive a reload
-  return { id: o.id, order: o.order, app: o.app as AppKey, type, priority, time: str(o.time, '14:20'), read: o.read === true, title: str(o.title), body: str(o.body), detail: str(o.detail), action: str(o.action), dest: { app: d.app, layer: d.layer, ai: d.ai, store: d.store, quick: d.quick, sheet: d.sheet, session: typeof d.session === 'string' ? d.session : undefined }, canSnooze: canSnooze({ type, priority }), ...(typeof o.resolved === 'string' ? { resolved: o.resolved } : {}), ...(snooze ? { snooze } : {}) }
+  return { id: o.id, order: o.order, app: o.app as AppKey, type, priority, time: str(o.time, '14:20'), read: o.read === true, title: str(o.title), body: str(o.body), detail: str(o.detail), action: str(o.action), dest: { app: d.app, layer: d.layer, ai: d.ai, store: d.store, quick: d.quick, sheet: d.sheet, session: text(d.session), room: text(d.room), task: text(d.task), tab: text(d.tab), file: text(d.file) }, canSnooze: canSnooze({ type, priority }), ...(typeof o.resolved === 'string' ? { resolved: o.resolved } : {}), ...(snooze ? { snooze } : {}) }
 }
 function cleanRules(v: unknown): Rules {
   const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>

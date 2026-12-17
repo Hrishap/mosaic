@@ -477,7 +477,11 @@ export function parseRooms(text: string | null): RoomsData | null {
   const stored = raw.rooms as Room[]
   if (!unique(stored.map((r) => r.id)) || !stored.every((r) => unique(r.tasks.map((t) => t.id)) && answerable(r))) return null
   // A merge cut off by a reload goes back to its preview, to be confirmed again.
-  const rooms = stored.map((r): Room => (r.merge.stage === 'merging' ? { ...r, merge: { ...r.merge, stage: 'preview', ok: false } } : r))
+  // No timer survives a reload, so a room that was running is stopped; samples that never ran stay as they are.
+  const rooms = stored.map((r): Room => {
+    const n: Room = r.merge.stage === 'merging' ? { ...r, merge: { ...r.merge, stage: 'preview', ok: false } } : r
+    return n.live && canStop(n) ? stopRoom(n, 'Stopped when the desktop session ended') : n
+  })
   const d = obj(raw.draft)
   const valid = raw.draft && has(d, 'project newName name desc objective err', 'string') && has(d, 'step seq', 'number') && [1, 2, 3, 4, 5, 6].includes(d.step as number) &&
     Object.hasOwn(all, str(d.project)) && list(d.agents, isSlot) && unique((d.agents as Slot[]).map((g) => g.key))
