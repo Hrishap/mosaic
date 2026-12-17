@@ -6,8 +6,11 @@ import { canStop, filesOf, projectsOf, statusOf, testsOf } from "../../features/
 import { useRooms } from "../../features/rooms/store";
 import { Button } from "../../ui/Button";
 import hub from "../hub/Hub.module.css";
+import { Copies } from "./Copies";
 import { Detailed, Simple } from "./Overview";
 import css from "./Room.module.css";
+import { Session } from "./Session";
+import { Tasks } from "./Tasks";
 import { Tracks } from "./Tracks";
 import { count, taskViews } from "./view";
 
@@ -27,6 +30,7 @@ export function RoomView() {
   const tasks = taskViews(projects, r);
   const waiting = tasks.filter((t) => t.st === "waiting");
   const unresolved = files.filter((f) => f.state === "conflict").length;
+  const open = tasks.find((t) => t.id === s.ses?.tid);
   const badges: Record<string, [n: number, tone: string]> = {
     tasks: [r.tasks.length, "--mu"],
     review: [unresolved || files.filter((f) => f.state === "none").length, unresolved ? "--amb" : "--mu"],
@@ -64,28 +68,31 @@ export function RoomView() {
         {TABS.map(([id, label]) => {
           const [n, badgeTone] = badges[id] ?? [0, ""];
           return (
-            <button key={id} type="button" className={css.tab} aria-current={tab[0] === id ? "page" : undefined} onClick={() => s.setTab(id)}>
+            <button key={id} type="button" className={css.tab} aria-current={!open && tab[0] === id ? "page" : undefined} onClick={() => s.setTab(id)}>
               {label}{!!n && <> <span className={`${hub.chip} ${css.badge}`} data-tone={badgeTone}>{n}</span></>}
             </button>
           );
         })}
-        {tab[0] === "overview" && (
+        {!open && tab[0] === "overview" && (
           <div role="group" aria-label="Overview detail" className={css.detail}>
             <button type="button" className={css.seg} aria-pressed={!detail} onClick={() => setDetail(false)}>Simple</button>
             <button type="button" className={css.seg} aria-pressed={detail} onClick={() => setDetail(true)}>Detailed</button>
           </div>
         )}
       </nav>
-      {!!waiting.length && tab[0] !== "overview" && (
+      {!!waiting.length && !open && tab[0] !== "overview" && (
         <div role="status" className={css.alertBar}>
           <span aria-hidden="true" className={css.hatch} />
           <p className={`${css.grow} ${css.cut}`}><strong>{waiting[0].name} is waiting: {waiting[0].need?.title}{waiting.length > 1 ? ` (+${waiting.length - 1} more)` : ""}</strong> <span className={css.mono}>{waiting[0].need?.target}</span></p>
           <Button size={32} variant="amber" onClick={() => s.ask(r.id, waiting[0].id)}>Review request</Button>
         </div>
       )}
-      {s.err && <p role="alert" className={css.alert}>{s.err}</p>}
+      {s.err && !open && <p role="alert" className={css.alert}>{s.err}</p>}
       {s.msg && <p role="status" className={css.msg}>{s.msg}</p>}
-      {tab[0] === "tracks" ? <Tracks r={r} tasks={tasks} />
+      {open ? <Session key={open.id} r={r} t={open} view={s.ses!.view} file={s.ses!.file} />
+        : tab[0] === "tracks" ? <Tracks r={r} tasks={tasks} />
+        : tab[0] === "tasks" ? <Tasks r={r} tasks={tasks} />
+        : tab[0] === "copies" ? <Copies r={r} tasks={tasks} />
         : tab[0] === "overview" && detail ? <div className={css.fill}><Detailed r={r} tasks={tasks} /></div>
         : (
           <div className={css.body}>

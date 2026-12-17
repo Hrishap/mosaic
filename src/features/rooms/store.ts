@@ -22,7 +22,7 @@ type Acts = {
   addTask: [task: actions.NewTask]; shareNote: [text: string]; message: [tid: string, text: string]
 }
 /** Not saved: what is open inside the room right now. */
-type Ui = { asking: { rid: string; tid: string } | null; ses: { tid: string; view: SessionView } | null; err: string; msg: string }
+type Ui = { asking: { rid: string; tid: string } | null; ses: { tid: string; view: SessionView; file?: string } | null; err: string; msg: string }
 export type RoomFilter = 'all' | 'active' | 'done' | 'saved' | 'history'
 export type RoomState = RoomsData & Ui & { filter: RoomFilter; settings: boolean; persist: boolean }
 type Actions = {
@@ -30,7 +30,7 @@ type Actions = {
   show(): void
   list(): void
   open(id: string, at?: { tab?: string; task?: string; file?: string }): void
-  openSession(tid: string, view?: SessionView): void
+  openSession(tid: string, view?: SessionView, file?: string): void
   closeSession(): void
   play(): void
   ask(rid: string, tid: string): void
@@ -175,7 +175,7 @@ export function createRoomStore(
         get().show()
         kick()
       },
-      openSession: (tid, view = 'output') => put({ ses: { tid, view }, tab: ['overview', 'tracks', 'tasks', 'copies'].includes(get().tab) ? get().tab : 'overview', err: '' }),
+      openSession: (tid, view = 'output', file) => put({ ses: { tid, view, file }, tab: ['overview', 'tracks', 'tasks', 'copies'].includes(get().tab) ? get().tab : 'overview', err: '' }),
       closeSession: () => set({ ses: null }),
       play() {
         const r = current()
@@ -263,7 +263,7 @@ export function createRoomStore(
         settle('Stopped')
       },
 
-      setTab: (tab) => put({ tab, settings: false }),
+      setTab: (tab) => put({ tab, settings: false, ses: null, err: '', msg: '' }),
       setFilter: (filter) => set({ filter }),
       toggleSettings: () => set({ settings: !get().settings }),
       create(project) {

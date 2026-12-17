@@ -196,3 +196,76 @@
 .shared h2 { padding: 0; }
 @container (max-width: 1060px) { .context { display: none; } }
 @container (max-width: 740px) { .activity { display: none; } }
+
+/* Tasks, working copies and the session view. */
+.split { flex: 1; min-height: 0; display: flex; overflow: auto; }
+.taskList { width: 440px; flex: none; display: flex; flex-direction: column; background: var(--win2); }
+.listHead { display: flex; align-items: center; gap: 10px; padding: 10px var(--space-4); }
+.listHead h2 { flex: 1; font-size: 14px; }
+.rowsScroll { flex: 1; min-height: 0; overflow: auto; }
+.rowsScroll > p, .listNote { padding: var(--space-2) var(--space-4); }
+.depends { padding: 2px var(--space-4) 2px 40px; font-size: 11.5px; color: var(--mu); }
+.root .taskRow { display: flex; gap: var(--space-3); align-items: center; width: 100%; padding: 10px var(--space-4); text-align: left; }
+.root .taskRow[aria-pressed="true"] { background: var(--win); box-shadow: inset 5px 0 0 var(--mint); }
+.taskRow .grow span { display: block; font-size: 12px; color: var(--mu); }
+.num2 { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; font: 700 13px var(--font-mono); background: var(--agent); color: var(--on-mint); }
+.detailPane { flex: 1; min-width: 320px; overflow: auto; padding: 14px 22px 20px; }
+.editor { display: flex; flex-direction: column; gap: 10px; max-width: 660px; margin-top: var(--space-3); }
+.editor .row { margin-top: 0; }
+.field select { max-width: 160px; }
+.facts3 { margin-top: var(--space-3); border-top: 2px solid var(--tx); }
+.facts3 div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.facts3 dt, .facts4 dt { color: var(--mu); }
+.facts3 dd, .facts4 dd { margin: 0; overflow-wrap: anywhere; }
+.root .seg:disabled { cursor: not-allowed; opacity: .6; }
+.root .changed { display: flex; gap: 10px; width: 100%; padding: 5px 0; text-align: left; border-bottom: 1px solid var(--line); font: 400 12px var(--font-mono); }
+
+.copyList { flex: 1; min-width: 340px; overflow: auto; padding: 14px 18px 18px 20px; }
+.baseHead { display: flex; gap: var(--space-4); align-items: center; padding: var(--space-3) var(--space-4); background: var(--win2); box-shadow: inset 0 5px 0 var(--hi); }
+.copyList .alertBar { margin-top: 10px; }
+.tree { margin: 2px 0 14px var(--space-4); padding-left: var(--space-4); border-left: 4px solid var(--hi); }
+.root .copyRow { display: flex; gap: var(--space-3); align-items: center; width: 100%; margin-top: var(--space-3); padding: 11px var(--space-3); text-align: left; background: var(--win2); box-shadow: inset 5px 0 0 var(--agent); }
+.root .copyRow[aria-pressed="true"] { background: var(--hi); color: var(--hit); }
+.root .copyRow[aria-pressed="true"]:focus-visible { outline-color: var(--hit); }
+.copyRow .grow > * { display: block; font-size: 12px; }
+.copyRow .fileTags { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: 5px; }
+.fileTags span { padding: 1px 7px; font: 400 11px var(--font-mono); background: var(--win3); color: var(--tx); }
+.fileTags span[data-overlap] { font-weight: 700; background: var(--amb); color: var(--on-amb); }
+.copyPane { width: 520px; flex: none; display: flex; flex-direction: column; min-height: 0; padding: 14px var(--space-4); background: var(--win2); }
+.treeBox { flex: none; max-height: 214px; overflow: auto; margin: var(--space-2) 0; padding: 6px 0; background: var(--art-deep); color: var(--art-hi); font: 400 12px/20px var(--font-mono); }
+.treeBox:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.root .treeBox button { display: flex; width: 100%; padding: 1px 14px; text-align: left; }
+.treeBox button span { flex: 1; }
+.treeBox button:disabled { color: var(--mu); cursor: default; }
+.root .treeBox button[aria-pressed="true"] { background: var(--win3); }
+
+.diff { flex: 1; min-height: 120px; display: flex; flex-direction: column; background: var(--art-deep); color: var(--art-hi); }
+.diffHead { padding: 7px var(--space-3); font-size: 12px; background: var(--win); color: var(--tx); }
+.diffBody { flex: 1; min-height: 0; overflow: auto; padding: 6px 0; font: 400 12.5px/21px var(--font-mono); user-select: text; }
+.diffBody:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.diffBody > div { min-width: max-content; }
+.diffBody p { display: flex; white-space: pre; padding-right: var(--space-4); }
+.diffBody p[data-mark="+"] { background: var(--mintbg); box-shadow: inset 4px 0 0 var(--mint); }
+.diffBody p[data-mark="−"] { background: var(--ambbg); box-shadow: inset 4px 0 0 var(--red); }
+.diffBody p span { flex: none; width: 34px; padding-right: var(--space-2); text-align: right; color: var(--mu); user-select: none; }
+.diffBody p span:nth-child(3) { width: 16px; padding: 0; font-weight: 700; text-align: left; color: var(--tx); }
+
+.session { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sessionHead { display: flex; gap: var(--space-3); align-items: center; padding: 10px var(--space-4); background: var(--win2); }
+.sessionTabs { display: flex; gap: 2px; padding: 6px var(--space-4) 0; }
+.sessionBody { flex: 1; min-height: 0; display: flex; }
+.sessionMain { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: auto; padding: var(--space-2) var(--space-4) var(--space-3); }
+.log[data-code] { background: var(--art-deep); color: var(--art-hi); padding: var(--space-3) var(--space-4); line-height: 22px; }
+.numbers { display: flex; gap: 22px; align-items: baseline; padding: 6px 0 10px; }
+.numbers strong { font-size: 30px; font-weight: 600; }
+.numbers [data-cls="ok"] { color: var(--mintx); }
+.numbers [data-cls="err"] { color: var(--red); }
+.sessionSide { width: 306px; flex: none; overflow: auto; padding: var(--space-3) var(--space-4); background: var(--win2); }
+.ask { margin-bottom: 10px; padding: 9px 10px; background: var(--ambbg); box-shadow: inset 5px 0 0 var(--amb); }
+.ask p { margin-bottom: var(--space-1); }
+.failed { margin-bottom: 10px; padding: var(--space-2) 10px; background: var(--ambbg); box-shadow: inset 5px 0 0 var(--red); }
+.root .demo { margin-top: var(--space-2); padding: 0; color: var(--mu); text-decoration: underline; }
+.root .compare { padding: 0; font-weight: 600; color: var(--ambx); text-decoration: underline; }
+.facts4 { margin-top: var(--space-3); border-top: 2px solid var(--tx); }
+.facts4 div { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.facts4 dt { font-size: 11px; }

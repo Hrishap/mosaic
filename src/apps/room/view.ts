@@ -50,3 +50,19 @@ export function taskViews(projects: Record<string, Project>, r: Room) {
   });
 }
 export type TaskView = ReturnType<typeof taskViews>[number];
+
+export type DiffRow = { mark: "" | "+" | "−"; a: number | null; b: number | null; text: string };
+
+/** A unified diff by longest common subsequence; null means the file does not exist on that side. */
+export function diffRows(from: string[] | null | undefined, to: string[] | null | undefined): DiffRow[] {
+  const x = from ?? [], y = to ?? [], n = x.length, m = y.length;
+  const d = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) d[i][j] = x[i] === y[j] ? d[i + 1][j + 1] + 1 : Math.max(d[i + 1][j], d[i][j + 1]);
+  const rows: DiffRow[] = [];
+  for (let i = 0, j = 0; i < n || j < m; ) {
+    if (i < n && j < m && x[i] === y[j]) { rows.push({ mark: "", a: i + 1, b: j + 1, text: x[i] }); i++; j++; }
+    else if (i < n && (j >= m || d[i + 1][j] >= d[i][j + 1])) { rows.push({ mark: "−", a: i + 1, b: null, text: x[i] }); i++; }
+    else { rows.push({ mark: "+", a: null, b: j + 1, text: y[j] }); j++; }
+  }
+  return rows;
+}
