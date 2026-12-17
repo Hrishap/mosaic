@@ -111,6 +111,21 @@ describe('a task step', () => {
   })
 })
 
+describe('a room that is not running', () => {
+  it('is neither stepped nor answered', () => {
+    const r = { ...started(), phase: 'stopped' as const }
+    expect(advance(P, r, 't1', open).room).toBe(r)
+    const asked = run(P, started(), { t2: 0, t3: 0 }, null, open)
+    expect(answer(P, { ...asked, phase: 'closed' }, 't1', 'once', open).tasks[0].st).toBe('waiting')
+  })
+
+  it('skips the network when it is off, but never the folder request', () => {
+    const r = run(P, started(), {}, null, { ...open, limits: { gemini: { net: 'off' }, codex: { net: 'off', run: 'off' } } })
+    expect(r.tasks[2].denied).toEqual(['access the internet'])
+    expect(r.tasks[1].st).toBe('waiting')
+  })
+})
+
 describe('the merge gate', () => {
   it('gives each reason in order', () => {
     expect(gateNow(started())).toBe('working')
@@ -142,6 +157,24 @@ describe('saved rooms', () => {
     expect(bad((v) => (v.rooms[0].project = 'nowhere'))).toBeNull()
     expect(bad((v) => delete v.rooms[0].events)).toBeNull()
     expect(bad((v) => (v.sel = 'gone'))).toMatchObject({ sel: null, view: 'list' })
+  })
+
+  it('drop a draft that would crash or confuse the setup screens', () => {
+    const stored = (patch: object) => parseRooms(serializeRooms({ ...initialRooms(), view: 'setup', draft: { ...newDraft('devpulse'), ...patch } }))
+    for (const step of [0, 7, 2.5]) expect(stored({ step })).toMatchObject({ view: 'list', draft: null })
+    const twice = newDraft('devpulse').agents
+    expect(stored({ agents: [twice[0], twice[0]] })?.draft).toBeNull()
+    expect(stored({ seq: 1 })?.draft?.seq).toBe(4)
+  })
+
+  it('never hand out a room id twice, resume a cut-off merge at its preview, and reject impossible tasks', () => {
+    const data = initialRooms()
+    expect(parseRooms(serializeRooms({ ...data, seq: 1 }))?.seq).toBe(6)
+    const merging = data.rooms.map((r) => ({ ...r, merge: { ...r.merge, stage: 'merging' as const } }))
+    expect(parseRooms(serializeRooms({ ...data, rooms: merging }))?.rooms[0].merge.stage).toBe('preview')
+    expect(parseRooms(serializeRooms({ ...data, rooms: [data.rooms[0], data.rooms[0]] }))).toBeNull()
+    const waiting = data.rooms.map((r) => ({ ...r, tasks: r.tasks.map((t) => ({ ...t, st: 'waiting' as const, i: 99 })) }))
+    expect(parseRooms(serializeRooms({ ...data, rooms: waiting }))).toBeNull()
   })
 
   it('never hold a secret from an unfinished draft', () => {

@@ -61,6 +61,15 @@ describe('room store', () => {
     expect(s.getState().rooms.find((r) => r.id === 'r4')!.name).toBe('Tidy up')
   })
 
+  it('does not stop a room that has nothing left running', () => {
+    const { s } = make()
+    for (const id of ['r1', 'r5']) {
+      s.getState().open(id)
+      s.getState().stop()
+      expect(s.getState().rooms.find((r) => r.id === id)!.phase).toBe('running')
+    }
+  })
+
   it('falls back to the samples for stored text it cannot trust', () => {
     const storage = memory()
     storage.setItem('mosaic.rooms.v1', '{nonsense')

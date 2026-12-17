@@ -67,7 +67,7 @@ export function Rooms() {
         ))}
       </div>
       <div className={css.prefFoot}>
-        <p className={`${css.mu} ${css.grow}`}>Sample rooms. No agent process, worktree or merge is real.</p>
+        <p className={`${css.mu} ${css.grow}`}>Sample rooms. No agent process, worktree or merge is real. Reset deletes rooms you made and cannot be undone.</p>
         <Button size={32} onClick={reset}>Reset room demo data</Button>
       </div>
     </div>

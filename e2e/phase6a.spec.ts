@@ -12,6 +12,7 @@ const win = (page: Page) => page.getByTestId("win-room");
 const press = async (page: Page, name: string | RegExp) => {
   await win(page).getByRole("button", { name }).first().focus();
   await page.keyboard.press("Enter");
+  await expect(win(page).locator(":focus")).toHaveCount(1); // never dropped to the page
 };
 /** The default draft needs Codex, which ships signed out. */
 const connectCodex = (page: Page) =>

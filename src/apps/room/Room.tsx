@@ -1,7 +1,7 @@
 "use client";
 
 // Source: design/source/AppRoom.dc.html (header, settings, tabs). The views behind the tabs arrive in Phases 6b and 6c.
-import { filesOf, projectsOf, statusOf } from "../../features/rooms/engine";
+import { canStop, filesOf, projectsOf, statusOf } from "../../features/rooms/engine";
 import { useRooms } from "../../features/rooms/store";
 import { Button } from "../../ui/Button";
 import hub from "../hub/Hub.module.css";
@@ -33,13 +33,14 @@ export function RoomView() {
         </div>
         <span role="status" className={hub.chip} data-tone={tone}>{status}</span>
         <Button size={32} aria-expanded={s.settings} onClick={s.toggleSettings}>Room settings</Button>
-        {r.phase === "running" && r.tasks.length > 0 && <Button size={32} onClick={s.stop}>Stop room</Button>}
+        {canStop(r) && <Button size={32} onClick={s.stop}>Stop room</Button>}
       </header>
       {s.settings && (
         <div role="group" aria-label="Room settings" className={css.settings}>
           {/* Saved on leaving the field, so a half-typed or refused name never replaces the old one. */}
-          <label className={css.field}>Room name<input type="text" defaultValue={r.name} onBlur={(e) => s.rename(e.target.value)} onKeyDown={(e) => e.key === "Enter" && s.rename(e.currentTarget.value)} /></label>
+          <label className={css.field}>Room name<input type="text" defaultValue={r.name} onBlur={(e) => { if (!s.rename(e.target.value)) e.target.value = r.name; }} onKeyDown={(e) => { if (e.key === "Enter" && !s.rename(e.currentTarget.value)) e.currentTarget.value = r.name; }} /></label>
           <Button size={32} onClick={s.remove}>Remove from demo</Button>
+          <span className={css.mu}>Removing cannot be undone.</span>
           <p className={css.mu}>{r.objective}</p>
         </div>
       )}

@@ -26,7 +26,7 @@ type Actions = {
   start(): void
   empty(): void
   stop(): void
-  rename(name: string): void
+  rename(name: string): boolean
   remove(): void
   visit(): void
   leave(): void
@@ -110,14 +110,19 @@ export function createRoomStore(storage?: Storage_, deps = { visiting: () => !!u
       },
       stop() {
         const r = current()
-        if (!r || r.phase !== 'running' || !r.tasks.length) return
+        if (!r || !engine.canStop(r)) return
         put({ rooms: swap(engine.stopRoom(r, 'Room stopped by you')), settings: false })
         record('Stopped an Agent Room', r, 'Running', 'Stopped')
       },
       rename(name) {
         const r = current()
-        if (!r || !name.trim() || looksSecret(name)) return
+        if (!r || !name.trim()) return false
+        if (looksSecret(name)) {
+          useShell.getState().say('Name not saved', 'Leave keys and passwords out of the room name.', 'amb')
+          return false
+        }
         put({ rooms: swap({ ...r, name: name.trim() }) })
+        return true
       },
       remove() {
         const r = current()

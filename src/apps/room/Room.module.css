@@ -4,6 +4,8 @@
 :where(.root button) { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :where(.root button):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .list { flex: 1; }
+.frame { position: absolute; inset: 0; }
+.frame:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .grow { flex: 1; min-width: 0; }
 .mu { color: var(--mu); }

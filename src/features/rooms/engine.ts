@@ -125,7 +125,7 @@ export type Advance = { room: Room; ask?: Need; finished?: boolean; conflicts?: 
 export function advance(projects: Record<string, Project>, r: Room, tid: string, gate: Gate): Advance {
   let t = r.tasks.find((q) => q.id === tid)!
   const name = nameOf(t.agent)
-  if (t.st !== 'working' && !(t.st === 'queued' && depsDone(r, t))) return { room: r }
+  if (r.phase !== 'running' || (t.st !== 'working' && !(t.st === 'queued' && depsDone(r, t)))) return { room: r }
   const why = blocked(gate, t.agent)
   if (why) return { room: halt(r, t, why) }
   if (t.st === 'queued') {
@@ -167,7 +167,7 @@ export function advance(projects: Record<string, Project>, r: Room, tid: string,
 export function answer(projects: Record<string, Project>, r: Room, tid: string, v: 'deny' | 'once' | 'room', gate: Gate): Room {
   const t = r.tasks.find((q) => q.id === tid)
   const need = t && t.st === 'waiting' ? scriptFor(r.project, t).steps[t.i]?.need : undefined
-  if (!t || !need) return r
+  if (r.phase !== 'running' || !t || !need) return r
   const why = blocked(gate, t.agent)
   if (why) return halt(r, t, why)
   if (v !== 'deny' && limitedOff(gate, t.agent, need.cat)) return apply(projects, r, tid, false, `not available: ${nameOf(t.agent)}’s access settings turn this off`)
@@ -290,6 +290,9 @@ export function reviewWord(r: Room, files: RoomFile[], gate: GateReason): string
   if (!files.length) return 'Nothing to review'
   return { working: 'Not ready', ready: 'Ready to merge', conflict: 'Conflict unresolved', tests: 'Tests failing', empty: 'Review required', incomplete: 'Review required', nothing: 'Review required' }[gate]
 }
+
+/** Only a room with something left to stop: a finished one stays up for review. */
+export const canStop = (r: Room) => r.phase === 'running' && r.tasks.some((t) => OPEN_STATES.includes(t.st))
 
 export function stopRoom(r: Room, why: string): Room {
   const tasks = r.tasks.map((t): Task => (OPEN_STATES.includes(t.st) ? { ...t, st: 'stopped', last: why, log: [...t.log, [`Stopped: ${why.toLowerCase()}. Changes so far are kept.`, 'warn']] } : t))
@@ -439,7 +442,7 @@ const agentIds = AGENT_IDS.filter((a) => a !== 'agy')
 const isTask = (t: Record<string, unknown>) =>
   has(t, 'id title text priority expect files kind branch last error', 'string') && has(t, 'i mins', 'number') && oneOf(agentIds, t.agent) && oneOf(TASK_STATES, t.st) &&
   strings(t.context) && strings(t.deps) && strings(t.denied) && typeof t.grants === 'object' && t.grants !== null &&
-  Array.isArray(t.log) && t.log.every(strings) && (t.tests === null || (has(obj(t.tests), 'passed failed skipped', 'number') && strings(obj(t.tests).out)))
+  Array.isArray(t.log) && t.log.every(strings) && (t.tests === null || (has(obj(t.tests), 'by', 'string') && has(obj(t.tests), 'passed failed skipped', 'number') && strings(obj(t.tests).out)))
 const isRoom = (projects: Record<string, Project>) => (r: Record<string, unknown>) =>
   has(r, 'id project name desc objective branch started last', 'string') && has(r, 'clock seq', 'number') && typeof r.saved === 'boolean' &&
   Object.hasOwn(projects, str(r.project)) && oneOf(PHASES, r.phase) && list(r.tasks, isTask) && strings(r.context) &&
@@ -450,6 +453,12 @@ const isRoom = (projects: Record<string, Project>) => (r: Record<string, unknown
   oneOf(STAGES, obj(r.merge).stage) && has(obj(r.merge), 'ack ok', 'boolean') && has(obj(r.merge), 'snapshot', 'string')
 const isProject = (p: Record<string, unknown>) => has(p, 'id name dir branch head note', 'string') && oneOf(['dev', ''], p.space) && strings(p.tree)
 const isSlot = (g: Record<string, unknown>) => has(g, 'key title text priority expect files branch', 'string') && oneOf(agentIds, g.agent) && strings(g.context) && strings(g.deps)
+
+const unique = (ids: string[]) => new Set(ids).size === ids.length
+/** The next free number after ids like r3 or a3: a stored counter must never hand out one that exists. */
+const after = (ids: string[], seq: number) => Math.max(Math.trunc(seq) || 1, ...ids.map((id) => Number(/\d+$/.exec(id)?.[0] ?? 0) + 1))
+// Screens read the script step behind a waiting task, so there has to be one.
+const answerable = (r: Room) => r.tasks.every((t) => t.st !== 'waiting' || !!scriptFor(r.project, t).steps[t.i]?.need)
 
 /** Null for anything that is not exactly what serializeRooms writes: the samples come back instead. */
 export function parseRooms(text: string | null): RoomsData | null {
@@ -463,13 +472,18 @@ export function parseRooms(text: string | null): RoomsData | null {
   const projects = raw.projects as Project[]
   const all = projectsOf(projects)
   if (!list(raw.rooms, isRoom(all))) return null
-  const rooms = raw.rooms as Room[]
+  const stored = raw.rooms as Room[]
+  if (!unique(stored.map((r) => r.id)) || !stored.every((r) => unique(r.tasks.map((t) => t.id)) && answerable(r))) return null
+  // A merge cut off by a reload goes back to its preview, to be confirmed again.
+  const rooms = stored.map((r): Room => (r.merge.stage === 'merging' ? { ...r, merge: { ...r.merge, stage: 'preview', ok: false } } : r))
   const d = obj(raw.draft)
-  const draft = raw.draft && has(d, 'project newName name desc objective err', 'string') && has(d, 'step seq', 'number') && Object.hasOwn(all, str(d.project)) && list(d.agents, isSlot) ? (raw.draft as Draft) : null
+  const valid = raw.draft && has(d, 'project newName name desc objective err', 'string') && has(d, 'step seq', 'number') && [1, 2, 3, 4, 5, 6].includes(d.step as number) &&
+    Object.hasOwn(all, str(d.project)) && list(d.agents, isSlot) && unique((d.agents as Slot[]).map((g) => g.key))
+  const draft = valid ? { ...(raw.draft as Draft), seq: after((d.agents as Slot[]).map((g) => g.key), d.seq as number) } : null
   const sel = rooms.some((r) => r.id === raw.sel) ? (raw.sel as string) : null
   let view = pick(['list', 'setup', 'room'] as const, raw.view, 'list' as const)
   if ((view === 'room' && !sel) || (view === 'setup' && !draft)) view = 'list'
-  return { rooms, projects, seq: raw.seq, view, sel, tab: str(raw.tab) || 'overview', draft }
+  return { rooms, projects, seq: after(rooms.map((r) => r.id), raw.seq), view, sel, tab: str(raw.tab) || 'overview', draft }
 }
 
 /** The gate built from the person's agent settings. */
