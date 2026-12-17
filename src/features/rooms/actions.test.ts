@@ -31,6 +31,17 @@ describe('room task actions', () => {
     expect([out.merge.stage, task(out, 't1').i, task(out, 't1').log, task(out, 't1').st]).toEqual(['none', 0, [], 'queued'])
   })
 
+  it('retry and reassign forget that the discarded session got the shared instruction', () => {
+    const r = run(P, ok(a.shareNote(room(), 'Keep compatibility.')), {}, 'once', ALL)
+    expect(r.shared[0].got).toContain('t1')
+    const retried = ok(a.retry(P, r, 't1', ALL))
+    const moved = ok(a.reassign(P, a.stopTask(r, 't1'), 't1', 'codex', ALL))
+    for (const out of [retried, moved]) {
+      expect(out.shared[0].got).not.toContain('t1')
+      expect(out.shared[0].got).toContain('t2')
+    }
+  })
+
   it('retry and reassign refuse an agent that is not connected or sharing', () => {
     for (const gate of [{ ...ALL, ready: () => false }, { ...ALL, share: () => false }]) {
       expect(why(a.retry(P, room(), 't1', gate))).not.toBe('')

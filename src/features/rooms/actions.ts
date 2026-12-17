@@ -47,7 +47,8 @@ export function failTask(r: Room, tid: string): Room {
 function without(r: Room, t: Task): Room {
   const review = { ...r.review }
   for (const f of taskFiles(r.project, t)) delete review[f.path]
-  return { ...r, review, merge: NO_MERGE }
+  const shared = r.shared.map((n) => ({ ...n, got: n.got.filter((id) => id !== t.id) })) // the new session has not seen it
+  return { ...r, review, shared, merge: NO_MERGE }
 }
 const FRESH = { i: 0, denied: [], log: [], tests: null, mins: 0, error: '' } satisfies Partial<Task>
 

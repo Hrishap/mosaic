@@ -141,6 +141,16 @@ describe('a running room', () => {
     expect([t().st, t().i, s.getState().asking, open().length]).toEqual(['paused', 3, null, 0])
   })
 
+  it('forgets the closed sheet when its task is acted on, so it cannot reopen by itself', () => {
+    const { s, rid, t } = running()
+    s.getState().ask(rid, 't1')
+    s.getState().act('pause', 't1')
+    expect(s.getState().asking).toBeNull()
+    s.getState().act('resume', 't1')
+    scheduler.step(60_000)
+    expect([t().st, s.getState().asking]).toEqual(['waiting', null])
+  })
+
   it('keeps "allow in this room" to the one task', () => {
     const { s, rid, t } = running(3)
     s.getState().ask(rid, 't1')

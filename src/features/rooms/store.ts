@@ -254,6 +254,8 @@ export function createRoomStore(
         // Pause and resume leave a stopped room as it was; anything that sets it going makes it run.
         const n = { ...out, live: name === 'resumeRoom' || name === 'resume' || name === 'retry' || name === 'addTask' ? true : out.live }
         set({ err: '', msg: name === 'editTask' ? 'Saved. Sample output follows its prepared script, so it does not change with the wording.' : name === 'reassign' ? 'Reassigned with a new working copy. Permissions given to the previous agent do not carry over.' : '' })
+        // A sheet for this task must not come back by itself when the task next waits.
+        if (get().asking?.rid === r.id && get().asking?.tid === tid) set({ asking: null })
         put({ rooms: swap(n) })
         settle(name === 'pause' ? 'Paused' : name === 'failTask' ? 'Failed' : 'Stopped')
         if (name === 'stopTask') record('Stopped a room task', r, q!.st, 'Stopped')
