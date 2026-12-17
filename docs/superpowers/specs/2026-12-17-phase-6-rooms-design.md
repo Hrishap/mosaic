@@ -29,8 +29,8 @@ One branch, plan and PR each; each plan is written just before it is built.
 | Part | Contents | Scenes |
 |---|---|---|
 | 6a Rooms and setup | `features/rooms` (data, scripts, pure engine, file and test derivation, store, persistence, samples), `room` window with list, setup and empty room, room header and Stop, entry points | `rooms roomsetup roomempty` |
-| 6b Live room | Overview, tracks, tasks, working copies, session view, timers, pause, resume, stop, retry, reassign, add task, shared instructions, approval sheet, notifications, History, desktop layout | `room roomtracks roomtasks roomcopies approval roomdesk` |
-| 6c Review and merge | Unified review and its pop-out window, conflict resolution and manual edit, tests, merge, summary, undo merge, save and close room | `review roomconflict roomtests roommerge roomsummary` |
+| 6b Live room | Overview, tracks, tasks, working copies, session view, timers, pause, resume, stop, retry, reassign, add task, shared instructions, approval sheet, notifications, History | `room roomtracks roomtasks roomcopies approval` |
+| 6c Review and merge | Unified review and its pop-out window, conflict resolution and manual edit, tests, merge, summary, undo merge, save and close room, desktop layout (room, review, editor, terminal) | `review roomconflict roomtests roommerge roomsummary roomdesk` |
 
 Until the part that builds a tab lands, that tab says which part brings it. In 6a a started room holds queued tasks and nothing runs.
 
@@ -52,7 +52,8 @@ Until the part that builds a tab lands, that tab says which part brings it. In 6
 ## My calls (correct any)
 - **Undo merge.** docs/06 says the final merge offers undo and the source offers none. I follow docs/06: "Undo merge" on the summary and in History, with a confirmation, returns the room to review with decisions kept. It says it is simulated.
 - **Reload** stops live rooms' unfinished tasks and resolves their approval notifications, as sign out, restart and shut down do, and as Phase 5 sessions do. The source resumes timers.
-- **Limits and sharing are checked at every step and answer,** not only at start or retry. Where an agent's limit forbids a step, "Allow" is not offered. Disconnecting an agent stops its room tasks.
+- **Limits and sharing are checked at every step and answer,** not only at start or retry. Where an agent's limit forbids a step, "Allow" is not offered. Disconnecting an agent stops its room tasks. So does turning off its read, edit or sharing: the task stops with the reason shown and can be retried. Commands or internet off skips that step, as in the source.
+- **Stopped rooms can still merge** the files their tasks reached, after full review, and the preview names the unfinished tasks. A closed room is read-only; "Undo merge" on a closed, merged room reopens it.
 - **Secret check** (the Phase 5 one) applies to every saved free text: names, descriptions, objective, task title, instructions, expected result, messages, shared instructions and manual edits.
 - **Separate engine.** `features/rooms` reuses the agents' permissions, secret check, approval sheet and scheduler, but not the session engine: rooms have dependencies, proposals and a merge.
 - **Persistence:** `mosaic.rooms.v1`, versioned and validated. Scenes, guest and safe startup write nothing. "Reset room demo data" restores the samples. Action History stays session only.
