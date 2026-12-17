@@ -1,6 +1,6 @@
 "use client";
 
-// Source: design/source/LayerApproval.dc.html. Everything asked here is simulated; the answer rules live in features/agents.
+// Source: design/source/LayerApproval.dc.html. Everything asked here is simulated; the answer rules live in features/agents and features/rooms.
 import { useId, useRef, type KeyboardEvent } from "react";
 import { AgentTile } from "../apps/hub/AgentTile";
 import { agentName, cap, type Level } from "../features/agents/engine";
@@ -8,6 +8,9 @@ import { AGENTS, PROFILES } from "../features/agents/fixtures";
 import { useAgents, type AgentSheet as Question } from "../features/agents/store";
 import { PROJECTS, SCRIPTS } from "../features/agents/scripts";
 import type { Session } from "../features/agents/sessions";
+import { projectsOf, type Room, type Task } from "../features/rooms/engine";
+import { scriptFor, type NeedCat } from "../features/rooms/scripts";
+import { useRooms } from "../features/rooms/store";
 import { useSession } from "../features/session/store";
 import { useShell } from "../store/shell";
 import { Button } from "../ui/Button";
@@ -43,30 +46,65 @@ function sessionCopy(q: Session, name: string) {
   };
 }
 
-/** Not modal and never answered by itself: a lock, a session screen or an open layer takes it down until the desktop is back. */
+const ROOM_CATEGORY: Record<NeedCat, string> = { run: "Terminal commands", net: "Internet access", folder: "Read a folder outside the project" };
+
+/** Only for a waiting task: the caller has checked. */
+function roomCopy(r: Room, t: Task, name: string, own: Parameters<typeof projectsOf>[0], off: boolean) {
+  const need = scriptFor(r.project, t).steps[t.i].need!, P = projectsOf(own)[r.project], category = ROOM_CATEGORY[need.cat];
+  const rows: Row[] = [
+    { k: "Requesting agent", v: `${name} by ${AGENTS[t.agent].by}` },
+    { k: "Task", v: `${t.title} · room “${r.name}”` },
+    { k: "Target", v: `${need.target} · ${P.name} · ${r.branch}` },
+    { k: "Permission required", v: category, badge: "Asking now", hot: true },
+    { k: "Reason", v: need.reason },
+    { k: "Possible consequences", v: need.impact },
+  ];
+  return {
+    kind: `Agent Room · ${category.toLowerCase()}`,
+    title: `${name} wants to ${need.title}`,
+    sub: "Its lane is paused. Other agents keep working. Nothing happens until you answer.",
+    command: `${need.cat === "run" ? "$ " : ""}${need.target}`,
+    cwd: `Working copy ${P.dir}.worktrees/${t.branch.replace("agent/", "")} · sample request, nothing will really run`,
+    rows,
+    warning: `This answer applies to ${name} only. No other agent receives the permission. Allow in this room covers this agent’s later ${category.toLowerCase()} requests here.`,
+    yes: off ? "" : "Allow once",
+    no: "Deny",
+    always: off ? undefined : "Allow in this room",
+  };
+}
+
+type RoomQuestion = { kind: "room"; rid: string; tid: string };
+
+/** Not modal and never answered by itself: a lock, a session screen or an open layer takes it down until the desktop is back. An agent question comes before a room one. */
 export function AgentSheet() {
   const q = useAgents((s) => s.sheet);
+  const room = useRooms((s) => s.asking);
+  const waiting = useRooms((s) => (s.asking ? s.rooms.find((r) => r.id === s.asking!.rid)?.tasks.find((t) => t.id === s.asking!.tid && t.st === "waiting") : undefined));
   const here = useSession((s) => s.phase === "desktop");
   const covered = useShell((s) => !!s.layer);
   // A request that ended takes its sheet with it.
   const asking = useAgents((s) => (q?.kind === "session" ? s.sessions.find((x) => x.id === q.sid && x.phase === "waiting") : undefined));
-  if (!q || !here || covered || (q.kind === "session" && !asking)) return null;
+  if (!here || covered) return null;
+  if (!q || (q.kind === "session" && !asking)) return room && waiting ? <Sheet key={`${room.rid}-${room.tid}-${waiting.i}`} q={{ kind: "room", ...room }} /> : null;
   return <Sheet key={q.kind === "session" ? `${q.sid}-${asking!.i}` : `${q.kind}-${q.agent}`} q={q} />;
 }
 
-function Sheet({ q }: { q: Question }) {
+function Sheet({ q }: { q: Question | RoomQuestion }) {
   const s = useAgents();
+  const rooms = useRooms();
+  const r = q.kind === "room" ? rooms.rooms.find((x) => x.id === q.rid) : undefined;
+  const t = q.kind === "room" ? r?.tasks.find((x) => x.id === q.tid) : undefined;
   const uid = useId();
   const later = useRef<HTMLButtonElement>(null);
   // Focus starts on "Decide later", so Enter never approves.
-  const app = q.kind === "session" ? "agent" : "hub";
-  usePanelFocus(later, app === "agent" ? "[data-agent-body]" : "[data-hub-scroll]", `[data-spine-app="${app}"]`);
+  const app = q.kind === "session" ? "agent" : q.kind === "room" ? "room" : "hub";
+  usePanelFocus(later, app === "agent" ? "[data-agent-body]" : app === "room" ? "[data-room-frame]" : "[data-hub-scroll]", `[data-spine-app="${app}"]`);
 
-  const id = q.agent, a = AGENTS[id], name = agentName(s, id);
+  const id = q.kind === "room" ? t!.agent : q.agent, a = AGENTS[id], name = agentName(s, id);
   const by = id === "custom" ? "your program" : a.by;
   const p = cap(s.limits[id], PROFILES.developer.perms!);
   const c: { kind: string; title: string; sub: string; command: string; cwd: string; rows: Row[]; warning: string; yes: string; no: string; always?: string } =
-    q.kind === "session" ? sessionCopy(s.sessions.find((x) => x.id === q.sid)!, name) : q.kind === "grant" ? {
+    q.kind === "room" ? roomCopy(r!, t!, name, rooms.projects, scriptFor(r!.project, t!).steps[t!.i].need!.cat !== "folder" && s.limits[id]?.[scriptFor(r!.project, t!).steps[t!.i].need!.cat as "run" | "net"] === "off") : q.kind === "session" ? sessionCopy(s.sessions.find((x) => x.id === q.sid)!, name) : q.kind === "grant" ? {
       kind: "workspace access",
       title: `Let ${name} work in DevPulse?`,
       sub: `${id === "custom" ? "Your own program." : `A third-party agent by ${by}.`} Check what it can reach before its first session.`,
@@ -114,7 +152,7 @@ function Sheet({ q }: { q: Question }) {
     };
 
   const reply = (v: "yes" | "no" | "later") =>
-    q.kind === "session" ? s.decide(v === "yes" ? "once" : v === "no" ? "deny" : "later") : s.answer(v);
+    q.kind === "room" ? rooms.decide(v === "yes" ? "once" : v === "no" ? "deny" : "later") : q.kind === "session" ? s.decide(v === "yes" ? "once" : v === "no" ? "deny" : "later") : s.answer(v);
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
     e.preventDefault(); // the desktop's own Escape must not also act
@@ -151,8 +189,8 @@ function Sheet({ q }: { q: Question }) {
           <Button size={46} className={css.deny} onClick={() => reply("no")}>{c.no}</Button>
           <Button size={46} className={css.later} ref={later} onClick={() => reply("later")}>Decide later</Button>
           <span className={css.grow} />
-          {c.always && <Button size={46} onClick={() => s.decide("always")}>{c.always}</Button>}
-          <Button size={46} variant="amber" onClick={() => reply("yes")}>{c.yes}</Button>
+          {c.always && <Button size={46} onClick={() => (q.kind === "room" ? rooms.decide("room") : s.decide("always"))}>{c.always}</Button>}
+          {c.yes && <Button size={46} variant="amber" onClick={() => reply("yes")}>{c.yes}</Button>}
         </div>
       </div>
     </>
