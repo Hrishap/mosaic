@@ -6,7 +6,7 @@ export const perSoft = <T>(make: (id: SoftId) => T) =>
   Object.fromEntries(SOFT_IDS.map((id) => [`x-${id}`, make(id)])) as Record<`x-${SoftId}`, T>
 
 // Windows the AI never sees: no chip, no drop target, no "Ask MOSAIC AI" menu item.
-export const AI_BLIND: AppId[] = ['settings', 'safe', 'store', 'memory', 'viewer', 'modes', 'git', 'logs', 'hub', 'agent', 'project', 'session', ...SOFT_IDS.map((id) => `x-${id}` as const)]
+export const AI_BLIND: AppId[] = ['settings', 'safe', 'store', 'memory', 'viewer', 'modes', 'git', 'logs', 'hub', 'room', 'agent', 'project', 'session', ...SOFT_IDS.map((id) => `x-${id}` as const)]
 
 // A window showing session content in place of the person's own app is blind too. The agent store says when: it
 // cannot be imported here, because the stores read this file.
@@ -51,6 +51,7 @@ export const APPS: Record<
   git: { name: 'Changes', color: '--mint', glyph: 'M7 5H12V27H7ZM15 9H26V13H15ZM19 5H22V17H19ZM15 21H26V25H15Z', title: 'devpulse worktrees', w: 640, h: 400 },
   logs: { name: 'Logs', color: '--amb', glyph: 'M6 8H10V11H6ZM12 8H26V11H12ZM6 15H10V18H6ZM12 15H22V18H12ZM6 22H10V25H6ZM12 22H25V25H12Z', title: 'dev server output · sample', w: 660, h: 380 },
   hub: { name: 'Agent Hub', color: '--app-hub', glyph: 'M5 5H15V15H5ZM18 5H27V10H18ZM18 13H27V27H18ZM5 18H15V27H5Z', title: 'third-party coding agents', w: 1160, h: 820 },
+  room: { name: 'Agent Rooms', color: '--sw-lilac', glyph: 'M4 5H20V11H4ZM10 13H28V19H10ZM4 21H16V27H4ZM19 21H28V27H19Z', title: 'parallel agents · simulated', w: 1344, h: 860 },
   agent: { name: 'Agent Terminal', color: '--sw-clay', glyph: 'M5 5H20V9H5ZM7 14L13 19L7 24V20.500L9 19L7 17.500ZM15 22H26V25H15Z', title: 'agent sessions', w: 632, h: 522 },
   project: { name: 'Project', color: '--sw-sand', glyph: 'M6 6H15V11H6ZM11 11H13V25H11ZM13 15H18V13H27V19H18V17H13ZM13 23H18V21H27V27H18V25H13Z', title: 'devpulse', w: 300, h: 480 },
   session: { name: 'Session', color: '--app-hub', glyph: 'M5 5H27V10H5ZM5 13H15V27H5ZM18 13H27V19H18ZM18 22H27V27H18Z', title: 'agent session overview', w: 436, h: 372 },

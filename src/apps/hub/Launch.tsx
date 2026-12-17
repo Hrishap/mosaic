@@ -18,6 +18,12 @@ const NAMES: [PermKey, string][] = [["read", "Read files"], ["edit", "Edit files
 // Reading and editing have no "ask" in a session: anything short of Allow is a refusal.
 const word = (key: PermKey, level: Level) => ((key === "read" || key === "edit") && level !== "allow" ? "Deny" : WORD[level]);
 
+/** Items of the DevPulse collection a session or task may be given. Nothing is included unless ticked. */
+export function projectContext(memory: Parameters<typeof index>[0], project: string) {
+  const files = project === "devpulse" ? index(memory) : [];
+  return (memory.colls.find((c) => c.id === "c1")?.items ?? []).flatMap((i) => (i.k === "file" ? files.filter((x) => x.id === i.id) : [])).slice(0, 4);
+}
+
 export function Launch() {
   const s = useAgents();
   const memory = useMemory();
@@ -25,8 +31,7 @@ export function Launch() {
   if (!f) return <p className={css.page}>Choose “New session” to describe one.</p>;
 
   const id = f.agent, st = s.st[id], by = AGENTS[id].by;
-  const files = f.project === "devpulse" ? index(memory) : [];
-  const context = (memory.colls.find((c) => c.id === "c1")?.items ?? []).flatMap((i) => (i.k === "file" ? files.filter((x) => x.id === i.id) : [])).slice(0, 4);
+  const context = projectContext(memory, f.project);
   const eff = cap(s.limits[id], f.perms);
   const narrowed = NAMES.filter(([k]) => eff[k] !== f.perms[k]).map(([, name]) => name);
 

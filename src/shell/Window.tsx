@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useAgents } from "../features/agents/store";
+import { roomSubtitle, useRooms } from "../features/rooms/store";
 import { subtitleOf } from "../features/agents/view";
 import { useShell } from "../store/shell";
 import { APPS } from "./apps";
@@ -51,7 +52,9 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
   const active = useShell((s) => activeApp(s.sets[space]) === app);
   const dragging = useShell((s) => s.drag !== null);
   const isDragged = useShell((s) => s.current === space && s.drag?.app === app);
-  const subtitle = useAgents((s) => subtitleOf(s, app));
+  const agentTitle = useAgents((s) => subtitleOf(s, app));
+  const roomTitle = useRooms((s) => (app === "room" ? roomSubtitle(s) : null));
+  const subtitle = roomTitle ?? agentTitle;
   const scale = useStageScale();
   const getRect = useStageRect();
   const [leave, setLeave] = useState<"min" | "close" | null>(null);
