@@ -346,3 +346,32 @@
 .tsOut { margin: 6px 0 0; padding: 8px 10px; background: var(--art-deep); color: var(--art-hi); font: 400 12px/19px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .tsFix { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: var(--space-3) 0; }
 .root .tsLink { padding: 0; font-weight: 700; color: var(--mintx); text-decoration: underline; }
+.mgWrap { flex: 1; min-height: 0; display: flex; }
+.mgMain { flex: 1; min-width: 0; overflow: auto; padding: 18px 20px; }
+.mgBanner { margin: var(--space-3) 0; padding: 10px var(--space-3); background: var(--win2); box-shadow: inset 7px 0 0 var(--mu); }
+.mgBanner[data-tone="mint"] { background: var(--mintbg); box-shadow: inset 7px 0 0 var(--mint); }
+.mgBanner[data-tone="amb"] { background: var(--ambbg); box-shadow: inset 7px 0 0 var(--amb); }
+.mgBanner[data-tone="red"] { box-shadow: inset 7px 0 0 var(--red); }
+.mgBanner > * { margin: 0 0 0 var(--space-2); }
+.mgBanner > button { margin-top: 6px; }
+.mgBanner [tabindex="-1"]:focus-visible, .mgPrev h3:focus-visible, .mgBanner:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mgHead { margin: var(--space-3) 0 2px; padding-bottom: 3px; font-size: 12px; border-bottom: 2px solid var(--tx); }
+.root .mgFile { display: flex; gap: 10px; width: 100%; padding: 6px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.root .mgTests { display: flex; gap: 10px; width: 100%; margin-top: var(--space-3); padding: 9px 10px; text-align: left; background: var(--win2); box-shadow: inset 6px 0 0 var(--mint); }
+.root .mgTests[data-failed] { box-shadow: inset 6px 0 0 var(--red); }
+.mgFoot { margin-top: var(--space-3); padding: var(--space-3); background: var(--win2); }
+.root .mgCheck { display: block; width: 100%; margin-bottom: var(--space-2); padding: 9px 10px; text-align: left; font-weight: 600; background: var(--ambbg); box-shadow: inset 3px 0 0 var(--amb); }
+.root .mgCheck[aria-checked="true"] { box-shadow: inset 7px 0 0 var(--amb); }
+.mgPrev { padding: var(--space-3); background: var(--win2); }
+.mgPrev h3 { font-size: 14px; }
+.mgPrev ul { padding: 0; margin: var(--space-2) 0; }
+.smWrap { padding-top: var(--space-2); }
+.smHead { font-size: 20px; letter-spacing: -.03em; }
+.smFacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 34px; margin: var(--space-3) 0 0; border-top: 2px solid var(--tx); }
+.smFacts div { display: flex; gap: var(--space-3); padding: 8px 0; border-bottom: 1px solid var(--line); }
+.smFacts dt { width: 140px; flex: none; color: var(--mu); }
+.smFacts dd { flex: 1; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.smIssue { margin: 0 0 4px; padding: 6px 10px; background: var(--win2); box-shadow: inset 5px 0 0 var(--amb); }
+.smList { padding: 0; margin: 0; }
+.smList li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.smAsk { margin-top: var(--space-3); padding: var(--space-3); background: var(--ambbg); box-shadow: inset 7px 0 0 var(--amb); }

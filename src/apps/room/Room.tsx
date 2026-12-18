@@ -1,6 +1,6 @@
 "use client";
 
-// Source: design/source/AppRoom.dc.html (header, settings, tabs, alert). Review, Tests and Integration arrive in Phase 6c.
+// Source: design/source/AppRoom.dc.html (header, settings, tabs, alert). 
 import { useState } from "react";
 import { canStop, filesOf, projectsOf, statusOf, testsOf } from "../../features/rooms/engine";
 import { useRooms } from "../../features/rooms/store";
@@ -8,6 +8,7 @@ import { Button } from "../../ui/Button";
 import hub from "../hub/Hub.module.css";
 import { Copies } from "./Copies";
 import { Detailed, Simple } from "./Overview";
+import { Merge } from "./Merge";
 import { Review } from "./Review";
 import css from "./Room.module.css";
 import { Session } from "./Session";
@@ -97,6 +98,7 @@ export function RoomView() {
         : tab[0] === "copies" ? <Copies r={r} tasks={tasks} />
         : tab[0] === "review" ? <Review />
         : tab[0] === "tests" ? <Tests r={r} />
+        : tab[0] === "merge" ? <Merge r={r} />
         : tab[0] === "overview" && detail ? <Tracks r={r} tasks={tasks} />
         : (
           <div className={css.body}>

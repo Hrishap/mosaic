@@ -1,0 +1,68 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it } from "vitest";
+import { useRooms } from "../../features/rooms/store";
+import { Merge } from "./Merge";
+
+const html = () => { const s = useRooms.getState(); return renderToStaticMarkup(<Merge r={s.rooms.find((x) => x.id === s.sel)!} />); };
+const count = (h: string, s: string) => h.split(s).length - 1;
+
+describe("integration tab", () => {
+  beforeEach(() => useRooms.getState().load("roommerge"));
+
+  it("keeps Confirm disabled until the box is ticked, and says what it cannot undo", () => {
+    expect(html()).toMatch(/<button[^>]*disabled[^>]*>Confirm simulated merge/);
+    expect(html()).toContain("simulated");
+    expect(html()).toContain("Undo merge");
+    expect(html()).toContain("Merge fails (demo)");
+    useRooms.getState().review("confirmBox");
+    expect(html()).not.toMatch(/<button[^>]*disabled[^>]*>Confirm simulated merge/);
+  });
+
+  it("shows no risk checkbox when tests pass", () => {
+    expect(html()).not.toContain("I know a test fails");
+  });
+
+  it("asks to accept the risk when a test fails, and blocks Preview until it is", () => {
+    useRooms.getState().load("roomtests");
+    const h = html();
+    expect(h).toContain("Tests failed");
+    expect(h).toContain("I know a test fails");
+    expect(h).toMatch(/<button[^>]*disabled[^>]*>Preview merge/);
+    useRooms.getState().review("risk");
+    expect(html()).not.toMatch(/<button[^>]*disabled[^>]*>Preview merge/);
+  });
+
+  it("offers no Preview while a conflict is unresolved, and names the file", () => {
+    useRooms.getState().load("roomconflict");
+    const h = html();
+    expect(h).toContain("Conflict unresolved");
+    expect(h).toContain("src/api/pulse.ts needs your choice.");
+    expect(h).toMatch(/<button[^>]*disabled[^>]*>Preview merge/);
+  });
+
+  it("offers no Preview when nothing is accepted", () => {
+    useRooms.getState().load("review");
+    const s = useRooms.getState();
+    useRooms.setState({ rooms: s.rooms.map((r) => (r.id === s.sel ? { ...r, review: {} } : r)) });
+    expect(html()).toMatch(/<button[^>]*disabled[^>]*>Preview merge/);
+  });
+
+  it("names the unfinished tasks in a stopped room's preview", () => {
+    const s = useRooms.getState();
+    useRooms.setState({ rooms: s.rooms.map((r) => (r.id === s.sel ? { ...r, phase: "stopped", tasks: r.tasks.map((t, i) => (i === 0 ? { ...t, st: "stopped" as const } : t)) } : r)) });
+    const h = html();
+    expect(h).toContain("Left unfinished");
+    expect(h).toContain("(stopped)");
+  });
+
+  it("shows the Summary with Undo merge once for a merged room, closed or not", () => {
+    useRooms.getState().load("roomsummary");
+    expect(count(html(), ">Undo merge<")).toBe(1);
+    expect(html()).toContain("Save room summary");
+    expect(html()).toContain("Close room");
+    expect(html()).toContain("simulated");
+    const s = useRooms.getState();
+    useRooms.setState({ rooms: s.rooms.map((r) => (r.id === s.sel ? { ...r, closed: true } : r)) });
+    expect(count(html(), ">Undo merge<")).toBe(1);
+  });
+});
