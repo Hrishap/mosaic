@@ -2,6 +2,7 @@
 
 // Source: design/source/AppRoom.dc.html (header, settings, tabs, alert).
 import { useState } from "react";
+import { useShell } from "../../store/shell";
 import { canStop, filesOf, projectsOf, statusOf, testsOf } from "../../features/rooms/engine";
 import { useRooms } from "../../features/rooms/store";
 import { Button } from "../../ui/Button";
@@ -54,6 +55,8 @@ export function RoomView() {
         </div>
         <span role="status" className={hub.chip} data-tone={tone}>{status}</span>
         {r.phase === "running" && !r.live && r.tasks.some((t) => t.st === "working" || t.st === "queued") && <Button size={32} onClick={s.play}>Play sample</Button>}
+        <Button size={32} onClick={() => useShell.getState().open("roomrev")}>Pop out review</Button>
+        <Button size={32} onClick={() => { useShell.getState().applyPreset("roomdesk"); if (s.tab === "review") s.setTab("overview"); }}>Arrange for review</Button>
         <Button size={32} aria-expanded={s.settings} onClick={s.toggleSettings}>Room settings</Button>
         {canStop(r) && <Button size={32} onClick={s.stop}>Stop room</Button>}
         {r.phase === "stopped" && <Button size={32} onClick={() => s.act("resumeRoom")}>Reopen room</Button>}

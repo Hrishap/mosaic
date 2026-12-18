@@ -126,3 +126,11 @@ describe('agent workspace scenes', () => {
     expect(r.state.sets.dev.some((w) => w.app === 'hub')).toBe(false)
   })
 })
+
+describe('room desktop scene', () => {
+  it('roomdesk: four visible windows at the source layout', () => {
+    const r = sceneFromSearch('?scene=roomdesk')
+    expect(r.rooms).toBe('roomdesk')
+    expect(r.state.sets.dev.filter((w) => !w.min).map((w) => w.app).sort()).toEqual(['code', 'room', 'roomrev', 'term'])
+  })
+})

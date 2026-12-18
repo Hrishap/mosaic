@@ -47,7 +47,7 @@ export const MODE_SCENES = ['modes', 'modeReview', 'modeBuilder', 'modeSwitcher'
 export type ModeScene = (typeof MODE_SCENES)[number]
 export const AGENT_SCENES = ['hub', 'agentadd', 'agentconnect', 'agentprefs', 'agentrooms', 'agentlaunch', 'agentsessions', 'agentwork', 'agentapproval'] as const
 export type AgentScene = (typeof AGENT_SCENES)[number]
-export const ROOM_SCENES = ['rooms', 'roomsetup', 'roomempty', 'room', 'roomtracks', 'roomtasks', 'roomcopies', 'review', 'roomconflict', 'roomtests', 'roommerge', 'roomsummary', 'approval'] as const
+export const ROOM_SCENES = ['rooms', 'roomsetup', 'roomempty', 'room', 'roomdesk', 'roomtracks', 'roomtasks', 'roomcopies', 'review', 'roomconflict', 'roomtests', 'roommerge', 'roomsummary', 'approval'] as const
 export type RoomScene = (typeof ROOM_SCENES)[number]
 export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene | SwScene | MemScene | ModeScene | AgentScene | RoomScene
 
@@ -85,8 +85,9 @@ function agentScene(id: AgentScene): ShellState {
   return s
 }
 
-function roomScene(): ShellState {
+function roomScene(id?: RoomScene): ShellState {
   const s = initialShell()
+  if (id === 'roomdesk') { s.sets.dev = applyPreset('roomdesk', s.sets.dev); return s }
   s.sets.dev = [...s.sets.dev, { uid: nextUid(), app: 'room', x: 14, y: 14, w: 1344, h: 872, z: topZ(s.sets.dev), min: false, max: false, group: null }]
   return s
 }
@@ -106,7 +107,7 @@ const SCENES: Record<SceneId, () => ShellState> = {
   ...(Object.fromEntries(MEM_SCENES.map((id) => [id, () => bigScene('memory')])) as Record<MemScene, () => ShellState>), // likewise Memory's
   ...(Object.fromEntries(MODE_SCENES.map((id) => [id, () => modeScene(id)])) as Record<ModeScene, () => ShellState>), // the state inside is the modes store's
   ...(Object.fromEntries(AGENT_SCENES.map((id) => [id, () => agentScene(id)])) as Record<AgentScene, () => ShellState>), // the page inside is the agents store's
-  ...(Object.fromEntries(ROOM_SCENES.map((id) => [id, roomScene])) as Record<RoomScene, () => ShellState>), // the view inside is the rooms store's
+  ...(Object.fromEntries(ROOM_SCENES.map((id) => [id, () => roomScene(id)])) as Record<RoomScene, () => ShellState>), // the view inside is the rooms store's
   launcher: () => ({ ...initialShell(), layer: 'launcher' }),
   spaces: () => ({ ...initialShell(), layer: 'spaces' }),
   search: () => ({ ...initialShell(), layer: 'search' }),

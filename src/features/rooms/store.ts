@@ -74,7 +74,7 @@ function sceneState(scene: string): Partial<RoomState> {
   if (scene === 'roomempty') return { view: 'room', sel: 'r4' }
   if (scene === 'roomcopies') return { view: 'room', sel: 'r1', tab: 'copies' }
   if (scene === 'review' || scene === 'roomconflict' || scene === 'roomtests' || scene === 'roommerge' || scene === 'roomsummary') return reviewScene(scene)
-  if (scene !== 'room' && scene !== 'roomtracks' && scene !== 'roomtasks' && scene !== 'approval') return {}
+  if (scene !== 'room' && scene !== 'roomdesk' && scene !== 'roomtracks' && scene !== 'roomtasks' && scene !== 'approval') return {}
   const tab = scene === 'roomtracks' ? 'tracks' : scene === 'roomtasks' ? 'tasks' : 'overview'
   return { view: 'room', sel: 'r6', tab, seq: 7, rooms: [sceneRoom(scene), ...initialRooms().rooms], asking: scene === 'approval' ? { rid: 'r6', tid: 't1' } : null }
 }
@@ -101,7 +101,7 @@ function sceneRoom(scene: string): Room {
     objective: 'Cache the pulse request, review it and cover it with tests.', started: 'Today 14:20', context: ['pulse-api-notes.md'],
     shared: [{ id: 'n1', text: 'All agents must preserve backward compatibility.', at: '14:20', got: [] }],
   })
-  if (scene === 'room' || scene === 'roomtracks') return engine.run(projects, engine.run(projects, make(), { t1: 4, t2: 2, t3: 4 }, null, gate), { t2: 3, t1: 0, t3: 0 }, 'once', gate)
+  if (scene === 'room' || scene === 'roomdesk' || scene === 'roomtracks') return engine.run(projects, engine.run(projects, make(), { t1: 4, t2: 2, t3: 4 }, null, gate), { t2: 3, t1: 0, t3: 0 }, 'once', gate)
   return engine.run(projects, make(), { t1: 5, t2: 4, t3: 4 }, scene === 'approval' ? null : 'once', gate)
 }
 

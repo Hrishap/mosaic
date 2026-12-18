@@ -219,13 +219,13 @@ describe('a running room', () => {
 })
 
 describe('live room scenes', () => {
-  it.each([['room', 'overview'], ['roomtracks', 'tracks'], ['roomtasks', 'tasks'], ['roomcopies', 'copies'], ['approval', 'overview']])('%s opens its view, not live, and writes nothing', (scene, tab) => {
+  it.each([['room', 'overview'], ['roomdesk', 'overview'], ['roomtracks', 'tracks'], ['roomtasks', 'tasks'], ['roomcopies', 'copies'], ['approval', 'overview']])('%s opens its view, not live, and writes nothing', (scene, tab) => {
     const { s, storage } = make()
     s.getState().load(scene)
     const { rooms, sel, tab: at, asking } = s.getState()
     const r = rooms.find((x) => x.id === sel)!
     expect([at, r.id, r.live, asking]).toEqual([tab, scene === 'roomcopies' ? 'r1' : 'r6', undefined, scene === 'approval' ? { rid: 'r6', tid: 't1' } : null])
-    if (scene === 'approval' || scene === 'room') expect(r.tasks.some((t) => t.st === 'waiting')).toBe(true)
+    if (scene === 'approval' || scene === 'room' || scene === 'roomdesk') expect(r.tasks.some((t) => t.st === 'waiting')).toBe(true)
     scheduler.step(60_000)
     expect(s.getState().rooms).toBe(rooms)
     expect(saved(storage)).toBeUndefined()

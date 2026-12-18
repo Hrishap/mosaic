@@ -67,6 +67,17 @@ describe('applyPreset', () => {
     expect(frame(by(out, 'notes'))).toEqual([904, 592, 452, 292])
     expect(out.every((w) => !w.min)).toBe(true)
   })
+  it('roomdesk places exactly the four windows, minimises the rest and creates the missing', () => {
+    const top = topZ(base)
+    const out = applyPreset('roomdesk', base)
+    expect(frame(by(out, 'room'))).toEqual([16, 16, 780, 548])
+    expect(frame(by(out, 'roomrev'))).toEqual([808, 16, 548, 600])
+    expect(frame(by(out, 'code'))).toEqual([16, 576, 780, 308])
+    expect(frame(by(out, 'term'))).toEqual([808, 628, 548, 256])
+    expect([by(out, 'room')?.z, by(out, 'roomrev')?.z, by(out, 'code')?.z, by(out, 'term')?.z]).toEqual([top + 4, top + 3, top + 2, top + 1])
+    expect(out.filter((w) => !w.min).map((w) => w.app).sort()).toEqual(['code', 'room', 'roomrev', 'term'])
+    expect(by(out, 'web')?.min && by(out, 'files')?.min).toBe(true)
+  })
   it('focus places the active app, defaulting to code', () => {
     expect(frame(by(applyPreset('focus', [W('code', 1), W('web', 2)]), 'web'))).toEqual([190, 24, 992, 852])
     expect(frame(by(applyPreset('focus', []), 'code'))).toEqual([190, 24, 992, 852])

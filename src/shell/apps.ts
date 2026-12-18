@@ -6,7 +6,7 @@ export const perSoft = <T>(make: (id: SoftId) => T) =>
   Object.fromEntries(SOFT_IDS.map((id) => [`x-${id}`, make(id)])) as Record<`x-${SoftId}`, T>
 
 // Windows the AI never sees: no chip, no drop target, no "Ask MOSAIC AI" menu item.
-export const AI_BLIND: AppId[] = ['settings', 'safe', 'store', 'memory', 'viewer', 'modes', 'git', 'logs', 'hub', 'room', 'agent', 'project', 'session', ...SOFT_IDS.map((id) => `x-${id}` as const)]
+export const AI_BLIND: AppId[] = ['settings', 'safe', 'store', 'memory', 'viewer', 'modes', 'git', 'logs', 'hub', 'room', 'agent', 'project', 'session', 'roomrev', ...SOFT_IDS.map((id) => `x-${id}` as const)]
 
 // A window showing session content in place of the person's own app is blind too. The agent store says when: it
 // cannot be imported here, because the stores read this file.
@@ -55,6 +55,7 @@ export const APPS: Record<
   agent: { name: 'Agent Terminal', color: '--sw-clay', glyph: 'M5 5H20V9H5ZM7 14L13 19L7 24V20.500L9 19L7 17.500ZM15 22H26V25H15Z', title: 'agent sessions', w: 632, h: 522 },
   project: { name: 'Project', color: '--sw-sand', glyph: 'M6 6H15V11H6ZM11 11H13V25H11ZM13 15H18V13H27V19H18V17H13ZM13 23H18V21H27V27H18V25H13Z', title: 'devpulse', w: 300, h: 480 },
   session: { name: 'Session', color: '--app-hub', glyph: 'M5 5H27V10H5ZM5 13H15V27H5ZM18 13H27V19H18ZM18 22H27V27H18Z', title: 'agent session overview', w: 436, h: 372 },
+  roomrev: { name: 'Unified Review', color: '--sw-lilac', glyph: 'M5 5H15V27H5ZM18 5H27V10H18ZM18 13H27V18H18ZM18 21H27V27H18Z', title: 'agent room changes', w: 900, h: 720 },
   viewer: { name: 'Preview', color: '--app-term', glyph: 'M7 6H25V26H7ZM10 10V22H22V10Z', title: 'original file', w: 560, h: 700 },
   ...perSoft((id) => ({ name: CATALOG[id].name, color: CATALOG[id].color, glyph: KIND_GLYPHS[CATALOG[id].kind] ?? CODE_GLYPH, title: 'simulated application', w: 760, h: 540 })),
 }
