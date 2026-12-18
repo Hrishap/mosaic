@@ -348,7 +348,7 @@
 .tsFix { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: var(--space-3) 0; }
 .root .tsLink { padding: 0; font-weight: 700; color: var(--mintx); text-decoration: underline; }
 .mgWrap { flex: 1; min-height: 0; display: flex; }
-.mgMain { width: 520px; flex: none; overflow: auto; padding: 18px 20px; }
+.mgMain { flex: 0 1 520px; min-width: 300px; overflow: auto; padding: 18px 20px; }
 .mgBanner { margin: var(--space-3) 0; padding: 10px var(--space-3); background: var(--win2); box-shadow: inset 7px 0 0 var(--mu); }
 .mgBanner[data-tone="mint"] { background: var(--mintbg); box-shadow: inset 7px 0 0 var(--mint); }
 .mgBanner[data-tone="amb"] { background: var(--ambbg); box-shadow: inset 7px 0 0 var(--amb); }
@@ -376,7 +376,7 @@
 .smList { padding: 0; margin: 0; }
 .smList li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .smAsk { margin-top: var(--space-3); padding: var(--space-3); background: var(--ambbg); box-shadow: inset 7px 0 0 var(--amb); }
-.mgCopies { width: 268px; flex: none; overflow: auto; padding: 10px 0; background: var(--win2); }
+.mgCopies { flex: 0 1 268px; min-width: 200px; overflow: auto; padding: 10px 0; background: var(--win2); }
 .mgCopies h2 { padding: 0 14px 6px; font-size: 12px; }
 .root .mgCopy { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 14px; text-align: left; box-shadow: inset 4px 0 0 var(--agent, var(--mu)); }
 .mgCopy .grow > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -392,5 +392,5 @@
 .mgLog [data-tone="red"] { color: var(--art-red); }
 .mgLog [data-tone="amb"] { color: var(--amb); }
 .mgWrap[data-merged] .mgCopies, .mgWrap[data-merged] .mgCon { display: none; }
-.mgWrap[data-merged] .mgMain { width: auto; flex: 1; }
+.mgWrap[data-merged] .mgMain { flex: 1; }
 
