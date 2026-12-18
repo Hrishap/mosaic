@@ -111,7 +111,7 @@ test("keyboard only: run a room, review, resolve, merge, undo", async ({ page })
   await press(page, "Preview merge");
   await expect(win(page).getByRole("heading", { name: /What will be merged/ })).toBeFocused();
   const confirm = win(page).getByRole("button", { name: "Confirm simulated merge" });
-  await expect(confirm).toBeDisabled(); // a disabled button cannot be reached or fired: Enter does nothing
+  await expect(confirm).toBeDisabled(); // the guard is the disabled Confirm: until the box is ticked there is nothing to fire
   await page.keyboard.press("Enter");
   expect((await room(page)).merge.stage).toBe("preview");
   const box = win(page).getByRole("checkbox", { name: /I reviewed this summary/ });
@@ -149,13 +149,14 @@ test("no password input anywhere in the room window", async ({ page }) => {
 
 test("merge fails (demo) keeps decisions", async ({ page }) => {
   await open(page, "roommerge");
+  await page.evaluate(() => (window as unknown as Hooks).__scheduler.manual());
   const before = (await room(page)).review;
   await expect(win(page)).toContainText("Merge preview"); // the scene opens at the preview
   const box = win(page).getByRole("checkbox", { name: /I reviewed this summary/ });
   await box.focus();
   await page.keyboard.press("Enter");
   await press(page, "Merge fails (demo)");
-  await step(page, 5_000).catch(() => {});
+  await step(page, 5_000);
   await expect(win(page)).toContainText("Merge failed");
   expect((await room(page)).review).toEqual(before);
   expect((await room(page)).phase).not.toBe("merged");

@@ -45,7 +45,7 @@ export function Tests({ r }: { r: Room }) {
         ))}
       </ul>
       {others > 0 && <p className={css.mu}>Plus {others} other passing tests from the base project, and {t.skipped} skipped.</p>}
-      {failing.length > 0 && r.phase !== "merged" && (
+      {failing.length > 0 && r.phase !== "merged" && r.phase !== "closed" && (
         <p className={css.tsFix}>
           <strong>A failing test blocks the merge unless you accept the risk.</strong>
           <button type="button" className={css.tsLink} onClick={() => { const s = useRooms.getState(); s.openFile(fix); s.setTab("review"); }}>Go to Review</button>

@@ -27,7 +27,7 @@ type Rev = {
   verdict: [path: string, state: 'accepted' | 'rejected' | 'changes' | 'none']; pick: [path: string, pick: string | null]; saveManual: [path: string, text: string]
   acceptRest: []; risk: []; preview: []; confirmBox: []; back: []; merge: [fail?: boolean]; undoMerge: []; saveSummary: []; closeRoom: []
 }
-type Ui = { asking: { rid: string; tid: string } | null; ses: { tid: string; view: SessionView; file?: string } | null; err: string; msg: string; file: string | null; manual: string | null }
+type Ui = { asking: { rid: string; tid: string } | null; ses: { tid: string; view: SessionView; file?: string } | null; err: string; msg: string; file: string | null }
 export type RoomFilter = 'all' | 'active' | 'done' | 'saved' | 'history'
 export type RoomState = RoomsData & Ui & { filter: RoomFilter; settings: boolean; persist: boolean }
 type Actions = {
@@ -62,7 +62,7 @@ type Actions = {
   reset(): void
 }
 
-const VIEW = { filter: 'all' as const, settings: false, asking: null, ses: null, err: '', msg: '', file: null, manual: null }
+const VIEW = { filter: 'all' as const, settings: false, asking: null, ses: null, err: '', msg: '', file: null }
 /** A merge that was under way goes back to its preview: nothing finishes it once its timer is gone. */
 const unmerge = (rooms: Room[]) => rooms.map((r) => (r.merge.stage === 'merging' ? { ...r, merge: { ...r.merge, stage: 'preview' as const, ok: false } } : r))
 const dataOf = ({ rooms, projects, seq, view, sel, tab, draft }: RoomsData): RoomsData => ({ rooms, projects, seq, view, sel, tab, draft })
@@ -213,7 +213,7 @@ export function createRoomStore(
         else {
           const tab = at?.tab ?? (r.phase === 'merged' || r.phase === 'closed' ? 'merge' : 'overview')
           // Opening a room is what starts a sample running.
-          put({ rooms: r.phase === 'running' ? swap({ ...r, live: true }) : get().rooms, view: 'room', sel: id, tab, settings: false, err: '', msg: '', manual: null, file: at?.file ?? null, ses: at?.task ? { tid: at.task, view: 'output' } : null })
+          put({ rooms: r.phase === 'running' ? swap({ ...r, live: true }) : get().rooms, view: 'room', sel: id, tab, settings: false, err: '', msg: '', file: at?.file ?? null, ses: at?.task ? { tid: at.task, view: 'output' } : null })
         }
         get().show()
         kick()
@@ -324,7 +324,7 @@ export function createRoomStore(
         const WORD = { none: 'Not reviewed', accepted: 'Accepted', rejected: 'Rejected', changes: 'Needs changes', conflict: 'Conflict unresolved', open: 'Conflict unresolved' }
         const file = (room: Room) => engine.filesOf(projects, room).find((f) => f.path === path)
         const manualDone = name === 'verdict' || name === 'pick' || name === 'saveManual'
-        put({ rooms: swap(out), err: '', ...(manualDone ? { manual: null } : {}), ...(name === 'closeRoom' ? { view: 'list' as const } : {}) })
+        put({ rooms: swap(out), err: '', ...(name === 'closeRoom' ? { view: 'list' as const } : {}) })
         if (manualDone) {
           const was = file(r)!, now = file(out)!
           const via = now.conflict && now.chosen ? ' · using ' + (now.chosen === 'manual' ? 'your manual edit' : AGENTS[now.props.find((p) => p.tid === now.chosen)!.agent].name + '’s version') : ''
@@ -360,7 +360,7 @@ export function createRoomStore(
         kick()
         return true
       },
-      openFile: (path) => set({ file: path, manual: null, err: '' }),
+      openFile: (path) => set({ file: path, err: '' }),
       revoked(rooms) {
         put({ rooms, asking: null })
         settle('Stopped')
@@ -373,7 +373,7 @@ export function createRoomStore(
         settle('Stopped')
       },
 
-      setTab: (tab) => put({ tab, settings: false, ses: null, err: '', msg: '', manual: null }),
+      setTab: (tab) => put({ tab, settings: false, ses: null, err: '', msg: '' }),
       setFilter: (filter) => set({ filter }),
       toggleSettings: () => set({ settings: !get().settings }),
       create(project) {
