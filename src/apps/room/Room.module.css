@@ -321,6 +321,12 @@
 @media (max-width: 900px) { .panes { grid-template-columns: minmax(0, 1fr); overflow: auto; grid-auto-rows: minmax(230px, 1fr); } }
 
 /* Tests tab. Pass and fail are always a word and a mark, never colour alone. */
+.tsWrap { flex: 1; min-height: 0; display: flex; }
+.tsMain { flex: 1; min-width: 0; overflow: auto; padding: 18px 20px; }
+.tsAgents { width: 440px; flex: none; overflow: auto; padding: var(--space-3); background: var(--win2); }
+.tsAgents h2 { font-size: 14px; }
+.tsAgent { margin-top: var(--space-3); padding: 10px 0 2px 10px; box-shadow: inset 4px 0 0 var(--agent, var(--mu)); }
+.tsTile { flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; font: 700 11px var(--font-mono); background: var(--agent, var(--mu)); color: var(--ink); clip-path: polygon(0 0, 72% 0, 100% 28%, 100% 100%, 0 100%); }
 .tsTitle { font-size: 22px; letter-spacing: -.03em; }
 .tsSum { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-end; margin-top: var(--space-3); padding: 14px 18px; background: var(--win2); box-shadow: inset 8px 0 0 var(--mint); }
 .tsSum[data-failed] { box-shadow: inset 8px 0 0 var(--red); }

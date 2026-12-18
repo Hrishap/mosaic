@@ -1,6 +1,8 @@
 "use client";
 
-// Source: design/source/RoomTests.dc.html (summary, rows, note). The "What each agent reported" column is not built: tasks carry no test report.
+// Source: design/source/RoomTests.dc.html (summary, rows, note, and the per-agent column).
+import type { CSSProperties } from "react";
+import { AGENTS } from "../../features/agents/fixtures";
 import { filesOf, projectsOf, testsOf, type Room } from "../../features/rooms/engine";
 import { useRooms } from "../../features/rooms/store";
 import css from "./Room.module.css";
@@ -15,7 +17,8 @@ export function Tests({ r }: { r: Room }) {
   const fix = failing[0]?.name.startsWith("pulse") ? "tests/pulse.test.ts" : "src/api/pulse.ts";
   const others = t.passed - t.list.filter((c) => c.ok).length;
   return (
-    <div className={css.body}>
+    <div className={css.tsWrap}>
+    <div className={css.tsMain}>
       <h2 className={css.tsTitle}>Result for your current selection</h2>
       <p className={css.mu}>{accepted ? `${accepted} accepted ${accepted === 1 ? "file" : "files"} on top of ${r.branch}. It updates as you change decisions.` : `No file accepted yet, so this is ${r.branch} as it is.`}</p>
       <div role="status" className={css.tsSum} data-failed={failing.length > 0 || undefined}>
@@ -49,6 +52,23 @@ export function Tests({ r }: { r: Room }) {
         </p>
       )}
       <p className={css.mu}>This result is worked out from the selected files; nothing was run. Simulated.</p>
+    </div>
+    <aside className={css.tsAgents} aria-label="What each agent reported">
+      <h2>What each agent reported <span className={css.mu}>· from its own copy</span></h2>
+      {r.tasks.map((q) => (
+        <section key={q.id} className={css.tsAgent} style={{ "--agent": `var(${AGENTS[q.agent].tone})` } as CSSProperties}>
+          <div className={css.row}>
+            <span aria-hidden="true" className={css.tsTile}>{AGENTS[q.agent].short}</span>
+            <div className={css.grow}>
+              <strong>{AGENTS[q.agent].name}</strong>
+              <p className={css.mu}>{q.tests ? q.tests.by : q.denied.includes("run npm test") ? "Not run: you denied the command" : q.st === "done" ? "Reported no test result" : "No result yet"}</p>
+            </div>
+            <strong className={css.mono}>{q.tests ? `${q.tests.passed} ✓  ${q.tests.failed} ✕  ${q.tests.skipped} –` : "—"}</strong>
+          </div>
+          {q.tests && <pre className={css.tsOut}>{q.tests.out.join("\n")}</pre>}
+        </section>
+      ))}
+    </aside>
     </div>
   );
 }
