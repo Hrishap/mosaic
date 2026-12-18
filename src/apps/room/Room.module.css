@@ -319,3 +319,24 @@
 .manual textarea { flex: 1; min-height: 120px; white-space: pre; overflow: auto; background: var(--art-deep); color: var(--art-hi); border-bottom-color: var(--hi); }
 .conflict .alert { padding-left: var(--space-3); padding-right: var(--space-3); }
 @media (max-width: 900px) { .panes { grid-template-columns: minmax(0, 1fr); overflow: auto; grid-auto-rows: minmax(230px, 1fr); } }
+
+/* Tests tab. Pass and fail are always a word and a mark, never colour alone. */
+.tsTitle { font-size: 22px; letter-spacing: -.03em; }
+.tsSum { display: flex; flex-wrap: wrap; gap: 34px; align-items: flex-end; margin-top: var(--space-3); padding: 14px 18px; background: var(--win2); box-shadow: inset 8px 0 0 var(--mint); }
+.tsSum[data-failed] { box-shadow: inset 8px 0 0 var(--red); }
+.tsSum strong { display: block; font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -.04em; }
+.tsSum span { font-size: 12px; color: var(--mu); }
+.tsCov { margin-left: auto; width: 240px; font-size: 12px; }
+.tsCov p { display: flex; justify-content: space-between; }
+.tsCov p strong { display: inline; font-size: 12px; letter-spacing: 0; }
+.tsCov p span { color: var(--tx); }
+.tsBar { height: 10px; margin-top: 5px; background: var(--win3); }
+.tsBar span { display: block; height: 100%; background: var(--mint); }
+.tsCov small { display: block; margin-top: 4px; font-size: 11px; color: var(--mu); }
+.tsList { margin: var(--space-3) 0 0; padding: 0; border-top: 2px solid var(--tx); }
+.tsList li { display: flex; gap: var(--space-3); padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tsMark { flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; font-weight: 700; background: var(--mint); color: var(--on-mint); }
+.tsList li[data-ok="false"] .tsMark { background: var(--red); color: var(--ink); }
+.tsOut { margin: 6px 0 0; padding: 8px 10px; background: var(--art-deep); color: var(--art-hi); font: 400 12px/19px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.tsFix { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: var(--space-3) 0; }
+.root .tsLink { padding: 0; font-weight: 700; color: var(--mintx); text-decoration: underline; }

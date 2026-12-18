@@ -12,6 +12,7 @@ import { Review } from "./Review";
 import css from "./Room.module.css";
 import { Session } from "./Session";
 import { Tasks } from "./Tasks";
+import { Tests } from "./Tests";
 import { Tracks } from "./Tracks";
 import { count, taskViews } from "./view";
 
@@ -95,6 +96,7 @@ export function RoomView() {
         : tab[0] === "tasks" ? <Tasks r={r} tasks={tasks} />
         : tab[0] === "copies" ? <Copies r={r} tasks={tasks} />
         : tab[0] === "review" ? <Review />
+        : tab[0] === "tests" ? <Tests r={r} />
         : tab[0] === "overview" && detail ? <Tracks r={r} tasks={tasks} />
         : (
           <div className={css.body}>
