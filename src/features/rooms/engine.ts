@@ -25,7 +25,9 @@ export type Room = {
   review: Record<string, Review>; shared: { id: string; text: string; at: string; got: string[] }[]; context: string[]
   /** Runs on the timer. Set when the person starts or opens it. */
   live?: boolean
-  merge: { stage: (typeof STAGES)[number]; ack: boolean; ok: boolean; snapshot: string }
+  /** The person closed the room: it leaves the active list. A merged room stays merged. */
+  closed?: boolean
+  merge: { stage: (typeof STAGES)[number]; ack: boolean; ok: boolean; snapshot: string; fail?: boolean }
 }
 export type Project = { id: string; name: string; dir: string; branch: string; head: string; note: string; space: 'dev' | ''; tree: string[] }
 export type Slot = { key: string; agent: AgentId; title: string; text: string; priority: string; expect: string; files: string; context: string[]; deps: string[]; branch: string }
@@ -452,6 +454,7 @@ const isRoom = (projects: Record<string, Project>) => (r: Record<string, unknown
   list(r.shared, (n) => has(n, 'id text at', 'string') && strings(n.got)) &&
   typeof r.review === 'object' && r.review !== null &&
   Object.values(r.review).every((x) => { const v = obj(x); return oneOf(REVIEW_STATES, v.state) && (v.pick === null || typeof v.pick === 'string') && (v.manual === null || typeof v.manual === 'string') }) &&
+  (r.closed === undefined || typeof r.closed === 'boolean') && (obj(r.merge).fail === undefined || typeof obj(r.merge).fail === 'boolean') &&
   oneOf(STAGES, obj(r.merge).stage) && has(obj(r.merge), 'ack ok', 'boolean') && has(obj(r.merge), 'snapshot', 'string')
 const isProject = (p: Record<string, unknown>) => has(p, 'id name dir branch head note', 'string') && oneOf(['dev', ''], p.space) && strings(p.tree)
 const isSlot = (g: Record<string, unknown>) => has(g, 'key title text priority expect files branch', 'string') && oneOf(agentIds, g.agent) && strings(g.context) && strings(g.deps)
