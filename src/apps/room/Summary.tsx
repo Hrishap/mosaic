@@ -1,7 +1,7 @@
 "use client";
 
 // Source: design/source/RoomSummary.dc.html. The room after a merge: facts, remaining issues, files, tasks, Undo merge.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AGENTS } from "../../features/agents/fixtures";
 import type { Room, RoomFile, Tests } from "../../features/rooms/engine";
 import { useRooms } from "../../features/rooms/store";
@@ -12,6 +12,11 @@ import { REVIEW_MARK, REVIEW_WORD, WORD } from "./view";
 export function Summary({ r, files, tests }: { r: Room; files: RoomFile[]; tests: Tests }) {
   const s = useRooms();
   const [asking, setAsking] = useState(false);
+  const undo = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const first = useRef(true);
+  // The button that was pressed leaves the page, so focus moves to its replacement.
+  useEffect(() => { if (first.current) first.current = false; else (asking ? keep : undo).current?.focus(); }, [asking]);
   const n = (st: string) => files.filter((f) => f.state === st).length;
   const conflicts = files.filter((f) => f.conflict);
   const issues = [
@@ -41,14 +46,14 @@ export function Summary({ r, files, tests }: { r: Room; files: RoomFile[]; tests
         <Button size={32} onClick={() => s.setTab("overview")}>View activity timeline</Button>
         <Button size={32} aria-pressed={r.saved} onClick={() => s.review("saveSummary")}>{r.saved ? "Summary saved ✓" : "Save room summary"}</Button>
         {!r.closed && <Button size={32} onClick={() => s.review("closeRoom")}>Close room</Button>}
-        {!asking && <Button size={32} onClick={() => setAsking(true)}>Undo merge</Button>}
+        {!asking && <Button ref={undo} size={32} onClick={() => setAsking(true)}>Undo merge</Button>}
       </div>
       {asking && (
         <div role="group" aria-label="Confirm undo merge" className={css.smAsk}>
           <p><strong>Undo this merge?</strong> The room goes back to review with every decision kept. Simulated: no repository was changed, so nothing real is taken back.</p>
           <div className={css.row}>
             <Button size={32} variant="danger" onClick={() => s.review("undoMerge")}>Confirm undo merge</Button>
-            <Button size={32} onClick={() => setAsking(false)}>Keep merged</Button>
+            <Button ref={keep} size={32} onClick={() => setAsking(false)}>Keep merged</Button>
           </div>
         </div>
       )}

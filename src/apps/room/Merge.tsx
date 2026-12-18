@@ -25,13 +25,15 @@ export function Merge({ r }: { r: Room }) {
   useEffect(() => { if (stage === "preview") heading.current?.focus(); }, [stage]);
   const was = useRef(stage);
   useEffect(() => { if ((was.current === "merging") && stage !== "merging") status.current?.focus(); was.current = stage; }, [stage]);
+  const merged = r.phase === "merged";
+  const wasMerged = useRef(merged);
+  useEffect(() => { if (wasMerged.current && !merged) status.current?.focus(); wasMerged.current = merged; }, [merged]); // after Undo merge
   const projects = projectsOf(s.projects);
   const files = filesOf(projects, r);
   const tests = testsOf(r, files);
   const gate = gateOf(r, files, tests);
   const m = r.merge;
   const acc = files.filter((f) => f.state === "accepted");
-  const merged = r.phase === "merged";
   const open = (path: string) => { s.openFile(path); s.setTab("review"); };
   const work = r.tasks.filter((t) => OPEN_STATES.includes(t.st)).map((t) => `${AGENTS[t.agent].name} (${WORD[t.st].toLowerCase()})`).join(", ");
   const conflicts = files.filter((f) => f.state === "conflict").map((f) => f.path).join(", ");
@@ -77,7 +79,7 @@ export function Merge({ r }: { r: Room }) {
       <div className={css.mgCopies}>
         <h2>Working copies</h2>
         {copies.map(({ q, add, del }) => (
-          <button key={q.id} type="button" className={css.mgCopy} style={{ "--agent": `var(${AGENTS[q.agent].tone})` } as CSSProperties} aria-label={`${AGENTS[q.agent].name} changes`} onClick={() => { const first = files.find((f) => f.props.some((p) => p.tid === q.id)); if (first) s.openFile(first.path); s.setTab("review"); }}>
+          <button key={q.id} type="button" className={css.mgCopy} style={{ "--agent": `var(${AGENTS[q.agent].tone})` } as CSSProperties} onClick={() => { const first = files.find((f) => f.props.some((p) => p.tid === q.id)); if (first) s.openFile(first.path); s.setTab("review"); }}>
             <span aria-hidden="true" className={css.tsTile}>{AGENTS[q.agent].short}</span>
             <span className={css.grow}><strong>{AGENTS[q.agent].name}</strong><span className={css.mono}>{q.branch}</span></span>
             <span className={css.mono}>+{add}<br />−{del}</span>
