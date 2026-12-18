@@ -50,7 +50,7 @@ Until the part that builds a tab lands, that tab says which part brings it. In 6
 **Merge gate,** in order: still working, nothing to merge, conflict, unreviewed, nothing accepted, failing test (allowed only with an explicit "accept the risk"). Then preview, a confirmation checkbox, Confirm. A "merge fails" demo control changes nothing and keeps decisions.
 
 ## My calls (correct any)
-- **Undo merge.** docs/06 says the final merge offers undo and the source offers none. I follow docs/06: "Undo merge" on the summary and in History, with a confirmation, returns the room to review with decisions kept. It says it is simulated.
+- **Undo merge.** docs/06 says the final merge offers undo and the source offers none. I follow docs/06: "Undo merge" on the summary, with a confirmation, returns the room to review with decisions kept. It says it is simulated. Deliberately not offered from History: the History entry for a merge is information only.
 - **Reload** stops live rooms' unfinished tasks and resolves their approval notifications, as sign out, restart and shut down do, and as Phase 5 sessions do. The source resumes timers.
 - **Limits and sharing are checked at every step and answer,** not only at start or retry. Where an agent's limit forbids a step, "Allow" is not offered. Disconnecting an agent stops its room tasks. So does turning off its read, edit or sharing: the task stops with the reason shown and can be retried. Commands or internet off skips that step, as in the source.
 - **Stopped rooms can still merge** the files their tasks reached, after full review, and the preview names the unfinished tasks. A closed room is read-only; "Undo merge" on a closed, merged room reopens it.

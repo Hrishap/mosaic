@@ -25,9 +25,9 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 
 - Handoff token proposal: add `--on-mint` (#151A20 in both themes) to design/tokens.css. Light-theme `--hit` on `--mint` is about 1.5:1, so primary buttons need a text token that stays dark. It is currently added only in `src/styles/tokens.css`.
 - Handoff token proposal: add `--focus` to design/tokens.css (#70D6C2 dark, #0B5E51 light, i.e. `--mint` dark and `--mintx` light). A mint ring on mint, amber or light fills measured 1.0 to 1.7:1; the ring now meets 3:1 (WCAG 1.4.11). docs/02 says "mint outline": the deviation is colour only (still 2 px, inside the control). Primary and amber buttons and the active Tab use the label colour (`--on-mint`, `--on-amb`, `--win`) for the ring, and hovered filled buttons use `--hit`.
-
 - Handoff token proposal: add `--app-web` (#9CC3D4), `--app-term` (#C5D0D6), `--app-files` (#D9C39A) and `--app-notes` (#EFE9DC) to design/tokens.css. `apps()` in Desktop.dc.html uses these as raw hex for the window tab glyph tiles; they are currently added only in `src/styles/tokens.css`.
 - Handoff token proposal: add `--app-ledger` (#B4C4CD) to design/tokens.css. It is the History window's glyph tile colour in `apps()`; currently added only in `src/styles/tokens.css`.
+- Handoff token proposal: add `--art-lo` (#9FB1BB) and `--art-red` (#F28B82) to design/tokens.css. They are the muted text and error colours on the dark Integration console and diff surfaces (4.5:1 or better on `--art-deep`); currently added only in `src/styles/tokens.css`.
 
 ## Run (web prototype)
 
@@ -97,7 +97,7 @@ Everything in the web prototype is simulated: no backend, no real shell commands
 - Agent Rooms (6a): room list, six-step setup, empty room, rename, remove and stop. Scenes `/?scene=rooms`, `roomsetup`, `roomempty` save nothing. Stored in `mosaic.rooms.v1`; no worktree, branch or process is real.
 - Live room (6b): a started or opened room runs on a timer and asks before commands, network access and outside folders. Overview, Agent tracks, Tasks, Working copies and a session view per task. Scenes `/?scene=room`, `roomtracks`, `roomtasks`, `roomcopies`, `approval` save and time nothing. Output, diffs, test results and failures follow prepared scripts; a reload or sign-out stops a running room.
 - Review, merge and summary (6c): the Review tab (file list, diff, conflict choices and a hand-written combined result), Tests (worked out from the selected files; nothing runs), Integration (preview, confirm box, Confirm simulated merge, "Merge fails (demo)") and the summary after a merge with Undo merge. "Pop out review" opens the same review in its own window and "Arrange for review" lays out four windows. Scenes `/?scene=review`, `roomconflict`, `roomtests`, `roommerge`, `roomsummary`, `roomdesk` save nothing.
-- 6c limits: no file, branch or Git history changes, snapshot, merge and undo only change data kept in this browser (`mosaic.rooms.v1`). Test results are prepared figures. Review has no By agent / By change grouping and no side-by-side diff, and the summary has no "Open project workspace". Save and Close room are simulated. The `bench` scene is left out (see the Phase 6 spec).
+- 6c limits: no file, branch or Git history changes, snapshot, merge and undo only change data kept in this browser (`mosaic.rooms.v1`). Test results are prepared figures. Review has no By agent / By change grouping and no side-by-side diff, and the summary has no "Open project workspace". Save and Close room are simulated. The `bench` scene is left out (see the Phase 6 spec). Undo merge is on the summary only; it is not offered from History (the History entry for a merge is information only).
 
 ## Phase 5b: Agent sessions (simulated)
 
