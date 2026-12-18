@@ -7,5 +7,6 @@ import { Review } from "./Review";
 
 export default function PopReview() {
   const open = useRooms((s) => s.view === "room" && s.rooms.some((x) => x.id === s.sel));
-  return open ? <Review /> : <div className={css.body}><p className={css.mu}>This window shows data from the desktop.</p></div>;
+  // .root carries the room's button, font and colour rules, which the pop-out window would otherwise lack.
+  return <div className={css.root}>{open ? <Review /> : <div className={css.body}><p className={css.mu}>This window shows data from the desktop.</p></div>}</div>;
 }
