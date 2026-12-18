@@ -8,6 +8,7 @@ import { Button } from "../../ui/Button";
 import hub from "../hub/Hub.module.css";
 import { Copies } from "./Copies";
 import { Detailed, Simple } from "./Overview";
+import { Review } from "./Review";
 import css from "./Room.module.css";
 import { Session } from "./Session";
 import { Tasks } from "./Tasks";
@@ -87,12 +88,13 @@ export function RoomView() {
           <Button size={32} variant="amber" onClick={() => s.ask(r.id, waiting[0].id)}>Review request</Button>
         </div>
       )}
-      {s.err && !open && <p role="alert" className={css.alert}>{s.err}</p>}
+      {s.err && !open && tab[0] !== "review" && <p role="alert" className={css.alert}>{s.err}</p>}
       {s.msg && <p role="status" className={css.msg}>{s.msg}</p>}
       {open ? <Session key={open.id} r={r} t={open} view={s.ses!.view} file={s.ses!.file} />
         : tab[0] === "tracks" ? <div className={css.fill}><Detailed r={r} tasks={tasks} /></div>
         : tab[0] === "tasks" ? <Tasks r={r} tasks={tasks} />
         : tab[0] === "copies" ? <Copies r={r} tasks={tasks} />
+        : tab[0] === "review" ? <Review />
         : tab[0] === "overview" && detail ? <Tracks r={r} tasks={tasks} />
         : (
           <div className={css.body}>

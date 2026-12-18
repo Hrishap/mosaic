@@ -1,6 +1,6 @@
 // The values every room screen shows for a task. Source: design/source/Desktop.dc.html (rmView). Pure.
 import { AGENTS } from "../../features/agents/fixtures";
-import { diffCount, filesOf, taskFiles, type Project, type Room, type TaskState } from "../../features/rooms/engine";
+import { diffCount, filesOf, taskFiles, type Project, type Room, type RoomFile, type TaskState } from "../../features/rooms/engine";
 import { baseOf, scriptFor } from "../../features/rooms/scripts";
 
 export const WORD: Record<TaskState, string> = { queued: "Queued", working: "Working", waiting: "Approval required", paused: "Paused", stopped: "Stopped", failed: "Failed", done: "Completed" };
@@ -65,4 +65,27 @@ export function diffRows(from: string[] | null | undefined, to: string[] | null 
     else { rows.push({ mark: "+", a: null, b: j + 1, text: y[j] }); j++; }
   }
   return rows;
+}
+
+/** Review lists. Source: design/source/RoomReview.dc.html (sections, headline, totals, progress). Pure. */
+export const REVIEW_WORD = { none: "Not reviewed", accepted: "Accepted", rejected: "Rejected", changes: "Needs changes", conflict: "Conflict unresolved", open: "Conflict unresolved" } as const;
+export const REVIEW_MARK = { none: "○", accepted: "✓", rejected: "✕", changes: "↺", conflict: "!", open: "!" } as const;
+
+export function reviewSections(files: RoomFile[]): { title: string; files: RoomFile[] }[] {
+  const by = (...s: string[]) => files.filter((f) => s.includes(f.state));
+  return [
+    { title: "Conflicts", files: by("conflict", "open") }, { title: "Not reviewed", files: by("none") },
+    { title: "Accepted", files: by("accepted") }, { title: "Rejected and needs changes", files: by("rejected", "changes") },
+  ].filter((s) => s.files.length);
+}
+
+export function reviewTotals(files: RoomFile[]): string {
+  const agents = new Set(files.flatMap((f) => f.props.map((p) => p.agent))).size;
+  const sum = (k: "add" | "del") => files.reduce((n, f) => n + f[k], 0);
+  return `${count(files.length, "file")} from ${count(agents, "agent")} · +${sum("add")} −${sum("del")} · ${count(files.filter((f) => f.conflict).length, "conflict")}`;
+}
+
+export function reviewProgress(files: RoomFile[]): string {
+  const n = (...s: string[]) => files.filter((f) => s.includes(f.state)).length, open = n("conflict", "open");
+  return `${n("accepted")} accepted · ${n("rejected")} rejected · ${n("changes")} need changes · ${n("none")} not reviewed${open ? ` · ${open} unresolved` : ""}`;
 }
