@@ -8,7 +8,7 @@ import { Button } from "../../ui/Button";
 import { Conflict } from "./Conflict";
 import { Diff } from "./Diff";
 import css from "./Room.module.css";
-import { REVIEW_MARK, REVIEW_WORD, reviewProgress, reviewSections } from "./view";
+import { REVIEW_MARK, REVIEW_WORD, reviewHeadline, reviewProgress, reviewSections, reviewTotals } from "./view";
 
 const KIND = { A: "Added", M: "Modified", D: "Deleted", C: "Conflicting changes" };
 const VERDICTS = [["none", "Not reviewed"], ["accepted", "Accepted"], ["rejected", "Rejected"], ["changes", "Needs changes"]] as const;
@@ -26,6 +26,7 @@ export function Review() {
   return (
     <div className={css.split}>
       <div className={css.rvList}>
+        <div className={css.rvTop}><p><strong>{reviewHeadline(files)}</strong></p><p className={css.mu}>{reviewTotals(files)}</p></div>
         <div className={css.rvScroll}>
           {reviewSections(files).map((sec) => (
             <div key={sec.title}>

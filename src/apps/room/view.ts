@@ -79,10 +79,13 @@ export function reviewSections(files: RoomFile[]): { title: string; files: RoomF
   ].filter((s) => s.files.length);
 }
 
+export function reviewHeadline(files: RoomFile[]): string {
+  return `${count(files.length, "file")} from ${count(new Set(files.flatMap((f) => f.props.map((p) => p.agent))).size, "agent")}`;
+}
+
 export function reviewTotals(files: RoomFile[]): string {
-  const agents = new Set(files.flatMap((f) => f.props.map((p) => p.agent))).size;
   const sum = (k: "add" | "del") => files.reduce((n, f) => n + f[k], 0);
-  return `${count(files.length, "file")} from ${count(agents, "agent")} · +${sum("add")} −${sum("del")} · ${count(files.filter((f) => f.conflict).length, "conflict")}`;
+  return `+${sum("add")} −${sum("del")} · ${count(files.filter((f) => f.conflict).length, "conflict")}`;
 }
 
 export function reviewProgress(files: RoomFile[]): string {

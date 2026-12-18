@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advance, makeRoom, projectsOf, run, type Gate } from '../../features/rooms/engine'
 import type { RoomFile } from '../../features/rooms/engine'
-import { diffRows, reviewProgress, reviewSections, reviewTotals, taskViews } from './view'
+import { diffRows, reviewHeadline, reviewProgress, reviewSections, reviewTotals, taskViews } from './view'
 
 const P = projectsOf([])
 const ALL: Gate = { limits: {}, ready: () => true, share: () => true }
@@ -48,8 +48,8 @@ describe('review lists', () => {
   })
 
   it('words the headline and totals like the design', () => {
-    expect(reviewTotals(files)).toBe('5 files from 2 agents · +11 −2 · 1 conflict')
-    expect(reviewTotals([f('a', 'none', 3, 4)])).toBe('1 file from 1 agent · +3 −4 · 0 conflicts')
+    expect([reviewHeadline(files), reviewTotals(files)]).toEqual(['5 files from 2 agents', '+11 −2 · 1 conflict'])
+    expect([reviewHeadline([f('a', 'none', 3, 4)]), reviewTotals([f('a', 'none', 3, 4)])]).toEqual(['1 file from 1 agent', '+3 −4 · 0 conflicts'])
   })
 
   it('words the progress', () => {

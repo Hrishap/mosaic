@@ -9,7 +9,7 @@ import { Button } from "../../ui/Button";
 import css from "./Room.module.css";
 import { agentVar } from "./Overview";
 
-const who = (f: RoomFile, tid: string) => AGENTS[f.props.find((p) => p.tid === tid)!.agent].name;
+const who = (f: RoomFile, tid: string) => { const p = f.props.find((q) => q.tid === tid); return p ? AGENTS[p.agent].name : "the chosen agent"; };
 
 function Pane({ title, sub, lines, base, colour }: { title: string; sub: string; lines: string[] | null; base?: string[] | null; colour?: string }) {
   return (
@@ -46,7 +46,7 @@ export function Conflict({ r, f, locked }: { r: Room; f: RoomFile; locked: boole
             {f.props.map((p) => (
               <label key={p.tid}><input type="radio" name={`pick-${f.path}`} checked={f.chosen === p.tid} onChange={() => s.review("pick", f.path, p.tid)} />{AGENTS[p.agent].name}’s version</label>
             ))}
-            {f.chosen === "manual" && <label><input type="radio" name={`pick-${f.path}`} checked readOnly />Your combined edit</label>}
+            {f.chosen === "manual" && <label><input type="radio" name={`pick-${f.path}`} checked disabled />Your combined edit</label>}
             <label><input type="radio" name={`pick-${f.path}`} checked={!f.chosen} onChange={() => s.review("pick", f.path, null)} />Leave unresolved</label>
           </fieldset>
         )}
