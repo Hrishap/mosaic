@@ -63,6 +63,8 @@ type Actions = {
 }
 
 const VIEW = { filter: 'all' as const, settings: false, asking: null, ses: null, err: '', msg: '', file: null, manual: null }
+/** A merge that was under way goes back to its preview: nothing finishes it once its timer is gone. */
+const unmerge = (rooms: Room[]) => rooms.map((r) => (r.merge.stage === 'merging' ? { ...r, merge: { ...r.merge, stage: 'preview' as const, ok: false } } : r))
 const dataOf = ({ rooms, projects, seq, view, sel, tab, draft }: RoomsData): RoomsData => ({ rooms, projects, seq, view, sel, tab, draft })
 const browserStorage = (): Storage_ | undefined => { try { return typeof window !== 'undefined' ? window.localStorage : undefined } catch { return undefined } }
 
@@ -195,11 +197,10 @@ export function createRoomStore(
       ...(stored() ?? initialRooms()), ...VIEW, persist: true,
       load(scene) {
         if (!scene) {
-          // A merge that was under way goes back to its preview: nothing finishes it now.
-          for (const k of [...timers.keys()]) if (k.startsWith('merge/')) halt(k)
-          set({ rooms: get().rooms.map((r) => (r.merge.stage === 'merging' ? { ...r, merge: { ...r.merge, stage: 'preview', ok: false } } : r)) })
-          return settle('Stopped')
-        } // a request from before the reload can no longer be answered
+          stopAll()
+          set({ rooms: unmerge(get().rooms) })
+          return settle('Stopped') // a request from before the reload can no longer be answered
+        }
         stopAll()
         set({ ...initialRooms(), ...VIEW, ...sceneState(scene), persist: false })
       },
@@ -368,7 +369,7 @@ export function createRoomStore(
       // Sign out, restart or a visit: no task carries on.
       idle() {
         stopAll()
-        put({ rooms: get().rooms.map(ended), asking: null, ses: null })
+        put({ rooms: unmerge(get().rooms.map(ended)), asking: null, ses: null })
         settle('Stopped')
       },
 

@@ -283,8 +283,7 @@ describe('review and merge', () => {
     s.getState().review('merge')
     s.getState().load(null)
     scheduler.step(60_000)
-    expect([r1(s).phase, r1(s).merge.stage]).toEqual([r1(s).phase, 'preview'])
-    expect(r1(s).phase).not.toBe('merged')
+    expect([r1(s).phase, r1(s).merge.stage, r1(s).merge.ok]).toEqual(['running', 'preview', false])
   })
 
   it('idle, visit and leave cancel a pending merge timer', () => {
@@ -293,10 +292,11 @@ describe('review and merge', () => {
       s.getState().review('confirmBox')
       s.getState().review('merge')
       if (stop === 'leave') s.getState().visit()
-      s.getState().review('merge') // refused or not, no second timer
+      expect(s.getState().review('merge')).toBe(false) // already merging: no second timer
       s.getState()[stop]()
       scheduler.step(60_000)
       expect(s.getState().rooms.some((r) => r.phase === 'merged' && r.id === 'r1')).toBe(false)
+      expect(s.getState().rooms.some((r) => r.merge.stage === 'merging')).toBe(false)
     }
   })
 
