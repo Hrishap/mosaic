@@ -2,11 +2,13 @@
 
 // Source: design/source/RoomMerge.dc.html (gate banner, lists, preview, confirm). Nothing here changes a real repository.
 import { useEffect, useRef } from "react";
+import type { CSSProperties } from "react";
 import { AGENTS } from "../../features/agents/fixtures";
-import { filesOf, gateOf, OPEN_STATES, projectsOf, reviewWord, testsOf, type GateReason, type Room } from "../../features/rooms/engine";
+import { diffCount, filesOf, gateOf, OPEN_STATES, projectsOf, reviewWord, testsOf, type GateReason, type Room, type RoomFile } from "../../features/rooms/engine";
 import { unfinishedOf } from "../../features/rooms/review";
 import { useRooms } from "../../features/rooms/store";
 import { Button } from "../../ui/Button";
+import hub from "../hub/Hub.module.css";
 import css from "./Room.module.css";
 import { Summary } from "./Summary";
 import { REVIEW_MARK, REVIEW_WORD, WORD } from "./view";
@@ -46,15 +48,53 @@ export function Merge({ r }: { r: Room }) {
   if (stage === "preview") g = ["Merge preview", `Nothing has changed yet. A snapshot will be recorded first: ${r.branch} @ ${projects[r.project].head}.${tests.failed ? ` Warning: ${tests.failed} test fails.` : ""}`, tests.failed ? "amb" : "mint", "", ""];
   if (stage === "merging") g = ["Merging", "Recording the snapshot, then applying accepted files.", "mint", "", ""];
   if (stage === "failed") g = ["Merge failed", "The base branch moved while merging (simulated). Nothing was changed and your decisions are kept. Preview again to retry.", "red", "", ""];
-  const canPreview = !merged && stage !== "merging" && stage !== "preview" && (gate === "ready" || (gate === "tests" && m.ack));
+  const canPreview = !merged && r.phase !== "closed" && stage !== "merging" && stage !== "preview" && (gate === "ready" || (gate === "tests" && m.ack));
   const unfinished = unfinishedOf(r);
   const fix = () => { if (g[4] === "review" && gate === "conflict") open(files.find((f) => f.state === "conflict")!.path); else s.setTab(g[4]); };
 
+  const readOnly = r.phase === "closed";
+  const via = (f: RoomFile) => (f.chosen === "manual" ? "your combined edit" : f.chosen && f.conflict ? `${AGENTS[f.props.find((p) => p.tid === f.chosen)!.agent].name}’s version` : f.props.map((p) => AGENTS[p.agent].name).join(", "));
+  const head = projects[r.project].head;
+  const copies = r.tasks.map((q) => {
+    const mine = files.flatMap((f) => f.props.filter((p) => p.tid === q.id).map((p) => diffCount(f.base, p.after)));
+    return { q, add: mine.reduce((a, c) => a + c.add, 0), del: mine.reduce((a, c) => a + c.del, 0) };
+  });
+  const con: [string, string][] = [[`# plan for ${r.name}`, "mu"], [`snapshot   ${r.branch} @ ${head}   (kept before anything changes)`, stage === "merging" ? "mint" : ""], ["", ""]];
+  for (const q of r.tasks) {
+    const mine = acc.filter((f) => (f.conflict ? f.chosen === q.id : f.props[0].tid === q.id));
+    con.push([`from       ${q.branch}`, "hi"]);
+    if (!mine.length) con.push(["  nothing taken", "mu"]);
+    for (const f of mine) con.push([`  ${{ A: "add   ", M: "apply ", D: "delete", C: "apply " }[f.st]} ${f.path}   +${f.add} −${f.del}`, "mint"]);
+  }
+  for (const f of acc.filter((x) => x.chosen === "manual")) con.push(["from       your edit", "hi"], [`  apply  ${f.path}`, "mint"]);
+  for (const f of files.filter((x) => x.state !== "accepted")) con.push([`skip       ${f.path}   (${REVIEW_WORD[f.state].toLowerCase()})`, f.state === "rejected" ? "red" : "amb"]);
+  con.push(["", ""], [`tests      ${tests.passed} passed · ${tests.failed} failed · ${tests.skipped} skipped`, tests.failed ? "red" : "mint"]);
+  if (stage === "failed") con.push(["error      base branch moved; stopped before writing (simulated)", "red"]);
+  if (stage === "merging") con.push(["merging…", "mint"]);
+
   return (
-    <div className={css.mgWrap}>
+    <div className={css.mgWrap} data-merged={merged || undefined}>
+      <div className={css.mgCopies}>
+        <h2>Working copies</h2>
+        {copies.map(({ q, add, del }) => (
+          <button key={q.id} type="button" className={css.mgCopy} style={{ "--agent": `var(${AGENTS[q.agent].tone})` } as CSSProperties} aria-label={`${AGENTS[q.agent].name} changes`} onClick={() => { const first = files.find((f) => f.props.some((p) => p.tid === q.id)); if (first) s.openFile(first.path); s.setTab("review"); }}>
+            <span aria-hidden="true" className={css.tsTile}>{AGENTS[q.agent].short}</span>
+            <span className={css.grow}><strong>{AGENTS[q.agent].name}</strong><span className={css.mono}>{q.branch}</span></span>
+            <span className={css.mono}>+{add}<br />−{del}</span>
+          </button>
+        ))}
+        <div className={css.mgBase}><span className={css.mu}>Base branch</span><strong className={css.mono}>{r.branch} @ {head}</strong></div>
+      </div>
+      <div className={css.mgCon}>
+        <p className={css.mgConHead}><strong>Integration console</strong> <span className={css.mu}>· drawn by MOSAIC, no command runs</span></p>
+        <div role="log" aria-label="Integration console" tabIndex={0} className={css.mgLog}>
+          {con.map(([line, tone], i) => <div key={i} data-tone={tone || undefined}>{line || " "}</div>)}
+        </div>
+      </div>
       <div className={css.mgMain}>
         <div className={css.row}>
           <div className={css.grow}><h2 className={css.tsTitle}>{r.name}</h2><p className={css.mu}>{acc.length} of {files.length} files selected · {reviewWord(r, files, gate)}</p></div>
+          <span className={hub.chip} data-tone={merged ? "--mint" : stage === "merging" ? "--mint" : "--mu"}>{merged ? "Merged" : stage === "merging" ? "Merging" : readOnly ? "Closed" : "Open"}</span>
         </div>
         {merged ? <p ref={status} role="status" tabIndex={-1} className={css.mgBanner} data-tone="mint"><strong>Merged (simulated)</strong> Nothing in a real repository changed.</p> : (
           <div role="status" className={css.mgBanner} data-tone={g[2]}>
@@ -87,7 +127,7 @@ export function Merge({ r }: { r: Room }) {
                   <h3 className={css.mgHead}>{title} · {list.length}</h3>
                   {list.map((f) => (
                     <button key={f.path} type="button" className={css.mgFile} aria-label={`Open ${f.path} in review`} onClick={() => open(f.path)}>
-                      <span aria-hidden="true">{REVIEW_MARK[f.state]}</span><span className={`${css.grow} ${css.mono}`}>{f.path}</span><span className={css.mu}>{REVIEW_WORD[f.state]}</span>
+                      <span aria-hidden="true">{REVIEW_MARK[f.state]}</span><span className={`${css.grow} ${css.mono}`}>{f.path}</span><span className={css.mu}>{f.state === "accepted" ? via(f) : REVIEW_WORD[f.state]}</span>
                     </button>
                   ))}
                 </div>
@@ -98,7 +138,7 @@ export function Merge({ r }: { r: Room }) {
             </button>
             <div className={css.mgFoot}>
               {gate === "tests" && stage === "none" && (
-                <button type="button" role="checkbox" aria-checked={m.ack} className={css.mgCheck} onClick={() => s.review("risk")}>{m.ack ? "☑" : "☐"} I know a test fails and still want to review the merge</button>
+                <button type="button" role="checkbox" aria-checked={m.ack} disabled={readOnly} className={css.mgCheck} onClick={() => s.review("risk")}>{m.ack ? "☑" : "☐"} I know a test fails and still want to review the merge</button>
               )}
               {(stage === "none" || stage === "failed") && <Button variant="primary" disabled={!canPreview} onClick={() => s.review("preview")}>Preview merge</Button>}
               {stage === "preview" && (

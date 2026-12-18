@@ -31,7 +31,7 @@ export function Summary({ r, files, tests }: { r: Room; files: RoomFile[]; tests
       <h3 className={css.smHead}>Room completed · merged into {r.branch} (simulated)</h3>
       <dl className={css.smFacts}>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <h3 className={css.mgHead}>Remaining issues</h3>
-      {(issues.length ? issues : ["None recorded."]).map((t) => <p key={t} className={css.smIssue}>{t}</p>)}
+      {(issues.length ? issues : ["None recorded."]).map((t, i) => <p key={i} className={css.smIssue}>{t}</p>)}
       <h3 className={css.mgHead}>Files</h3>
       <ul className={css.smList}>{files.map((f) => <li key={f.path}><span aria-hidden="true">{REVIEW_MARK[f.state]}</span><span className={`${css.grow} ${css.mono}`}>{f.path}</span><span className={css.mu}>{f.state === "accepted" ? "Integrated" : REVIEW_WORD[f.state]}</span></li>)}</ul>
       <h3 className={css.mgHead}>Tasks</h3>

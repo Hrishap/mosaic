@@ -1,6 +1,6 @@
 "use client";
 
-// Source: design/source/AppRoom.dc.html (header, settings, tabs, alert). 
+// Source: design/source/AppRoom.dc.html (header, settings, tabs, alert).
 import { useState } from "react";
 import { canStop, filesOf, projectsOf, statusOf, testsOf } from "../../features/rooms/engine";
 import { useRooms } from "../../features/rooms/store";

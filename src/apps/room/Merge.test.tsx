@@ -1,18 +1,25 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { filesOf, projectsOf, testsOf } from "../../features/rooms/engine";
 import { useRooms } from "../../features/rooms/store";
 import { Merge } from "./Merge";
+import { Summary } from "./Summary";
 
 const html = () => { const s = useRooms.getState(); return renderToStaticMarkup(<Merge r={s.rooms.find((x) => x.id === s.sel)!} />); };
 const count = (h: string, s: string) => h.split(s).length - 1;
 
 describe("integration tab", () => {
-  beforeEach(() => useRooms.getState().load("roommerge"));
+  beforeEach(() => {
+    vi.stubGlobal("window", { setTimeout: () => 1, clearTimeout: () => {} }); // the 2.2 s merge timer never fires here
+    useRooms.getState().load("roommerge");
+  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it("keeps Confirm disabled until the box is ticked, and says what it cannot undo", () => {
     expect(html()).toMatch(/<button[^>]*disabled[^>]*>Confirm simulated merge/);
     expect(html()).toContain("simulated");
-    expect(html()).toContain("Undo merge");
+    expect(html()).not.toContain(">Undo merge<"); // no button before the merge exists
+    expect(html()).toContain("Only Undo merge on the summary");
     expect(html()).toContain("Merge fails (demo)");
     useRooms.getState().review("confirmBox");
     expect(html()).not.toMatch(/<button[^>]*disabled[^>]*>Confirm simulated merge/);
@@ -64,5 +71,53 @@ describe("integration tab", () => {
     const s = useRooms.getState();
     useRooms.setState({ rooms: s.rooms.map((r) => (r.id === s.sel ? { ...r, closed: true } : r)) });
     expect(count(html(), ">Undo merge<")).toBe(1);
+  });
+
+  it("shows the working copies and the console, with its caption, snapshot and skipped files", () => {
+    const h = html();
+    expect(h).toContain("Working copies");
+    expect(h).toContain("Base branch");
+    expect(h).toContain('role="log"');
+    expect(h).toContain("drawn by MOSAIC, no command runs");
+    expect(h).toContain("snapshot   feat/api-v2 @ 8c1f2e4");
+    expect(h).toContain("skip       src/api/legacyScore.ts");
+    expect(h).toContain("Open");
+  });
+
+  it("Confirm starts the merge: a merging status, nothing earlier", () => {
+    const s = useRooms.getState();
+    expect(s.review("merge")).toBe(false); // box not ticked
+    expect(useRooms.getState().rooms.find((r) => r.id === s.sel)!.merge.stage).toBe("preview");
+    s.review("confirmBox");
+    expect(useRooms.getState().review("merge")).toBe(true);
+    const h = html();
+    expect(h).toContain("Merging (simulated)");
+    expect(h).toContain("merging…");
+    expect(h).toContain('<p role="status">');
+  });
+
+  it("a failed merge says so and offers Preview merge again", () => {
+    const s = useRooms.getState();
+    useRooms.setState({ rooms: s.rooms.map((r) => (r.id === s.sel ? { ...r, merge: { ...r.merge, stage: "failed" as const } } : r)) });
+    const h = html();
+    expect(h).toContain("Merge failed");
+    expect(h).toContain("The base branch moved while merging (simulated)");
+    expect(h).toContain("error      base branch moved");
+    expect(h).toMatch(/<button(?![^>]*disabled)[^>]*>Preview merge/);
+  });
+
+  it("a closed, unmerged room cannot be previewed", () => {
+    const s = useRooms.getState();
+    useRooms.setState({ rooms: s.rooms.map((r) => (r.id === s.sel ? { ...r, phase: "closed" as const, closed: true, merge: { ...r.merge, stage: "none" as const } } : r)) });
+    expect(html()).toMatch(/<button[^>]*disabled[^>]*>Preview merge/);
+  });
+
+  it("Undo merge asks first, in the page; confirming goes back to review", () => {
+    useRooms.getState().load("roomsummary");
+    const s = useRooms.getState();
+    const r = s.rooms.find((x) => x.id === s.sel)!;
+    expect(renderToStaticMarkup(<Summary r={r} files={filesOf(projectsOf(s.projects), r)} tests={testsOf(r, filesOf(projectsOf(s.projects), r))} />)).not.toContain("Confirm undo merge");
+    expect(useRooms.getState().review("undoMerge")).toBe(true);
+    expect(useRooms.getState().rooms.find((x) => x.id === s.sel)!.phase).not.toBe("merged");
   });
 });

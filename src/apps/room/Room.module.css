@@ -347,7 +347,7 @@
 .tsFix { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: var(--space-3) 0; }
 .root .tsLink { padding: 0; font-weight: 700; color: var(--mintx); text-decoration: underline; }
 .mgWrap { flex: 1; min-height: 0; display: flex; }
-.mgMain { flex: 1; min-width: 0; overflow: auto; padding: 18px 20px; }
+.mgMain { width: 520px; flex: none; overflow: auto; padding: 18px 20px; }
 .mgBanner { margin: var(--space-3) 0; padding: 10px var(--space-3); background: var(--win2); box-shadow: inset 7px 0 0 var(--mu); }
 .mgBanner[data-tone="mint"] { background: var(--mintbg); box-shadow: inset 7px 0 0 var(--mint); }
 .mgBanner[data-tone="amb"] { background: var(--ambbg); box-shadow: inset 7px 0 0 var(--amb); }
@@ -375,3 +375,19 @@
 .smList { padding: 0; margin: 0; }
 .smList li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .smAsk { margin-top: var(--space-3); padding: var(--space-3); background: var(--ambbg); box-shadow: inset 7px 0 0 var(--amb); }
+.mgCopies { width: 268px; flex: none; overflow: auto; padding: 10px 0; background: var(--win2); }
+.mgCopies h2 { padding: 0 14px 6px; font-size: 12px; }
+.root .mgCopy { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 14px; text-align: left; box-shadow: inset 4px 0 0 var(--agent, var(--mu)); }
+.mgCopy .grow > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mgBase { margin: 12px 14px 0; padding: 8px 10px; background: var(--win); box-shadow: inset 0 4px 0 var(--tx); }
+.mgCon { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--art-deep); color: var(--art-hi); }
+.mgConHead { flex: none; margin: 0; padding: 8px 16px; font-size: 12px; background: var(--win2); }
+.mgLog { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; font: 400 12.5px/22px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.mgLog:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.mgLog [data-tone="mu"] { color: var(--mu); }
+.mgLog [data-tone="hi"] { color: var(--hi); }
+.mgLog [data-tone="mint"] { color: var(--mintx); }
+.mgLog [data-tone="red"] { color: var(--red); }
+.mgLog [data-tone="amb"] { color: var(--ambx); }
+.mgWrap[data-merged] .mgCopies, .mgWrap[data-merged] .mgCon { display: none; }
+.mgWrap[data-merged] .mgMain { width: auto; flex: 1; }
