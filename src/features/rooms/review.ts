@@ -16,6 +16,7 @@ function decide(projects: Projects, r: Room, path: string, patch: Partial<Review
   const f = filesOf(projects, r).find((x) => x.path === path)
   if (!f || locked(r)) return r
   const cur = r.review[path] ?? { state: 'none', pick: null, manual: null }
+  if (Object.entries(patch).every(([k, x]) => cur[k as keyof Review] === x)) return r
   let n: Room = { ...r, review: { ...r.review, [path]: { ...cur, ...patch } }, merge: NO_MERGE }
   const after = filesOf(projects, n).find((x) => x.path === path)!
   const who = after.chosen === 'manual' ? 'your manual edit' : after.chosen ? `${nameOf(after.props.find((p) => p.tid === after.chosen)!.agent)}’s version` : ''

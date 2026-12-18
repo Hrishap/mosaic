@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import * as actions from './actions'
 import type { Out } from './actions'
-import { filesOf, gateOf, initialRooms, parseRooms, projectsOf, serializeRooms, setTask, testsOf, type Room } from './engine'
+import { filesOf, gateOf, initialRooms, parseRooms, projectsOf, serializeRooms, testsOf, type Room } from './engine'
 import * as v from './review'
 
 const P = projectsOf([])
@@ -32,9 +33,19 @@ describe('review decisions', () => {
   it('return a file to conflict when the picked task no longer proposes it', () => {
     const picked = ok(v.pickVersion(P, sample('r1'), PULSE, 't1'))
     expect(filesOf(P, picked).find((f) => f.path === PULSE)!.state).toBe('accepted')
-    const reset = setTask(picked, 't1', { i: 0 })
-    const f = filesOf(P, reset).find((x) => x.path === PULSE)
-    expect(f?.conflict ? f.state : 'conflict').toBe('conflict')
+    const ALL = { limits: {}, ready: () => true, share: () => true }
+    const withPreview = { ...picked, merge: { stage: 'preview' as const, ack: false, ok: true, snapshot: '' } }
+    for (const out of [actions.retry(P, withPreview, 't1', ALL), actions.reassign(P, withPreview, 't1', 'gemini', ALL)]) {
+      const r = ok(out)
+      expect(r.review[PULSE]).toBeUndefined()
+      expect(r.merge).toMatchObject({ stage: 'none', ok: false })
+      expect(filesOf(P, r).find((x) => x.path === PULSE)?.state).not.toBe('accepted')
+    }
+  })
+
+  it('a decision that changes nothing returns the room untouched', () => {
+    const r = ok(v.setVerdict(P, sample('r1'), 'src/api/cache.ts', 'accepted'))
+    expect(ok(v.setVerdict(P, r, 'src/api/cache.ts', 'accepted'))).toBe(r)
   })
 
   it('log what the person marked', () => {
