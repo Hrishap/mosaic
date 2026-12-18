@@ -47,7 +47,7 @@ export const MODE_SCENES = ['modes', 'modeReview', 'modeBuilder', 'modeSwitcher'
 export type ModeScene = (typeof MODE_SCENES)[number]
 export const AGENT_SCENES = ['hub', 'agentadd', 'agentconnect', 'agentprefs', 'agentrooms', 'agentlaunch', 'agentsessions', 'agentwork', 'agentapproval'] as const
 export type AgentScene = (typeof AGENT_SCENES)[number]
-export const ROOM_SCENES = ['rooms', 'roomsetup', 'roomempty', 'room', 'roomtracks', 'roomtasks', 'roomcopies', 'approval'] as const
+export const ROOM_SCENES = ['rooms', 'roomsetup', 'roomempty', 'room', 'roomtracks', 'roomtasks', 'roomcopies', 'review', 'roomconflict', 'roomtests', 'roommerge', 'roomsummary', 'approval'] as const
 export type RoomScene = (typeof ROOM_SCENES)[number]
 export type SceneId = 'work' | 'arrange' | 'light' | 'launcher' | 'history' | 'spaces' | 'search' | 'command' | 'settings' | 'safe' | 'startup' | 'boot' | 'welcome' | 'profile' | 'look' | 'ai' | 'perms' | 'setupreview' | 'login' | 'lock' | 'recovery' | 'locknotes' | NoteScene | SwScene | MemScene | ModeScene | AgentScene | RoomScene
 

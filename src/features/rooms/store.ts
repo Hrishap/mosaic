@@ -9,6 +9,7 @@ import { useNotify } from '../notify/store'
 import type { Dest } from '../notify/engine'
 import { useSession } from '../session/store'
 import * as actions from './actions'
+import * as rev from './review'
 import * as engine from './engine'
 import { initialRooms, newDraft, projectsOf, type Draft, type Room, type RoomsData } from './engine'
 import { scriptFor } from './scripts'
@@ -22,7 +23,11 @@ type Acts = {
   addTask: [task: actions.NewTask]; shareNote: [text: string]; message: [tid: string, text: string]
 }
 /** Not saved: what is open inside the room right now. */
-type Ui = { asking: { rid: string; tid: string } | null; ses: { tid: string; view: SessionView; file?: string } | null; err: string; msg: string }
+type Rev = {
+  verdict: [path: string, state: 'accepted' | 'rejected' | 'changes' | 'none']; pick: [path: string, pick: string | null]; saveManual: [path: string, text: string]
+  acceptRest: []; risk: []; preview: []; confirmBox: []; back: []; merge: [fail?: boolean]; undoMerge: []; saveSummary: []; closeRoom: []
+}
+type Ui = { asking: { rid: string; tid: string } | null; ses: { tid: string; view: SessionView; file?: string } | null; err: string; msg: string; file: string | null; manual: string | null }
 export type RoomFilter = 'all' | 'active' | 'done' | 'saved' | 'history'
 export type RoomState = RoomsData & Ui & { filter: RoomFilter; settings: boolean; persist: boolean }
 type Actions = {
@@ -36,6 +41,8 @@ type Actions = {
   ask(rid: string, tid: string): void
   decide(v: 'deny' | 'once' | 'room' | 'later'): void
   act<K extends keyof Acts>(name: K, ...args: Acts[K]): boolean
+  review<K extends keyof Rev>(name: K, ...args: Rev[K]): boolean
+  openFile(path: string | null): void
   idle(): void
   revoked(rooms: Room[]): void
   setTab(tab: string): void
@@ -55,7 +62,7 @@ type Actions = {
   reset(): void
 }
 
-const VIEW = { filter: 'all' as const, settings: false, asking: null, ses: null, err: '', msg: '' }
+const VIEW = { filter: 'all' as const, settings: false, asking: null, ses: null, err: '', msg: '', file: null, manual: null }
 const dataOf = ({ rooms, projects, seq, view, sel, tab, draft }: RoomsData): RoomsData => ({ rooms, projects, seq, view, sel, tab, draft })
 const browserStorage = (): Storage_ | undefined => { try { return typeof window !== 'undefined' ? window.localStorage : undefined } catch { return undefined } }
 
@@ -64,9 +71,24 @@ function sceneState(scene: string): Partial<RoomState> {
   if (scene === 'roomsetup') return { view: 'setup', draft: { ...newDraft(), step: 4 } }
   if (scene === 'roomempty') return { view: 'room', sel: 'r4' }
   if (scene === 'roomcopies') return { view: 'room', sel: 'r1', tab: 'copies' }
+  if (scene === 'review' || scene === 'roomconflict' || scene === 'roomtests' || scene === 'roommerge' || scene === 'roomsummary') return reviewScene(scene)
   if (scene !== 'room' && scene !== 'roomtracks' && scene !== 'roomtasks' && scene !== 'approval') return {}
   const tab = scene === 'roomtracks' ? 'tracks' : scene === 'roomtasks' ? 'tasks' : 'overview'
   return { view: 'room', sel: 'r6', tab, seq: 7, rooms: [sceneRoom(scene), ...initialRooms().rooms], asking: scene === 'approval' ? { rid: 'r6', tid: 't1' } : null }
+}
+
+/** The review and merge scenes (rmScene): r1 with its decisions already made, or the merged r2. */
+function reviewScene(scene: string): Partial<RoomState> {
+  const base = initialRooms(), projects = projectsOf([])
+  if (scene === 'roomsummary') return { ...base, view: 'room', sel: 'r2', tab: 'merge' }
+  const r1 = base.rooms.find((r) => r.id === 'r1')!
+  const all = (pick: string): Room['review'] => Object.fromEntries(engine.filesOf(projects, r1).map((f) => [f.path, { state: f.path === 'src/api/legacyScore.ts' ? 'rejected' as const : 'accepted' as const, pick: f.path === 'src/api/pulse.ts' ? pick : null, manual: null }]))
+  const put1 = (more: Partial<Room>) => ({ ...base, rooms: base.rooms.map((r) => (r.id === 'r1' ? { ...r, ...more } : r)) })
+  const at = { view: 'room' as const, sel: 'r1' }
+  if (scene === 'review') return { ...put1({ review: { 'src/api/cache.ts': { state: 'accepted', pick: null, manual: null } } }), ...at, tab: 'review', file: 'src/api/cache.ts' }
+  if (scene === 'roomconflict') return { ...base, ...at, tab: 'review', file: 'src/api/pulse.ts' }
+  if (scene === 'roomtests') return { ...put1({ review: all('t1') }), ...at, tab: 'tests' }
+  return { ...put1({ review: all('t2'), merge: { stage: 'preview', ack: false, ok: false, snapshot: '' } }), ...at, tab: 'merge' }
 }
 
 /** The room the live-room scenes show, part way through (rmScene). It is not live, so nothing times it. */
@@ -127,8 +149,8 @@ export function createRoomStore(
     const gate = () => engine.gateFrom(useAgents.getState())
     const find = (rid: string | null) => get().rooms.find((r) => r.id === rid)
     const taskOf = (rid: string, tid: string) => find(rid)?.tasks.find((t) => t.id === tid)
-    const tell = (r: Room, type: 'approval' | 'task' | 'warning', title: string, body: string, dest: Omit<Dest, 'app' | 'room'>) =>
-      void useNotify.getState().deliver({ app: 'agent', type, priority: type === 'task' ? 'normal' : 'important', title, body, detail: `${projectsOf(get().projects)[r.project].name} · ${r.name} · simulated`, action: type === 'approval' ? 'Review request' : 'Open room', dest: { app: 'room', room: r.id, ...dest } })
+    const tell = (r: Room, type: 'approval' | 'task' | 'warning' | 'success', title: string, body: string, dest: Omit<Dest, 'app' | 'room'>) =>
+      void useNotify.getState().deliver({ app: 'agent', type, priority: type === 'task' || type === 'success' ? 'normal' : 'important', title, body, detail: `${projectsOf(get().projects)[r.project].name} · ${r.name} · simulated`, action: type === 'approval' ? 'Review request' : 'Open room', dest: { app: 'room', room: r.id, ...dest } })
     /** Resolves every approval notification whose task is no longer waiting. */
     const settle = (word: string) => {
       for (const n of useNotify.getState().list) {
@@ -145,7 +167,7 @@ export function createRoomStore(
         for (const t of r.tasks)
           if (t.st === 'working' || (t.st === 'queued' && engine.depsDone(r, t))) due.set(`${r.id}/${t.id}`, [r.id, t.id, t.st === 'queued' ? 700 : 2300 + 350 * (Number(t.id.slice(1)) % 3)])
       }
-      for (const key of timers.keys()) if (!due.has(key)) halt(key)
+      for (const key of timers.keys()) if (!due.has(key) && !key.startsWith('merge/')) halt(key)
       for (const [key, [rid, tid, ms]] of due) if (!timers.has(key)) timers.set(key, scheduler.after(ms, () => { timers.delete(key); step(rid, tid) }))
     }
     const step = (rid: string, tid: string) => {
@@ -172,7 +194,12 @@ export function createRoomStore(
     return {
       ...(stored() ?? initialRooms()), ...VIEW, persist: true,
       load(scene) {
-        if (!scene) return settle('Stopped') // a request from before the reload can no longer be answered
+        if (!scene) {
+          // A merge that was under way goes back to its preview: nothing finishes it now.
+          for (const k of [...timers.keys()]) if (k.startsWith('merge/')) halt(k)
+          set({ rooms: get().rooms.map((r) => (r.merge.stage === 'merging' ? { ...r, merge: { ...r.merge, stage: 'preview', ok: false } } : r)) })
+          return settle('Stopped')
+        } // a request from before the reload can no longer be answered
         stopAll()
         set({ ...initialRooms(), ...VIEW, ...sceneState(scene), persist: false })
       },
@@ -185,7 +212,7 @@ export function createRoomStore(
         else {
           const tab = at?.tab ?? (r.phase === 'merged' || r.phase === 'closed' ? 'merge' : 'overview')
           // Opening a room is what starts a sample running.
-          put({ rooms: r.phase === 'running' ? swap({ ...r, live: true }) : get().rooms, view: 'room', sel: id, tab, settings: false, err: '', msg: '', ses: at?.task ? { tid: at.task, view: 'output' } : null })
+          put({ rooms: r.phase === 'running' ? swap({ ...r, live: true }) : get().rooms, view: 'room', sel: id, tab, settings: false, err: '', msg: '', manual: null, file: at?.file ?? null, ses: at?.task ? { tid: at.task, view: 'output' } : null })
         }
         get().show()
         kick()
@@ -268,6 +295,71 @@ export function createRoomStore(
         kick()
         return true
       },
+      review(name, ...args) {
+        const r = current()
+        if (!r) return false
+        const projects = projectsOf(get().projects)
+        const path = typeof args[0] === 'string' ? args[0] : ''
+        const run: { [K in keyof Rev]: (...a: Rev[K]) => actions.Out } = {
+          verdict: (p, state) => rev.setVerdict(projects, r, p, state),
+          pick: (p, pick) => rev.pickVersion(projects, r, p, pick),
+          saveManual: (p, text) => rev.saveManual(projects, r, p, text),
+          acceptRest: () => rev.acceptRest(projects, r),
+          risk: () => rev.setRisk(r),
+          preview: () => rev.openPreview(projects, r),
+          confirmBox: () => rev.tickConfirm(r),
+          back: () => rev.backFromPreview(r),
+          merge: (fail) => rev.startMerge(projects, r, !!fail),
+          undoMerge: () => rev.undoMerge(r),
+          saveSummary: () => rev.saveSummary(r),
+          closeRoom: () => rev.closeRoom(r),
+        }
+        const out = (run[name] as (...a: unknown[]) => actions.Out)(...args) // the pair is checked at the call site
+        if ('error' in out) {
+          set({ err: out.error, msg: '' })
+          return false
+        }
+        if (out === r) return false
+        const WORD = { none: 'Not reviewed', accepted: 'Accepted', rejected: 'Rejected', changes: 'Needs changes', conflict: 'Conflict unresolved', open: 'Conflict unresolved' }
+        const file = (room: Room) => engine.filesOf(projects, room).find((f) => f.path === path)
+        const manualDone = name === 'verdict' || name === 'pick' || name === 'saveManual'
+        put({ rooms: swap(out), err: '', ...(manualDone ? { manual: null } : {}), ...(name === 'closeRoom' ? { view: 'list' as const } : {}) })
+        if (manualDone) {
+          const was = file(r)!, now = file(out)!
+          const via = now.conflict && now.chosen ? ' · using ' + (now.chosen === 'manual' ? 'your manual edit' : AGENTS[now.props.find((p) => p.tid === now.chosen)!.agent].name + '’s version') : ''
+          record(`${WORD[now.state]}: ${path}${via}`, r, WORD[was.state], WORD[now.state], 'Change it again in the room’s Review view before merging.')
+        }
+        if (name === 'acceptRest') record(`Accepted ${engine.filesOf(projects, out).filter((f) => f.state === 'accepted').length - engine.filesOf(projects, r).filter((f) => f.state === 'accepted').length} files`, r, 'Not reviewed', 'Accepted')
+        if (name === 'merge') {
+          const key = `merge/${r.id}`
+          halt(key)
+          timers.set(key, scheduler.after(2200, () => {
+            timers.delete(key)
+            const before = find(r.id)
+            if (!before) return
+            const done = rev.finishMerge(projects, before)
+            if (done === before) return
+            put({ rooms: swap(done) })
+            if (done.merge.stage === 'failed') {
+              record('Merge failed', before, 'Merging', 'Nothing changed', 'The simulated base branch moved. No file was changed.')
+              tell(done, 'warning', 'Merge failed', 'The base branch moved. Nothing was changed.', { tab: 'merge' })
+              return
+            }
+            const n = engine.filesOf(projects, done).filter((f) => f.state === 'accepted').length
+            record(`Merged ${n} files (simulated)`, before, before.merge.snapshot, `${n} files integrated`, 'The pre-merge snapshot is recorded as an idea only: no repository was changed.')
+            tell(done, 'success', 'Merge completed', `${n} files integrated into ${done.branch}.`, { tab: 'merge' })
+          }))
+        }
+        if (name === 'undoMerge') record('Merge undone (simulated)', r, 'Merged', 'Back in review', 'Simulated: no repository was changed, so nothing real was taken back. Review and merge again from the room.')
+        if (name === 'closeRoom') {
+          r.tasks.forEach((t) => halt(`${r.id}/${t.id}`))
+          settle('Stopped')
+          record('Closed an Agent Room', r, 'Open', 'Closed')
+        }
+        kick()
+        return true
+      },
+      openFile: (path) => set({ file: path, manual: null, err: '' }),
       revoked(rooms) {
         put({ rooms, asking: null })
         settle('Stopped')
@@ -280,7 +372,7 @@ export function createRoomStore(
         settle('Stopped')
       },
 
-      setTab: (tab) => put({ tab, settings: false, ses: null, err: '', msg: '' }),
+      setTab: (tab) => put({ tab, settings: false, ses: null, err: '', msg: '', manual: null }),
       setFilter: (filter) => set({ filter }),
       toggleSettings: () => set({ settings: !get().settings }),
       create(project) {
