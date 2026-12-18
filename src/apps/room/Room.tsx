@@ -105,8 +105,7 @@ export function RoomView() {
         : tab[0] === "overview" && detail ? <Tracks r={r} tasks={tasks} />
         : (
           <div className={css.body}>
-            {tab[0] === "overview" ? <Simple r={r} tasks={tasks} detail={() => setDetail(true)} />
-              : <p className={css.mu}>Arrives in Phase 6c. This prototype is simulated: nothing is running.</p>}
+            <Simple r={r} tasks={tasks} detail={() => setDetail(true)} />
           </div>
         )}
     </div>
