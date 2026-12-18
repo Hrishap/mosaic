@@ -219,15 +219,126 @@ describe('a running room', () => {
 })
 
 describe('live room scenes', () => {
-  it.each([['room', 'overview'], ['roomtracks', 'tracks'], ['roomtasks', 'tasks'], ['roomcopies', 'copies'], ['approval', 'overview']])('%s opens its view, not live, and writes nothing', (scene, tab) => {
+  it.each([['room', 'overview'], ['roomdesk', 'overview'], ['roomtracks', 'tracks'], ['roomtasks', 'tasks'], ['roomcopies', 'copies'], ['approval', 'overview']])('%s opens its view, not live, and writes nothing', (scene, tab) => {
     const { s, storage } = make()
     s.getState().load(scene)
     const { rooms, sel, tab: at, asking } = s.getState()
     const r = rooms.find((x) => x.id === sel)!
     expect([at, r.id, r.live, asking]).toEqual([tab, scene === 'roomcopies' ? 'r1' : 'r6', undefined, scene === 'approval' ? { rid: 'r6', tid: 't1' } : null])
-    if (scene === 'approval' || scene === 'room') expect(r.tasks.some((t) => t.st === 'waiting')).toBe(true)
+    if (scene === 'approval' || scene === 'room' || scene === 'roomdesk') expect(r.tasks.some((t) => t.st === 'waiting')).toBe(true)
     scheduler.step(60_000)
     expect(s.getState().rooms).toBe(rooms)
     expect(saved(storage)).toBeUndefined()
+  })
+})
+
+describe('review and merge', () => {
+  const ready = (scene = 'roommerge') => { const m = make(); m.s.getState().load(scene); m.s.setState({ persist: true }); return m }
+  const r1 = (s: ReturnType<typeof make>['s']) => s.getState().rooms.find((r) => r.id === 'r1')!
+  const notes = () => useNotify.getState().list.map((n) => n.title)
+  beforeEach(() => useHistory.setState({ entries: [] }))
+
+  it('merge: preview, tick, Confirm shows merging, then done after 2200 ms; before that nothing is merged', () => {
+    const { s } = ready()
+    s.getState().review('confirmBox')
+    s.getState().review('merge')
+    expect(r1(s).merge.stage).toBe('merging')
+    scheduler.step(2199)
+    expect(r1(s).phase).not.toBe('merged')
+    scheduler.step(1)
+    expect([r1(s).phase, r1(s).merge.stage]).toEqual(['merged', 'done'])
+  })
+
+  it('merge needs an explicit Confirm: stepping time with the box ticked but no Confirm never merges', () => {
+    const { s } = ready()
+    s.getState().review('confirmBox')
+    scheduler.step(60_000)
+    expect([r1(s).phase, r1(s).merge.stage]).not.toEqual(['merged', 'done'])
+    expect(s.getState().review('merge', false)).toBe(true)
+    const fresh = ready().s
+    expect(fresh.getState().review('merge')).toBe(false)
+    expect(fresh.getState().err).not.toBe('')
+  })
+
+  it('a failed merge keeps decisions, records History and notifies; retry after ticking again succeeds', () => {
+    const { s } = ready()
+    const decisions = r1(s).review
+    s.getState().review('confirmBox')
+    s.getState().review('merge', true)
+    scheduler.step(2200)
+    expect([r1(s).merge.stage, r1(s).review]).toEqual(['failed', decisions])
+    expect(titles()).toContain('Merge failed')
+    expect(notes()).toContain('Merge failed')
+    expect(s.getState().review('merge')).toBe(false) // the box was cleared
+    s.getState().review('preview')
+    s.getState().review('confirmBox')
+    s.getState().review('merge')
+    scheduler.step(2200)
+    expect(r1(s).phase).toBe('merged')
+  })
+
+  it('reload during merging leaves the preview and no timer', () => {
+    const { s } = ready()
+    s.getState().review('confirmBox')
+    s.getState().review('merge')
+    s.getState().load(null)
+    scheduler.step(60_000)
+    expect([r1(s).phase, r1(s).merge.stage, r1(s).merge.ok]).toEqual(['running', 'preview', false])
+  })
+
+  it('idle, visit and leave cancel a pending merge timer', () => {
+    for (const stop of ['idle', 'visit', 'leave'] as const) {
+      const { s } = ready()
+      s.getState().review('confirmBox')
+      s.getState().review('merge')
+      if (stop === 'leave') s.getState().visit()
+      expect(s.getState().review('merge')).toBe(false) // already merging: no second timer
+      s.getState()[stop]()
+      scheduler.step(60_000)
+      expect(s.getState().rooms.some((r) => r.phase === 'merged' && r.id === 'r1')).toBe(false)
+      expect(s.getState().rooms.some((r) => r.merge.stage === 'merging')).toBe(false)
+    }
+  })
+
+  it('a merge writes History once and notifies \'Merge completed\'; Undo merge records History and says it is simulated', () => {
+    const { s } = ready()
+    s.getState().review('confirmBox')
+    s.getState().review('merge')
+    scheduler.step(2200)
+    expect(titles().filter((t) => t.startsWith('Merged '))).toHaveLength(1)
+    expect(notes()).toContain('Merge completed')
+    expect(s.getState().review('undoMerge')).toBe(true)
+    expect(r1(s).phase).not.toBe('merged')
+    expect(useHistory.getState().entries.find((e) => e.title.startsWith('Merge undone'))?.why).toContain('Simulated')
+  })
+
+  it('a refused manual edit stores nothing, logs nothing, notifies nothing', () => {
+    const { s } = ready('roomconflict')
+    const before = r1(s)
+    expect(s.getState().review('saveManual', 'src/api/pulse.ts', 'const key = "sk-live-abcdefghijklmnop1234567890"')).toBe(false)
+    expect([r1(s), titles(), notes()]).toEqual([before, [], []])
+    expect(s.getState().err).not.toBe('')
+  })
+
+  it.each([['review', 'review', 'src/api/cache.ts', 'r1'], ['roomconflict', 'review', 'src/api/pulse.ts', 'r1'], ['roomtests', 'tests', null, 'r1'], ['roommerge', 'merge', null, 'r1'], ['roomsummary', 'merge', null, 'r2']])('%s opens its tab and file, writes nothing and starts no timer', (scene, tab, file, rid) => {
+    const { s, storage } = make()
+    s.getState().load(scene)
+    const { rooms, sel, tab: at, file: f } = s.getState()
+    expect([at, f, sel]).toEqual([tab, file, rid])
+    if (scene === 'roommerge') expect(rooms.find((r) => r.id === 'r1')!.merge.stage).toBe('preview')
+    if (scene === 'roomsummary') expect(rooms.find((r) => r.id === 'r2')!.phase).toBe('merged')
+    scheduler.step(60_000)
+    expect(s.getState().rooms).toBe(rooms)
+    expect(saved(storage)).toBeUndefined()
+  })
+
+  it('review actions are refused on a closed room', () => {
+    const { s } = ready('roomsummary')
+    s.getState().review('closeRoom')
+    const closed = s.getState().rooms.find((r) => r.id === 'r2')!
+    s.getState().open('r2')
+    expect(s.getState().review('verdict', 'src/api/cache.ts', 'rejected')).toBe(false)
+    expect(s.getState().review('acceptRest')).toBe(false)
+    expect(s.getState().rooms.find((r) => r.id === 'r2')).toBe(closed)
   })
 })

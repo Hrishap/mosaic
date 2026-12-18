@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advance, makeRoom, projectsOf, run, type Gate } from '../../features/rooms/engine'
-import { diffRows, taskViews } from './view'
+import type { RoomFile } from '../../features/rooms/engine'
+import { diffRows, reviewHeadline, reviewProgress, reviewSections, reviewTotals, taskViews } from './view'
 
 const P = projectsOf([])
 const ALL: Gate = { limits: {}, ready: () => true, share: () => true }
@@ -32,5 +33,27 @@ describe('diff rows', () => {
   it('marks added and removed lines and numbers both sides', () => {
     expect(diffRows(['a', 'b', 'c'], ['a', 'c', 'd']).map((r) => [r.mark, r.a, r.b, r.text])).toEqual([['', 1, 1, 'a'], ['−', 2, null, 'b'], ['', 3, 2, 'c'], ['+', null, 3, 'd']])
     expect(diffRows(null, ['x']).map((r) => r.mark)).toEqual(['+'])
+  })
+})
+
+describe('review lists', () => {
+  const f = (path: string, state: string, add = 1, del = 0, agents = ['claude']) =>
+    ({ path, state, add, del, conflict: state === 'conflict', props: agents.map((agent, i) => ({ tid: 't' + i, agent })) }) as unknown as RoomFile
+  const files = [f('a', 'accepted'), f('b', 'changes', 2, 1, ['codex']), f('c', 'none'), f('d', 'conflict', 6, 1, ['claude', 'codex']), f('e', 'rejected')]
+
+  it('groups by state, in order, leaving empty groups out', () => {
+    expect(reviewSections(files).map((s) => [s.title, s.files.map((x) => x.path)])).toEqual([
+      ['Conflicts', ['d']], ['Not reviewed', ['c']], ['Accepted', ['a']], ['Rejected and needs changes', ['b', 'e']]])
+    expect(reviewSections([f('a', 'none')]).map((s) => s.title)).toEqual(['Not reviewed'])
+  })
+
+  it('words the headline and totals like the design', () => {
+    expect([reviewHeadline(files), reviewTotals(files)]).toEqual(['5 files from 2 agents', '+11 −2 · 1 conflict'])
+    expect([reviewHeadline([f('a', 'none', 3, 4)]), reviewTotals([f('a', 'none', 3, 4)])]).toEqual(['1 file from 1 agent', '+3 −4 · 0 conflicts'])
+  })
+
+  it('words the progress', () => {
+    expect(reviewProgress(files)).toBe('1 accepted · 1 rejected · 1 need changes · 1 not reviewed · 1 unresolved')
+    expect(reviewProgress([f('a', 'none')])).toBe('0 accepted · 0 rejected · 0 need changes · 1 not reviewed')
   })
 })

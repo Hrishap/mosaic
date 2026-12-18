@@ -31,6 +31,7 @@ const HOLDS: Record<AppId, string> = {
   agent: "Simulated agent sessions",
   project: "Session project · simulated",
   session: "Session overview · simulated",
+  roomrev: "Room review · simulated",
   ...perSoft(() => "Simulated application"),
 };
 
