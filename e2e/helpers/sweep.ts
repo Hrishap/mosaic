@@ -84,13 +84,23 @@ export async function unringed(page: Page): Promise<string[]> {
     const els = all.slice(0, CAP);
     const out: string[] = all.length > CAP ? [`TRUNCATED: ${all.length - CAP} elements`] : [];
     const outline = (s: CSSStyleDeclaration) => `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`;
-    const seen = (s: CSSStyleDeclaration) => {
+    const nums = (v: string) => v.match(/-?[\d.]+/g)?.map(Number) ?? [];
+    // First ancestor-or-self background with alpha > 0 (html as the fallback).
+    const surface = (from: Element | null) => {
+      for (let e = from; e; e = e.parentElement) {
+        const c = nums(getComputedStyle(e).backgroundColor);
+        if (c.length < 4 || c[3] > 0) return c;
+      }
+      return nums(getComputedStyle(document.documentElement).backgroundColor);
+    };
+    // Outline inside the border box (offset < 0) sits on the element's own surface; outside, on its parent's.
+    const seen = (el: HTMLElement, s: CSSStyleDeclaration) => {
       if (s.outlineStyle === "none" || parseFloat(s.outlineWidth) < 2) return false;
-      const c = s.outlineColor.match(/[\d.]+/g)?.map(Number) ?? [];
+      const c = nums(s.outlineColor);
       const alpha = c.length > 3 ? c[3] : 1;
       if (alpha === 0) return false;
-      const bg = s.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
-      return !(alpha === 1 && bg.length >= 3 && (bg.length < 4 || bg[3] === 1) && c.slice(0, 3).join() === bg.slice(0, 3).join());
+      const bg = parseFloat(s.outlineOffset) < 0 ? surface(el) : surface(el.parentElement);
+      return !(alpha === 1 && (bg.length < 4 || bg[3] === 1) && c.slice(0, 3).join() === bg.slice(0, 3).join());
     };
     for (const el of els) {
       const id = el.getAttribute("data-testid");
@@ -100,13 +110,13 @@ export async function unringed(page: Page): Promise<string[]> {
       (document.activeElement as HTMLElement | null)?.blur();
       const restOutline = outline(getComputedStyle(el));
       const restShadow = getComputedStyle(el).boxShadow;
-      el.focus();
+      el.focus(); // sync style reads are safe: Reduce motion sets transition:none !important (tokens.css)
       if (document.activeElement !== el) {
         if (el.isConnected) out.push(`${label} (not focusable)`);
         continue;
       }
       const s = getComputedStyle(el);
-      const ring = (outline(s) !== restOutline && seen(s)) || (s.boxShadow !== "none" && s.boxShadow !== restShadow);
+      const ring = (outline(s) !== restOutline && seen(el, s)) || (s.boxShadow !== "none" && s.boxShadow !== restShadow);
       if (!ring) out.push(label);
     }
     return out;
