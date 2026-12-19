@@ -82,8 +82,7 @@ export async function unringed(page: Page): Promise<string[]> {
       el.focus();
       if (document.activeElement !== el) continue; // detached or refused focus
       const s = getComputedStyle(el);
-      // outline-style:auto is the browser's own focus ring, so it counts as a ring.
-      if (s.outlineStyle !== "auto" && (s.outlineStyle === "none" || parseFloat(s.outlineWidth) < 2) && s.boxShadow === "none") {
+      if ((s.outlineStyle === "none" || parseFloat(s.outlineWidth) < 2) && s.boxShadow === "none") {
         const id = el.getAttribute("data-testid");
         const name = el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? "";
         out.push(`${el.tagName.toLowerCase()}${id ? `[data-testid=${id}]` : `.${String(el.getAttribute("class") ?? "").split(" ")[0]}`} "${name}"`);
