@@ -42,4 +42,7 @@ a {
   :root { --blur-layer: 0px; }
 }
 
+/* Default focus ring (docs/02: 2 px mint outline inside the control). Zero specificity: any component rule wins. */
+:where(a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
 ::selection { background: var(--mintbg); color: var(--tx); }
