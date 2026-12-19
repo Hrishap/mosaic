@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { SCENE_IDS } from "../src/shell/scenes";
-import { blurred, infiniteAnimations, openReduced, trackProblems } from "./helpers/sweep";
+import { blurred, infiniteAnimations, openReduced, trackProblems, unringed } from "./helpers/sweep";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -24,6 +24,15 @@ for (const id of SCENE_IDS) {
       await openReduced(page, id, theme);
       expect(await infiniteAnimations(page), "infinite animations").toEqual([]);
       expect(await blurred(page), "blurred").toEqual([]);
+    });
+  }
+}
+
+for (const id of SCENE_IDS) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`focus rings: ${id} ${theme}`, async ({ page }) => {
+      await openReduced(page, id, theme);
+      expect(await unringed(page), "elements without a focus ring").toEqual([]);
     });
   }
 }

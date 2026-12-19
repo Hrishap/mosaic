@@ -60,3 +60,35 @@ export function blurred(page: Page): Promise<string[]> {
     return out;
   });
 }
+
+// Labels of visible interactive elements that show no focus ring when focused from the keyboard.
+// Excluded: disabled, inert/aria-hidden ancestors, zero-size, visibility:hidden, fully off-screen. Capped at 200.
+export async function unringed(page: Page): Promise<string[]> {
+  await page.keyboard.press("Tab"); // keyboard mode, so .focus() matches :focus-visible
+  return page.evaluate(() => {
+    const sel = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    const els = Array.from(document.querySelectorAll<HTMLElement>(sel)).filter((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        !(el as HTMLButtonElement).disabled &&
+        !el.closest('[inert], [aria-hidden="true"]') &&
+        r.width > 0 && r.height > 0 &&
+        r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight &&
+        el.checkVisibility({ visibilityProperty: true })
+      );
+    }).slice(0, 200);
+    const out: string[] = [];
+    for (const el of els) {
+      el.focus();
+      if (document.activeElement !== el) continue; // detached or refused focus
+      const s = getComputedStyle(el);
+      // outline-style:auto is the browser's own focus ring, so it counts as a ring.
+      if (s.outlineStyle !== "auto" && (s.outlineStyle === "none" || parseFloat(s.outlineWidth) < 2) && s.boxShadow === "none") {
+        const id = el.getAttribute("data-testid");
+        const name = el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? "";
+        out.push(`${el.tagName.toLowerCase()}${id ? `[data-testid=${id}]` : `.${String(el.getAttribute("class") ?? "").split(" ")[0]}`} "${name}"`);
+      }
+    }
+    return out;
+  });
+}
