@@ -142,8 +142,8 @@ const NOT_SCENES = new Set(['bench'])
 describe('scene list', () => {
   it('every non-wildcard id in docs/04 is a scene', () => {
     const doc = readFileSync('docs/04-screens.md', 'utf8')
-    const ids = [...doc.matchAll(/\| `([a-z0-9*]+)`/g)].map((m) => m[1]).filter((id) => !id.includes('*') && !NOT_SCENES.has(id))
-    expect(ids.length).toBeGreaterThan(20)
+    const ids = [...doc.matchAll(/\| `([A-Za-z0-9*]+)`/g)].map((m) => m[1]).filter((id) => !id.includes('*') && !NOT_SCENES.has(id))
+    expect(ids.length).toBeGreaterThan(70)
     const missing = ids.filter((id) => !(SCENE_IDS as string[]).includes(id))
     expect(missing).toEqual([])
   })
