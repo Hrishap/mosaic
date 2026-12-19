@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createShellStore } from '../store/shell'
 import { createManualScheduler } from '../sim/scheduler'
-import { effectiveTheme, initialShell, isPanelLayer, sceneFromSearch } from './scenes'
+import { effectiveTheme, initialShell, isPanelLayer, sceneFromSearch, SCENE_IDS } from './scenes'
 import { activeApp } from './engine'
 import { snapshots } from './fixtures'
+import { readFileSync } from 'node:fs'
 
 describe('sceneFromSearch', () => {
   it.each(['?scene=nonsense', '', '?scene=', '?scene=work&scene=light', 'scene=arrange&scene=arrange', '?scene=Light', 'scene', '?scene', '?scene=%E0%A4%A'])(
@@ -132,5 +133,23 @@ describe('room desktop scene', () => {
     const r = sceneFromSearch('?scene=roomdesk')
     expect(r.rooms).toBe('roomdesk')
     expect(r.state.sets.dev.filter((w) => !w.min).map((w) => w.app).sort()).toEqual(['code', 'room', 'roomrev', 'term'])
+  })
+})
+
+// bench: documented non-goal of Phase 6, so it has no scene.
+const NOT_SCENES = new Set(['bench'])
+
+describe('scene list', () => {
+  it('every non-wildcard id in docs/04 is a scene', () => {
+    const doc = readFileSync('docs/04-screens.md', 'utf8')
+    const ids = [...doc.matchAll(/\| `([a-z0-9*]+)`/g)].map((m) => m[1]).filter((id) => !id.includes('*') && !NOT_SCENES.has(id))
+    expect(ids.length).toBeGreaterThan(20)
+    const missing = ids.filter((id) => !(SCENE_IDS as string[]).includes(id))
+    expect(missing).toEqual([])
+  })
+
+  it('has no duplicates and the anchor scenes', () => {
+    expect(new Set(SCENE_IDS).size).toBe(SCENE_IDS.length)
+    for (const id of ['work', 'boot', 'roomdesk']) expect(SCENE_IDS).toContain(id)
   })
 })

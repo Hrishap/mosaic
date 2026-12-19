@@ -129,6 +129,8 @@ const SCENES: Record<SceneId, () => ShellState> = {
   },
 }
 
+export const SCENE_IDS = Object.keys(SCENES) as SceneId[]
+
 // Pure: reads only the given string, never preferences or storage.
 export function sceneFromSearch(search: string): { id: SceneId; state: ShellState; session: SceneSession | null; notify: string | null; software: string | null; memory: SceneId | null; modes: SceneId | null; agents: SceneId | null; rooms: SceneId | null } {
   const all = typeof search === 'string' ? new URLSearchParams(search).getAll('scene') : []
