@@ -5,8 +5,7 @@ import { useModes } from "../features/modes/store";
 import { useNotify } from "../features/notify/store";
 import { useQuick } from "../features/quick/store";
 import { useShell } from "../store/shell";
-
-const button = { height: 36, padding: "0 14px", border: 0, font: "inherit", cursor: "pointer" } as const;
+import { Button } from "../ui/Button";
 
 /** Offered, never applied: it takes no focus and changes nothing unless chosen. */
 export function OfferCard() {
@@ -27,8 +26,8 @@ export function OfferCard() {
       <strong style={{ fontSize: 15 }}>{offer} mode: change the notification profile too?</strong>
       <div style={{ margin: "6px 0 14px", lineHeight: 1.5, color: "var(--mu)" }}>The {offer} profile {TEXT} during Focus. Nothing changes unless you choose it.</div>
       <div style={{ display: "flex", gap: 8 }}>
-        <button type="button" onClick={use} style={{ ...button, background: "var(--mint)", color: "var(--on-mint)", fontWeight: 700 }}>Use this profile</button>
-        <button type="button" onClick={close} style={{ ...button, background: "var(--win3)", color: "var(--tx)" }}>Keep current settings</button>
+        <Button variant="primary" onClick={use}>Use this profile</Button>
+        <Button onClick={close}>Keep current settings</Button>
       </div>
     </div>
   );
