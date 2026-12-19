@@ -30,3 +30,33 @@ export function trackProblems(page: Page): string[] {
   page.on("pageerror", (e) => problems.push(e.message));
   return problems;
 }
+
+// Names of running animations that never end (Reduce motion must leave none).
+export function infiniteAnimations(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity)
+      .map((a) => {
+        const t = (a.effect as KeyframeEffect | null)?.target as Element | null;
+        return `${(a as CSSAnimation).animationName ?? a.id ?? "anim"} on ${t?.tagName.toLowerCase()}.${String(t?.getAttribute("class") ?? "").split(" ")[0]}`;
+      }),
+  );
+}
+
+// Hints for elements (and ::before/::after) whose backdrop-filter or filter blurs (Reduce transparency must leave none).
+export function blurred(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    for (const el of Array.from(document.querySelectorAll("*"))) {
+      for (const pseudo of [null, "::before", "::after"]) {
+        const cs = getComputedStyle(el, pseudo);
+        if (`${cs.backdropFilter} ${cs.filter}`.includes("blur(")) {
+          const id = el.getAttribute("data-testid");
+          out.push(`${el.tagName.toLowerCase()}${id ? `[data-testid=${id}]` : `.${String(el.getAttribute("class") ?? "").split(" ")[0]}`}${pseudo ?? ""}`);
+        }
+      }
+    }
+    return out;
+  });
+}
