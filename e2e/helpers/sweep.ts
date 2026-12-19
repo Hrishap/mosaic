@@ -62,12 +62,16 @@ export function blurred(page: Page): Promise<string[]> {
 }
 
 // Labels of visible interactive elements that show no focus ring when focused from the keyboard.
-// Excluded: disabled, inert/aria-hidden ancestors, zero-size, visibility:hidden, fully off-screen. Capped at 200.
+// Excluded: disabled, inert/aria-hidden ancestors, zero-size, visibility:hidden, fully off-screen.
+// Ring rule: compare rest (blurred) and focused styles. A ring is an outline that is newly drawn or changed, not none,
+// >= 2px, visible (alpha > 0, not the element's own background colour), OR a box-shadow that differs from the rest one.
+// Failures also include "(not focusable)" and a TRUNCATED sentinel when over the cap, so nothing is skipped silently.
 export async function unringed(page: Page): Promise<string[]> {
   await page.keyboard.press("Tab"); // keyboard mode, so .focus() matches :focus-visible
   return page.evaluate(() => {
+    const CAP = 600;
     const sel = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-    const els = Array.from(document.querySelectorAll<HTMLElement>(sel)).filter((el) => {
+    const all = Array.from(document.querySelectorAll<HTMLElement>(sel)).filter((el) => {
       const r = el.getBoundingClientRect();
       return (
         !(el as HTMLButtonElement).disabled &&
@@ -76,17 +80,34 @@ export async function unringed(page: Page): Promise<string[]> {
         r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight &&
         el.checkVisibility({ visibilityProperty: true })
       );
-    }).slice(0, 200);
-    const out: string[] = [];
+    });
+    const els = all.slice(0, CAP);
+    const out: string[] = all.length > CAP ? [`TRUNCATED: ${all.length - CAP} elements`] : [];
+    const outline = (s: CSSStyleDeclaration) => `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`;
+    const seen = (s: CSSStyleDeclaration) => {
+      if (s.outlineStyle === "none" || parseFloat(s.outlineWidth) < 2) return false;
+      const c = s.outlineColor.match(/[\d.]+/g)?.map(Number) ?? [];
+      const alpha = c.length > 3 ? c[3] : 1;
+      if (alpha === 0) return false;
+      const bg = s.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+      return !(alpha === 1 && bg.length >= 3 && (bg.length < 4 || bg[3] === 1) && c.slice(0, 3).join() === bg.slice(0, 3).join());
+    };
     for (const el of els) {
+      const id = el.getAttribute("data-testid");
+      const name = el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? "";
+      const label = `${el.tagName.toLowerCase()}${id ? `[data-testid=${id}]` : `.${String(el.getAttribute("class") ?? "").split(" ")[0]}`} "${name}"`;
+      if (!el.isConnected) continue; // removed by an earlier focus
+      (document.activeElement as HTMLElement | null)?.blur();
+      const restOutline = outline(getComputedStyle(el));
+      const restShadow = getComputedStyle(el).boxShadow;
       el.focus();
-      if (document.activeElement !== el) continue; // detached or refused focus
-      const s = getComputedStyle(el);
-      if ((s.outlineStyle === "none" || parseFloat(s.outlineWidth) < 2) && s.boxShadow === "none") {
-        const id = el.getAttribute("data-testid");
-        const name = el.getAttribute("aria-label") ?? el.textContent?.trim().slice(0, 30) ?? "";
-        out.push(`${el.tagName.toLowerCase()}${id ? `[data-testid=${id}]` : `.${String(el.getAttribute("class") ?? "").split(" ")[0]}`} "${name}"`);
+      if (document.activeElement !== el) {
+        if (el.isConnected) out.push(`${label} (not focusable)`);
+        continue;
       }
+      const s = getComputedStyle(el);
+      const ring = (outline(s) !== restOutline && seen(s)) || (s.boxShadow !== "none" && s.boxShadow !== restShadow);
+      if (!ring) out.push(label);
     }
     return out;
   });
