@@ -13,6 +13,9 @@
 .opt:hover { background: var(--win2); }
 .opt[data-primary] { background: var(--mint); color: var(--on-mint); }
 .opt:focus-visible, .small:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Ring must contrast with the fill it sits on (>= 3:1): --focus is the mint fill in dark. */
+.opt[data-primary]:focus-visible { outline-color: var(--on-mint); }
+.small[aria-pressed="true"]:focus-visible { outline-color: var(--hit); }
 .opt b, .opt span { display: block; }
 .opt span { font-size: 13px; opacity: .85; margin-top: 2px; }
 .small { height: 32px; padding: 0 12px; border: 0; background: var(--win3); color: var(--tx); font: inherit; cursor: pointer; }
