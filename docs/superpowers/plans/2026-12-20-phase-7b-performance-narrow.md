@@ -63,4 +63,4 @@
 `npm run build`, served from `out/`, 1440 x 900, Reduce off, 3 s idle: **JS 9 chunks, 1203 KB raw, 362 KB gzip; DCL 300 ms, load 703 ms; 2 long tasks, 155 ms; 0 non-composite animations running at load.**
 
 ## After
-_(filled in Task 7)_
+Same method after Tasks 3-5: **JS 12 chunks, 945 KB raw (was 1203), 300 KB gzip (was 362), about 21% less raw and 17% less gzip; 0 non-composite animations at load.** Long-task time at load is 105 to 197 ms across runs against 155 ms before, so it is noise, not a measured gain. The progress-fill change is not measured (fills only animate during installs and plans). Blur audit: one site, the whole-desktop `blur(24px)` behind a layer (docs/03 section 1), unchanged; not measured on an integrated GPU. Full e2e: 1466 pass, 1 skipped (perf spec).
