@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import styles from "./page.module.css";
+import shots from "../../../public/guide/shots.json";
 
 export const metadata: Metadata = { title: "MOSAIC OS guide" };
 
@@ -43,7 +44,7 @@ export default function Guide() {
       </header>
       <div className={styles.rule} />
       <nav aria-label="On this page" className={styles.toc}>
-        <a href="#first">Try it in five minutes</a><a href="#ai">How the AI behaves</a><a href="#features">What each part does</a>
+        <a href="#first">Try it in five minutes</a><a href="#screens">What it looks like</a><a href="#ai">How the AI behaves</a><a href="#features">What each part does</a>
         <a href="#keys">Keyboard</a><a href="#simulated">What is simulated</a>
       </nav>
 
@@ -54,6 +55,20 @@ export default function Guide() {
             <li key={a}><span className={styles.n}>{String(i + 1).padStart(2, "0")}</span><span><strong>{a}</strong> {b}</span></li>
           ))}
         </ol>
+      </section>
+
+      <section aria-labelledby="screens">
+        <h2 className={styles.h2} id="screens">What it looks like</h2>
+        <p className={styles.p}>Captured {shots.captured} from this prototype at {shots.size}. Everything shown is simulated.</p>
+        <div className={styles.shots}>
+          {shots.shots.map((s) => (
+            <figure key={s.id} className={styles.shot}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized JPEGs */}
+              <img src={`/guide/${s.id}.jpg`} alt={s.alt} width={1440} height={900} loading="lazy" />
+              <figcaption>{s.alt} · simulated</figcaption>
+            </figure>
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="ai">
@@ -97,7 +112,7 @@ export default function Guide() {
       </section>
 
       <footer className={styles.sim}>
-        <Link href="/" className={styles.back}>Back to the desktop</Link> · <Link href="/design" className={styles.back}>Design gallery</Link>
+        <Link prefetch={false} href="/" className={styles.back}>Back to the desktop</Link> · <Link prefetch={false} href="/design" className={styles.back}>Design gallery</Link>
       </footer>
     </main>
   );

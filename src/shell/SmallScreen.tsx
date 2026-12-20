@@ -10,7 +10,7 @@ export function SmallScreen() {
         it.
       </p>
       <p>
-        <Link href="/guide" style={{ color: "var(--mintx)", textDecoration: "underline" }}>Read the guide</Link> to see what it does.
+        <Link prefetch={false} href="/guide" style={{ color: "var(--mintx)", textDecoration: "underline" }}>Read the guide</Link> to see what it does.
       </p>
     </main>
   );
