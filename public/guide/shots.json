@@ -1,0 +1,46 @@
+{
+  "captured": "2026-12-20",
+  "size": "1440x900",
+  "shots": [
+    {
+      "id": "work",
+      "alt": "The desktop: a code editor, browser and terminal open beside the Spine"
+    },
+    {
+      "id": "command",
+      "alt": "MOSAIC AI showing a plan that waits for approval"
+    },
+    {
+      "id": "search",
+      "alt": "Search results, each with its source path and why it matched"
+    },
+    {
+      "id": "history",
+      "alt": "Action History: reversible and final actions"
+    },
+    {
+      "id": "safe",
+      "alt": "Safe Space: an isolated area with an amber boundary"
+    },
+    {
+      "id": "memory",
+      "alt": "Personal Memory: sources you chose and what is indexed"
+    },
+    {
+      "id": "modes",
+      "alt": "Adaptive Modes: a previewed change before it applies"
+    },
+    {
+      "id": "store",
+      "alt": "Software Center: permissions shown before install"
+    },
+    {
+      "id": "hub",
+      "alt": "Agent Hub: third-party agents as guests"
+    },
+    {
+      "id": "roomdesk",
+      "alt": "Agent Rooms: parallel agents on separate worktrees"
+    }
+  ]
+}

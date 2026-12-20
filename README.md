@@ -73,3 +73,13 @@ Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run e2e` (first ti
 | [Web architecture](docs/07-web-architecture.md) | Code structure and testing |
 | [Build plan](docs/09-build-plan.md) | Phases and acceptance checks |
 | [Prototype notes](docs/prototype-notes.md) | Per-phase details, versions, open issues |
+
+## Deploy
+
+The site is a static export (`npm run build` writes `out/`); it needs no server and no secrets. On Vercel: import the repository, keep the Next.js preset and defaults, deploy. Then check the public URL from a fresh browser profile:
+
+```
+npm run smoke -- https://your-project.vercel.app
+```
+
+It opens the desktop and `/guide`, and fails on any console error, failed request or missing guide image. Run `npm run smoke` with no URL to test the local `out/` build. Refresh the guide screenshots with `npm run guide:shots` and commit `public/guide/`.

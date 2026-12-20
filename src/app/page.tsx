@@ -106,7 +106,7 @@ export default function Home() {
               <WorkspaceTabs />
               <p style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-3)", color: "var(--mu)" }}>Simulated prototype</p>
               {/* Developer route; not an app, so the launcher does not list it. */}
-              <Link href="/guide" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-6)", color: "var(--mintx)", textDecoration: "underline" }}>Guide</Link>
+              <Link prefetch={false} href="/guide" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "var(--space-6)", color: "var(--mintx)", textDecoration: "underline" }}>Guide</Link>
               {visit && (
                 <p role="status" style={{ position: "absolute", left: "calc(var(--spine-w) + var(--space-4))", top: "calc(var(--space-6) + var(--space-5))", color: "var(--ambx)" }}>
                   {visit === "safe" ? "Safe startup mode · restart to leave it" : "Guest session · nothing is kept"}

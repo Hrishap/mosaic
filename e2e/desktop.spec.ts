@@ -1272,3 +1272,26 @@ test("guide: linked from the desktop, explains the AI rules, links back", async 
   await page.getByRole("link", { name: "Back to the desktop" }).click();
   await expect(stage(page)).toBeVisible();
 });
+
+test("guide: screenshots have alt text, a capture date, and load", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/guide");
+  await expect(page.getByText(/Captured \d{4}-\d{2}-\d{2} from this prototype/)).toBeVisible();
+  const imgs = page.locator("figure img");
+  expect(await imgs.count()).toBeGreaterThanOrEqual(10);
+  for (const img of await imgs.all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect(img).toHaveAttribute("alt", /.{10,}/);
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  }
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`guide: axe clean in ${theme}`, async ({ page }) => {
+    await page.addInitScript(([k, v]) => localStorage.setItem(k, v), ["mosaic.system.v1", JSON.stringify({ v: 1, theme, motion: "off", transparency: "off", scale: 100 })]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/guide");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}
