@@ -138,7 +138,7 @@ function Running({ run, onClose }: { run: Run; onClose(): void }) {
           <div className={css.head}>
             <h2 className={css.h2}>{done ? `${mode.name} Mode is on` : stopped ? "Switch interrupted" : `Switching to ${mode.name}`} <span className={css.sim}>Simulated</span></h2>
             <p role="status" className={css.count}>{done ? (n ? `${count(n)} applied` : "Marked active. Nothing else changed.") : `${run.at} of ${n} applied${stopped ? ". The rest have not happened." : ""}`}</p>
-            <div className={css.bar}><div className={css.fill} data-stopped={stopped} style={{ width: `${n ? Math.round((100 * run.at) / n) : 100}%` }} /></div>
+            <div className={css.bar}><div className={css.fill} data-stopped={stopped} style={{ transform: `scaleX(${n ? run.at / n : 1})` }} /></div>
           </div>
           <div className={css.scroll}>
             {run.items.map((x, i) => {

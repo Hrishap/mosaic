@@ -54,12 +54,15 @@ test("2000x900: wide window fills edge to edge, no side bars", async ({ page }) 
   expect(box).toMatchObject({ x: 0, y: 0, width: 2000, height: 900 });
 });
 
-test("800x600: small-screen message says when the guide arrives, no link, no stage", async ({ page }) => {
+test("800x600: small-screen page links to the guide, no stage; the guide fits without sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto("/");
-  await expect(page.getByText("The guide arrives in Phase 7")).toBeVisible();
-  await expect(page.getByRole("link")).toHaveCount(0);
   await expect(stage(page)).toHaveCount(0);
+  const link = page.getByRole("link", { name: "Read the guide" });
+  await expect(link).toHaveAttribute("href", "/guide");
+  await link.click();
+  await expect(page.getByRole("heading", { name: "Using MOSAIC OS" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test("scene=light overrides the theme without storing it", async ({ page }) => {
