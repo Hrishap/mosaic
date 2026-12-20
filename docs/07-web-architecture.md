@@ -81,7 +81,7 @@ Do not copy the structure of that file: it is one very large component. Port beh
 - End to end: the six steps of the demo script in docs/01, keyboard only for at least one run.
 - Visual: one Playwright screenshot per scene at 1440 × 900 with motion off, compared by eye against `design/screens/` (font rendering will differ; use your own baselines for regression).
 - Accessibility: axe on every scene in both themes; check both Reduce settings. `e2e/a11y.spec.ts` is the all-scenes sweep (axe, Reduce motion, Reduce transparency, focus rings). `AXE_INCOMPLETE=1` also prints axe's unresolved contrast nodes for a manual look.
-- Performance: blur and glow stay smooth on an integrated GPU; animate only opacity and transform where possible.
+- Performance: blur and glow stay smooth on an integrated GPU; animate only opacity and transform where possible. App windows other than the five in the default desktop load as separate chunks on first open; measure with `e2e/perf.spec.ts` (see its header).
 
 ## Security and honesty
 No secrets in the repository, no analytics without asking, no real credential fields, no `dangerouslySetInnerHTML` with user text. Simulated actions are labelled.

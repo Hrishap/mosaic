@@ -79,7 +79,7 @@
 .foot { flex: none; padding: var(--space-3) var(--space-6) var(--space-5); }
 .actions { display: flex; align-items: center; gap: var(--space-3); }
 .progress { flex: 1; height: 12px; background: var(--win3); }
-.progress div { height: 100%; background: var(--mint); transition: width var(--t-arrange) linear; }
+.progress div { height: 100%; background: var(--mint); transform-origin: left; transition: transform var(--t-arrange) linear; }
 .bar { composes: l from "../ui/CutCorner.module.css"; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) 20px; background: var(--mint); color: var(--on-mint); --bar-bg: var(--mint); --bar-fg: var(--on-mint); }
 .bar[data-tone="stopped"] { background: var(--amb); color: var(--on-amb); --bar-bg: var(--amb); --bar-fg: var(--on-amb); }
 /* Done is a solid surface with a mint edge, and no cut corner: the clip would swallow the glow. Amber edge: a step failed or an undo was refused. */

@@ -17,7 +17,7 @@ export function Progress({ job }: { job: Job }) {
     <>
       <div className={css.jobLabel}><span role="status">{label}</span> · {job.pct}%</div>
       <div role="progressbar" aria-label={label} aria-valuenow={job.pct} aria-valuemin={0} aria-valuemax={100} className={css.track}>
-        <div className={css.fill} data-phase={job.phase} style={{ width: `${job.pct}%` }} />
+        <div className={css.fill} data-phase={job.phase} style={{ transform: `scaleX(${job.pct / 100})` }} />
       </div>
     </>
   );

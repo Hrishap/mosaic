@@ -1,5 +1,5 @@
 /* Covers the stage right of the Spine, so the Spine stays usable by pointer. */
-.layer { position: absolute; left: var(--spine-w); top: 0; width: 1372px; height: 900px; z-index: 600; outline: none; animation: fade var(--t-layer) var(--ease); }
+.layer { position: absolute; left: var(--spine-w); top: 0; width: calc(1372px + var(--stage-extra, 0px)); height: 900px; z-index: 600; outline: none; animation: fade var(--t-layer) var(--ease); }
 .veil { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: var(--veil); cursor: default; }
 .layer > :not(.veil) { animation: lift var(--t-layer) var(--ease); }
 /* Stage x 330, y 44. The cut corner clips box-shadow, so the hard shadow is a filter on the wrapper: offset only. */

@@ -304,7 +304,7 @@ export function Command() {
             {row === "running" && (
               <div key={row} className={css.actions}>
                 <div role="progressbar" aria-label="Plan progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((100 * done) / included.length)} className={css.progress}>
-                  <div style={{ width: `${(100 * done) / included.length}%` }} />
+                  <div style={{ transform: `scaleX(${done / included.length})` }} />
                 </div>
                 <Button onClick={() => ai().stop()}>Stop</Button>
               </div>

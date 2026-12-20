@@ -101,6 +101,8 @@ test("a short added line is tinted across the whole scroll width", async ({ page
   await win(page, "hub").getByRole("button", { name: "View changes" }).click();
   await page.evaluate(() => (window as unknown as { __shell: { getState(): { nudgeSize(a: string, w: number, h: number): void } } }).__shell.getState().nudgeSize("git", -320, 0));
   const diff = win(page, "git").getByRole("group", { name: /^Diff of/ });
+  // The Changes window is a lazy chunk: wait until its pane has laid out and overflows.
+  await expect.poll(() => diff.evaluate((p) => p.scrollWidth > p.clientWidth)).toBe(true);
   const size = await diff.evaluate((pane) => {
     const added = [...pane.querySelectorAll<HTMLElement>('[data-d="+"]')];
     const short = added.reduce((a, b) => (b.textContent!.length < a.textContent!.length ? b : a));
