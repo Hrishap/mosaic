@@ -60,7 +60,7 @@
 - [ ] Rebuild, rerun perf spec, fill "After" below, add a short note to docs/07 performance line. Run lint, typecheck, unit, full e2e. Open PR `phase-7b` with before/after table. Final whole-branch review.
 
 ## Baseline
-_(filled in Task 2)_
+`npm run build`, served from `out/`, 1440 x 900, Reduce off, 3 s idle: **JS 9 chunks, 1203 KB raw, 362 KB gzip; DCL 300 ms, load 703 ms; 2 long tasks, 155 ms; 0 non-composite animations running at load.**
 
 ## After
 _(filled in Task 7)_
