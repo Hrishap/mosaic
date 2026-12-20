@@ -1,0 +1,24 @@
+.page { max-width: 960px; margin: 0 auto; padding: var(--space-6) var(--space-5); display: flex; flex-direction: column; gap: var(--space-6); }
+.eyebrow { font: 400 12px/1 var(--font-mono); color: var(--mu); }
+.title { font: 700 56px/1.05 var(--font-ui); letter-spacing: -0.04em; margin-top: var(--space-3); }
+.lead { font: 400 17px/1.55 var(--font-ui); max-width: 720px; margin-top: var(--space-3); }
+.rule { height: 4px; background: var(--tx); }
+.h2 { font: 600 28px/1.2 var(--font-ui); letter-spacing: -0.03em; margin-bottom: var(--space-3); }
+.p { font: 400 15px/1.6 var(--font-ui); max-width: 720px; }
+.toc { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font: 400 13px/1.4 var(--font-ui); }
+.toc a, .back { color: var(--mintx); text-decoration: underline; }
+.steps { display: flex; flex-direction: column; gap: 1px; background: var(--line); list-style: none; }
+.steps li { background: var(--win); padding: var(--space-3) var(--space-4); font: 400 14px/1.55 var(--font-ui); display: grid; grid-template-columns: 36px 1fr; gap: var(--space-3); }
+.n { font: 700 14px/1.55 var(--font-mono); color: var(--mintx); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-3); }
+.card { background: var(--win); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); font: 400 13px/1.55 var(--font-ui); }
+.card h3 { font: 600 17px/1.2 var(--font-ui); letter-spacing: -0.02em; }
+.card b { font: 700 11px/1 var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--mu); display: block; margin-bottom: 2px; }
+.rules { list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.rules li { background: var(--win); padding: var(--space-3) var(--space-4); font: 400 14px/1.55 var(--font-ui); border-left: 4px solid var(--mint); }
+.warn { border-left-color: var(--amb) !important; }
+.table { width: 100%; border-collapse: collapse; background: var(--win); }
+.table th { text-align: left; font: 400 11px/1 var(--font-mono); color: var(--mu); padding: var(--space-3) var(--space-4); }
+.table td { padding: var(--space-2) var(--space-4); border-top: 1px solid var(--line); font: 400 13px/20px var(--font-ui); }
+.table td:first-child { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+.sim { font: 400 12px/1.5 var(--font-mono); color: var(--mu); }

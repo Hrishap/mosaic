@@ -46,6 +46,14 @@ test("2000x1200: stage scales up", async ({ page }) => {
   expect(await scaleOf(page)).toBeGreaterThan(1);
 });
 
+test("2000x900: wide window fills edge to edge, no side bars", async ({ page }) => {
+  await page.setViewportSize({ width: 2000, height: 900 });
+  await page.goto("/");
+  await expect(stage(page)).toBeVisible();
+  const box = (await stage(page).boundingBox())!;
+  expect(box).toMatchObject({ x: 0, y: 0, width: 2000, height: 900 });
+});
+
 test("800x600: small-screen message says when the guide arrives, no link, no stage", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
   await page.goto("/");
@@ -66,6 +74,7 @@ test("scene=light overrides the theme without storing it", async ({ page }) => {
 test("scene=light survives other preference changes; a theme change clears it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?scene=light");
+  await page.getByRole("link", { name: "Guide" }).click();
   await page.getByRole("link", { name: "Design gallery" }).click(); // client-side: shell state persists
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "light");
@@ -242,7 +251,7 @@ test("Minimize hides the window from Tab and screen readers; reopening restores"
   await expect(f).toHaveAttribute("inert", "");
   await expect(f).toBeHidden();
   expect((await geo(page, "code")).min).toBe(true);
-  await page.getByRole("link", { name: "Design gallery" }).focus();
+  await page.getByRole("link", { name: "Guide" }).focus();
   const visited: boolean[] = [];
   for (let i = 0; i < 25; i++) {
     await page.keyboard.press("Tab");
@@ -1250,3 +1259,13 @@ for (const control of ["Minimize", "Close"] as const) {
     await expect(page.getByTestId("win-term")).toHaveAttribute("data-min", "false");
   });
 }
+
+test("guide: linked from the desktop, explains the AI rules, links back", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Guide" }).click();
+  await expect(page.getByRole("heading", { name: "Using MOSAIC OS" })).toBeVisible();
+  await expect(page.getByText("Read above, change below.")).toBeVisible();
+  await page.getByRole("link", { name: "Back to the desktop" }).click();
+  await expect(stage(page)).toBeVisible();
+});

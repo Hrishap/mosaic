@@ -9,7 +9,7 @@ import { APPS } from "./apps";
 import { activeApp, MAX_FRAME, tabWidth } from "./engine";
 import type { SpaceId } from "./fixtures";
 import { SnapPreview } from "./SnapPreview";
-import { useStageRect, useStageScale } from "./Stage";
+import { useStageExtra, useStageRect, useStageScale } from "./Stage";
 import type { AppId } from "./types";
 import { WorkspaceDrop } from "./WorkspaceDrop";
 import css from "./Window.module.css";
@@ -56,6 +56,7 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
   const roomTitle = useRooms((s) => (app === "room" ? roomSubtitle(s) : null));
   const subtitle = roomTitle ?? agentTitle;
   const scale = useStageScale();
+  const extra = useStageExtra();
   const getRect = useStageRect();
   const [leave, setLeave] = useState<"min" | "close" | null>(null);
   const done = useRef(false);
@@ -107,7 +108,7 @@ export function Window({ space, app, children }: { space: SpaceId; app: AppId; c
   if (!win) return null;
   const { name, color, glyph, title } = APPS[app];
   const st = useShell.getState;
-  const g = win.max ? MAX_FRAME : win;
+  const g = win.max ? { ...MAX_FRAME, w: MAX_FRAME.w + extra } : win;
   const tabW = tabWidth(g.w);
   const linked = win.group !== null;
   const sub = (linked ? "Linked · " : "") + (subtitle ?? title); // the accessible name must contain the visible text

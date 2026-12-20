@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { centerOffset, fitScale } from "./stageMath";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { centerOffset, fitScale, STAGE_W, stageWidth } from "./stageMath";
 import css from "./Stage.module.css";
 
 const ScaleContext = createContext(1);
@@ -9,6 +9,8 @@ const RectContext = createContext<() => { left: number; top: number }>(() => ({ 
 
 export const useStageScale = () => useContext(ScaleContext);
 export const useStageRect = () => useContext(RectContext);
+const ExtraContext = createContext(0);
+export const useStageExtra = () => useContext(ExtraContext);
 
 type Viewport = { w: number; h: number; ready: boolean };
 
@@ -27,7 +29,9 @@ export function useViewport(): Viewport {
 export function Stage({ viewport, children }: { viewport: Viewport; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const scale = fitScale(viewport.w, viewport.h);
-  const { left, top } = centerOffset(viewport.w, viewport.h, scale);
+  const w = stageWidth(viewport.w, scale);
+  const extra = w - STAGE_W;
+  const { left, top } = centerOffset(viewport.w, viewport.h, scale, w);
   const getRect = useCallback(() => {
     const r = ref.current?.getBoundingClientRect();
     return { left: r?.left ?? 0, top: r?.top ?? 0 };
@@ -35,9 +39,11 @@ export function Stage({ viewport, children }: { viewport: Viewport; children: Re
   return (
     <ScaleContext.Provider value={scale}>
       <RectContext.Provider value={getRect}>
-        <div ref={ref} tabIndex={-1} className={css.stage} data-stage-scale={scale} style={{ left, top, transform: `scale(${scale})`, visibility: viewport.ready ? "visible" : "hidden" }}>
+        <ExtraContext.Provider value={extra}>
+        <div ref={ref} tabIndex={-1} className={css.stage} data-stage-scale={scale} style={{ left, top, width: w, "--stage-extra": `${extra}px`, transform: `scale(${scale})`, visibility: viewport.ready ? "visible" : "hidden" } as CSSProperties}>
           {children}
         </div>
+        </ExtraContext.Provider>
       </RectContext.Provider>
     </ScaleContext.Provider>
   );
