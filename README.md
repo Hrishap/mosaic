@@ -4,6 +4,8 @@ A context-aware, AI-native Linux desktop that remembers how you work, helps you 
 
 **Status:** a web prototype with simulated data. It shows how the desktop would look and behave. It is not an operating system yet: no model runs, no commands execute, nothing is installed and no files are touched. "MOSAIC OS" is a working name.
 
+**Live demo: https://mosaic-rosy-ten.vercel.app** · [Guide](https://mosaic-rosy-ten.vercel.app/guide) (what to try, with screenshots)
+
 ![The MOSAIC desktop with a code editor, browser and terminal open](docs/images/desktop.jpg)
 
 ## The idea
@@ -30,6 +32,7 @@ Work is spread across editors, browsers, terminals and notes, and you keep rebui
 | Memory and Modes | Opt-in file index; previewed, undoable mode switches |
 | Agent Hub | Coding agents as guests with limited access |
 | Agent workspace | A session beside its project files, changes, editor and browser |
+| Agent Rooms | Several agents in separate Git worktrees, one unified review before merge |
 
 ![The agent workspace, a session paused for approval](docs/images/agentwork.jpg)
 
@@ -56,11 +59,13 @@ The AI follows a few scripted requests: "Prepare my DevPulse workspace", "Organi
 
 Next.js (static export), React, TypeScript, Zustand, Vitest and Playwright.
 
+Quality: every scene passes axe in both themes with Reduce motion and Reduce transparency, app windows load on first open, and Reduce settings work everywhere. Everything is simulated; no backend, no real commands, no real installs.
+
 Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run e2e` (first time: `npx playwright install chromium`).
 
 ## Roadmap
 
-1. **Web prototype (now).** Still to come: Agent Rooms (parallel agents in separate Git worktrees) and a release pass.
+1. **Web prototype (done).** Every screen in docs/04 is built, checked with axe in dark and light with both Reduce settings, and deployed as a static site with a guide.
 2. **Real desktop (later).** A shell on KDE Plasma and Wayland with a permission broker between the AI and the system. This is a proposal in [docs/08](docs/08-os-architecture.md), not yet built or tested.
 
 ## Documentation
@@ -79,7 +84,7 @@ Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run e2e` (first ti
 The site is a static export (`npm run build` writes `out/`); it needs no server and no secrets. On Vercel: import the repository, keep the Next.js preset and defaults, deploy. Then check the public URL from a fresh browser profile:
 
 ```
-npm run smoke -- https://your-project.vercel.app
+npm run smoke -- https://mosaic-rosy-ten.vercel.app
 ```
 
 It opens the desktop and `/guide`, and fails on any console error, failed request or missing guide image. Run `npm run smoke` with no URL to test the local `out/` build. Refresh the guide screenshots with `npm run guide:shots` and commit `public/guide/`.
