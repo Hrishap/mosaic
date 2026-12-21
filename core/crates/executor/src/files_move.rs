@@ -1,0 +1,96 @@
+//! `files.move`: rename(2) without overwrite, files and symlinks only.
+
+use crate::ExecError;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::ffi::CString;
+use std::fs::{self, File};
+use std::io::{self, ErrorKind, Read};
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
+
+/// Move `from` to `to` and return `{size, mtime, sha256}` of what was moved.
+/// A final symlink is moved as the link itself. Never overwrites, never copies.
+pub(crate) fn run(from: &Path, to: &Path) -> Result<Value, ExecError> {
+    let err = |e| ExecError::Io(from.to_path_buf(), e);
+    let m = fs::symlink_metadata(from).map_err(err)?;
+    let digest = if m.file_type().is_symlink() {
+        Sha256::digest(fs::read_link(from).map_err(err)?.as_os_str().as_bytes())
+    } else if m.file_type().is_file() {
+        let mut file = File::open(from).map_err(err)?;
+        // Refuse if the name was swapped between the stat and the open.
+        let opened = file.metadata().map_err(err)?;
+        if (opened.dev(), opened.ino()) != (m.dev(), m.ino()) {
+            return Err(ExecError::Io(
+                from.to_path_buf(),
+                io::Error::other("file changed while being read"),
+            ));
+        }
+        let mut h = Sha256::new();
+        let mut buf = vec![0; 64 * 1024];
+        loop {
+            match file.read(&mut buf).map_err(err)? {
+                0 => break,
+                n => h.update(&buf[..n]),
+            }
+        }
+        h.finalize()
+    } else {
+        return Err(ExecError::NotAFile(from.to_path_buf()));
+    };
+    // rename keeps size and mtime, so the pre-move stat describes the destination.
+    let fp = json!({
+        "size": m.len(),
+        "mtime": m.mtime() * 1_000_000_000 + m.mtime_nsec(),
+        "sha256": digest.iter().map(|b| format!("{b:02x}")).collect::<String>(),
+    });
+    match rename_noreplace(from, to) {
+        Ok(()) => Ok(fp),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+            Err(ExecError::DestinationExists(to.to_path_buf()))
+        }
+        // shortcut: no copy-and-verify yet, add when a real folder needs it.
+        Err(e) if e.kind() == ErrorKind::CrossesDevices => Err(ExecError::CrossFilesystem(
+            from.to_path_buf(),
+            to.to_path_buf(),
+        )),
+        Err(e) => Err(ExecError::Io(to.to_path_buf(), e)),
+    }
+}
+
+/// renameat2(RENAME_NOREPLACE): atomic, fails with EEXIST instead of replacing.
+/// std has no binding and libc is not an approved dependency, so declare it here.
+/// A filesystem without RENAME_NOREPLACE support fails with EINVAL (fail closed).
+fn rename_noreplace(from: &Path, to: &Path) -> io::Result<()> {
+    use std::ffi::{c_char, c_int, c_uint};
+    extern "C" {
+        fn renameat2(
+            olddirfd: c_int,
+            oldpath: *const c_char,
+            newdirfd: c_int,
+            newpath: *const c_char,
+            flags: c_uint,
+        ) -> c_int;
+    }
+    const AT_FDCWD: c_int = -100;
+    const RENAME_NOREPLACE: c_uint = 1;
+    let from = CString::new(from.as_os_str().as_bytes())?;
+    let to = CString::new(to.as_os_str().as_bytes())?;
+    // SAFETY: both pointers are NUL-terminated strings that outlive the call;
+    // renameat2 (glibc >= 2.28) only reads them.
+    let r = unsafe {
+        renameat2(
+            AT_FDCWD,
+            from.as_ptr(),
+            AT_FDCWD,
+            to.as_ptr(),
+            RENAME_NOREPLACE,
+        )
+    };
+    if r == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}

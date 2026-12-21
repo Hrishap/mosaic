@@ -431,6 +431,15 @@ dependencies = [
 [[package]]
 name = "mosaic-executor"
 version = "0.1.0"
+dependencies = [
+ "mosaic-broker",
+ "mosaic-contracts",
+ "mosaic-ledger",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+]
 
 [[package]]
 name = "mosaic-ledger"
