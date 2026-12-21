@@ -407,6 +407,7 @@ version = "0.1.0"
 dependencies = [
  "mosaic-contracts",
  "serde",
+ "sha2",
  "tempfile",
  "thiserror",
  "toml",

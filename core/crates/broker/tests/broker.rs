@@ -1,0 +1,304 @@
+use mosaic_broker::grants::{Denied, Grants};
+use mosaic_broker::{needs_approval, render_prompt, Approver, Broker, PlanError, TokenError};
+use mosaic_contracts::{Class, ToolCall};
+use std::ffi::OsString;
+use std::fs;
+use std::os::unix::ffi::OsStringExt;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
+use tempfile::TempDir;
+
+struct Fixture {
+    _t: TempDir,
+    root: PathBuf,
+    now: Arc<Mutex<SystemTime>>,
+    broker: Broker,
+}
+
+fn fixture() -> Fixture {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("root");
+    fs::create_dir(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    let f = t.path().join("grants.toml");
+    let r = root.to_str().unwrap();
+    fs::write(
+        &f,
+        format!("[grants]\nmodify = [{r:?}]\ndestructive = [{r:?}]\n"),
+    )
+    .unwrap();
+    let now = Arc::new(Mutex::new(
+        SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000),
+    ));
+    let n = now.clone();
+    let broker = Broker::with_clock(Grants::load(&f).unwrap(), move || *n.lock().unwrap());
+    Fixture {
+        _t: t,
+        root,
+        now,
+        broker,
+    }
+}
+
+fn mv(from: &Path, to: &Path) -> ToolCall {
+    ToolCall::FilesMove {
+        from: from.into(),
+        to: to.into(),
+    }
+}
+
+fn touch(p: &Path) {
+    fs::write(p, "x").unwrap();
+}
+
+struct Say {
+    answer: bool,
+    prompts: Vec<String>,
+}
+impl Approver for Say {
+    fn approve(&mut self, prompt: &str) -> bool {
+        self.prompts.push(prompt.to_string());
+        self.answer
+    }
+}
+fn say(answer: bool) -> Say {
+    Say {
+        answer,
+        prompts: vec![],
+    }
+}
+
+#[test]
+fn plan_classifies_each_call() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    fs::create_dir(f.root.join("repo")).unwrap();
+    let plan = f
+        .broker
+        .plan(vec![
+            mv(&f.root.join("a"), &f.root.join("b")),
+            ToolCall::WorktreeRemove {
+                repo: f.root.join("repo"),
+                path: f.root.join("wt"),
+            },
+        ])
+        .unwrap();
+    let it = plan.items();
+    assert_eq!(
+        (it[0].class, it[0].reversible, it[0].needs_approval),
+        (Class::Modify, true, true)
+    );
+    assert_eq!(
+        (it[1].class, it[1].reversible, it[1].needs_approval),
+        (Class::Destructive, false, true)
+    );
+}
+
+#[test]
+fn read_inside_grant_needs_no_approval() {
+    assert!(!needs_approval(Class::Read));
+    assert!(!needs_approval(Class::Open));
+    for c in [
+        Class::Modify,
+        Class::Destructive,
+        Class::External,
+        Class::Privileged,
+    ] {
+        assert!(needs_approval(c));
+    }
+}
+
+#[test]
+fn plan_rejects_same_source_twice() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    let r = f.broker.plan(vec![
+        mv(&f.root.join("a"), &f.root.join("b")),
+        mv(&f.root.join("a"), &f.root.join("c")),
+    ]);
+    assert!(matches!(r, Err(PlanError::SameSource(_))));
+}
+
+#[test]
+fn plan_rejects_colliding_destinations() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    touch(&f.root.join("b"));
+    let r = f.broker.plan(vec![
+        mv(&f.root.join("a"), &f.root.join("c")),
+        mv(&f.root.join("b"), &f.root.join("c")),
+    ]);
+    assert!(matches!(r, Err(PlanError::CollidingDestinations(_))));
+}
+
+#[test]
+fn plan_rejects_chain() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    touch(&f.root.join("b"));
+    for calls in [
+        vec![
+            mv(&f.root.join("a"), &f.root.join("b")),
+            mv(&f.root.join("b"), &f.root.join("c")),
+        ],
+        vec![
+            mv(&f.root.join("b"), &f.root.join("c")),
+            mv(&f.root.join("a"), &f.root.join("b")),
+        ],
+    ] {
+        assert!(matches!(f.broker.plan(calls), Err(PlanError::Chain(_))));
+    }
+}
+
+#[test]
+fn plan_rejects_self_move() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    // same file through a different spelling
+    let r = f
+        .broker
+        .plan(vec![mv(&f.root.join("a"), &f.root.join("./a"))]);
+    assert!(matches!(r, Err(PlanError::SelfMove(_))));
+}
+
+#[test]
+fn plan_rejects_dest_inside_source() {
+    let f = fixture();
+    fs::create_dir(f.root.join("d")).unwrap();
+    let r = f
+        .broker
+        .plan(vec![mv(&f.root.join("d"), &f.root.join("d/x"))]);
+    assert!(matches!(r, Err(PlanError::DestInsideSource(_))));
+}
+
+#[test]
+fn plan_denies_outside_grant_and_plans_nothing() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    let outside = f._t.path().join("out.txt");
+    let r = f.broker.plan(vec![
+        mv(&f.root.join("a"), &f.root.join("b")),
+        mv(&f.root.join("b"), &outside),
+    ]);
+    assert!(matches!(
+        r,
+        Err(PlanError::Denied(1, Denied::OutsideGrants(_)))
+    ));
+    let r = f.broker.plan(vec![ToolCall::WorktreeAdd {
+        repo: f.root.clone(),
+        path: outside,
+        branch: "x".into(),
+    }]);
+    assert!(matches!(r, Err(PlanError::Denied(0, _))));
+    assert!(matches!(f.broker.plan(vec![]), Err(PlanError::Empty)));
+}
+
+#[test]
+fn plan_group_is_fresh() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    let g = |n: &str| {
+        f.broker
+            .plan(vec![mv(&f.root.join("a"), &f.root.join(n))])
+            .unwrap()
+            .group()
+    };
+    assert_ne!(g("b"), g("b"));
+}
+
+#[test]
+fn prompt_marks_irreversible() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    fs::create_dir(f.root.join("repo")).unwrap();
+    let p = f
+        .broker
+        .plan(vec![ToolCall::WorktreeRemove {
+            repo: f.root.join("repo"),
+            path: f.root.join("wt"),
+        }])
+        .unwrap();
+    let text = render_prompt(&p);
+    assert!(text.contains("cannot be undone"));
+    assert!(text.contains("git.worktree.remove") && text.contains("Destructive"));
+    assert!(text.contains(f.root.join("repo").to_str().unwrap()));
+    let p = f
+        .broker
+        .plan(vec![mv(&f.root.join("a"), &f.root.join("b"))])
+        .unwrap();
+    assert!(!render_prompt(&p).contains("cannot be undone"));
+}
+
+#[test]
+fn prompt_escapes_control_characters() {
+    let f = fixture();
+    let name = OsString::from_vec(b"a\nFAKE: approved \x1b[2J\xff".to_vec());
+    let src = f.root.join(&name);
+    touch(&src);
+    let p = f.broker.plan(vec![mv(&src, &f.root.join("b"))]).unwrap();
+    let text = render_prompt(&p);
+    assert!(!text.contains('\x1b'));
+    assert!(text.contains("\\x0a") && text.contains("\\x1b") && text.contains("\\xff"));
+    assert!(text.lines().all(|l| !l.starts_with("FAKE")));
+}
+
+#[test]
+fn approve_prompts_once_and_mints_in_order() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    touch(&f.root.join("b"));
+    let c0 = mv(&f.root.join("a"), &f.root.join("c"));
+    let c1 = mv(&f.root.join("b"), &f.root.join("d"));
+    let plan = f.broker.plan(vec![c0.clone(), c1.clone()]).unwrap();
+    let mut a = say(true);
+    let toks = f.broker.approve(&plan, &mut a).unwrap();
+    assert_eq!(a.prompts.len(), 1);
+    assert_eq!(toks.len(), 2);
+    assert_eq!((toks[0].call(), toks[1].call()), (&c0, &c1));
+    assert_eq!(toks[0].group(), plan.group());
+}
+
+#[test]
+fn declined_mints_no_tokens() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    let plan = f
+        .broker
+        .plan(vec![mv(&f.root.join("a"), &f.root.join("b"))])
+        .unwrap();
+    let mut a = say(false);
+    assert!(f.broker.approve(&plan, &mut a).is_err());
+    assert_eq!(a.prompts.len(), 1);
+}
+
+fn one_token(f: &Fixture) -> mosaic_broker::ApprovedCall {
+    let n = format!("n{}", f.root.read_dir().unwrap().count());
+    touch(&f.root.join(format!("s{n}")));
+    let plan = f
+        .broker
+        .plan(vec![mv(
+            &f.root.join(format!("s{n}")),
+            &f.root.join(format!("d{n}")),
+        )])
+        .unwrap();
+    f.broker.approve(&plan, &mut say(true)).unwrap().remove(0)
+}
+
+#[test]
+fn token_single_use() {
+    let f = fixture();
+    let t = one_token(&f);
+    assert_eq!(f.broker.consume(&t).unwrap(), t.call());
+    assert!(matches!(f.broker.consume(&t), Err(TokenError::Reused)));
+}
+
+#[test]
+fn token_expires_after_ten_minutes() {
+    let f = fixture();
+    let (on_time, late) = (one_token(&f), one_token(&f));
+    *f.now.lock().unwrap() += Duration::from_secs(600);
+    assert!(f.broker.consume(&on_time).is_ok());
+    *f.now.lock().unwrap() += Duration::from_secs(1);
+    assert!(matches!(f.broker.consume(&late), Err(TokenError::Expired)));
+}
