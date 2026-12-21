@@ -116,11 +116,12 @@ pub(crate) fn remove(repo: &Path, path: &Path) -> Result<String, ExecError> {
             s("--porcelain"),
             s("-z"),
             s("--untracked-files=all"),
+            s("--ignored"),
         ],
     )?;
     if !status.is_empty() {
         return Err(refuse(format!(
-            "worktree has uncommitted changes: {}",
+            "worktree has uncommitted changes or ignored files (ignored files would be deleted): {}",
             path.display()
         )));
     }

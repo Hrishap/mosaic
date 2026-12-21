@@ -311,3 +311,23 @@ fn remove_marks_irreversible() {
         json!({"path": wt.to_str().unwrap(), "removed": true})
     );
 }
+
+#[test]
+fn remove_refuses_ignored_files() {
+    let f = fixture();
+    fs::write(f.repo.join(".gitignore"), ".env\n").unwrap();
+    git(&f.repo, &["add", ".gitignore"]);
+    git(&f.repo, &["commit", "-q", "-m", "ignore"]);
+    let wt = f.root.join("wt");
+    add(&f, &wt, "feat").unwrap();
+    fs::write(wt.join(".env"), "SECRET=1").unwrap();
+    let e = remove(&f, &wt);
+    assert!(
+        matches!(&e, Err(ExecError::Refused(m)) if m.contains("ignored")),
+        "{e:?}"
+    );
+    let en = last(&f);
+    assert_failed(&en);
+    assert!(en.why_not.unwrap().contains("ignored"));
+    assert_eq!(fs::read_to_string(wt.join(".env")).unwrap(), "SECRET=1");
+}
