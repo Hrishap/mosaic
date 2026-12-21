@@ -302,3 +302,81 @@ fn token_expires_after_ten_minutes() {
     *f.now.lock().unwrap() += Duration::from_secs(1);
     assert!(matches!(f.broker.consume(&late), Err(TokenError::Expired)));
 }
+
+use std::os::unix::fs::symlink;
+
+fn approved(f: &Fixture, c: ToolCall) -> mosaic_broker::ApprovedCall {
+    let plan = f.broker.plan(vec![c]).unwrap();
+    f.broker.approve(&plan, &mut say(true)).unwrap().remove(0)
+}
+
+#[test]
+fn source_symlink_outside_grant_is_denied() {
+    let f = fixture();
+    touch(&f.root.join("x"));
+    let link = f._t.path().join("link");
+    symlink(f.root.join("x"), &link).unwrap();
+    let r = f.broker.plan(vec![mv(&link, &f.root.join("y"))]);
+    assert!(matches!(
+        r,
+        Err(PlanError::Denied(0, Denied::OutsideGrants(_)))
+    ));
+}
+
+#[test]
+fn source_symlink_inside_grant_pointing_outside_is_moved_as_link_and_shown_as_the_link() {
+    let f = fixture();
+    let target = f._t.path().join("target.txt");
+    touch(&target);
+    let link = f.root.join("link");
+    symlink(&target, &link).unwrap();
+    let plan = f.broker.plan(vec![mv(&link, &f.root.join("y"))]).unwrap();
+    assert_eq!(plan.items()[0].paths[0].1, link);
+    let text = render_prompt(&plan);
+    assert!(text.contains(link.to_str().unwrap()));
+    assert!(!text.contains(target.to_str().unwrap()));
+}
+
+#[test]
+fn approved_call_is_canonical() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    fs::create_dir(f.root.join("sub")).unwrap();
+    let t = approved(&f, mv(&f.root.join("sub/../a"), &f.root.join("./b")));
+    assert_eq!(t.call(), &mv(&f.root.join("a"), &f.root.join("b")));
+}
+
+#[test]
+fn prompt_shows_exact_paths_in_approved_call() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    fs::create_dir(f.root.join("d")).unwrap();
+    let plan = f
+        .broker
+        .plan(vec![mv(&f.root.join("d/../a"), &f.root.join("d/./b"))])
+        .unwrap();
+    let text = render_prompt(&plan);
+    let t = f.broker.approve(&plan, &mut say(true)).unwrap().remove(0);
+    let ToolCall::FilesMove { from, to } = t.call() else {
+        panic!()
+    };
+    assert!(text.contains(&format!("from: {}\n", from.display())));
+    assert!(text.contains(&format!("to: {}\n", to.display())));
+}
+
+#[test]
+fn retargeted_parent_symlink_changes_canonical_call() {
+    let f = fixture();
+    for d in ["a", "b"] {
+        fs::create_dir(f.root.join(d)).unwrap();
+        touch(&f.root.join(d).join("file"));
+    }
+    let sub = f.root.join("sub");
+    symlink(f.root.join("a"), &sub).unwrap();
+    let raw = mv(&sub.join("file"), &f.root.join("out"));
+    let before = f.broker.canonicalise(&raw).unwrap();
+    assert_eq!(before, mv(&f.root.join("a/file"), &f.root.join("out")));
+    fs::remove_file(&sub).unwrap();
+    symlink(f.root.join("b"), &sub).unwrap();
+    assert_ne!(f.broker.canonicalise(&raw).unwrap(), before);
+}

@@ -127,6 +127,22 @@ impl Grants {
     /// that does not exist yet, the parent is canonicalised and the file name
     /// appended. Call again right before acting: a check is not a lock.
     pub fn check(&self, class: Class, p: &Path) -> Result<PathBuf, Denied> {
+        self.check_with(class, p, resolve)
+    }
+
+    /// Like [`check`](Self::check) but does not follow a symlink in the final
+    /// component: returns canonical parent + raw file name, which is what
+    /// rename(2) acts on. A link is judged by where the link itself lives.
+    pub fn check_nofollow(&self, class: Class, p: &Path) -> Result<PathBuf, Denied> {
+        self.check_with(class, p, resolve_leaf)
+    }
+
+    fn check_with(
+        &self,
+        class: Class,
+        p: &Path,
+        resolve: fn(&Path) -> Result<PathBuf, Denied>,
+    ) -> Result<PathBuf, Denied> {
         // The contracts layer only validates shape, so reject these here.
         if p.as_os_str().is_empty() {
             return Err(Denied::Empty);
@@ -157,7 +173,9 @@ impl Grants {
         }
         for prot in &self.protected {
             // Fail closed: an unresolvable protected path denies everything.
-            let prot = resolve(prot).map_err(|_| Denied::ProtectedUnresolvable(prot.clone()))?;
+            // Followed on purpose: protection covers the file behind any alias.
+            let prot =
+                self::resolve(prot).map_err(|_| Denied::ProtectedUnresolvable(prot.clone()))?;
             if canon == prot {
                 return Err(Denied::Protected(canon));
             }
@@ -183,4 +201,15 @@ fn resolve(p: &Path) -> Result<PathBuf, Denied> {
         }
         Err(e) => Err(Denied::Io(p.to_path_buf(), e)),
     }
+}
+
+fn resolve_leaf(p: &Path) -> Result<PathBuf, Denied> {
+    let name = p
+        .file_name()
+        .ok_or_else(|| Denied::NoFileName(p.to_path_buf()))?;
+    let parent = p
+        .parent()
+        .ok_or_else(|| Denied::NoParent(p.to_path_buf()))?;
+    let parent = std::fs::canonicalize(parent).map_err(|_| Denied::NoParent(p.to_path_buf()))?;
+    Ok(parent.join(name))
 }

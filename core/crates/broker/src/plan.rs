@@ -67,6 +67,29 @@ fn next_group() -> GroupId {
     GroupId::new(now.max(prev + 1))
 }
 
+/// Grant-check a call and rewrite its paths to the ones acted on: the repo is
+/// fully canonical; every other path is canonical parent + raw final name (no
+/// follow, as rename(2)), so a final symlink is the link itself.
+pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall, Denied> {
+    let class = call.class();
+    let leaf = |p: &PathBuf| grants.check_nofollow(class, p);
+    Ok(match call {
+        ToolCall::FilesMove { from, to } => ToolCall::FilesMove {
+            from: leaf(from)?,
+            to: leaf(to)?,
+        },
+        ToolCall::WorktreeAdd { repo, path, branch } => ToolCall::WorktreeAdd {
+            repo: grants.check(class, repo)?,
+            path: leaf(path)?,
+            branch: branch.clone(),
+        },
+        ToolCall::WorktreeRemove { repo, path } => ToolCall::WorktreeRemove {
+            repo: grants.check(class, repo)?,
+            path: leaf(path)?,
+        },
+    })
+}
+
 pub(crate) fn plan(grants: &Grants, calls: Vec<ToolCall>) -> Result<Plan, PlanError> {
     if calls.is_empty() {
         return Err(PlanError::Empty);
@@ -74,11 +97,12 @@ pub(crate) fn plan(grants: &Grants, calls: Vec<ToolCall>) -> Result<Plan, PlanEr
     let mut items = Vec::new();
     for (i, call) in calls.into_iter().enumerate() {
         let class = call.class();
-        let check = |p: &PathBuf| grants.check(class, p).map_err(|d| PlanError::Denied(i, d));
+        // The approved call, the prompt and the conflict checks all use these paths.
+        let call = canonicalise(grants, &call).map_err(|d| PlanError::Denied(i, d))?;
         let paths = match &call {
-            ToolCall::FilesMove { from, to } => vec![("from", check(from)?), ("to", check(to)?)],
+            ToolCall::FilesMove { from, to } => vec![("from", from.clone()), ("to", to.clone())],
             ToolCall::WorktreeAdd { repo, path, .. } | ToolCall::WorktreeRemove { repo, path } => {
-                vec![("repo", check(repo)?), ("path", check(path)?)]
+                vec![("repo", repo.clone()), ("path", path.clone())]
             }
         };
         items.push(PlanItem {

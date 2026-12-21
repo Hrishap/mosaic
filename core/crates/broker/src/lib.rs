@@ -49,6 +49,14 @@ impl Broker {
         &self.grants
     }
 
+    /// The call as acted on: grant-checked, paths rewritten (see `plan::canonicalise`).
+    /// `ApprovedCall::call()` is this form. The executor must run
+    /// `canonicalise(consume(token)?)` again at execution time and refuse unless the
+    /// result equals the approved call, which catches retargeted directory symlinks.
+    pub fn canonicalise(&self, call: &ToolCall) -> Result<ToolCall, grants::Denied> {
+        plan::canonicalise(&self.grants, call)
+    }
+
     pub fn plan(&self, calls: Vec<ToolCall>) -> Result<Plan, PlanError> {
         plan::plan(&self.grants, calls)
     }
