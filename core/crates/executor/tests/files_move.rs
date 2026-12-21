@@ -216,6 +216,27 @@ fn refuses_cross_filesystem() {
 }
 
 #[test]
+fn far_future_mtime_fails_cleanly() {
+    let f = fixture();
+    let a = f.root.join("a");
+    let b = f.root.join("b");
+    fs::write(&a, "x").unwrap();
+    // Year ~2300: past the i64-nanosecond range.
+    let future = SystemTime::UNIX_EPOCH + Duration::from_secs(10_413_792_000);
+    fs::File::options()
+        .write(true)
+        .open(&a)
+        .unwrap()
+        .set_modified(future)
+        .unwrap();
+    let r = f.ex.run(one(&f.ex, &a, &b));
+    assert!(matches!(r, Err(ExecError::Io(..))), "{r:?}");
+    assert_eq!(fs::read(&a).unwrap(), b"x");
+    assert!(!b.exists());
+    assert_failed(&only_entry(&f.ex));
+}
+
+#[test]
 fn refuses_directory_source() {
     let f = fixture();
     let d = f.root.join("d");

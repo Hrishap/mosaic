@@ -39,10 +39,16 @@ pub(crate) fn run(from: &Path, to: &Path) -> Result<Value, ExecError> {
     } else {
         return Err(ExecError::NotAFile(from.to_path_buf()));
     };
+    // i64 nanoseconds cover 1677-2262; outside that, fail before moving (no wrap, no panic).
+    let mtime = m
+        .mtime()
+        .checked_mul(1_000_000_000)
+        .and_then(|s| s.checked_add(m.mtime_nsec()))
+        .ok_or_else(|| err(io::Error::other("modification time out of range")))?;
     // rename keeps size and mtime, so the pre-move stat describes the destination.
     let fp = json!({
         "size": m.len(),
-        "mtime": m.mtime() * 1_000_000_000 + m.mtime_nsec(),
+        "mtime": mtime,
         "sha256": digest.iter().map(|b| format!("{b:02x}")).collect::<String>(),
     });
     match rename_noreplace(from, to) {
