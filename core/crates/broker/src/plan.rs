@@ -74,9 +74,13 @@ pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall,
     let class = call.class();
     let leaf = |p: &PathBuf| grants.check_nofollow(class, p);
     // git follows a final symlink and writes through it, so refuse one outright.
-    let wt = |p: &PathBuf| match std::fs::symlink_metadata(p) {
-        Ok(m) if m.file_type().is_symlink() => Err(Denied::Symlink(p.clone())),
-        _ => leaf(p),
+    // Test the rewritten path: a trailing "/" or "/." makes the OS follow the link.
+    let wt = |p: &PathBuf| {
+        let c = leaf(p)?;
+        match std::fs::symlink_metadata(&c) {
+            Ok(m) if m.file_type().is_symlink() => Err(Denied::Symlink(p.clone())),
+            _ => Ok(c),
+        }
     };
     Ok(match call {
         ToolCall::FilesMove { from, to } => ToolCall::FilesMove {

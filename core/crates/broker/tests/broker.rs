@@ -418,3 +418,39 @@ fn worktree_path_plain_nonexistent_is_allowed() {
     let f = fixture();
     assert!(f.broker.plan(vec![add_at(&f, &f.root.join("wt"))]).is_ok());
 }
+
+#[test]
+fn worktree_symlink_denied_with_trailing_slash_spellings() {
+    let f = fixture();
+    let out = f._t.path().join("empty");
+    fs::create_dir(&out).unwrap();
+    fs::create_dir(f.root.join("real")).unwrap();
+    symlink(&out, f.root.join("wt_out")).unwrap();
+    symlink(f.root.join("real"), f.root.join("wt_in")).unwrap();
+    for name in ["wt_out", "wt_in"] {
+        for suffix in ["", "/", "/."] {
+            let p = PathBuf::from(format!("{}/{name}{suffix}", f.root.display()));
+            let add = f.broker.plan(vec![add_at(&f, &p)]);
+            assert!(
+                matches!(add, Err(PlanError::Denied(0, Denied::Symlink(_)))),
+                "{p:?}"
+            );
+            let rm = f.broker.plan(vec![ToolCall::WorktreeRemove {
+                repo: f.root.clone(),
+                path: p.clone(),
+            }]);
+            assert!(
+                matches!(rm, Err(PlanError::Denied(0, Denied::Symlink(_)))),
+                "{p:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn worktree_path_nonexistent_with_trailing_slash_plans_without_it() {
+    let f = fixture();
+    let p = PathBuf::from(format!("{}/wt/", f.root.display()));
+    let plan = f.broker.plan(vec![add_at(&f, &p)]).unwrap();
+    assert_eq!(plan.items()[0].paths[1].1, f.root.join("wt"));
+}
