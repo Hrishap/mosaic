@@ -14,7 +14,7 @@
 - Linux paths and semantics only; no Windows or macOS support.
 - No tool takes a free-form shell string; no `sh -c`; `git` is called through `std::process::Command` with an argument list.
 - No async runtime in this slice.
-- Approved dependencies: `serde`, `serde_json`, `jsonschema`, `rusqlite` (bundled), `clap`, `sha2`, `tempfile`, `thiserror`. **`toml` is needed for `grants.toml` and is not yet approved: ask before adding it (Task 4).** No other crate without asking (CLAUDE.md).
+- Approved dependencies: `serde`, `serde_json`, `jsonschema`, `rusqlite` (bundled), `clap`, `sha2`, `tempfile`, `thiserror`. **`toml` (for `grants.toml`) was approved by the user on 2026-12-21.** No other crate without asking (CLAUDE.md).
 - Grants file: `~/.config/mosaic/grants.toml`. No grants file means everything is denied.
 - Approval token: one per call, bound to the call hash, single-use, expires after 10 minutes.
 - Ledger entry ids look like `AH-0001`; fields follow docs/06: `id, group_id, time, tool, args, class, before, after, can_undo, why_not, undone, status` with status in `intent, done, failed, interrupted`.
@@ -98,7 +98,7 @@
   - `Grants::check(&self, class: Class, p: &Path) -> Result<PathBuf, Denied>` returns the canonical path. For a not-yet-existing destination, canonicalise its parent and append the file name.
   - `Grants::protect(&mut self, p: PathBuf)` marks files (ledger db, grants file) that can never be a tool target (Review Focus 5).
 
-- [ ] **Step 1:** Ask the user to approve adding `toml` (see Global Constraints). Do not add it until they say yes.
+- [ ] **Step 1:** Add the `toml` crate (approved, see Global Constraints).
 - [ ] **Step 2: Write failing tests:** `missing_file_denies_everything`, `allows_inside_root`, `denies_outside_root`, `denies_dotdot_escape`, `denies_symlink_escape`, `denies_symlink_swapped_after_check_when_rechecked` (check, swap target for a symlink out of the root, check again → denied), `denies_protected_file_inside_grant`, `class_scoped_grant` (a `modify` root does not grant `destructive`).
 - [ ] **Step 3:** Run `cargo test -p mosaic-broker grants`. Expected: FAIL.
 - [ ] **Step 4:** Implement with `std::fs::canonicalize` and a path-component prefix check (not a string prefix: `/a/bc` is not inside `/a/b`).
