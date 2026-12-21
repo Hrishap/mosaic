@@ -1,0 +1,175 @@
+//! Path grants: which directories each tool class may touch.
+//!
+//! Grants file (TOML), absolute roots only, lowercase class names:
+//! ```toml
+//! [grants]
+//! read = ["/home/u/Downloads"]
+//! modify = ["/home/u/Downloads", "/home/u/Documents"]
+//! ```
+//! A missing file means empty grants (everything denied). A malformed file,
+//! an unknown key or a relative root is a load error, never a silent empty grant.
+
+use mosaic_contracts::Class;
+use serde::Deserialize;
+use std::io::ErrorKind;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, thiserror::Error)]
+pub enum LoadError {
+    #[error("cannot read grants file {0}: {1}")]
+    Io(PathBuf, std::io::Error),
+    #[error("invalid grants file {0}: {1}")]
+    Parse(PathBuf, toml::de::Error),
+    #[error("grant root must be an absolute path: {0}")]
+    RelativeRoot(PathBuf),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Denied {
+    #[error("path is empty")]
+    Empty,
+    #[error("path is not absolute: {0}")]
+    NotAbsolute(PathBuf),
+    #[error("path contains a NUL byte")]
+    ContainsNul,
+    #[error("path has no usable file name: {0}")]
+    NoFileName(PathBuf),
+    #[error("parent directory is missing or unusable: {0}")]
+    NoParent(PathBuf),
+    #[error("path is outside every grant for this class: {0}")]
+    OutsideGrants(PathBuf),
+    #[error("path is protected and can never be a tool target: {0}")]
+    Protected(PathBuf),
+    #[error("cannot resolve path {0}: {1}")]
+    Io(PathBuf, std::io::Error),
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct Roots {
+    #[serde(default)]
+    read: Vec<PathBuf>,
+    #[serde(default)]
+    open: Vec<PathBuf>,
+    #[serde(default)]
+    modify: Vec<PathBuf>,
+    #[serde(default)]
+    destructive: Vec<PathBuf>,
+    #[serde(default)]
+    external: Vec<PathBuf>,
+    #[serde(default)]
+    privileged: Vec<PathBuf>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct File {
+    #[serde(default)]
+    grants: Roots,
+}
+
+#[derive(Default)]
+pub struct Grants {
+    roots: Roots,
+    protected: Vec<PathBuf>,
+}
+
+impl Grants {
+    pub fn load(path: &Path) -> Result<Grants, LoadError> {
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Grants::default()),
+            Err(e) => return Err(LoadError::Io(path.to_path_buf(), e)),
+        };
+        let file: File =
+            toml::from_str(&text).map_err(|e| LoadError::Parse(path.to_path_buf(), e))?;
+        let r = &file.grants;
+        for root in [
+            &r.read,
+            &r.open,
+            &r.modify,
+            &r.destructive,
+            &r.external,
+            &r.privileged,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if !root.is_absolute() {
+                return Err(LoadError::RelativeRoot(root.clone()));
+            }
+        }
+        Ok(Grants {
+            roots: file.grants,
+            protected: Vec::new(),
+        })
+    }
+
+    /// Mark a file that can never be a tool target, as source or destination,
+    /// even inside a grant. Callers must register the ledger database and the
+    /// grants file here before building the broker.
+    pub fn protect(&mut self, p: PathBuf) {
+        self.protected.push(p);
+    }
+
+    /// Returns the canonical path if `class` may touch `p`. For a destination
+    /// that does not exist yet, the parent is canonicalised and the file name
+    /// appended. Call again right before acting: a check is not a lock.
+    pub fn check(&self, class: Class, p: &Path) -> Result<PathBuf, Denied> {
+        // The contracts layer only validates shape, so reject these here.
+        if p.as_os_str().is_empty() {
+            return Err(Denied::Empty);
+        }
+        if p.as_os_str().as_bytes().contains(&0) {
+            return Err(Denied::ContainsNul);
+        }
+        if !p.is_absolute() {
+            return Err(Denied::NotAbsolute(p.to_path_buf()));
+        }
+        let canon = resolve(p)?;
+        let roots = match class {
+            Class::Read => &self.roots.read,
+            Class::Open => &self.roots.open,
+            Class::Modify => &self.roots.modify,
+            Class::Destructive => &self.roots.destructive,
+            Class::External => &self.roots.external,
+            Class::Privileged => &self.roots.privileged,
+        };
+        // Roots are canonicalised now, so a symlinked root works. Component-wise
+        // starts_with: /a/bc is not inside /a/b.
+        let inside = roots
+            .iter()
+            .filter_map(|r| std::fs::canonicalize(r).ok())
+            .any(|r| canon.starts_with(r));
+        if !inside {
+            return Err(Denied::OutsideGrants(canon));
+        }
+        for prot in &self.protected {
+            let prot = resolve(prot).unwrap_or_else(|_| prot.clone());
+            if canon == prot {
+                return Err(Denied::Protected(canon));
+            }
+        }
+        Ok(canon)
+    }
+}
+
+fn resolve(p: &Path) -> Result<PathBuf, Denied> {
+    match std::fs::canonicalize(p) {
+        Ok(c) => Ok(c),
+        // A dangling symlink also reports NotFound; it must not be treated as a new file.
+        Err(e) if e.kind() == ErrorKind::NotFound && std::fs::symlink_metadata(p).is_err() => {
+            let name = p
+                .file_name()
+                .ok_or_else(|| Denied::NoFileName(p.to_path_buf()))?;
+            let parent = p
+                .parent()
+                .ok_or_else(|| Denied::NoParent(p.to_path_buf()))?;
+            let parent =
+                std::fs::canonicalize(parent).map_err(|_| Denied::NoParent(p.to_path_buf()))?;
+            Ok(parent.join(name))
+        }
+        Err(e) => Err(Denied::Io(p.to_path_buf(), e)),
+    }
+}

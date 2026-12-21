@@ -1,0 +1,220 @@
+use mosaic_broker::grants::{Denied, Grants};
+use mosaic_contracts::Class;
+use std::ffi::OsString;
+use std::fs;
+use std::os::unix::ffi::OsStringExt;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use tempfile::TempDir;
+
+fn grants_for(toml: &str, dir: &Path) -> Grants {
+    let f = dir.join("grants.toml");
+    fs::write(&f, toml).unwrap();
+    Grants::load(&f).unwrap()
+}
+
+/// (tempdir, canonical root, grants allowing modify in root)
+fn setup() -> (TempDir, PathBuf, Grants) {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("root");
+    fs::create_dir(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    let g = grants_for(
+        &format!("[grants]\nmodify = [{:?}]\n", root.to_str().unwrap()),
+        t.path(),
+    );
+    (t, root, g)
+}
+
+#[test]
+fn missing_file_denies_everything() {
+    let t = tempfile::tempdir().unwrap();
+    let g = Grants::load(&t.path().join("nope.toml")).unwrap();
+    assert!(g.check(Class::Read, t.path()).is_err());
+    assert!(g.check(Class::Modify, t.path()).is_err());
+}
+
+#[test]
+fn allows_inside_root() {
+    let (_t, root, g) = setup();
+    fs::write(root.join("a.txt"), "x").unwrap();
+    assert_eq!(
+        g.check(Class::Modify, &root.join("a.txt")).unwrap(),
+        root.join("a.txt")
+    );
+    // not-yet-existing destination
+    assert_eq!(
+        g.check(Class::Modify, &root.join("new.txt")).unwrap(),
+        root.join("new.txt")
+    );
+}
+
+#[test]
+fn denies_outside_root() {
+    let (t, _root, g) = setup();
+    let other = t.path().join("other.txt");
+    fs::write(&other, "x").unwrap();
+    assert!(matches!(
+        g.check(Class::Modify, &other),
+        Err(Denied::OutsideGrants(_))
+    ));
+}
+
+#[test]
+fn denies_prefix_sibling() {
+    let (_t, root, g) = setup();
+    let sib = PathBuf::from(format!("{}bc", root.display()));
+    fs::create_dir(&sib).unwrap();
+    fs::write(sib.join("f"), "x").unwrap();
+    assert!(matches!(
+        g.check(Class::Modify, &sib.join("f")),
+        Err(Denied::OutsideGrants(_))
+    ));
+}
+
+#[test]
+fn denies_dotdot_escape() {
+    let (t, root, g) = setup();
+    fs::write(t.path().join("secret"), "x").unwrap();
+    assert!(g.check(Class::Modify, &root.join("../secret")).is_err());
+    // not-yet-existing leaf under a dotdot parent
+    assert!(g.check(Class::Modify, &root.join("../new")).is_err());
+    assert!(g.check(Class::Modify, &root.join("..")).is_err());
+}
+
+#[test]
+fn denies_symlink_escape() {
+    let (t, root, g) = setup();
+    let out = t.path().join("outside");
+    fs::create_dir(&out).unwrap();
+    fs::write(out.join("f"), "x").unwrap();
+    symlink(&out, root.join("dirlink")).unwrap();
+    symlink(out.join("f"), root.join("filelink")).unwrap();
+    assert!(g.check(Class::Modify, &root.join("dirlink/f")).is_err());
+    assert!(g.check(Class::Modify, &root.join("dirlink/new")).is_err());
+    assert!(g.check(Class::Modify, &root.join("filelink")).is_err());
+}
+
+#[test]
+fn denies_dangling_symlink() {
+    let (t, root, g) = setup();
+    symlink(t.path().join("gone"), root.join("dangle")).unwrap();
+    assert!(g.check(Class::Modify, &root.join("dangle")).is_err());
+}
+
+#[test]
+fn symlinked_root_works() {
+    let t = tempfile::tempdir().unwrap();
+    let real = t.path().join("real");
+    fs::create_dir(&real).unwrap();
+    fs::write(real.join("f"), "x").unwrap();
+    let link = t.path().join("link");
+    symlink(&real, &link).unwrap();
+    let g = grants_for(
+        &format!("[grants]\nread = [{:?}]\n", link.to_str().unwrap()),
+        t.path(),
+    );
+    assert!(g.check(Class::Read, &link.join("f")).is_ok());
+}
+
+#[test]
+fn denies_symlink_swapped_after_check_when_rechecked() {
+    let (t, root, g) = setup();
+    let f = root.join("a.txt");
+    fs::write(&f, "x").unwrap();
+    assert!(g.check(Class::Modify, &f).is_ok());
+    let out = t.path().join("outside.txt");
+    fs::write(&out, "y").unwrap();
+    fs::remove_file(&f).unwrap();
+    symlink(&out, &f).unwrap();
+    assert!(g.check(Class::Modify, &f).is_err());
+}
+
+#[test]
+fn denies_protected_file_inside_grant() {
+    let (_t, root, mut g) = setup();
+    let db = root.join("ledger.db");
+    fs::write(&db, "x").unwrap();
+    g.protect(db.clone());
+    assert!(matches!(
+        g.check(Class::Modify, &db),
+        Err(Denied::Protected(_))
+    ));
+    // protected path that does not exist yet
+    g.protect(root.join("future.toml"));
+    assert!(matches!(
+        g.check(Class::Modify, &root.join("future.toml")),
+        Err(Denied::Protected(_))
+    ));
+}
+
+#[test]
+fn protected_denied_through_symlink_alias() {
+    let (_t, root, mut g) = setup();
+    let db = root.join("ledger.db");
+    fs::write(&db, "x").unwrap();
+    g.protect(db.clone());
+    fs::create_dir(root.join("sub")).unwrap();
+    symlink(&db, root.join("sub/alias")).unwrap();
+    assert!(g.check(Class::Modify, &root.join("sub/alias")).is_err());
+    assert!(matches!(
+        g.check(Class::Modify, &root.join("sub/../ledger.db")),
+        Err(Denied::Protected(_))
+    ));
+}
+
+#[test]
+fn class_scoped_grant() {
+    let (_t, root, g) = setup();
+    let f = root.join("a.txt");
+    fs::write(&f, "x").unwrap();
+    assert!(g.check(Class::Modify, &f).is_ok());
+    assert!(g.check(Class::Destructive, &f).is_err());
+    assert!(g.check(Class::Read, &f).is_err());
+}
+
+#[test]
+fn denies_empty_path() {
+    let (_t, _r, g) = setup();
+    assert!(matches!(
+        g.check(Class::Modify, Path::new("")),
+        Err(Denied::Empty)
+    ));
+}
+
+#[test]
+fn denies_relative_path() {
+    let (_t, _r, g) = setup();
+    assert!(matches!(
+        g.check(Class::Modify, Path::new("a/b")),
+        Err(Denied::NotAbsolute(_))
+    ));
+}
+
+#[test]
+fn denies_nul_in_path() {
+    let (_t, root, g) = setup();
+    let mut b = root.as_os_str().to_owned().into_vec();
+    b.extend_from_slice(b"/a\0b");
+    let p = PathBuf::from(OsString::from_vec(b));
+    assert!(matches!(
+        g.check(Class::Modify, &p),
+        Err(Denied::ContainsNul)
+    ));
+}
+
+#[test]
+fn load_rejects_bad_files() {
+    let t = tempfile::tempdir().unwrap();
+    let load = |s: &str| {
+        let f = t.path().join("g.toml");
+        fs::write(&f, s).unwrap();
+        Grants::load(&f)
+    };
+    assert!(load("[grants]\nread = [\"relative/dir\"]\n").is_err());
+    assert!(load("[grants]\nbogus = [\"/tmp\"]\n").is_err());
+    assert!(load("[nope]\n").is_err());
+    assert!(load("this is not toml = = =").is_err());
+    assert!(load("[grants]\nread = \"/tmp\"\n").is_err());
+    assert!(load("[grants]\nread = [\"/tmp\"]\n").is_ok());
+}
