@@ -1,5 +1,162 @@
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn crate_compiles() {}
+//! Tool-call contracts: JSON Schema validation and typed tool calls.
+//!
+//! Wire form: `{"tool": "...", "version": 1, "args": {...}}`.
+//! Paths: a JSON string when valid UTF-8, otherwise `{"bytes": [0-255, ...]}`
+//! with the raw Linux path bytes, so no filename is altered or rejected.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::ffi::OsString;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
+
+/// Identifier shared by all ledger entries of one batch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct GroupId(u64);
+
+impl GroupId {
+    pub fn new(n: u64) -> Self {
+        Self(n)
+    }
+    pub fn get(self) -> u64 {
+        self.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    Read,
+    Open,
+    Modify,
+    Destructive,
+    External,
+    Privileged,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ContractError {
+    #[error("unknown tool: {0}")]
+    UnknownTool(String),
+    #[error("unknown contract version: {0}")]
+    UnknownVersion(String),
+    #[error("invalid tool call: {0}")]
+    Invalid(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ToolCall {
+    FilesMove {
+        from: PathBuf,
+        to: PathBuf,
+    },
+    WorktreeAdd {
+        repo: PathBuf,
+        path: PathBuf,
+        branch: String,
+    },
+    WorktreeRemove {
+        repo: PathBuf,
+        path: PathBuf,
+    },
+}
+
+const MOVE: &str = include_str!("../../../../contracts/files.move.v1.schema.json");
+const ADD: &str = include_str!("../../../../contracts/git.worktree.add.v1.schema.json");
+const REMOVE: &str = include_str!("../../../../contracts/git.worktree.remove.v1.schema.json");
+
+impl ToolCall {
+    pub fn tool_name(&self) -> &'static str {
+        match self {
+            Self::FilesMove { .. } => "files.move",
+            Self::WorktreeAdd { .. } => "git.worktree.add",
+            Self::WorktreeRemove { .. } => "git.worktree.remove",
+        }
+    }
+
+    pub fn class(&self) -> Class {
+        match self {
+            Self::WorktreeRemove { .. } => Class::Destructive,
+            _ => Class::Modify,
+        }
+    }
+
+    pub fn reversible(&self) -> bool {
+        !matches!(self, Self::WorktreeRemove { .. })
+    }
+
+    /// The wire form accepted by [`parse`].
+    pub fn to_json(&self) -> Value {
+        let args = match self {
+            Self::FilesMove { from, to } => json!({"from": enc(from), "to": enc(to)}),
+            Self::WorktreeAdd { repo, path, branch } => {
+                json!({"repo": enc(repo), "path": enc(path), "branch": branch})
+            }
+            Self::WorktreeRemove { repo, path } => json!({"repo": enc(repo), "path": enc(path)}),
+        };
+        json!({"tool": self.tool_name(), "version": 1, "args": args})
+    }
+
+    /// sha256 (lowercase hex) of the canonical JSON; serde_json sorts object keys.
+    pub fn hash(&self) -> String {
+        let canon = serde_json::to_string(&self.to_json()).expect("json serializes");
+        Sha256::digest(canon.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+}
+
+fn enc(p: &Path) -> Value {
+    match p.to_str() {
+        Some(s) => json!(s),
+        None => json!({"bytes": p.as_os_str().as_bytes()}),
+    }
+}
+
+fn dec(v: &Value) -> PathBuf {
+    match v.as_str() {
+        Some(s) => PathBuf::from(s),
+        None => {
+            let bytes = v["bytes"].as_array().expect("validated");
+            let bytes = bytes.iter().map(|b| b.as_u64().expect("validated") as u8);
+            PathBuf::from(OsString::from_vec(bytes.collect()))
+        }
+    }
+}
+
+/// Validate `raw` against its tool's schema and build the typed call.
+pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
+    let tool = raw["tool"].as_str().unwrap_or_default();
+    let schema = match tool {
+        "files.move" => MOVE,
+        "git.worktree.add" => ADD,
+        "git.worktree.remove" => REMOVE,
+        other => return Err(ContractError::UnknownTool(other.to_string())),
+    };
+    if raw["version"] != json!(1) {
+        return Err(ContractError::UnknownVersion(raw["version"].to_string()));
+    }
+    // shortcut: schema recompiled on every parse, cache it if parse becomes hot.
+    let schema: Value = serde_json::from_str(schema).expect("embedded schema is JSON");
+    let validator = jsonschema::validator_for(&schema).expect("embedded schema is valid");
+    validator
+        .validate(raw)
+        .map_err(|e| ContractError::Invalid(e.to_string()))?;
+    let a = &raw["args"];
+    Ok(match tool {
+        "files.move" => ToolCall::FilesMove {
+            from: dec(&a["from"]),
+            to: dec(&a["to"]),
+        },
+        "git.worktree.add" => ToolCall::WorktreeAdd {
+            repo: dec(&a["repo"]),
+            path: dec(&a["path"]),
+            branch: a["branch"].as_str().expect("validated").to_string(),
+        },
+        _ => ToolCall::WorktreeRemove {
+            repo: dec(&a["repo"]),
+            path: dec(&a["path"]),
+        },
+    })
 }

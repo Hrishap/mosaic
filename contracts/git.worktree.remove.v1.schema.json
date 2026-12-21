@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "git.worktree.remove v1",
+  "description": "Remove a git worktree. Paths are a JSON string when valid UTF-8, otherwise an object {\"bytes\":[0-255,...]} holding the raw Linux path bytes.",
+  "type": "object",
+  "$defs": { "path": { "oneOf":[{"type":"string"},{"type":"object","properties":{"bytes":{"type":"array","items":{"type":"integer","minimum":0,"maximum":255}}},"required":["bytes"],"additionalProperties":false}] } },
+  "properties": {
+    "tool": { "const": "git.worktree.remove" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": { "repo": {"$ref":"#/$defs/path"}, "path": {"$ref":"#/$defs/path"} },
+      "required": ["repo", "path"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}
