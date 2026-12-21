@@ -1,0 +1,11 @@
+[package]
+name = "mosaic-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mosaic"
+path = "src/main.rs"
+
+[dependencies]
