@@ -73,6 +73,11 @@ fn next_group() -> GroupId {
 pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall, Denied> {
     let class = call.class();
     let leaf = |p: &PathBuf| grants.check_nofollow(class, p);
+    // git follows a final symlink and writes through it, so refuse one outright.
+    let wt = |p: &PathBuf| match std::fs::symlink_metadata(p) {
+        Ok(m) if m.file_type().is_symlink() => Err(Denied::Symlink(p.clone())),
+        _ => leaf(p),
+    };
     Ok(match call {
         ToolCall::FilesMove { from, to } => ToolCall::FilesMove {
             from: leaf(from)?,
@@ -80,12 +85,12 @@ pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall,
         },
         ToolCall::WorktreeAdd { repo, path, branch } => ToolCall::WorktreeAdd {
             repo: grants.check(class, repo)?,
-            path: leaf(path)?,
+            path: wt(path)?,
             branch: branch.clone(),
         },
         ToolCall::WorktreeRemove { repo, path } => ToolCall::WorktreeRemove {
             repo: grants.check(class, repo)?,
-            path: leaf(path)?,
+            path: wt(path)?,
         },
     })
 }

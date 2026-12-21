@@ -244,3 +244,58 @@ fn load_protects_its_own_file() {
     ));
     assert!(g.check(Class::Modify, &root.join("ok.txt")).is_ok());
 }
+
+#[test]
+fn protected_symlink_path_cannot_be_moved_by_link_name() {
+    let (_t, root, mut g) = setup();
+    fs::create_dir(root.join("data")).unwrap();
+    fs::write(root.join("data/ledger.db"), "x").unwrap();
+    symlink(root.join("data/ledger.db"), root.join("ledger.db")).unwrap();
+    g.protect(root.join("ledger.db"));
+    assert!(matches!(
+        g.check_nofollow(Class::Modify, &root.join("ledger.db")),
+        Err(Denied::Protected(_))
+    ));
+}
+
+#[test]
+fn protected_symlink_target_still_denied() {
+    let (_t, root, mut g) = setup();
+    fs::create_dir(root.join("data")).unwrap();
+    fs::write(root.join("data/ledger.db"), "x").unwrap();
+    symlink(root.join("data/ledger.db"), root.join("ledger.db")).unwrap();
+    g.protect(root.join("ledger.db"));
+    assert!(matches!(
+        g.check_nofollow(Class::Modify, &root.join("data/ledger.db")),
+        Err(Denied::Protected(_))
+    ));
+    assert!(matches!(
+        g.check(Class::Modify, &root.join("ledger.db")),
+        Err(Denied::Protected(_))
+    ));
+}
+
+#[test]
+fn protected_grants_file_symlink_cannot_be_replaced() {
+    let (t, root, _g) = setup();
+    let real = root.join("real.toml");
+    let toml = format!("[grants]\nmodify = [{:?}]\n", root.to_str().unwrap());
+    fs::write(&real, toml).unwrap();
+    let link = t.path().join("link.toml");
+    symlink(&real, &link).unwrap();
+    // load through the link, then grant the link's own directory too
+    let g = Grants::load(&link).unwrap();
+    assert!(matches!(
+        g.check_nofollow(Class::Modify, &real),
+        Err(Denied::Protected(_))
+    ));
+    let g2 = {
+        let l2 = root.join("cfg.toml");
+        symlink(&real, &l2).unwrap();
+        Grants::load(&l2).unwrap()
+    };
+    assert!(matches!(
+        g2.check_nofollow(Class::Modify, &root.join("cfg.toml")),
+        Err(Denied::Protected(_))
+    ));
+}

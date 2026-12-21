@@ -380,3 +380,41 @@ fn retargeted_parent_symlink_changes_canonical_call() {
     symlink(f.root.join("b"), &sub).unwrap();
     assert_ne!(f.broker.canonicalise(&raw).unwrap(), before);
 }
+
+fn add_at(f: &Fixture, path: &Path) -> ToolCall {
+    ToolCall::WorktreeAdd {
+        repo: f.root.clone(),
+        path: path.into(),
+        branch: "b".into(),
+    }
+}
+
+#[test]
+fn worktree_path_symlink_to_outside_is_denied() {
+    let f = fixture();
+    let out = f._t.path().join("empty");
+    fs::create_dir(&out).unwrap();
+    symlink(&out, f.root.join("wt")).unwrap();
+    let r = f.broker.plan(vec![add_at(&f, &f.root.join("wt"))]);
+    assert!(matches!(r, Err(PlanError::Denied(0, Denied::Symlink(_)))));
+}
+
+#[test]
+fn worktree_path_symlink_inside_grant_is_also_denied() {
+    let f = fixture();
+    fs::create_dir(f.root.join("real")).unwrap();
+    symlink(f.root.join("real"), f.root.join("wt")).unwrap();
+    let r = f.broker.plan(vec![add_at(&f, &f.root.join("wt"))]);
+    assert!(matches!(r, Err(PlanError::Denied(0, Denied::Symlink(_)))));
+    let r = f.broker.plan(vec![ToolCall::WorktreeRemove {
+        repo: f.root.clone(),
+        path: f.root.join("wt"),
+    }]);
+    assert!(matches!(r, Err(PlanError::Denied(0, Denied::Symlink(_)))));
+}
+
+#[test]
+fn worktree_path_plain_nonexistent_is_allowed() {
+    let f = fixture();
+    assert!(f.broker.plan(vec![add_at(&f, &f.root.join("wt"))]).is_ok());
+}

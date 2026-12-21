@@ -43,6 +43,8 @@ pub enum Denied {
     Protected(PathBuf),
     #[error("cannot resolve path {0}: {1}")]
     Io(PathBuf, std::io::Error),
+    #[error("path is a symlink, which this tool will not follow: {0}")]
+    Symlink(PathBuf),
     #[error("a protected path cannot be resolved, so nothing can be allowed: {0}")]
     ProtectedUnresolvable(PathBuf),
 }
@@ -109,7 +111,9 @@ impl Grants {
 
     /// Empty grants that protect their own file (canonical if it exists).
     fn own_file(path: &Path) -> Grants {
-        let own = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        // Kept as given (made absolute), not canonicalised: check() derives both the
+        // followed and the link-name form, so a symlinked config stays protected.
+        let own = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
         Grants {
             roots: Roots::default(),
             protected: vec![own],
@@ -173,10 +177,11 @@ impl Grants {
         }
         for prot in &self.protected {
             // Fail closed: an unresolvable protected path denies everything.
-            // Followed on purpose: protection covers the file behind any alias.
-            let prot =
-                self::resolve(prot).map_err(|_| Denied::ProtectedUnresolvable(prot.clone()))?;
-            if canon == prot {
+            // Both forms: the file behind any alias, and the link name itself.
+            let bad = || Denied::ProtectedUnresolvable(prot.clone());
+            let followed = self::resolve(prot).map_err(|_| bad())?;
+            let leaf = resolve_leaf(prot).map_err(|_| bad())?;
+            if canon == followed || canon == leaf {
                 return Err(Denied::Protected(canon));
             }
         }
