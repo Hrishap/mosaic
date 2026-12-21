@@ -8,6 +8,7 @@
 //! contracts wire form (non-UTF-8 as `{"bytes": [...]}`).
 
 mod files_move;
+mod worktree;
 
 use mosaic_broker::grants::Denied;
 use mosaic_broker::{ApprovedCall, Broker, TokenError};
@@ -34,6 +35,8 @@ pub enum ExecError {
     DestinationExists(PathBuf),
     #[error("refusing to move across filesystems: {0} to {1}")]
     CrossFilesystem(PathBuf, PathBuf),
+    #[error("refused: {0}")]
+    Refused(String),
     #[error("{0}: {1}")]
     Io(PathBuf, std::io::Error),
 }
@@ -71,34 +74,46 @@ impl Executor {
         if self.broker.canonicalise(call)? != *call {
             return Err(ExecError::PathsChanged);
         }
-        let (from, to) = match call {
-            ToolCall::FilesMove { from, to } => (from, to),
-            ToolCall::WorktreeAdd { .. } => return Err(ExecError::Unsupported("git.worktree.add")),
-            ToolCall::WorktreeRemove { .. } => {
-                return Err(ExecError::Unsupported("git.worktree.remove"))
-            }
-        };
         let id = self.ledger.begin(a.group(), call)?;
         // From here the entry is always finished, done or failed.
         let wire = call.to_json();
         let args = &wire["args"];
-        let before = json!({"path": args["from"]});
-        let result = files_move::run(from, to);
-        let outcome = match &result {
-            Ok(fp) => {
-                let mut after = fp.clone();
+        let key = if matches!(call, ToolCall::FilesMove { .. }) {
+            "from"
+        } else {
+            "path"
+        };
+        let result: Result<(Value, Value, bool, Option<&str>), ExecError> = match call {
+            ToolCall::FilesMove { from, to } => files_move::run(from, to).map(|mut after| {
                 after["path"] = args["to"].clone();
-                Outcome {
-                    status: Status::Done,
-                    before,
-                    after,
-                    can_undo: true,
-                    why_not: None,
-                }
+                (json!({"path": args["from"]}), after, true, None)
+            }),
+            ToolCall::WorktreeAdd { repo, path, branch } => {
+                worktree::add(repo, path, branch).map(|commit| {
+                    let after = json!({"commit": commit, "path": args["path"], "branch": branch});
+                    (json!({"path": args["path"]}), after, true, None)
+                })
             }
+            ToolCall::WorktreeRemove { repo, path } => worktree::remove(repo, path).map(|commit| {
+                (
+                    json!({"path": args["path"], "commit": commit}),
+                    json!({"path": args["path"], "removed": true}),
+                    false,
+                    Some("worktree removal cannot be undone"),
+                )
+            }),
+        };
+        let outcome = match &result {
+            Ok((before, after, can_undo, why_not)) => Outcome {
+                status: Status::Done,
+                before: before.clone(),
+                after: after.clone(),
+                can_undo: *can_undo,
+                why_not: why_not.map(String::from),
+            },
             Err(e) => Outcome {
                 status: Status::Failed,
-                before,
+                before: json!({"path": args[key]}),
                 after: Value::Null,
                 can_undo: false,
                 why_not: Some(e.to_string()),

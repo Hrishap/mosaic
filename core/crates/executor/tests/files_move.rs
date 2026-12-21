@@ -401,21 +401,3 @@ fn refuses_moving_ledger_and_grants() {
         assert_eq!(fs::read(&p).unwrap(), before);
     }
 }
-
-#[test]
-fn worktree_calls_unsupported_until_task_7() {
-    let f = fixture();
-    fs::create_dir(f.root.join("repo")).unwrap();
-    let t = approve(
-        &f.ex,
-        vec![ToolCall::WorktreeAdd {
-            repo: f.root.join("repo"),
-            path: f.root.join("wt"),
-            branch: "b".into(),
-        }],
-    )
-    .pop()
-    .unwrap();
-    assert!(matches!(f.ex.run(t), Err(ExecError::Unsupported(_))));
-    assert!(f.ex.ledger().list().unwrap().is_empty());
-}
