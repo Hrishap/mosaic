@@ -218,3 +218,29 @@ fn load_rejects_bad_files() {
     assert!(load("[grants]\nread = \"/tmp\"\n").is_err());
     assert!(load("[grants]\nread = [\"/tmp\"]\n").is_ok());
 }
+
+#[test]
+fn unresolvable_protected_path_fails_closed() {
+    let (_t, root, mut g) = setup();
+    fs::write(root.join("a.txt"), "x").unwrap();
+    g.protect(root.join("no_such_dir/ledger.db"));
+    assert!(matches!(
+        g.check(Class::Modify, &root.join("a.txt")),
+        Err(Denied::ProtectedUnresolvable(_))
+    ));
+}
+
+#[test]
+fn load_protects_its_own_file() {
+    let (t, root, _g) = setup();
+    let f = t.path().join("grants.toml");
+    // grants file placed inside its own grant
+    let toml = format!("[grants]\nmodify = [{:?}]\n", t.path().to_str().unwrap());
+    fs::write(&f, toml).unwrap();
+    let g = Grants::load(&f).unwrap();
+    assert!(matches!(
+        g.check(Class::Modify, &f),
+        Err(Denied::Protected(_))
+    ));
+    assert!(g.check(Class::Modify, &root.join("ok.txt")).is_ok());
+}

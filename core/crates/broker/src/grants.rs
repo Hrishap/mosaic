@@ -43,6 +43,8 @@ pub enum Denied {
     Protected(PathBuf),
     #[error("cannot resolve path {0}: {1}")]
     Io(PathBuf, std::io::Error),
+    #[error("a protected path cannot be resolved, so nothing can be allowed: {0}")]
+    ProtectedUnresolvable(PathBuf),
 }
 
 #[derive(Deserialize, Default)]
@@ -79,7 +81,7 @@ impl Grants {
     pub fn load(path: &Path) -> Result<Grants, LoadError> {
         let text = match std::fs::read_to_string(path) {
             Ok(t) => t,
-            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Grants::default()),
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Grants::own_file(path)),
             Err(e) => return Err(LoadError::Io(path.to_path_buf(), e)),
         };
         let file: File =
@@ -100,10 +102,18 @@ impl Grants {
                 return Err(LoadError::RelativeRoot(root.clone()));
             }
         }
-        Ok(Grants {
-            roots: file.grants,
-            protected: Vec::new(),
-        })
+        let mut g = Grants::own_file(path);
+        g.roots = file.grants;
+        Ok(g)
+    }
+
+    /// Empty grants that protect their own file (canonical if it exists).
+    fn own_file(path: &Path) -> Grants {
+        let own = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        Grants {
+            roots: Roots::default(),
+            protected: vec![own],
+        }
     }
 
     /// Mark a file that can never be a tool target, as source or destination,
@@ -146,7 +156,8 @@ impl Grants {
             return Err(Denied::OutsideGrants(canon));
         }
         for prot in &self.protected {
-            let prot = resolve(prot).unwrap_or_else(|_| prot.clone());
+            // Fail closed: an unresolvable protected path denies everything.
+            let prot = resolve(prot).map_err(|_| Denied::ProtectedUnresolvable(prot.clone()))?;
             if canon == prot {
                 return Err(Denied::Protected(canon));
             }
