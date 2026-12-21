@@ -5,13 +5,14 @@ The web prototype is done. Track B turns MOSAIC into a real OS that eases a deve
 
 Slice 1 is the part everything else depends on: a permission broker, an executor and an action ledger, with two real tools and working undo. Done when a developer can run "organise this folder" on **real files** in a test directory, review the plan, approve it, see every move in the ledger, and undo it, with no model, no UI and no daemon.
 
-## The four slices of the core stretch
+## The five slices of the core stretch
 1. **Trust core** (this document): broker, executor, ledger, `files.move`, `git.worktree`, CLI.
 2. Workspace engine: snapshot and restore a project, report what cannot return.
-3. Project bootstrap: clone, detect toolchain, reviewable plan to get it running.
-4. Indexer: allowed folders only, exclusions enforced before any read.
+3. **AI planner and local model** (moved up, decided 2026-12-21): a model adapter (Ollama or llama.cpp behind one interface) and a planner that turns a plain-language request into typed tool requests for the broker. Model chosen by a spike on the target hardware. It can only propose; answers name sources; missing context is stated. Reads only paths the user points it at until slice 4.
+4. Indexer: allowed folders only, exclusions enforced before any read; gives the planner searchable context.
+5. Project bootstrap: clone, detect toolchain, planner-driven reviewable plan to get it running.
 
-Each gets its own design, plan, branch and PR (see memory: phase process). Agent rooms, model adapter and the Plasma shell come after.
+Each gets its own design, plan, branch and PR (see memory: phase process). Agent rooms and the Plasma shell come after. Slice 1 has no model on purpose: the planner is just another client of the broker.
 
 ## Goals
 - A typed tool contract (JSON Schema, versioned) that the broker enforces; no tool takes a shell string.
