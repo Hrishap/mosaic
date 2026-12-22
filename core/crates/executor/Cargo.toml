@@ -13,4 +13,5 @@ sha2 = "0.11.3"
 thiserror = "2.0.21"
 
 [dev-dependencies]
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 tempfile = "3.27.0"

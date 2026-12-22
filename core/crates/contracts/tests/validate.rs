@@ -96,3 +96,10 @@ fn non_utf8_path_survives() {
         _ => unreachable!(),
     }
 }
+
+#[test]
+fn rejects_non_integer_path_byte() {
+    let mut r = mv();
+    r["args"]["from"] = json!({"bytes": [47, 97.0]});
+    assert!(matches!(parse(&r), Err(ContractError::Invalid(_))));
+}

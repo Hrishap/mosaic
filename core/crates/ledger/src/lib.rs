@@ -251,6 +251,16 @@ impl Ledger {
         Ok(())
     }
 
+    /// Finish an undo entry and mark `original` undone in one transaction, so
+    /// an original is never left undoable after its undo was recorded.
+    pub fn finish_undo(&self, id: EntryId, r: Outcome, original: EntryId) -> Result<()> {
+        let tx = self.db.unchecked_transaction()?;
+        self.finish(id, r)?;
+        self.mark_undone(original)?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Flip every `intent` row to `interrupted` and return them. Never retries.
     pub fn recover_interrupted(&self) -> Result<Vec<Entry>> {
         let tx = self.db.unchecked_transaction()?;

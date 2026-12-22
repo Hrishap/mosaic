@@ -32,6 +32,8 @@ pub enum ExecError {
     Unsupported(&'static str),
     #[error("ledger: {0}")]
     Ledger(#[from] mosaic_ledger::Error),
+    #[error("reverted on disk but could not be recorded: {0}")]
+    Unrecorded(mosaic_ledger::Error),
     #[error("only files and symlinks can be moved, not: {0}")]
     NotAFile(PathBuf),
     #[error("destination exists, refusing to overwrite: {0}")]

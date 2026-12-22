@@ -14,13 +14,15 @@ use serde_json::{json, Value};
 pub struct UndoReport {
     pub undone: Vec<EntryId>,
     pub refused: Vec<(EntryId, String)>,
+    /// A ledger failure that stopped the undo; the lists above still hold.
+    pub error: Option<String>,
 }
 
 impl Executor {
     pub fn undo(&self, id: EntryId) -> Result<UndoReport, ExecError> {
         let mut report = UndoReport::default();
         match self.ledger.list()?.into_iter().find(|e| e.id == id) {
-            Some(e) => self.undo_into(&e, next_group(), &mut report)?,
+            Some(e) => self.undo_into(&e, next_group(), &mut report),
             None => report.refused.push((id, "no such entry".into())),
         }
         Ok(report)
@@ -33,25 +35,24 @@ impl Executor {
         let group = next_group();
         for e in self.ledger.entries_in_group(g)?.iter().rev() {
             if e.status != Status::Failed {
-                self.undo_into(e, group, &mut report)?;
+                self.undo_into(e, group, &mut report);
+                if report.error.is_some() {
+                    break;
+                }
             }
         }
         Ok(report)
     }
 
-    /// Only a ledger error stops the caller; anything else is a refused step.
-    fn undo_into(
-        &self,
-        e: &Entry,
-        group: GroupId,
-        report: &mut UndoReport,
-    ) -> Result<(), ExecError> {
+    /// A ledger error goes in `report.error`; anything else is a refused step.
+    fn undo_into(&self, e: &Entry, group: GroupId, report: &mut UndoReport) {
         match self.undo_entry(e, group) {
             Ok(()) => report.undone.push(e.id),
-            Err(err @ ExecError::Ledger(_)) => return Err(err),
+            Err(err @ (ExecError::Ledger(_) | ExecError::Unrecorded(_))) => {
+                report.error = Some(format!("{}: {err}", e.id));
+            }
             Err(err) => report.refused.push((e.id, err.to_string())),
         }
-        Ok(())
     }
 
     fn undo_entry(&self, e: &Entry, group: GroupId) -> Result<(), ExecError> {
@@ -117,9 +118,15 @@ impl Executor {
                 why_not: Some(err.to_string()),
             },
         };
-        self.ledger.finish(id, outcome)?;
-        result?;
-        self.ledger.mark_undone(e.id)?;
-        Ok(())
+        match result {
+            Ok(_) => self
+                .ledger
+                .finish_undo(id, outcome, e.id)
+                .map_err(ExecError::Unrecorded),
+            Err(err) => {
+                self.ledger.finish(id, outcome)?;
+                Err(err)
+            }
+        }
     }
 }

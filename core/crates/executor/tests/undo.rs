@@ -335,3 +335,50 @@ fn undo_refused_when_path_now_leaves_grant() {
     assert!(b.exists() && !outside.path().join("a").exists());
     assert_eq!(all(&f).len(), 1);
 }
+
+/// Make the ledger refuse to mark `id` undone, as a busy or full database would.
+fn block_marking(f: &Fx, id: EntryId) {
+    let db = rusqlite::Connection::open(f.root.join("ledger.db")).unwrap();
+    db.execute_batch(&format!(
+        "CREATE TRIGGER block BEFORE UPDATE OF undone ON entries WHEN old.id = {}
+         BEGIN SELECT RAISE(ABORT, 'blocked'); END;",
+        id.get()
+    ))
+    .unwrap();
+}
+
+#[test]
+fn undo_outcome_and_mark_are_one_transaction() {
+    let f = fixture();
+    let (a, _, id) = moved(&f);
+    block_marking(&f, id);
+    let r = f.ex.undo(id).unwrap();
+    assert!(a.exists());
+    assert!(r.undone.is_empty());
+    let err = r.error.unwrap();
+    assert!(err.contains("could not be recorded"), "{err}");
+    assert!(!entry(&f, id).undone);
+    // Neither half is written: the undo entry is left for recovery.
+    assert_eq!(all(&f).pop().unwrap().status, Status::Intent);
+}
+
+#[test]
+fn undo_group_keeps_partial_report_on_ledger_error() {
+    let f = fixture();
+    let calls = ["1", "2", "3"]
+        .iter()
+        .map(|n| {
+            fs::write(f.root.join(n), n).unwrap();
+            mv(&f.root.join(n), &f.root.join(format!("moved-{n}")))
+        })
+        .collect();
+    let (g, ids) = run(&f, calls);
+    block_marking(&f, ids[1]);
+    let r = f.ex.undo_group(g).unwrap();
+    assert_eq!(r.undone, vec![ids[2]], "{r:?}");
+    let err = r.error.unwrap();
+    assert!(err.contains(&ids[1].to_string()), "{err}");
+    assert!(err.contains("could not be recorded"), "{err}");
+    // Stopped: the oldest step was not touched.
+    assert!(f.root.join("moved-1").exists() && !f.root.join("1").exists());
+}

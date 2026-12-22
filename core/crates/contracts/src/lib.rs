@@ -114,15 +114,19 @@ fn enc(p: &Path) -> Value {
     }
 }
 
-fn dec(v: &Value) -> PathBuf {
-    match v.as_str() {
-        Some(s) => PathBuf::from(s),
-        None => {
-            let bytes = v["bytes"].as_array().expect("validated");
-            let bytes = bytes.iter().map(|b| b.as_u64().expect("validated") as u8);
-            PathBuf::from(OsString::from_vec(bytes.collect()))
-        }
+fn dec(v: &Value) -> Result<PathBuf, ContractError> {
+    if let Some(s) = v.as_str() {
+        return Ok(PathBuf::from(s));
     }
+    // The schema counts 97.0 as an integer; `as_u64` does not.
+    v["bytes"]
+        .as_array()
+        .expect("validated")
+        .iter()
+        .map(|b| b.as_u64().and_then(|n| u8::try_from(n).ok()))
+        .collect::<Option<Vec<u8>>>()
+        .map(|bytes| PathBuf::from(OsString::from_vec(bytes)))
+        .ok_or_else(|| ContractError::Invalid("path bytes must be integers 0-255".into()))
 }
 
 /// Validate `raw` against its tool's schema and build the typed call.
@@ -146,17 +150,17 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
     let a = &raw["args"];
     Ok(match tool {
         "files.move" => ToolCall::FilesMove {
-            from: dec(&a["from"]),
-            to: dec(&a["to"]),
+            from: dec(&a["from"])?,
+            to: dec(&a["to"])?,
         },
         "git.worktree.add" => ToolCall::WorktreeAdd {
-            repo: dec(&a["repo"]),
-            path: dec(&a["path"]),
+            repo: dec(&a["repo"])?,
+            path: dec(&a["path"])?,
             branch: a["branch"].as_str().expect("validated").to_string(),
         },
         _ => ToolCall::WorktreeRemove {
-            repo: dec(&a["repo"]),
-            path: dec(&a["path"]),
+            repo: dec(&a["repo"])?,
+            path: dec(&a["path"])?,
         },
     })
 }
