@@ -4,7 +4,7 @@
 //! [`escape`] before it is printed.
 
 use clap::{Args, Parser, Subcommand};
-use mosaic_broker::grants::Grants;
+use mosaic_broker::grants::{Grants, LoadError};
 use mosaic_broker::{escape, render_prompt, Approver, Broker, Plan, PlanError};
 use mosaic_contracts::{GroupId, ToolCall};
 use mosaic_executor::{organise_plan, Executor, Rules, UndoReport};
@@ -16,6 +16,19 @@ use std::io::{BufRead, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+
+/// `println!` panics when the reader has gone (`| head`); these do not, so
+/// the exit code still reports what happened.
+macro_rules! say {
+    ($($t:tt)*) => {{
+        let _ = writeln!(std::io::stdout(), $($t)*);
+    }};
+}
+macro_rules! complain {
+    ($($t:tt)*) => {{
+        let _ = writeln!(std::io::stderr(), $($t)*);
+    }};
+}
 
 /// Organise files, only after you approve, with history and undo.
 #[derive(Parser)]
@@ -72,35 +85,70 @@ struct Target {
 type Outcome = Result<bool, Box<dyn Error>>;
 
 fn main() -> ExitCode {
-    match run(Cli::parse()) {
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        // --help and --version.
+        Err(e) if !e.use_stderr() => {
+            let _ = e.print();
+            return ExitCode::SUCCESS;
+        }
+        // Usage errors quote the arguments, which may be filenames from a glob.
+        Err(e) => {
+            let text = e.render().to_string();
+            // An argument with a newline could forge a line, so keep none then.
+            if std::env::args_os().any(|a| a.as_bytes().contains(&b'\n')) {
+                complain!("{}", escape(text.as_bytes()));
+            } else {
+                complain!("{}", escape_lines(&text));
+            }
+            return ExitCode::from(2);
+        }
+    };
+    match run(cli) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(e) => {
-            eprintln!("mosaic: {}", escape(e.to_string().as_bytes()));
+            let text = e.to_string();
+            // TOML errors point at a column, so they need their lines.
+            if matches!(e.downcast_ref(), Some(LoadError::Parse(..))) {
+                complain!("mosaic: {}", escape_lines(&text));
+            } else {
+                complain!("mosaic: {}", escape(text.as_bytes()));
+            }
             ExitCode::FAILURE
         }
     }
+}
+
+fn escape_lines(s: &str) -> String {
+    let lines: Vec<String> = s.lines().map(|l| escape(l.as_bytes())).collect();
+    lines.join("\n")
 }
 
 fn show(p: &Path) -> String {
     escape(p.as_os_str().as_bytes())
 }
 
-/// `flag`, or `rest` under HOME; always absolute.
+const DEFAULT_LEDGER: &str = ".local/share/mosaic/ledger.db";
+const DEFAULT_GRANTS: &str = ".config/mosaic/grants.toml";
+
+/// `rest` under HOME, if HOME is usable.
+fn under_home(rest: &str) -> Option<PathBuf> {
+    let h = PathBuf::from(std::env::var_os("HOME")?);
+    h.is_absolute().then(|| h.join(rest))
+}
+
+/// `flag`, or the default; always absolute.
 fn path_or(flag: Option<PathBuf>, rest: &str) -> Result<PathBuf, Box<dyn Error>> {
-    let p = match flag {
-        Some(p) => p,
-        None => match std::env::var_os("HOME") {
-            Some(h) if Path::new(&h).is_absolute() => Path::new(&h).join(rest),
-            _ => return Err("HOME is not set; pass --ledger and --grants".into()),
-        },
-    };
+    let p = flag
+        .or_else(|| under_home(rest))
+        .ok_or("HOME is not set; pass --ledger and --grants")?;
     Ok(std::path::absolute(p)?)
 }
 
 fn run(cli: Cli) -> Outcome {
-    let db = path_or(cli.ledger, ".local/share/mosaic/ledger.db")?;
-    let grants = path_or(cli.grants, ".config/mosaic/grants.toml")?;
+    let db = path_or(cli.ledger, DEFAULT_LEDGER)?;
+    let grants = path_or(cli.grants, DEFAULT_GRANTS)?;
     match cli.command {
         Cmd::Grants => show_grants(&grants),
         Cmd::Plan(job) => plan(&db, &grants, job),
@@ -110,27 +158,32 @@ fn run(cli: Cli) -> Outcome {
     }
 }
 
-/// Grants with the ledger, its SQLite sidecars and the grants file protected.
+/// Grants with the ledger, its SQLite sidecars and the grants file protected,
+/// both the ones in use and the default ones.
 /// `None`, already explained, when there is no grants file.
 fn load_grants(path: &Path, db: &Path) -> Result<Option<Grants>, Box<dyn Error>> {
     if matches!(path.try_exists(), Ok(false)) {
-        eprintln!(
+        complain!(
             "mosaic: no grants file at {}, so everything is denied",
             show(path)
         );
         return Ok(None);
     }
     let mut g = Grants::load(path)?;
-    // With no ledger folder there is nothing to protect yet, and registering it
-    // would deny everything (only `plan` gets here without one).
-    if db.parent().is_some_and(Path::exists) {
+    if let Some(p) = under_home(DEFAULT_GRANTS) {
+        g.protect_absent_ok(p);
+    }
+    for db in [Some(db.to_path_buf()), under_home(DEFAULT_LEDGER)]
+        .into_iter()
+        .flatten()
+    {
         // SQLite puts the sidecars beside the file a symlinked ledger points to.
-        let real = fs::canonicalize(db).unwrap_or_else(|_| db.to_path_buf());
-        for base in [db, &real] {
+        let real = fs::canonicalize(&db).unwrap_or_else(|_| db.clone());
+        for base in [db, real] {
             for suffix in ["", "-wal", "-shm", "-journal"] {
-                let mut name = OsString::from(base);
+                let mut name = OsString::from(&base);
                 name.push(suffix);
-                g.protect(name.into());
+                g.protect_absent_ok(name.into());
             }
         }
     }
@@ -161,7 +214,7 @@ fn open_ledger(db: &Path) -> Result<Store, Box<dyn Error>> {
     };
     if lock.is_some() {
         for e in ledger.recover_interrupted()? {
-            println!(
+            say!(
                 "interrupted: {} {} (not retried; check the files yourself)",
                 e.id,
                 describe(&e.args)
@@ -194,7 +247,7 @@ fn planned(broker: &Broker, job: Job) -> Result<Option<Plan>, Box<dyn Error>> {
     match broker.plan(calls) {
         Ok(p) => Ok(Some(p)),
         Err(PlanError::Empty) => {
-            println!("nothing to organise");
+            say!("nothing to organise");
             Ok(None)
         }
         Err(e) => Err(e.into()),
@@ -206,8 +259,8 @@ fn plan(db: &Path, grants: &Path, job: Job) -> Outcome {
         return Ok(false);
     };
     if let Some(p) = planned(&Broker::new(g), job)? {
-        print!("{}", render_prompt(&p));
-        println!("Nothing was changed.");
+        say!("{}", render_prompt(&p).trim_end());
+        say!("Nothing was changed.");
     }
     Ok(true)
 }
@@ -217,13 +270,17 @@ struct Terminal;
 
 impl Approver for Terminal {
     fn approve(&mut self, prompt: &str) -> bool {
-        print!("{prompt}Type yes to approve: ");
-        if std::io::stdout().flush().is_err() {
+        // A prompt that cannot be shown is not approved.
+        let mut out = std::io::stdout();
+        if write!(out, "{prompt}Type yes to approve: ")
+            .and_then(|()| out.flush())
+            .is_err()
+        {
             return false;
         }
         let mut line = String::new();
         let read = std::io::stdin().lock().read_line(&mut line);
-        println!();
+        say!();
         read.is_ok() && line.trim_end_matches(['\r', '\n']) == "yes"
     }
 }
@@ -246,18 +303,18 @@ fn apply(db: &Path, grants: &Path, job: Job) -> Outcome {
         return Ok(true);
     };
     let report = ex.run_plan(&plan, &mut Terminal)?;
-    println!(
+    say!(
         "{} of {} change(s) done.",
         report.done.len(),
         plan.items().len()
     );
     if !report.done.is_empty() {
-        println!("Undo with: mosaic undo --group {}", plan.group().get());
+        say!("Undo with: mosaic undo --group {}", plan.group().get());
     }
     match report.failed {
         None => Ok(true),
         Some((i, e)) => {
-            eprintln!(
+            complain!(
                 "mosaic: step {} failed, later steps were not run: {}",
                 i + 1,
                 escape(e.to_string().as_bytes())
@@ -274,7 +331,7 @@ fn history(db: &Path) -> Outcome {
         open_ledger(db)?.ledger.list()?
     };
     if entries.is_empty() {
-        println!("no actions recorded");
+        say!("no actions recorded");
     }
     for e in entries {
         let status = format!("{:?}", e.status).to_lowercase();
@@ -283,7 +340,7 @@ fn history(db: &Path) -> Outcome {
             Some(w) => format!(" ({})", escape(w.as_bytes())),
             None => String::new(),
         };
-        println!(
+        say!(
             "{} group {} time {} {status}{undone}: {}{why}",
             e.id,
             e.group_id.get(),
@@ -316,17 +373,17 @@ fn undo(db: &Path, grants: &Path, t: Target) -> Outcome {
 
 fn print_undo(r: UndoReport) -> bool {
     for id in &r.undone {
-        println!("undone: {id}");
+        say!("undone: {id}");
     }
     for (id, why) in &r.refused {
-        eprintln!("mosaic: not undone: {id}: {}", escape(why.as_bytes()));
+        complain!("mosaic: not undone: {id}: {}", escape(why.as_bytes()));
     }
     if let Some(e) = &r.error {
-        eprintln!("mosaic: undo stopped: {}", escape(e.as_bytes()));
+        complain!("mosaic: undo stopped: {}", escape(e.as_bytes()));
     }
     let clean = r.refused.is_empty() && r.error.is_none();
     if clean && r.undone.is_empty() {
-        eprintln!("mosaic: nothing to undo there");
+        complain!("mosaic: nothing to undo there");
         return false;
     }
     clean
@@ -334,13 +391,13 @@ fn print_undo(r: UndoReport) -> bool {
 
 fn show_grants(path: &Path) -> Outcome {
     if matches!(path.try_exists(), Ok(false)) {
-        println!("no grants file at {}, so everything is denied", show(path));
+        say!("no grants file at {}, so everything is denied", show(path));
         return Ok(true);
     }
     Grants::load(path)?;
-    println!("{}:", show(path));
+    say!("{}:", show(path));
     for line in fs::read_to_string(path)?.lines() {
-        println!("  {}", escape(line.as_bytes()));
+        say!("  {}", escape(line.as_bytes()));
     }
     Ok(true)
 }

@@ -364,3 +364,177 @@ fn help_lists_no_ai_or_network_options() {
         assert!(!words.contains(&bad), "{bad}: {all}");
     }
 }
+
+#[test]
+fn usage_errors_are_escaped_and_exit_2() {
+    let f = fixture(true);
+    let bad = "x\u{1b}[31m\u{202e}y";
+    for args in [
+        &["plan", "organise", "d", bad, "--rules", "r"][..],
+        &["undo", bad],
+        &[bad],
+    ] {
+        let o = run(&f, args, "");
+        assert_eq!(code(&o), 2, "{args:?}");
+        let t = text(&o);
+        assert!(!t.contains(['\u{1b}', '\u{202e}']), "{t:?}");
+        assert!(t.contains("\\u{202e}") && t.lines().count() > 1, "{t:?}");
+    }
+    // A newline in an argument cannot start a line of its own.
+    let o = run(&f, &["undo", "x\nundone: AH-0001"], "");
+    assert_eq!(code(&o), 2);
+    assert!(!text(&o).lines().any(|l| l.starts_with("undone")));
+}
+
+#[test]
+fn a_broken_grants_file_is_reported_line_by_line() {
+    let f = fixture(true);
+    fs::write(
+        f.home.join(".config/mosaic/grants.toml"),
+        "[grants\u{202e}\n",
+    )
+    .unwrap();
+    let o = organise(&f, "plan", "");
+    assert_eq!(code(&o), 1);
+    let t = text(&o);
+    assert!(t.lines().count() > 2 && !t.contains("\\x0a"), "{t:?}");
+    assert!(!t.contains('\u{202e}'), "{t:?}");
+}
+
+#[test]
+fn a_held_ledger_lock_blocks_writers_and_recovery() {
+    let f = fixture(true);
+    let data = f.home.join(".local/share/mosaic");
+    fs::create_dir_all(&data).unwrap();
+    let call = ToolCall::FilesMove {
+        from: "/x/from".into(),
+        to: "/x/to".into(),
+    };
+    Ledger::open(&data.join("ledger.db"))
+        .unwrap()
+        .begin(GroupId::new(1), &call)
+        .unwrap();
+    let held = fs::File::open(&data).unwrap();
+    held.lock().unwrap();
+    for o in [
+        organise(&f, "apply", "yes\n"),
+        run(&f, &["undo", "AH-0001"], ""),
+    ] {
+        assert_eq!(code(&o), 1, "{}", text(&o));
+        assert!(text(&o).contains("another mosaic"), "{}", text(&o));
+    }
+    assert!(untouched(&f.dir));
+    let h = run(&f, &["history"], "");
+    assert_eq!(code(&h), 0, "{}", text(&h));
+    assert!(text(&h).contains(" intent: "), "{}", text(&h));
+    assert!(!text(&h).contains("interrupted"), "{}", text(&h));
+}
+
+/// `plan` of `dir` by extension, with both default paths overridden.
+fn plan_elsewhere(f: &Fx, dir: &Path, ext: &str, to: &str) -> Output {
+    let grants = f.home.join("other-grants.toml");
+    fs::copy(f.home.join(".config/mosaic/grants.toml"), &grants).unwrap();
+    let rules = format!(r#"{{"rules":[{{"ext":["{ext}"],"to":"{to}"}}]}}"#);
+    fs::write(&f.rules, rules).unwrap();
+    let db = f.home.join("other.db");
+    let args = [
+        OsStr::new("--ledger"),
+        db.as_os_str(),
+        OsStr::new("--grants"),
+        grants.as_os_str(),
+        OsStr::new("plan"),
+        OsStr::new("organise"),
+        dir.as_os_str(),
+        OsStr::new("--rules"),
+        f.rules.as_os_str(),
+    ];
+    mosaic(f, &args, "")
+}
+
+#[test]
+fn default_files_stay_protected_when_overridden() {
+    let f = fixture(true);
+    let data = f.home.join(".local/share/mosaic");
+    // Nothing exists there yet: that denies nothing else...
+    let o = plan_elsewhere(&f, &f.dir, "pdf", "Documents");
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    // ...but a file still cannot be planted where the default ledger belongs.
+    fs::write(f.home.join("ledger.db"), "planted").unwrap();
+    let o = plan_elsewhere(&f, &f.home, "db", ".local/share/mosaic");
+    assert_eq!(code(&o), 1, "{}", text(&o));
+    assert!(text(&o).contains("protected"), "{}", text(&o));
+
+    fs::create_dir_all(&data).unwrap();
+    for name in [
+        "ledger.db",
+        "ledger.db-wal",
+        "ledger.db-shm",
+        "ledger.db-journal",
+    ] {
+        fs::write(data.join(name), "").unwrap();
+        let ext = Path::new(name).extension().unwrap().to_str().unwrap();
+        let o = plan_elsewhere(&f, &data, ext, "Moved");
+        assert_eq!(code(&o), 1, "{name}: {}", text(&o));
+        assert!(text(&o).contains("protected"), "{name}: {}", text(&o));
+        fs::remove_file(data.join(name)).unwrap();
+    }
+    let o = plan_elsewhere(&f, &f.home.join(".config/mosaic"), "toml", "Moved");
+    assert_eq!(code(&o), 1, "{}", text(&o));
+    assert!(text(&o).contains("protected"), "{}", text(&o));
+}
+
+/// Run with stdout (and stderr) already closed by the reader.
+fn closed(f: &Fx, args: &[&str]) -> i32 {
+    let (r, w) = std::io::pipe().unwrap();
+    drop(r);
+    Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .args(args)
+        .env("HOME", &f.home)
+        .stdin(Stdio::null())
+        .stdout(w.try_clone().unwrap())
+        .stderr(w)
+        .status()
+        .unwrap()
+        .code()
+        .expect("no signal")
+}
+
+#[test]
+fn closed_output_never_panics() {
+    let f = fixture(true);
+    let dir = f.dir.to_str().unwrap();
+    let rules = f.rules.to_str().unwrap();
+    assert_eq!(closed(&f, &["--help"]), 0);
+    assert_eq!(closed(&f, &["nonsense"]), 2);
+    assert_eq!(closed(&f, &["grants"]), 0);
+    assert_eq!(closed(&f, &["history"]), 0);
+    assert_eq!(closed(&f, &["plan", "organise", dir, "--rules", rules]), 0);
+    // A prompt that cannot be shown is not approved.
+    assert_eq!(closed(&f, &["apply", "organise", dir, "--rules", rules]), 1);
+    assert!(untouched(&f.dir));
+
+    // Closed after the prompt: the move runs and the exit code still says so.
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .args(["apply", "organise", dir, "--rules", rules])
+        .env("HOME", &f.home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut out = child.stdout.take().unwrap();
+    let mut seen = Vec::new();
+    let mut buf = [0; 1024];
+    while !String::from_utf8_lossy(&seen).contains("Type yes to approve: ") {
+        let n = std::io::Read::read(&mut out, &mut buf).unwrap();
+        assert!(n > 0, "no prompt");
+        seen.extend_from_slice(&buf[..n]);
+    }
+    drop(out);
+    child.stdin.take().unwrap().write_all(b"yes\n").unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    assert!(f.dir.join("Documents/a.pdf").is_file());
+    assert_eq!(closed(&f, &["undo", "AH-0001"]), 0);
+    assert!(f.dir.join("a.pdf").is_file());
+}

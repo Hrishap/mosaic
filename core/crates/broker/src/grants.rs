@@ -77,7 +77,8 @@ struct File {
 #[derive(Default)]
 pub struct Grants {
     roots: Roots,
-    protected: Vec<PathBuf>,
+    /// The flag: a missing parent folder is expected and denies nothing else.
+    protected: Vec<(PathBuf, bool)>,
 }
 
 impl Grants {
@@ -117,7 +118,7 @@ impl Grants {
         let own = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
         Grants {
             roots: Roots::default(),
-            protected: vec![own],
+            protected: vec![(own, false)],
         }
     }
 
@@ -125,7 +126,13 @@ impl Grants {
     /// even inside a grant. Callers must register the ledger database and the
     /// grants file here before building the broker.
     pub fn protect(&mut self, p: PathBuf) {
-        self.protected.push(p);
+        self.protected.push((p, false));
+    }
+
+    /// Like [`protect`](Self::protect) for a file whose folders may not exist
+    /// yet, such as a default location that is not in use.
+    pub fn protect_absent_ok(&mut self, p: PathBuf) {
+        self.protected.push((p, true));
     }
 
     /// Returns the canonical path if `class` may touch `p`. For a destination
@@ -148,10 +155,8 @@ impl Grants {
     /// path is allowed, so no folder can be made where a protected file belongs.
     pub fn check_new(&self, class: Class, p: &Path) -> Result<PathBuf, Denied> {
         let canon = self.check_with(class, p, resolve_new)?;
-        for prot in &self.protected {
-            let bad = || Denied::ProtectedUnresolvable(prot.clone());
-            let followed = resolve(prot).map_err(|_| bad())?;
-            let leaf = resolve_leaf(prot).map_err(|_| bad())?;
+        for (prot, absent_ok) in &self.protected {
+            let (followed, leaf) = forms(prot, *absent_ok)?;
             if canon.starts_with(followed) || canon.starts_with(leaf) {
                 return Err(Denied::Protected(canon));
             }
@@ -211,12 +216,8 @@ impl Grants {
         if !inside {
             return Err(Denied::OutsideGrants(canon));
         }
-        for prot in &self.protected {
-            // Fail closed: an unresolvable protected path denies everything.
-            // Both forms: the file behind any alias, and the link name itself.
-            let bad = || Denied::ProtectedUnresolvable(prot.clone());
-            let followed = self::resolve(prot).map_err(|_| bad())?;
-            let leaf = resolve_leaf(prot).map_err(|_| bad())?;
+        for (prot, absent_ok) in &self.protected {
+            let (followed, leaf) = forms(prot, *absent_ok)?;
             // Moving a symlink on the way to it would move it too.
             if canon == followed || canon == leaf || links_on(prot).contains(&canon) {
                 return Err(Denied::Protected(canon));
@@ -224,6 +225,20 @@ impl Grants {
         }
         Ok(canon)
     }
+}
+
+/// The two forms of a protected path: the file behind any alias, and the link
+/// name itself. Fails closed, so an unresolvable one denies everything.
+fn forms(p: &Path, absent_ok: bool) -> Result<(PathBuf, PathBuf), Denied> {
+    let or_new = |r: Result<PathBuf, Denied>| match r {
+        Err(_) if absent_ok => resolve_new(p),
+        r => r,
+    };
+    let bad = |_| Denied::ProtectedUnresolvable(p.to_path_buf());
+    Ok((
+        or_new(resolve(p)).map_err(bad)?,
+        or_new(resolve_leaf(p)).map_err(bad)?,
+    ))
 }
 
 /// Every symlink traversed while resolving `p`, each in the form
