@@ -106,7 +106,7 @@ pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
     if found.is_ok_and(|m| !m.is_dir()) && grants.check_new(Class::Read, project).is_ok() {
         report.worktrees = unchecked("the project folder is occupied");
         if let Some(main) = report.worktrees.first_mut() {
-            main.verdict = Verdict::Cannot(Cannot::Occupied);
+            *main = gone(&saved.worktrees[0], Verdict::Cannot(Cannot::Occupied));
         }
         return Ok(report);
     }
@@ -152,10 +152,7 @@ pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
             .then(|| away(grants, project, w, current.is_some(), &records, &tip))
             .flatten();
         if let Some(verdict) = away {
-            report.worktrees.push(WorktreeReport {
-                verdict,
-                ..not_checked(w, "")
-            });
+            report.worktrees.push(gone(w, verdict));
             continue;
         }
         let Some(current) = current else {
@@ -247,7 +244,7 @@ fn away(
         return cannot(Cannot::BranchGone { saved });
     };
     if let Some(left) = records.iter().find(|r| r.path == path) {
-        match held(project, left, branch) {
+        match held(project, left, branch, &saved) {
             Ok(None) => {}
             Ok(Some(what)) => return cannot(Cannot::RecordHoldsWork(what)),
             Err(()) => return not_checked("git's record of it could not be read"),
@@ -272,7 +269,12 @@ fn away(
 
 /// What clearing git's leftover record of a missing worktree would discard.
 /// `Err`: it could not be read.
-fn held(project: &Path, left: &Record, branch: &OsStr) -> Result<Option<&'static str>, ()> {
+fn held(
+    project: &Path,
+    left: &Record,
+    branch: &OsStr,
+    saved: &str,
+) -> Result<Option<&'static str>, ()> {
     if left.locked {
         return Ok(Some("locked"));
     }
@@ -309,11 +311,31 @@ fn held(project: &Path, left: &Record, branch: &OsStr) -> Result<Option<&'static
         "--cached",
         "--name-only",
         "--ignore-submodules=none",
-        "HEAD",
     ];
     args.extend(diff.map(OsStr::new));
-    let staged = git::run(project, &args).map_err(drop)?;
-    Ok((!staged.is_empty()).then_some("staged changes"))
+    // A branch that advanced elsewhere leaves the index at the saved commit: nothing staged.
+    let differs = |from: &str| {
+        let mut args = args.clone();
+        args.push(OsStr::new(from));
+        git::run(project, &args)
+            .map(|out| !out.is_empty())
+            .map_err(drop)
+    };
+    Ok((differs("HEAD")? && differs(saved)?).then_some("staged changes"))
+}
+
+/// A worktree that is not there: nothing saved for it is still running.
+fn gone(w: &Worktree, verdict: Verdict) -> WorktreeReport {
+    let stopped = w.state.iter().flat_map(|s| &s.programs);
+    let programs = match verdict {
+        Verdict::NotChecked(_) => Vec::new(),
+        _ => stopped.map(|p| (p.clone(), false)).collect(),
+    };
+    WorktreeReport {
+        verdict,
+        programs,
+        ..not_checked(w, "")
+    }
 }
 
 fn not_checked(w: &Worktree, why: &str) -> WorktreeReport {

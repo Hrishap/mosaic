@@ -515,3 +515,36 @@ fn project_gone() {
     let got = report(&r, &s);
     assert!(got.project_missing && got.worktrees.is_empty());
 }
+
+#[test]
+fn branch_advanced_with_file_changes_attaches() {
+    let (r, w, s) = saved_w();
+    let saved = head(&r);
+    fs::remove_dir_all(&w).unwrap();
+    r.write("a.txt", "newer");
+    git(&r, &["commit", "-q", "-a", "-m", "newer"]);
+    git(&r, &["update-ref", "refs/heads/f", "HEAD"]);
+    assert_eq!(linked(&r, &s), attach(head(&r), saved));
+}
+
+#[test]
+fn missing_and_occupied_list_saved_programs_as_stopped() {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    let mut child = Command::new("sleep")
+        .arg("30")
+        .current_dir(&w)
+        .spawn()
+        .unwrap();
+    let s = save(&r);
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let running = || {
+        let w = report(&r, &s).worktrees.remove(1);
+        w.programs.iter().map(|(_, up)| *up).collect::<Vec<_>>()
+    };
+    fs::remove_dir_all(&w).unwrap();
+    assert_eq!(running(), [false]);
+    fs::write(&w, "x").unwrap();
+    assert_eq!(running(), [false]);
+}
