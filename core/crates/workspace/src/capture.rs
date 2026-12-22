@@ -96,16 +96,16 @@ fn links_into(path: &Path, project: &Path) -> bool {
 }
 
 /// One entry of git's worktree list.
-// shortcut: `head` and `locked` are unread until the restore plan (part 2a, task 5).
-#[allow(dead_code)]
 pub(crate) struct Record {
     pub path: PathBuf,
     pub head: Head,
     pub commit: String,
+    // shortcut: unread until the report covers missing worktrees (part 2a, task 5).
+    #[allow(dead_code)]
     pub locked: bool,
 }
 
-fn run(dir: &Path, args: &[&str]) -> Result<Vec<u8>, Error> {
+pub(crate) fn run(dir: &Path, args: &[&str]) -> Result<Vec<u8>, Error> {
     let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
     Ok(git::run(dir, &args)?)
 }
@@ -213,7 +213,7 @@ pub(crate) fn state(path: &Path, others: &[PathBuf]) -> Result<State, Error> {
 
 /// sha256 of a regular file, or of a symlink's target path. `None` for anything
 /// else, anything unreadable, and anything reached through a symlinked folder.
-fn hash(p: &Path) -> Option<String> {
+pub(crate) fn hash(p: &Path) -> Option<String> {
     let parent = p.parent()?;
     if parent.canonicalize().ok()? != parent {
         return None;

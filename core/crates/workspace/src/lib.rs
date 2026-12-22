@@ -2,10 +2,12 @@
 //! Paths and names are `OsString` so non-UTF-8 bytes survive serde.
 
 mod capture;
+mod compare;
 mod programs;
 mod store;
 
 pub use capture::capture;
+pub use compare::{compare, Cannot, Edit, Report, Verdict, WorktreeReport};
 pub use store::{SnapId, Store, Stored};
 
 use mosaic_broker::grants::Denied;
