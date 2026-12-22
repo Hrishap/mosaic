@@ -8,6 +8,7 @@
 //! contracts wire form (non-UTF-8 as `{"bytes": [...]}`).
 
 mod files_move;
+pub mod git;
 mod organise;
 mod undo;
 mod worktree;

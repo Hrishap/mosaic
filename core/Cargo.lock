@@ -524,6 +524,7 @@ dependencies = [
  "mosaic-contracts",
  "mosaic-executor",
  "mosaic-ledger",
+ "mosaic-workspace",
  "serde_json",
  "tempfile",
 ]
@@ -561,6 +562,21 @@ dependencies = [
  "mosaic-contracts",
  "rusqlite",
  "serde_json",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "mosaic-workspace"
+version = "0.1.0"
+dependencies = [
+ "mosaic-broker",
+ "mosaic-contracts",
+ "mosaic-executor",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
  "tempfile",
  "thiserror",
 ]

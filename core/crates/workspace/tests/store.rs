@@ -1,0 +1,71 @@
+use mosaic_workspace::*;
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
+
+fn snap() -> Snapshot {
+    let odd = OsString::from_vec(vec![b'/', 0xff]);
+    Snapshot {
+        version: 1,
+        project: odd.clone(),
+        worktrees: vec![
+            Worktree {
+                path: odd.clone(),
+                state: Some(State {
+                    head: Head::Branch(odd.clone()),
+                    commit: "abc".into(),
+                    files: vec![DirtyFile {
+                        path: odd.clone(),
+                        status: "??".into(),
+                        sha256: None,
+                    }],
+                    hidden: true,
+                    programs: vec![Program {
+                        name: odd.clone(),
+                        folder: odd.clone(),
+                    }],
+                }),
+            },
+            Worktree {
+                path: odd,
+                state: None,
+            },
+        ],
+    }
+}
+
+#[test]
+fn round_trips_non_utf8_and_numbers_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("db")).unwrap();
+    let snap = snap();
+    let a = store.save("one", 10, &snap).unwrap();
+    let b = store.save("one", 11, &snap).unwrap();
+    assert_eq!(
+        (a.to_string(), b.to_string()),
+        ("S-0001".into(), "S-0002".into())
+    );
+    assert_eq!("S-0002".parse::<SnapId>().unwrap(), b);
+    assert_eq!(store.get(a).unwrap().unwrap().snapshot, snap);
+    let all = store.list().unwrap();
+    assert_eq!(all.len(), 2);
+    assert_eq!(
+        (all[1].id, all[1].name.as_str(), all[1].time),
+        (b, "one", 11)
+    );
+    assert!("S-x".parse::<SnapId>().is_err());
+}
+
+#[test]
+fn unknown_version_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("db")).unwrap();
+    let mut s = snap();
+    s.version = 2;
+    let id = store.save("one", 10, &s).unwrap();
+    match store.get(id) {
+        Err(Error::Row(at, why)) => assert!(at == id && matches!(*why, Error::Version(2))),
+        other => panic!("{other:?}"),
+    }
+    let all = store.list().unwrap_err().to_string();
+    assert!(all.starts_with("snapshot S-0001:"), "{all}");
+}
