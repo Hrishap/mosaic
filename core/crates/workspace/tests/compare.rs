@@ -330,6 +330,43 @@ fn committed_only_when_head_confirms_it() {
     assert_eq!(got, want);
 }
 
+#[test]
+fn staged_and_unstaged_parts_are_not_compared() {
+    let r = Repo::new();
+    for f in ["mm", "md"] {
+        r.write(f, "old");
+    }
+    git(&r, &["add", "."]);
+    git(&r, &["commit", "-q", "-m", "files"]);
+    for f in ["mm", "md", "am"] {
+        r.write(f, "staged");
+    }
+    git(&r, &["add", "."]);
+    r.write("mm", "unstaged");
+    r.write("am", "unstaged");
+    fs::remove_file(r.dir.join("md")).unwrap();
+    let s = save(&r);
+    let mut got = report(&r, &s).worktrees[0].edits.clone();
+    got.sort_by(|a, b| a.0.cmp(&b.0));
+    let want = ["am", "md", "mm"].map(|p| (PathBuf::from(p), Edit::NotCompared));
+    assert_eq!(got, want);
+}
+
+#[test]
+fn reverted_mode_change_is_gone_not_committed() {
+    use std::os::unix::fs::PermissionsExt;
+    let r = Repo::new();
+    let file = r.dir.join("a.txt");
+    let mode = |m| fs::set_permissions(&file, fs::Permissions::from_mode(m)).unwrap();
+    mode(0o755);
+    let s = save(&r);
+    mode(0o644);
+    assert_eq!(
+        report(&r, &s).worktrees[0].edits,
+        [("a.txt".into(), Edit::Gone)]
+    );
+}
+
 /// A saved worktree `../w` on branch `f`.
 fn saved_w() -> (Repo, PathBuf, Snapshot) {
     let r = Repo::new();
@@ -530,7 +567,7 @@ fn branch_advanced_with_file_changes_attaches() {
 }
 
 #[test]
-fn missing_and_occupied_list_saved_programs_as_stopped() {
+fn only_missing_lists_saved_programs_as_stopped() {
     let r = Repo::new();
     let w = r.add_worktree("../w", "f");
     let mut child = Command::new("sleep")
@@ -547,8 +584,9 @@ fn missing_and_occupied_list_saved_programs_as_stopped() {
     };
     fs::remove_dir_all(&w).unwrap();
     assert_eq!(running(), [false]);
+    // Occupied: programs were never looked for.
     fs::write(&w, "x").unwrap();
-    assert_eq!(running(), [false]);
+    assert_eq!(running(), [false; 0]);
 }
 
 #[test]

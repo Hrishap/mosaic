@@ -53,6 +53,9 @@ fn save(db: &Path, grants: &Path, dir: &Path, name: Option<String>) -> Outcome {
     let name = name.unwrap_or_else(|| utc(time));
     let id = Store::open(db)?.save(&name, time, &snapshot)?;
     say!("saved {id} {}", escape(name.as_bytes()));
+    for w in snapshot.worktrees.iter().filter(|w| w.state.is_none()) {
+        say!("not checked: {}", show(Path::new(&w.path)));
+    }
     Ok(true)
 }
 

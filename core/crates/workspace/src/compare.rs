@@ -179,7 +179,11 @@ pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
             edits: was
                 .files
                 .iter()
-                .map(|f| (PathBuf::from(&f.path), edit(path, f, &is.files)))
+                .map(|f| {
+                    let advanced = was.commit != is.commit;
+                    let what = edit(path, f, &is.files, advanced);
+                    (PathBuf::from(&f.path), what)
+                })
                 .collect(),
             programs: was
                 .programs
@@ -334,11 +338,12 @@ fn held(
     Ok((differs("HEAD")? && differs(saved)?).then_some("staged changes"))
 }
 
-/// A worktree that is not there: nothing saved for it is still running.
+/// A worktree that is not there: nothing saved for it is still running. In an
+/// occupied folder, programs were never looked for.
 fn gone(w: &Worktree, verdict: Verdict) -> WorktreeReport {
     let stopped = w.state.iter().flat_map(|s| &s.programs);
     let programs = match verdict {
-        Verdict::NotChecked(_) => Vec::new(),
+        Verdict::NotChecked(_) | Verdict::Cannot(Cannot::Occupied) => Vec::new(),
         _ => stopped.map(|p| (p.clone(), false)).collect(),
     };
     WorktreeReport {
@@ -490,8 +495,13 @@ fn in_head(root: &Path, path: &OsStr, exists: bool) -> bool {
     })
 }
 
-/// What became of the saved edit `f` in the worktree at `root`.
-fn edit(root: &Path, f: &DirtyFile, listed: &[DirtyFile]) -> Edit {
+/// What became of the saved edit `f` in the worktree at `root`. `advanced`:
+/// its HEAD commit is no longer the saved one.
+fn edit(root: &Path, f: &DirtyFile, listed: &[DirtyFile], advanced: bool) -> Edit {
+    // Staged and unstaged parts (`MM`, `AM`, `MD`): the staged content was never hashed.
+    if f.status != "??" && !f.status.contains(' ') {
+        return Edit::NotCompared;
+    }
     // `Some(None)`: no file there. `None`: there is something that could not be hashed.
     let was = match &f.sha256 {
         Some(h) => Some(Some(h.clone())),
@@ -510,7 +520,14 @@ fn edit(root: &Path, f: &DirtyFile, listed: &[DirtyFile]) -> Edit {
     match (listed.iter().any(|l| l.path == f.path), was == is) {
         (true, true) => Edit::Kept,
         (true, false) => Edit::Changed,
-        (false, true) if in_head(root, &f.path, was.is_some()) => Edit::Committed,
+        (false, true) if in_head(root, &f.path, was.is_some()) => {
+            // With HEAD where it was, nothing was committed: the edit was undone.
+            if advanced {
+                Edit::Committed
+            } else {
+                Edit::Gone
+            }
+        }
         (false, true) => Edit::NotCompared,
         (false, false) => Edit::Gone,
     }

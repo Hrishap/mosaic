@@ -123,6 +123,25 @@ fn hostile_names_are_escaped() {
 }
 
 #[test]
+fn save_names_worktrees_it_did_not_check() {
+    let f = fixture(true);
+    let w = f.home.join("w\nsaved S-9999");
+    git(
+        &f,
+        &["worktree", "add", "-q", "-b", "f", w.to_str().unwrap()],
+    );
+    // A file where the folder was: it cannot be captured.
+    fs::remove_dir_all(&w).unwrap();
+    fs::write(&w, "x").unwrap();
+    let out = ok(&f, &["snapshot", "save", f.repo.to_str().unwrap()]);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2, "{out}");
+    assert!(lines[0].starts_with("saved S-0001 "), "{out}");
+    assert!(lines[1].starts_with("not checked: "), "{out}");
+    assert!(lines[1].contains("w\\x0asaved S-9999"), "{out}");
+}
+
+#[test]
 fn unknown_id() {
     let f = fixture(true);
     let out = fails(&f, &["plan", "restore", "S-0009"]);
