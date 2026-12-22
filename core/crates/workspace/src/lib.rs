@@ -1,8 +1,10 @@
 //! The workspace engine: what a Git project looked like, saved for comparison.
 //! Paths and names are `OsString` so non-UTF-8 bytes survive serde.
 
+mod capture;
 mod store;
 
+pub use capture::capture;
 pub use store::{SnapId, Store, Stored};
 
 use mosaic_broker::grants::Denied;
