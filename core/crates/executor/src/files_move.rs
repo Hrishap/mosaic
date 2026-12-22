@@ -13,6 +13,7 @@ use std::path::Path;
 /// Move `from` to `to` and return `{size, mtime, sha256}` of what was moved.
 /// A final symlink is moved as the link itself. Never overwrites, never copies.
 /// With `expect` (undo), nothing moves unless the file still matches that fingerprint.
+/// Without it, missing destination folders are created and counted in `created`.
 pub(crate) fn run(from: &Path, to: &Path, expect: Option<&Value>) -> Result<Value, ExecError> {
     let err = |e| ExecError::Io(from.to_path_buf(), e);
     let m = fs::symlink_metadata(from).map_err(err)?;
@@ -47,7 +48,7 @@ pub(crate) fn run(from: &Path, to: &Path, expect: Option<&Value>) -> Result<Valu
         .and_then(|s| s.checked_add(m.mtime_nsec()))
         .ok_or_else(|| err(io::Error::other("modification time out of range")))?;
     // rename keeps size and mtime, so the pre-move stat describes the destination.
-    let fp = json!({
+    let mut fp = json!({
         "size": m.len(),
         "mtime": mtime,
         "sha256": digest.iter().map(|b| format!("{b:02x}")).collect::<String>(),
@@ -60,8 +61,21 @@ pub(crate) fn run(from: &Path, to: &Path, expect: Option<&Value>) -> Result<Valu
             )));
         }
     }
-    match rename_noreplace(from, to) {
-        Ok(()) => Ok(fp),
+    let made = match expect {
+        None => create_parents(to)?,
+        Some(_) => 0,
+    };
+    let moved = rename_noreplace(from, to);
+    if moved.is_err() {
+        remove_parents(to, made);
+    }
+    match moved {
+        Ok(()) => {
+            if made > 0 {
+                fp["created"] = json!(made);
+            }
+            Ok(fp)
+        }
         Err(e) if e.kind() == ErrorKind::AlreadyExists => {
             Err(ExecError::DestinationExists(to.to_path_buf()))
         }
@@ -71,6 +85,34 @@ pub(crate) fn run(from: &Path, to: &Path, expect: Option<&Value>) -> Result<Valu
             to.to_path_buf(),
         )),
         Err(e) => Err(ExecError::Io(to.to_path_buf(), e)),
+    }
+}
+
+/// Create the missing ancestors of `p`, outermost first; returns how many.
+fn create_parents(p: &Path) -> Result<usize, ExecError> {
+    let missing: Vec<&Path> = p
+        .ancestors()
+        .skip(1)
+        .take_while(
+            |d| matches!(fs::symlink_metadata(d), Err(e) if e.kind() == ErrorKind::NotFound),
+        )
+        .collect();
+    for (i, dir) in missing.iter().enumerate().rev() {
+        if let Err(e) = fs::create_dir(dir) {
+            remove_parents(missing[i], missing.len() - i - 1);
+            return Err(ExecError::Io(dir.to_path_buf(), e));
+        }
+    }
+    Ok(missing.len())
+}
+
+/// Remove up to `n` nearest ancestors of `p`. rmdir only, so a folder that has
+/// gained anything since stays, and so do those above it.
+pub(crate) fn remove_parents(p: &Path, n: usize) {
+    for dir in p.ancestors().skip(1).take(n) {
+        if fs::remove_dir(dir).is_err() {
+            break;
+        }
     }
 }
 

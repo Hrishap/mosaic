@@ -4,13 +4,15 @@
 //! execution time, write the ledger intent, act, then always finish the entry.
 //!
 //! `files.move` ledger shapes: `before = {path}`, `after = {path, size, mtime,
-//! sha256}` with `mtime` in nanoseconds since the epoch and paths in the
+//! sha256, created?}` (`created`: destination folders the move made) with `mtime` in nanoseconds since the epoch and paths in the
 //! contracts wire form (non-UTF-8 as `{"bytes": [...]}`).
 
 mod files_move;
+mod organise;
 mod undo;
 mod worktree;
 
+pub use organise::{organise_plan, OrganiseError, PlanReport, Rules};
 pub use undo::UndoReport;
 
 use mosaic_broker::grants::Denied;

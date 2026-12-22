@@ -85,7 +85,7 @@ pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall,
     Ok(match call {
         ToolCall::FilesMove { from, to } => ToolCall::FilesMove {
             from: leaf(from)?,
-            to: leaf(to)?,
+            to: grants.check_new(class, to)?,
         },
         ToolCall::WorktreeAdd { repo, path, branch } => ToolCall::WorktreeAdd {
             repo: grants.check(class, repo)?,
@@ -109,7 +109,14 @@ pub(crate) fn plan(grants: &Grants, calls: Vec<ToolCall>) -> Result<Plan, PlanEr
         // The approved call, the prompt and the conflict checks all use these paths.
         let call = canonicalise(grants, &call).map_err(|d| PlanError::Denied(i, d))?;
         let paths = match &call {
-            ToolCall::FilesMove { from, to } => vec![("from", from.clone()), ("to", to.clone())],
+            ToolCall::FilesMove { from, to } => {
+                let mut v = vec![("from", from.clone()), ("to", to.clone())];
+                // The approval must say that the move also makes folders.
+                if let Some(dir) = to.parent().filter(|d| !d.exists()) {
+                    v.push(("creates folder", dir.to_path_buf()));
+                }
+                v
+            }
             ToolCall::WorktreeAdd { repo, path, .. } | ToolCall::WorktreeRemove { repo, path } => {
                 vec![("repo", repo.clone()), ("path", path.clone())]
             }

@@ -84,6 +84,8 @@ impl Executor {
             ToolCall::FilesMove { from, to } => (
                 "from",
                 files_move::run(from, to, Some(&e.after)).map(|mut after| {
+                    let made = e.after["created"].as_u64().unwrap_or(0);
+                    files_move::remove_parents(from, made as usize);
                     after["path"] = args["to"].clone();
                     (json!({"path": args["from"]}), after)
                 }),

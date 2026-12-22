@@ -436,6 +436,7 @@ dependencies = [
  "mosaic-contracts",
  "mosaic-ledger",
  "rusqlite",
+ "serde",
  "serde_json",
  "sha2",
  "tempfile",

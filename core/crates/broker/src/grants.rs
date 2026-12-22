@@ -141,6 +141,13 @@ impl Grants {
         self.check_with(class, p, resolve_leaf)
     }
 
+    /// Like [`check_nofollow`](Self::check_nofollow) for a move destination, whose
+    /// folders may not exist yet: the nearest existing ancestor is canonicalised
+    /// and the missing names (never `..`) are appended.
+    pub fn check_new(&self, class: Class, p: &Path) -> Result<PathBuf, Denied> {
+        self.check_with(class, p, resolve_new)
+    }
+
     fn check_with(
         &self,
         class: Class,
@@ -206,6 +213,27 @@ fn resolve(p: &Path) -> Result<PathBuf, Denied> {
         }
         Err(e) => Err(Denied::Io(p.to_path_buf(), e)),
     }
+}
+
+fn resolve_new(p: &Path) -> Result<PathBuf, Denied> {
+    let missing = |p: &Path| matches!(std::fs::symlink_metadata(p), Err(e) if e.kind() == ErrorKind::NotFound);
+    let mut names = Vec::new();
+    let mut at = p;
+    loop {
+        names.push(
+            at.file_name()
+                .ok_or_else(|| Denied::NoFileName(p.to_path_buf()))?,
+        );
+        at = at
+            .parent()
+            .ok_or_else(|| Denied::NoParent(p.to_path_buf()))?;
+        if !missing(at) {
+            break;
+        }
+    }
+    let mut out = std::fs::canonicalize(at).map_err(|_| Denied::NoParent(p.to_path_buf()))?;
+    out.extend(names.iter().rev());
+    Ok(out)
 }
 
 fn resolve_leaf(p: &Path) -> Result<PathBuf, Denied> {

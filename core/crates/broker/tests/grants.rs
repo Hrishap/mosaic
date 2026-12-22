@@ -299,3 +299,17 @@ fn protected_grants_file_symlink_cannot_be_replaced() {
         Err(Denied::Protected(_))
     ));
 }
+
+#[test]
+fn new_destination_allows_missing_folders_but_no_escape() {
+    let (t, root, g) = setup();
+    let new = |p: PathBuf| g.check_new(Class::Modify, &p);
+    assert_eq!(new(root.join("a/b/f")).unwrap(), root.join("a/b/f"));
+    assert!(new(root.join("a/../../f")).is_err());
+    assert!(new(root.join("a/b/../../../f")).is_err());
+    assert!(new(t.path().join("elsewhere/f")).is_err());
+    symlink(t.path(), root.join("out")).unwrap();
+    assert!(new(root.join("out/a/f")).is_err());
+    symlink(root.join("gone"), root.join("dangling")).unwrap();
+    assert!(new(root.join("dangling/a/f")).is_err());
+}
