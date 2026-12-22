@@ -401,3 +401,20 @@ fn refuses_moving_ledger_and_grants() {
         assert_eq!(fs::read(&p).unwrap(), before);
     }
 }
+
+#[test]
+fn a_folder_holding_a_protected_file_cannot_be_moved() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().canonicalize().unwrap();
+    let data = root.join("data");
+    fs::create_dir(&data).unwrap();
+    let gf = root.join("grants.toml");
+    fs::write(&gf, format!("[grants]\nmodify = [{:?}]\n", root)).unwrap();
+    let db = data.join("ledger.db");
+    let mut g = Grants::load(&gf).unwrap();
+    g.protect(db.clone());
+    let ex = Executor::new(Broker::new(g), Ledger::open(&db).unwrap());
+    let r = ex.run(one(&ex, &data, &root.join("elsewhere")));
+    assert!(matches!(r, Err(ExecError::NotAFile(_))), "{r:?}");
+    assert!(db.is_file());
+}

@@ -326,3 +326,25 @@ fn new_destination_beneath_a_protected_path_is_denied() {
         .check_new(Class::Modify, &root.join("ledger.dbx/f"))
         .is_ok());
 }
+
+#[test]
+fn symlinks_leading_to_a_protected_file_cannot_be_moved() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().canonicalize().unwrap();
+    std::fs::create_dir(root.join("real")).unwrap();
+    // cfg -> hop -> real, and the protected path goes through cfg.
+    std::os::unix::fs::symlink("real", root.join("hop")).unwrap();
+    std::os::unix::fs::symlink(root.join("hop"), root.join("cfg")).unwrap();
+    let gf = root.join("g.toml");
+    std::fs::write(&gf, format!("[grants]\nmodify = [{:?}]\n", root)).unwrap();
+    let mut g = Grants::load(&gf).unwrap();
+    g.protect(root.join("cfg/ledger.db"));
+    for link in ["cfg", "hop"] {
+        let r = g.check_nofollow(Class::Modify, &root.join(link));
+        assert!(matches!(r, Err(Denied::Protected(_))), "{link}: {r:?}");
+    }
+    // Only the links themselves: neighbours and the folder they lead to stay usable.
+    assert!(g
+        .check_new(Class::Modify, &root.join("real/other.txt"))
+        .is_ok());
+}

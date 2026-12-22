@@ -4,7 +4,7 @@ pub mod grants;
 mod plan;
 mod token;
 
-pub use plan::{needs_approval, next_group, render_prompt, Plan, PlanError, PlanItem};
+pub use plan::{escape, needs_approval, next_group, render_prompt, Plan, PlanError, PlanItem};
 pub use token::{ApprovedCall, TokenError};
 
 use grants::Grants;

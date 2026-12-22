@@ -172,12 +172,13 @@ fn conflicts(items: &[PlanItem]) -> Result<(), PlanError> {
 }
 
 /// Escape anything that could spoof prompt lines or terminal sequences.
-fn esc(bytes: &[u8]) -> String {
+/// For anything untrusted that is shown to the person.
+pub fn escape(bytes: &[u8]) -> String {
     let mut out = String::new();
     for chunk in bytes.utf8_chunks() {
         for c in chunk.valid().chars() {
             let spoof = c.is_control()
-                || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+                || matches!(c, '\u{061c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
             match (spoof, c as u32) {
                 (false, _) => out.push(c),
                 (true, n) if n <= 0xff => out.push_str(&format!("\\x{n:02x}")),
@@ -206,10 +207,13 @@ pub fn render_prompt(plan: &Plan) -> String {
             it.class
         ));
         for (label, p) in &it.paths {
-            s.push_str(&format!("   {label}: {}\n", esc(p.as_os_str().as_bytes())));
+            s.push_str(&format!(
+                "   {label}: {}\n",
+                escape(p.as_os_str().as_bytes())
+            ));
         }
         if let ToolCall::WorktreeAdd { branch, .. } = &it.call {
-            s.push_str(&format!("   branch: {}\n", esc(branch.as_bytes())));
+            s.push_str(&format!("   branch: {}\n", escape(branch.as_bytes())));
         }
         if !it.reversible {
             s.push_str("   WARNING: this cannot be undone.\n");

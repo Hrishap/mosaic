@@ -11,6 +11,7 @@
 
 use mosaic_contracts::Class;
 use serde::Deserialize;
+use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -216,12 +217,40 @@ impl Grants {
             let bad = || Denied::ProtectedUnresolvable(prot.clone());
             let followed = self::resolve(prot).map_err(|_| bad())?;
             let leaf = resolve_leaf(prot).map_err(|_| bad())?;
-            if canon == followed || canon == leaf {
+            // Moving a symlink on the way to it would move it too.
+            if canon == followed || canon == leaf || links_on(prot).contains(&canon) {
                 return Err(Denied::Protected(canon));
             }
         }
         Ok(canon)
     }
+}
+
+/// Every symlink traversed while resolving `p`, each in the form
+/// [`resolve_leaf`] gives it. Stops after 40 links, as the kernel does.
+fn links_on(p: &Path) -> Vec<PathBuf> {
+    let parts = |p: &Path| -> Vec<OsString> {
+        p.components()
+            .rev()
+            .map(|c| c.as_os_str().to_owned())
+            .collect()
+    };
+    let (mut todo, mut at, mut links) = (parts(p), PathBuf::new(), Vec::new());
+    while let Some(part) = todo.pop() {
+        if part == ".." {
+            at.pop();
+            continue;
+        }
+        let next = at.join(part); // "/" replaces, so an absolute target restarts.
+        match std::fs::read_link(&next) {
+            Ok(target) if links.len() < 40 => {
+                links.push(next);
+                todo.extend(parts(&target));
+            }
+            _ => at = next,
+        }
+    }
+    links
 }
 
 fn resolve(p: &Path) -> Result<PathBuf, Denied> {
