@@ -1,6 +1,7 @@
 //! `git.worktree` add and remove. git runs only via `Command` with an argument
-//! list, in a clean environment, with hooks and fsmonitor off, so neither user
-//! config nor repo-local config can run anything.
+//! list, in a clean environment, with hooks and fsmonitor off and user and system
+//! config ignored. Repo-local config is still read and can run commands (for
+//! example `filter.*.smudge` and `filter.*.clean`).
 
 use crate::ExecError;
 use std::ffi::OsStr;
@@ -123,6 +124,18 @@ pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<S
     if !status.is_empty() {
         return Err(refuse(format!(
             "worktree has uncommitted changes or ignored files (ignored files would be deleted): {}",
+            path.display()
+        )));
+    }
+    // `status` omits edits to assume-unchanged (lowercase tag) and skip-worktree
+    // (`S`) files, and removal would delete them.
+    let files = git(path, &[s("ls-files"), s("-v"), s("-z")])?;
+    if files.split(|b| *b == 0).any(|f| {
+        f.first()
+            .is_some_and(|t| t.is_ascii_lowercase() || *t == b'S')
+    }) {
+        return Err(refuse(format!(
+            "worktree has files marked assume-unchanged or skip-worktree, whose edits git status hides: {}",
             path.display()
         )));
     }

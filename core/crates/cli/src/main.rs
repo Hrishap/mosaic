@@ -147,12 +147,24 @@ fn path_or(flag: Option<PathBuf>, rest: &str) -> Result<PathBuf, Box<dyn Error>>
 }
 
 fn run(cli: Cli) -> Outcome {
+    let flags = [
+        ("--ledger", cli.ledger.is_some()),
+        ("--grants", cli.grants.is_some()),
+    ];
     let db = path_or(cli.ledger, DEFAULT_LEDGER)?;
     let grants = path_or(cli.grants, DEFAULT_GRANTS)?;
     match cli.command {
         Cmd::Grants => show_grants(&grants),
         Cmd::Plan(job) => plan(&db, &grants, job),
-        Cmd::Apply(job) => apply(&db, &grants, job),
+        Cmd::Apply(job) => {
+            let given: Vec<(&str, &Path)> = flags
+                .into_iter()
+                .zip([&db, &grants])
+                .filter(|((_, given), _)| *given)
+                .map(|((flag, _), p)| (flag, p.as_path()))
+                .collect();
+            apply(&db, &grants, job, &given)
+        }
         Cmd::History => history(&db),
         Cmd::Undo(t) => undo(&db, &grants, t),
     }
@@ -285,7 +297,24 @@ impl Approver for Terminal {
     }
 }
 
-fn apply(db: &Path, grants: &Path, job: Job) -> Outcome {
+/// The command that undoes `group`, repeating the file flags `apply` was given.
+fn undo_hint(group: u64, flags: &[(&str, &Path)]) -> String {
+    let mut hint = format!("Undo with: mosaic undo --group {group}");
+    for (flag, p) in flags {
+        // A path that has to be escaped for display cannot also be pasted back.
+        let Some(p) = p.to_str().filter(|p| escape(p.as_bytes()) == *p) else {
+            let names: Vec<&str> = flags.iter().map(|f| f.0).collect();
+            return format!(
+                "Undo with: mosaic undo --group {group}\nAlso repeat the same {} as this run.",
+                names.join(" and ")
+            );
+        };
+        hint.push_str(&format!(" {flag} '{}'", p.replace('\'', r"'\''")));
+    }
+    hint
+}
+
+fn apply(db: &Path, grants: &Path, job: Job, flags: &[(&str, &Path)]) -> Outcome {
     // Checked first so a missing grants file leaves no ledger behind.
     if load_grants(grants, db)?.is_none() {
         return Ok(false);
@@ -309,7 +338,7 @@ fn apply(db: &Path, grants: &Path, job: Job) -> Outcome {
         plan.items().len()
     );
     if !report.done.is_empty() {
-        say!("Undo with: mosaic undo --group {}", plan.group().get());
+        say!("{}", undo_hint(plan.group().get(), flags));
     }
     match report.failed {
         None => Ok(true),

@@ -538,3 +538,56 @@ fn closed_output_never_panics() {
     assert_eq!(closed(&f, &["undo", "AH-0001"]), 0);
     assert!(f.dir.join("a.pdf").is_file());
 }
+
+fn apply_with_files(f: &Fx, db: &Path, grants: &Path) -> String {
+    let args = [
+        OsStr::new("apply"),
+        OsStr::new("organise"),
+        f.dir.as_os_str(),
+        OsStr::new("--rules"),
+        f.rules.as_os_str(),
+        OsStr::new("--ledger"),
+        db.as_os_str(),
+        OsStr::new("--grants"),
+        grants.as_os_str(),
+    ];
+    let o = mosaic(f, &args, "yes\n");
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    text(&o)
+}
+
+#[test]
+fn undo_hint_keeps_ledger_and_grants_flags_shell_safe() {
+    let f = fixture(true);
+    let db = f.home.join("my ledger's $(touch pwned).db");
+    let grants = f.home.join("other grants.toml");
+    fs::rename(f.home.join(".config/mosaic/grants.toml"), &grants).unwrap();
+    let out = apply_with_files(&f, &db, &grants);
+    let hint = out
+        .lines()
+        .find_map(|l| l.strip_prefix("Undo with: mosaic "))
+        .expect("undo hint");
+    let o = Command::new("sh")
+        .arg("-c")
+        .arg(format!("\"$0\" {hint}"))
+        .arg(env!("CARGO_BIN_EXE_mosaic"))
+        .env("HOME", &f.home)
+        .current_dir(&f.home)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{hint}: {}", text(&o));
+    assert!(untouched(&f.dir));
+    assert!(!f.home.join("pwned").exists());
+}
+
+#[test]
+fn undo_hint_says_to_repeat_flags_it_cannot_print() {
+    let f = fixture(true);
+    let db = f.home.join("led\nger.db");
+    let grants = f.home.join(".config/mosaic/grants.toml");
+    let out = apply_with_files(&f, &db, &grants);
+    assert!(
+        out.contains("repeat the same --ledger and --grants"),
+        "{out}"
+    );
+}

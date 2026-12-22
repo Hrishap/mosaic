@@ -331,3 +331,28 @@ fn remove_refuses_ignored_files() {
     assert!(en.why_not.unwrap().contains("ignored"));
     assert_eq!(fs::read_to_string(wt.join(".env")).unwrap(), "SECRET=1");
 }
+
+/// `git status` omits edits under these index bits, so removal would delete them.
+fn assert_hidden_edit_survives(bit: &str) {
+    let f = fixture();
+    let wt = f.root.join("wt");
+    let id = add(&f, &wt, "feat").unwrap();
+    git(&wt, &["update-index", bit, "a.txt"]);
+    fs::write(wt.join("a.txt"), "hidden edit").unwrap();
+    assert_eq!(git(&wt, &["status", "--porcelain"]), "");
+    assert!(remove(&f, &wt).is_err());
+    assert_failed(&last(&f));
+    let r = f.ex.undo(id).unwrap();
+    assert!(r.undone.is_empty() && r.refused.len() == 1, "{r:?}");
+    assert_eq!(fs::read_to_string(wt.join("a.txt")).unwrap(), "hidden edit");
+}
+
+#[test]
+fn remove_refuses_assume_unchanged_edits() {
+    assert_hidden_edit_survives("--assume-unchanged");
+}
+
+#[test]
+fn remove_refuses_skip_worktree_edits() {
+    assert_hidden_edit_survives("--skip-worktree");
+}
