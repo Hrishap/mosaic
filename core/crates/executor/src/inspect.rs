@@ -61,20 +61,37 @@ pub fn records(repo: &Path) -> Result<Vec<Record>, ExecError> {
 /// Whether the `.git` file of the linked worktree at `path` leads into this
 /// project. Read before git runs there, or it reports another repository.
 pub fn links_into(path: &Path, project: &Path) -> bool {
+    let gitdir = git_dir(path).and_then(|g| g.canonicalize().ok());
+    gitdir.is_some_and(|g| g.parent() == Some(&project.join(".git/worktrees")))
+}
+
+/// The git folder of the worktree at `path`: its `.git` folder, or the one its
+/// `.git` file names. `None`: there is neither, or it could not be read.
+pub fn git_dir(path: &Path) -> Option<PathBuf> {
     let file = path.join(".git");
-    // A regular file only: a directory or symlink is something else, a FIFO would hang.
-    if !fs::symlink_metadata(&file).is_ok_and(|m| m.is_file()) {
-        return false;
+    let found = fs::symlink_metadata(&file).ok()?;
+    if found.is_dir() {
+        return Some(file);
     }
-    let Ok(text) = fs::read(&file) else {
-        return false;
-    };
+    // A regular file only: a symlink is something else, a FIFO would hang.
+    if !found.is_file() {
+        return None;
+    }
+    let text = fs::read(&file).ok()?;
     let text = text.strip_suffix(b"\n").unwrap_or(&text);
-    let Some(gitdir) = text.strip_prefix(b"gitdir: ") else {
-        return false;
+    let gitdir = text.strip_prefix(b"gitdir: ")?;
+    Some(path.join(OsStr::from_bytes(gitdir)))
+}
+
+/// Whether git is in the middle of something in the worktree at `path`. Cannot
+/// tell counts as unfinished.
+pub fn unfinished(path: &Path) -> bool {
+    let Some(dir) = git_dir(path) else {
+        return true;
     };
-    let gitdir = path.join(OsStr::from_bytes(gitdir)).canonicalize();
-    gitdir.is_ok_and(|g| g.parent() == Some(&project.join(".git/worktrees")))
+    UNFINISHED
+        .iter()
+        .any(|mark| exists(&dir.join(mark)) != Ok(false))
 }
 
 /// Whether the work tree at `root` has files marked assume-unchanged (lowercase

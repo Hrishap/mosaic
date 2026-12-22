@@ -667,7 +667,8 @@ fn branch_held_by_rebase_or_bisect_is_in_use() {
     let rebase: &[&str] = &["rebase", "main"];
     let apply: &[&str] = &["rebase", "--apply", "main"];
     let update_refs: &[&str] = &["rebase", "--update-refs", "main"];
-    let bisect: &[&str] = &["bisect", "start"];
+    // With revisions, so that HEAD detaches.
+    let bisect: &[&str] = &["bisect", "start", "HEAD", "HEAD~2"];
     for (op, held) in [
         (rebase, "feat"),
         (apply, "feat"),
@@ -706,4 +707,21 @@ fn branch_held_by_rebase_or_bisect_is_in_use() {
         assert_eq!(verdict(&r, &s_main), in_use, "{op:?}");
         assert_eq!(linked(&r, &s_gone), in_use, "{op:?}");
     }
+}
+
+#[test]
+fn unfinished_operation_is_not_offered_a_switch() {
+    let unfinished = Verdict::Cannot(Cannot::Unfinished);
+    // Begun on the saved branch itself, then switched off: it is not "in use".
+    let r = Repo::new();
+    let s = save(&r);
+    git(&r, &["bisect", "start"]);
+    git(&r, &["switch", "-q", "-c", "f"]);
+    assert_eq!(verdict(&r, &s), unfinished);
+
+    let (r, w, s) = saved_w();
+    r.git(&w, &["switch", "-q", "-c", "g"]);
+    assert!(matches!(linked(&r, &s), Verdict::Switch { .. }));
+    r.write(".git/worktrees/w/MERGE_HEAD", &head(&r));
+    assert_eq!(linked(&r, &s), unfinished);
 }

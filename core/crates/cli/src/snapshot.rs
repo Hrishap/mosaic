@@ -195,6 +195,7 @@ fn reason(why: &Cannot) -> String {
                            (assume-unchanged or skip-worktree)"
             .into(),
         Cannot::NowDetached => "HEAD is now detached; switching could strand commits".into(),
+        Cannot::Unfinished => "an unfinished merge, rebase or similar is in progress".into(),
         Cannot::WasDetached => "HEAD was detached when saved".into(),
         Cannot::NonUtf8Branch => "the branch name is not UTF-8".into(),
         Cannot::Moved { saved, now } => format!(

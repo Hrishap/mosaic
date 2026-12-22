@@ -5,7 +5,7 @@ use crate::{DirtyFile, Error, Head, Program, Snapshot, State, Worktree};
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::Class;
 use mosaic_executor::git;
-use mosaic_executor::inspect::{links_into, record_holds, records, Record};
+use mosaic_executor::inspect::{links_into, record_holds, records, unfinished, Record};
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::ErrorKind;
@@ -53,6 +53,7 @@ pub enum Cannot {
     Uncommitted,
     Hidden,
     NowDetached,
+    Unfinished,
     WasDetached,
     NonUtf8Branch,
     Moved { saved: String, now: String },
@@ -160,7 +161,7 @@ pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
         };
         report.worktrees.push(WorktreeReport {
             path: path.to_path_buf(),
-            verdict: verdict(was, is, &tip, &holder),
+            verdict: verdict(path, was, is, &tip, &holder),
             edits: was
                 .files
                 .iter()
@@ -348,6 +349,7 @@ fn not_checked(w: &Worktree, why: &str) -> WorktreeReport {
 }
 
 fn verdict(
+    path: &Path,
     was: &State,
     is: &State,
     tip: &dyn Fn(&OsStr) -> Option<String>,
@@ -367,6 +369,9 @@ fn verdict(
         let now = is.commit.clone();
         return cannot(Cannot::Moved { saved, now });
     }
+    if unfinished(path) {
+        return cannot(Cannot::Unfinished);
+    }
     if !is.files.is_empty() {
         return cannot(Cannot::Uncommitted);
     }
@@ -376,7 +381,7 @@ fn verdict(
     let Some(commit) = tip(branch) else {
         return cannot(Cannot::BranchGone { saved });
     };
-    if let Some(at) = holder(branch, None) {
+    if let Some(at) = holder(branch, Some(path)) {
         return cannot(Cannot::BranchInUse { at, saved });
     }
     let (Some(branch), Some(from)) = (branch.to_str(), from.to_str()) else {
