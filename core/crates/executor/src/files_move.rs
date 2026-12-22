@@ -108,7 +108,7 @@ fn create_parents(p: &Path) -> Result<usize, ExecError> {
 
 /// Remove up to `n` nearest ancestors of `p`. rmdir only, so a folder that has
 /// gained anything since stays, and so do those above it.
-pub(crate) fn remove_parents(p: &Path, n: usize) {
+fn remove_parents(p: &Path, n: usize) {
     for dir in p.ancestors().skip(1).take(n) {
         if fs::remove_dir(dir).is_err() {
             break;

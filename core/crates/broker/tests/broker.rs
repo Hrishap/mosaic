@@ -454,3 +454,20 @@ fn worktree_path_nonexistent_with_trailing_slash_plans_without_it() {
     let plan = f.broker.plan(vec![add_at(&f, &p)]).unwrap();
     assert_eq!(plan.items()[0].paths[1].1, f.root.join("wt"));
 }
+
+#[test]
+fn plan_rejects_nested_destinations() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    touch(&f.root.join("b"));
+    fs::create_dir(f.root.join("d")).unwrap();
+    let outer = mv(&f.root.join("b"), &f.root.join("d/new"));
+    let inner = mv(&f.root.join("a"), &f.root.join("d/new/x"));
+    for calls in [vec![inner.clone(), outer.clone()], vec![outer, inner]] {
+        let r = f.broker.plan(calls);
+        assert!(
+            matches!(r, Err(PlanError::CollidingDestinations(_))),
+            "{r:?}"
+        );
+    }
+}

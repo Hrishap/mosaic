@@ -1,7 +1,7 @@
 use mosaic_broker::grants::Grants;
 use mosaic_broker::{render_prompt, Approver, Broker};
 use mosaic_contracts::ToolCall;
-use mosaic_executor::{organise_plan, Executor, Rules};
+use mosaic_executor::{organise_plan, ExecError, Executor, Rules};
 use mosaic_ledger::Ledger;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -189,11 +189,13 @@ fn planning_and_declining_change_nothing_and_prompt_names_new_folders() {
             .plan(organise_plan(&f.dir, &rules()).unwrap())
             .unwrap();
     let prompt = render_prompt(&plan);
-    let new = f.dir.join("Documents/Finance");
-    assert!(
-        prompt.contains(&format!("creates folder: {}\n", new.display())),
-        "{prompt}"
+    let outer = f.dir.join("Documents");
+    let both = format!(
+        "   creates folder: {}\n   creates folder: {}\n",
+        outer.display(),
+        outer.join("Finance").display()
     );
+    assert!(prompt.contains(&both), "{prompt}");
     assert!(f.ex.run_plan(&plan, &mut No).is_err());
     assert_eq!(tree(&f.dir), before);
     assert!(f.ex.ledger().list().unwrap().is_empty());
@@ -295,4 +297,59 @@ fn undo_after_editing_one_file_refuses_only_that_step() {
     assert!(f.dir.join("a.pdf").exists() && f.dir.join("c.pdf").exists());
     // The edited file, and so its folder, stays.
     assert_eq!(fs::read(new.join("b.pdf")).unwrap(), b"edited");
+}
+
+#[test]
+fn undo_never_removes_a_grant_root_whatever_the_ledger_says() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().canonicalize().unwrap();
+    let (src, dst) = (root.join("src"), root.join("dst"));
+    fs::create_dir(&src).unwrap();
+    fs::create_dir(&dst).unwrap();
+    let gf = root.join("grants.toml");
+    fs::write(
+        &gf,
+        format!(
+            "[grants]\nmodify = [{:?}, {:?}]\n",
+            src.to_str().unwrap(),
+            dst.to_str().unwrap()
+        ),
+    )
+    .unwrap();
+    let db = root.join("ledger.db");
+    let g = Grants::load(&gf).unwrap();
+    let ex = Executor::new(Broker::new(g), Ledger::open(&db).unwrap());
+    write(&src, "a", "a");
+    let plan = ex
+        .broker()
+        .plan(vec![ToolCall::FilesMove {
+            from: src.join("a"),
+            to: dst.join("new/a"),
+        }])
+        .unwrap();
+    let id = ex.run_plan(&plan, &mut Yes).unwrap().done[0];
+    rusqlite::Connection::open(&db)
+        .unwrap()
+        .execute_batch(r#"UPDATE entries SET "after" = json_set("after", '$.created', 99)"#)
+        .unwrap();
+    let u = ex.undo(id).unwrap();
+    assert_eq!(u.undone, vec![id], "{u:?}");
+    assert!(!dst.join("new").exists());
+    assert!(dst.is_dir(), "grant root was removed");
+}
+
+#[test]
+fn symlink_planted_in_a_missing_folder_after_approval_is_refused() {
+    let f = fixture();
+    write(&f.dir, "a.pdf", "a");
+    fs::create_dir(f.dir.join("elsewhere")).unwrap();
+    let plan =
+        f.ex.broker()
+            .plan(organise_plan(&f.dir, &rules()).unwrap())
+            .unwrap();
+    let token = f.ex.broker().approve(&plan, &mut Yes).unwrap().remove(0);
+    std::os::unix::fs::symlink(f.dir.join("elsewhere"), f.dir.join("Documents")).unwrap();
+    assert!(matches!(f.ex.run(token), Err(ExecError::PathsChanged)));
+    assert!(f.dir.join("a.pdf").exists());
+    assert!(tree(&f.dir.join("elsewhere")).is_empty());
 }

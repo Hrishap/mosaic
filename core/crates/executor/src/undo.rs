@@ -85,7 +85,15 @@ impl Executor {
                 "from",
                 files_move::run(from, to, Some(&e.after)).map(|mut after| {
                     let made = e.after["created"].as_u64().unwrap_or(0);
-                    files_move::remove_parents(from, made as usize);
+                    // `created` is stored data, so each folder is re-checked. rmdir
+                    // only: a folder that gained anything stays, as do those above.
+                    for dir in from.ancestors().skip(1).take(made as usize) {
+                        if !self.broker.grants().may_remove_dir(dir)
+                            || std::fs::remove_dir(dir).is_err()
+                        {
+                            break;
+                        }
+                    }
                     after["path"] = args["to"].clone();
                     (json!({"path": args["from"]}), after)
                 }),

@@ -14,7 +14,7 @@ pub enum PlanError {
     Denied(usize, Denied),
     #[error("the same source is moved twice: {0}")]
     SameSource(PathBuf),
-    #[error("two moves share the destination {0}")]
+    #[error("two moves share or nest the destination {0}")]
     CollidingDestinations(PathBuf),
     #[error("moves are chained through {0}")]
     Chain(PathBuf),
@@ -112,9 +112,13 @@ pub(crate) fn plan(grants: &Grants, calls: Vec<ToolCall>) -> Result<Plan, PlanEr
             ToolCall::FilesMove { from, to } => {
                 let mut v = vec![("from", from.clone()), ("to", to.clone())];
                 // The approval must say that the move also makes folders.
-                if let Some(dir) = to.parent().filter(|d| !d.exists()) {
-                    v.push(("creates folder", dir.to_path_buf()));
-                }
+                let missing: Vec<_> = to.ancestors().skip(1).take_while(|d| !d.exists()).collect();
+                v.extend(
+                    missing
+                        .iter()
+                        .rev()
+                        .map(|d| ("creates folder", d.to_path_buf())),
+                );
                 v
             }
             ToolCall::WorktreeAdd { repo, path, .. } | ToolCall::WorktreeRemove { repo, path } => {
@@ -153,7 +157,7 @@ fn conflicts(items: &[PlanItem]) -> Result<(), PlanError> {
             if from == other_from {
                 return Err(PlanError::SameSource((*from).clone()));
             }
-            if to == other_to {
+            if to.starts_with(other_to) || other_to.starts_with(to) {
                 return Err(PlanError::CollidingDestinations((*to).clone()));
             }
             if to == other_from {

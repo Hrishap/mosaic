@@ -143,9 +143,37 @@ impl Grants {
 
     /// Like [`check_nofollow`](Self::check_nofollow) for a move destination, whose
     /// folders may not exist yet: the nearest existing ancestor is canonicalised
-    /// and the missing names (never `..`) are appended.
+    /// and the missing names (never `..`) are appended. Nothing beneath a protected
+    /// path is allowed, so no folder can be made where a protected file belongs.
     pub fn check_new(&self, class: Class, p: &Path) -> Result<PathBuf, Denied> {
-        self.check_with(class, p, resolve_new)
+        let canon = self.check_with(class, p, resolve_new)?;
+        for prot in &self.protected {
+            let bad = || Denied::ProtectedUnresolvable(prot.clone());
+            let followed = resolve(prot).map_err(|_| bad())?;
+            let leaf = resolve_leaf(prot).map_err(|_| bad())?;
+            if canon.starts_with(followed) || canon.starts_with(leaf) {
+                return Err(Denied::Protected(canon));
+            }
+        }
+        Ok(canon)
+    }
+
+    /// Whether undo may rmdir `p`: modifiable, and not itself a grant root.
+    pub fn may_remove_dir(&self, p: &Path) -> bool {
+        let r = &self.roots;
+        let is_root = [
+            &r.read,
+            &r.open,
+            &r.modify,
+            &r.destructive,
+            &r.external,
+            &r.privileged,
+        ]
+        .into_iter()
+        .flatten()
+        .filter_map(|root| std::fs::canonicalize(root).ok())
+        .any(|root| root == p);
+        !is_root && self.check_nofollow(Class::Modify, p).is_ok_and(|c| c == p)
     }
 
     fn check_with(

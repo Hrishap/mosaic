@@ -313,3 +313,16 @@ fn new_destination_allows_missing_folders_but_no_escape() {
     symlink(root.join("gone"), root.join("dangling")).unwrap();
     assert!(new(root.join("dangling/a/f")).is_err());
 }
+
+#[test]
+fn new_destination_beneath_a_protected_path_is_denied() {
+    let (_t, root, mut g) = setup();
+    g.protect(root.join("ledger.db"));
+    for p in ["ledger.db/x", "ledger.db/x/f"] {
+        let r = g.check_new(Class::Modify, &root.join(p));
+        assert!(matches!(r, Err(Denied::Protected(_))), "{p}: {r:?}");
+    }
+    assert!(g
+        .check_new(Class::Modify, &root.join("ledger.dbx/f"))
+        .is_ok());
+}
