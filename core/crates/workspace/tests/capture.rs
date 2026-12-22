@@ -1,11 +1,12 @@
 mod common;
 
 use common::Repo;
-use mosaic_workspace::{capture, Head, Snapshot, State};
+use mosaic_workspace::{capture, Head, Program, Snapshot, State};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::Path;
+use std::process::{Child, Command};
 
 fn hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
@@ -256,4 +257,29 @@ fn submodule_ignored_by_config_is_still_recorded() {
     r.write("mod/secret-name", "changed");
     let s = capture(&r.grants(), &r.dir).unwrap();
     assert_eq!(files(&s), [("mod".into(), None)]);
+}
+
+#[test]
+fn finds_a_running_child() {
+    struct Kill(Child);
+    impl Drop for Kill {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let r = Repo::new();
+    let _child = Kill(
+        Command::new("sleep")
+            .arg("30")
+            .current_dir(&r.dir)
+            .spawn()
+            .unwrap(),
+    );
+    let s = capture(&r.grants(), &r.dir).unwrap();
+    let sleep = Program {
+        name: "sleep".into(),
+        folder: r.dir.clone().into(),
+    };
+    assert_eq!(main_state(&s).programs, [sleep]);
 }

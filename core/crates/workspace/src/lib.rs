@@ -2,6 +2,7 @@
 //! Paths and names are `OsString` so non-UTF-8 bytes survive serde.
 
 mod capture;
+mod programs;
 mod store;
 
 pub use capture::capture;
@@ -54,7 +55,7 @@ pub struct DirtyFile {
     pub sha256: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Program {
     pub name: OsString,
     pub folder: OsString,

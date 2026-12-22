@@ -1,5 +1,6 @@
 //! What a project looks like now. Read commands only; file content is hashed, never kept.
 
+use crate::programs::programs;
 use crate::{DirtyFile, Error, Head, Snapshot, State, Worktree, VERSION};
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::Class;
@@ -12,7 +13,7 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
-/// Capture the project `dir` belongs to. Programs are left empty.
+/// Capture the project `dir` belongs to.
 pub fn capture(grants: &Grants, dir: &Path) -> Result<Snapshot, Error> {
     // Checked before git runs in it: repo-local config can run commands.
     let dir = grants.check(Class::Read, dir)?;
@@ -59,6 +60,14 @@ pub fn capture(grants: &Grants, dir: &Path) -> Result<Snapshot, Error> {
             path: path.clone().into_os_string(),
             state,
         });
+    }
+    // Every path is a root, so a program in an unchecked nested worktree is not counted for main.
+    let found = programs(Path::new("/proc"), &paths, std::process::id());
+    for (w, path) in worktrees.iter_mut().zip(&paths) {
+        if let Some(state) = &mut w.state {
+            let here = found.iter().filter(|(root, _)| root == path);
+            state.programs = here.map(|(_, p)| p.clone()).collect();
+        }
     }
     Ok(Snapshot {
         version: VERSION,
