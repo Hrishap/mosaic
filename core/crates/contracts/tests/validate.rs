@@ -1,0 +1,105 @@
+use mosaic_contracts::{parse, Class, ContractError, ToolCall};
+use serde_json::{json, Value};
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
+use std::path::PathBuf;
+
+fn mv() -> Value {
+    json!({"tool":"files.move","version":1,"args":{"from":"/a/x","to":"/b/x"}})
+}
+
+#[test]
+fn accepts_valid_move() {
+    let c = parse(&mv()).unwrap();
+    assert_eq!(
+        c,
+        ToolCall::FilesMove {
+            from: "/a/x".into(),
+            to: "/b/x".into()
+        }
+    );
+    assert_eq!(c.tool_name(), "files.move");
+}
+
+#[test]
+fn rejects_unknown_tool() {
+    let r = json!({"tool":"shell.run","version":1,"args":{}});
+    assert!(matches!(parse(&r), Err(ContractError::UnknownTool(_))));
+}
+
+#[test]
+fn rejects_unknown_field() {
+    let mut r = mv();
+    r["args"]["extra"] = json!(1);
+    assert!(matches!(parse(&r), Err(ContractError::Invalid(_))));
+}
+
+#[test]
+fn rejects_wrong_type() {
+    let r = json!({"tool":"files.move","version":1,"args":{"from":5,"to":"/b"}});
+    assert!(matches!(parse(&r), Err(ContractError::Invalid(_))));
+}
+
+#[test]
+fn rejects_missing_field() {
+    let r = json!({"tool":"files.move","version":1,"args":{"from":"/a"}});
+    assert!(matches!(parse(&r), Err(ContractError::Invalid(_))));
+}
+
+#[test]
+fn rejects_unknown_version() {
+    let r = json!({"tool":"files.move","version":2,"args":{"from":"/a","to":"/b"}});
+    assert!(matches!(parse(&r), Err(ContractError::UnknownVersion(_))));
+}
+
+#[test]
+fn class_and_reversible_per_tool() {
+    let add = parse(&json!({"tool":"git.worktree.add","version":1,
+        "args":{"repo":"/r","path":"/r/w","branch":"b"}}))
+    .unwrap();
+    let rm = parse(&json!({"tool":"git.worktree.remove","version":1,
+        "args":{"repo":"/r","path":"/r/w"}}))
+    .unwrap();
+    let m = parse(&mv()).unwrap();
+    assert_eq!((m.class(), m.reversible()), (Class::Modify, true));
+    assert_eq!((add.class(), add.reversible()), (Class::Modify, true));
+    assert_eq!((rm.class(), rm.reversible()), (Class::Destructive, false));
+}
+
+#[test]
+fn hash_is_stable_across_key_order() {
+    let a: Value =
+        serde_json::from_str(r#"{"tool":"files.move","version":1,"args":{"from":"/a","to":"/b"}}"#)
+            .unwrap();
+    let b: Value =
+        serde_json::from_str(r#"{"args":{"to":"/b","from":"/a"},"version":1,"tool":"files.move"}"#)
+            .unwrap();
+    let (ha, hb) = (parse(&a).unwrap().hash(), parse(&b).unwrap().hash());
+    assert_eq!(ha, hb);
+    assert_eq!(ha.len(), 64);
+}
+
+#[test]
+fn non_utf8_path_survives() {
+    let bad = PathBuf::from(OsString::from_vec(vec![b'/', b'a', 0xff, 0xfe, b'z']));
+    let call = ToolCall::FilesMove {
+        from: bad.clone(),
+        to: "/b".into(),
+    };
+    let raw = call.to_json();
+    assert_eq!(raw["args"]["from"], json!({"bytes":[47,97,255,254,122]}));
+    let back = parse(&raw).unwrap();
+    assert_eq!(back, call);
+    assert_eq!(back.hash(), call.hash());
+    match back {
+        ToolCall::FilesMove { from, .. } => assert_eq!(from, bad),
+        _ => unreachable!(),
+    }
+}
+
+#[test]
+fn rejects_non_integer_path_byte() {
+    let mut r = mv();
+    r["args"]["from"] = json!({"bytes": [47, 97.0]});
+    assert!(matches!(parse(&r), Err(ContractError::Invalid(_))));
+}

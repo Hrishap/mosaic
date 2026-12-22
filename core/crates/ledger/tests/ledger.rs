@@ -1,0 +1,116 @@
+use mosaic_contracts::{parse, Class, GroupId, ToolCall};
+use mosaic_ledger::{EntryId, Ledger, Outcome, Status};
+use serde_json::json;
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
+use std::path::PathBuf;
+
+fn mv(a: &str, b: &str) -> ToolCall {
+    ToolCall::FilesMove {
+        from: a.into(),
+        to: b.into(),
+    }
+}
+
+fn done() -> Outcome {
+    Outcome {
+        status: Status::Done,
+        before: json!({"at": "/a"}),
+        after: json!({"at": "/b"}),
+        can_undo: true,
+        why_not: None,
+    }
+}
+
+fn open() -> (tempfile::TempDir, Ledger) {
+    let dir = tempfile::tempdir().unwrap();
+    let l = Ledger::open(&dir.path().join("l.db")).unwrap();
+    (dir, l)
+}
+
+#[test]
+fn begin_writes_intent_before_finish() {
+    let (_d, l) = open();
+    let id = l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    let e = &l.list().unwrap()[0];
+    assert_eq!(e.id, id);
+    assert_eq!(e.status, Status::Intent);
+    assert_eq!(e.tool, "files.move");
+    assert_eq!(e.class, Class::Modify);
+    assert_eq!(e.group_id, GroupId::new(1));
+    assert!(!e.undone && !e.can_undo);
+}
+
+#[test]
+fn finish_records_outcome() {
+    let (_d, l) = open();
+    let id = l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    l.finish(id, done()).unwrap();
+    let e = &l.list().unwrap()[0];
+    assert_eq!(e.status, Status::Done);
+    assert_eq!(e.before, json!({"at": "/a"}));
+    assert_eq!(e.after, json!({"at": "/b"}));
+    assert!(e.can_undo);
+    // a finished entry is never overwritten
+    assert!(l.finish(id, done()).is_err());
+}
+
+#[test]
+fn ids_are_sequential_ah_format() {
+    let (_d, l) = open();
+    let a = l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    let b = l.begin(GroupId::new(1), &mv("/b", "/c")).unwrap();
+    assert_eq!(a.to_string(), "AH-0001");
+    assert_eq!(b.to_string(), "AH-0002");
+    assert_eq!("AH-0002".parse::<EntryId>().unwrap(), b);
+    assert!("X-1".parse::<EntryId>().is_err());
+    assert_eq!(EntryId::new(12345).to_string(), "AH-12345");
+    assert_eq!(l.entries_in_group(GroupId::new(2)).unwrap().len(), 0);
+    assert_eq!(l.entries_in_group(GroupId::new(1)).unwrap().len(), 2);
+}
+
+#[test]
+fn interrupted_rows_found_on_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("l.db");
+    let id = {
+        let l = Ledger::open(&p).unwrap();
+        l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap()
+    };
+    let l = Ledger::open(&p).unwrap();
+    let r = l.recover_interrupted().unwrap();
+    assert_eq!(r.len(), 1);
+    assert_eq!(r[0].id, id);
+    assert_eq!(r[0].status, Status::Interrupted);
+    assert!(l.recover_interrupted().unwrap().is_empty());
+}
+
+#[test]
+fn mark_undone_sets_flag() {
+    let (_d, l) = open();
+    let id = l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    l.finish(id, done()).unwrap();
+    l.mark_undone(id).unwrap();
+    assert!(l.list().unwrap()[0].undone);
+    assert!(l.mark_undone(id).is_err());
+    let id2 = l.begin(GroupId::new(1), &mv("/c", "/d")).unwrap();
+    let mut o = done();
+    o.can_undo = false;
+    o.why_not = Some("gone".into());
+    l.finish(id2, o).unwrap();
+    assert!(l.mark_undone(id2).is_err());
+    assert_eq!(l.list().unwrap()[1].why_not.as_deref(), Some("gone"));
+}
+
+#[test]
+fn survives_non_utf8_args() {
+    let (_d, l) = open();
+    let bad = PathBuf::from(OsString::from_vec(vec![b'/', b'a', 0xff, 0xfe]));
+    let call = ToolCall::FilesMove {
+        from: bad,
+        to: "/ok".into(),
+    };
+    l.begin(GroupId::new(1), &call).unwrap();
+    let e = &l.list().unwrap()[0];
+    assert_eq!(parse(&e.args).unwrap(), call);
+}

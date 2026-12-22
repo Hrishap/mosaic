@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "files.move v1",
+  "description": "Move one file; never overwrites. Paths are a JSON string when valid UTF-8, otherwise an object {\"bytes\":[0-255,...]} holding the raw Linux path bytes.",
+  "type": "object",
+  "$defs": { "path": { "oneOf":[{"type":"string"},{"type":"object","properties":{"bytes":{"type":"array","items":{"type":"integer","minimum":0,"maximum":255}}},"required":["bytes"],"additionalProperties":false}] } },
+  "properties": {
+    "tool": { "const": "files.move" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": { "from": {"$ref":"#/$defs/path"}, "to": {"$ref":"#/$defs/path"} },
+      "required": ["from", "to"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

@@ -1,0 +1,18 @@
+[package]
+name = "mosaic-executor"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mosaic-broker = { version = "0.1.0", path = "../broker" }
+mosaic-contracts = { version = "0.1.0", path = "../contracts" }
+mosaic-ledger = { version = "0.1.0", path = "../ledger" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+tempfile = "3.27.0"
