@@ -1,0 +1,157 @@
+use std::fs;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+use tempfile::TempDir;
+
+struct Fx {
+    _t: TempDir,
+    home: PathBuf,
+    repo: PathBuf,
+}
+
+/// A temp HOME with a one-commit repository on `main` and, if `granted`, a read grant.
+fn fixture(granted: bool) -> Fx {
+    let t = tempfile::tempdir().unwrap();
+    let home = t.path().canonicalize().unwrap();
+    let repo = home.join("repo");
+    fs::create_dir(&repo).unwrap();
+    let f = Fx { _t: t, home, repo };
+    git(&f, &["init", "-q", "-b", "main"]);
+    fs::write(f.repo.join("a.txt"), "hi").unwrap();
+    git(&f, &["add", "."]);
+    git(&f, &["commit", "-q", "-m", "init"]);
+    if granted {
+        let conf = f.home.join(".config/mosaic");
+        fs::create_dir_all(&conf).unwrap();
+        let text = format!("[grants]\nread = [{:?}]\n", f.home.to_str().unwrap());
+        fs::write(conf.join("grants.toml"), text).unwrap();
+    }
+    f
+}
+
+fn git(f: &Fx, args: &[&str]) -> String {
+    let o = Command::new("git")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .arg("-C")
+        .arg(&f.repo)
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "git {args:?}: {}", text(&o));
+    String::from_utf8_lossy(&o.stdout).into_owned()
+}
+
+fn mosaic(f: &Fx, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .args(args)
+        .env("HOME", &f.home)
+        .output()
+        .unwrap()
+}
+
+fn text(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr)
+}
+
+fn ok(f: &Fx, args: &[&str]) -> String {
+    let o = mosaic(f, args);
+    assert!(o.status.success(), "{args:?}: {}", text(&o));
+    text(&o)
+}
+
+fn fails(f: &Fx, args: &[&str]) -> String {
+    let o = mosaic(f, args);
+    assert_eq!(o.status.code(), Some(1), "{args:?}: {}", text(&o));
+    text(&o)
+}
+
+#[test]
+fn save_list_plan() {
+    let f = fixture(true);
+    let repo = f.repo.to_str().unwrap();
+    let out = ok(&f, &["snapshot", "save", repo, "--name", "before lunch"]);
+    assert!(out.contains("saved S-0001"), "{out}");
+    let list = ok(&f, &["snapshot", "list"]);
+    for part in ["S-0001", "before lunch", repo] {
+        assert!(list.contains(part), "{list}");
+    }
+    let same = ok(&f, &["plan", "restore", "S-0001"]);
+    assert!(same.contains("branch and commit unchanged"), "{same}");
+
+    git(&f, &["switch", "-q", "-c", "f"]);
+    let out = ok(&f, &["plan", "restore", "S-0001"]);
+    assert!(out.contains("can rebuild: switch f -> main"), "{out}");
+    assert!(out.contains("Nothing was changed."), "{out}");
+    assert!(
+        out.trim_end()
+            .ends_with("unsaved text inside programs is never captured."),
+        "{out}"
+    );
+    assert_eq!(git(&f, &["branch", "--show-current"]).trim(), "f");
+}
+
+#[test]
+fn default_name_is_a_utc_time() {
+    let f = fixture(true);
+    ok(&f, &["snapshot", "save", f.repo.to_str().unwrap()]);
+    let list = ok(&f, &["snapshot", "list"]);
+    let name = list.split_once("S-0001 ").expect("a row").1;
+    let shape: String = name
+        .chars()
+        .take(20)
+        .map(|c| if c.is_ascii_digit() { '0' } else { c })
+        .collect();
+    assert_eq!(shape, "0000-00-00 00:00 UTC", "{list}");
+}
+
+#[test]
+fn hostile_names_are_escaped() {
+    let f = fixture(true);
+    fs::write(f.repo.join("x\nS-9999 forged"), "x").unwrap();
+    let repo = f.repo.to_str().unwrap();
+    ok(
+        &f,
+        &["snapshot", "save", repo, "--name", "n\nS-9999 forged"],
+    );
+    for args in [&["snapshot", "list"][..], &["plan", "restore", "S-0001"]] {
+        let out = ok(&f, args);
+        assert!(out.contains("\\x0aS-9999"), "{out}");
+        assert!(!out.lines().any(|l| l.starts_with("S-9999")), "{out}");
+    }
+}
+
+#[test]
+fn unknown_id() {
+    let f = fixture(true);
+    let out = fails(&f, &["plan", "restore", "S-0009"]);
+    assert!(out.contains("no snapshot S-0009"), "{out}");
+    assert!(ok(&f, &["snapshot", "list"]).contains("no snapshots saved"));
+    assert!(!f.home.join(".local").exists(), "no database");
+    ok(&f, &["snapshot", "save", f.repo.to_str().unwrap()]);
+    let out = fails(&f, &["plan", "restore", "S-0009"]);
+    assert!(out.contains("no snapshot S-0009"), "{out}");
+}
+
+#[test]
+fn no_grants() {
+    let f = fixture(false);
+    let repo = f.repo.to_str().unwrap();
+    for args in [
+        &["snapshot", "save", repo][..],
+        &["plan", "restore", "S-0001"],
+    ] {
+        let out = fails(&f, args);
+        assert!(out.contains("everything is denied"), "{out}");
+    }
+    assert!(!f.home.join(".local").exists(), "no database");
+}
+
+#[test]
+fn apply_restore_refused() {
+    let f = fixture(true);
+    let out = fails(&f, &["apply", "restore", "S-0001"]);
+    assert!(out.contains("restore can only be planned for now"), "{out}");
+    assert!(!f.home.join(".local").exists(), "no database");
+}

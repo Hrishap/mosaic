@@ -62,5 +62,10 @@ fn unknown_version_is_an_error() {
     let mut s = snap();
     s.version = 2;
     let id = store.save("one", 10, &s).unwrap();
-    assert!(matches!(store.get(id), Err(Error::Version(2))));
+    match store.get(id) {
+        Err(Error::Row(at, why)) => assert!(at == id && matches!(*why, Error::Version(2))),
+        other => panic!("{other:?}"),
+    }
+    let all = store.list().unwrap_err().to_string();
+    assert!(all.starts_with("snapshot S-0001:"), "{all}");
 }

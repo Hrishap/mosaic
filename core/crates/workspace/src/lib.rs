@@ -79,4 +79,6 @@ pub enum Error {
     Io(PathBuf, std::io::Error),
     #[error("unsupported snapshot version: {0}")]
     Version(u32),
+    #[error("snapshot {0}: {1}")]
+    Row(SnapId, Box<Error>),
 }

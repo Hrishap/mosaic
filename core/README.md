@@ -1,7 +1,8 @@
 # MOSAIC trust core
 
-Track B, slice 1: a headless Rust core where file actions run only after typed
-approval, are recorded in a ledger, and can be undone. No model, UI or daemon.
+Track B: a headless Rust core where file actions run only after typed approval,
+are recorded in a ledger, and can be undone. It can also save a snapshot of a Git
+project and report what has changed since. No model, UI or daemon.
 
 | Crate | Job |
 |---|---|
@@ -9,6 +10,7 @@ approval, are recorded in a ledger, and can be undone. No model, UI or daemon.
 | `broker` | Path grants, planning, the approval prompt and single-use tokens |
 | `executor` | Runs only approved calls; undo |
 | `ledger` | SQLite history of every action |
+| `workspace` | Project snapshots and the restore report; reads only |
 | `cli` | The `mosaic` command |
 
 ## Not yet a security boundary
@@ -25,11 +27,32 @@ approval, are recorded in a ledger, and can be undone. No model, UI or daemon.
 ## Other limits
 
 - Linux only.
-- The CLI offers one job, `organise`. `git.worktree.add` and `git.worktree.remove`
+- The CLI changes files through one job, `organise`. `git.worktree.add` and `git.worktree.remove`
   exist in the library and can appear in history, but no command creates them.
 - `files.move` moves files and symlinks, never folders, never overwrites, and
   refuses to move across filesystems.
 - Undo refuses a file that changed after it was moved, or whose old name is taken.
+
+## Snapshots
+
+    cargo run -p mosaic-cli -- snapshot save DIR [--name NAME]
+    cargo run -p mosaic-cli -- snapshot list
+    cargo run -p mosaic-cli -- plan restore S-0001
+
+`plan restore` says what is unchanged, what could be rebuilt, what cannot come
+back and why, and what is new. **Nothing is rebuilt yet:** `apply restore` is
+refused. `tests/demo-workspace.sh` shows it on a throwaway repository.
+
+- Saving and reporting need `read` on the repository and on each worktree. A
+  worktree outside it is "not checked".
+- A snapshot holds paths, branches, commits, and a hash of each uncommitted or
+  untracked file, never its content. Ignored files are not recorded.
+- Programs are recorded by name and folder only, never arguments or environment.
+  "Not found" means no process of that name was seen in that folder.
+- Git's own settings still apply while status is read: repository-local config
+  (for example `filter.*.clean`) can run commands. Only grant `read` on
+  repositories whose `.git/config` you trust.
+- Snapshots share the ledger's database file. There is no delete command yet.
 
 ## Setup
 
@@ -46,7 +69,8 @@ From this directory:
 
 It makes a temporary home with 20 mixed files, then plans, applies (piping
 `yes`), lists history, undoes the group and fails unless every file and folder is
-as before. It does not touch your files, ledger or grants.
+as before. It does not touch your files, ledger or grants. The snapshot demo is
+`bash tests/demo-workspace.sh`.
 
 ## Using it
 

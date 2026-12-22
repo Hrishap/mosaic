@@ -93,12 +93,16 @@ impl Store {
         let mut rows = st.query(p)?;
         let mut out = Vec::new();
         while let Some(r) = rows.next()? {
-            out.push(Stored {
-                id: SnapId(r.get::<_, i64>(0)? as u64),
-                name: r.get(1)?,
-                time: r.get(2)?,
-                snapshot: decode(&r.get::<_, String>(3)?)?,
-            });
+            let id = SnapId(r.get::<_, i64>(0)? as u64);
+            let row = || -> Result<Stored, Error> {
+                Ok(Stored {
+                    id,
+                    name: r.get(1)?,
+                    time: r.get(2)?,
+                    snapshot: decode(&r.get::<_, String>(3)?)?,
+                })
+            };
+            out.push(row().map_err(|e| Error::Row(id, Box::new(e)))?);
         }
         Ok(out)
     }

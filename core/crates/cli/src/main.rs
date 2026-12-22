@@ -1,4 +1,4 @@
-//! `mosaic`: plan, approve, run and undo file moves from a terminal.
+//! `mosaic`: plan, approve, run and undo file moves, and save project snapshots.
 //!
 //! Filenames are untrusted: every path and error goes through [`show`] or
 //! [`escape`] before it is printed.
@@ -9,6 +9,7 @@ use mosaic_broker::{escape, render_prompt, Approver, Broker, Plan, PlanError};
 use mosaic_contracts::{GroupId, ToolCall};
 use mosaic_executor::{organise_plan, Executor, Rules, UndoReport};
 use mosaic_ledger::{EntryId, Ledger};
+use mosaic_workspace::SnapId;
 use std::error::Error;
 use std::ffi::OsString;
 use std::fs::{self, File, TryLockError};
@@ -29,6 +30,8 @@ macro_rules! complain {
         let _ = writeln!(std::io::stderr(), $($t)*);
     }};
 }
+
+mod snapshot;
 
 /// Organise files, only after you approve, with history and undo.
 #[derive(Parser)]
@@ -52,6 +55,9 @@ enum Cmd {
     /// Show what would change, then do it if you type "yes"
     #[command(subcommand)]
     Apply(Job),
+    /// Save or list what a Git project looked like
+    #[command(subcommand)]
+    Snapshot(snapshot::SnapshotCmd),
     /// List recorded actions
     History,
     /// Reverse one action or a whole group
@@ -69,7 +75,14 @@ enum Job {
         #[arg(long)]
         rules: PathBuf,
     },
+    /// Compare a project with a saved snapshot (plan only, for now)
+    Restore {
+        /// Snapshot id, such as S-0001
+        id: SnapId,
+    },
 }
+
+const PLAN_ONLY: &str = "restore can only be planned for now";
 
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -165,6 +178,7 @@ fn run(cli: Cli) -> Outcome {
                 .collect();
             apply(&db, &grants, job, &given)
         }
+        Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),
         Cmd::History => history(&db),
         Cmd::Undo(t) => undo(&db, &grants, t),
     }
@@ -253,7 +267,9 @@ fn describe(args: &serde_json::Value) -> String {
 
 /// `None` when no file matched a rule.
 fn planned(broker: &Broker, job: Job) -> Result<Option<Plan>, Box<dyn Error>> {
-    let Job::Organise { dir, rules } = job;
+    let Job::Organise { dir, rules } = job else {
+        return Err(PLAN_ONLY.into());
+    };
     let text = fs::read(&rules).map_err(|e| format!("cannot read {}: {e}", rules.display()))?;
     let calls = organise_plan(&std::path::absolute(dir)?, &Rules::parse(&text)?)?;
     match broker.plan(calls) {
@@ -270,6 +286,9 @@ fn plan(db: &Path, grants: &Path, job: Job) -> Outcome {
     let Some(g) = load_grants(grants, db)? else {
         return Ok(false);
     };
+    if let Job::Restore { id } = job {
+        return snapshot::plan_restore(db, &g, id);
+    }
     if let Some(p) = planned(&Broker::new(g), job)? {
         say!("{}", render_prompt(&p).trim_end());
         say!("Nothing was changed.");
@@ -315,6 +334,9 @@ fn undo_hint(group: u64, flags: &[(&str, &Path)]) -> String {
 }
 
 fn apply(db: &Path, grants: &Path, job: Job, flags: &[(&str, &Path)]) -> Outcome {
+    if matches!(job, Job::Restore { .. }) {
+        return Err(PLAN_ONLY.into());
+    }
     // Checked first so a missing grants file leaves no ledger behind.
     if load_grants(grants, db)?.is_none() {
         return Ok(false);

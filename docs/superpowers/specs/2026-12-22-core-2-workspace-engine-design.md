@@ -61,7 +61,7 @@ A `snapshots` table in the ledger database file (docs/08), with a version number
 | worktree | missing, branch exists and is free | **rebuild: add worktree** |
 | worktree | missing, branch deleted, or checked out elsewhere | cannot: says which, and the saved commit |
 | worktree | missing, was detached, or parent folder gone | cannot |
-| worktree | missing, but Git's leftover record of it is locked, names another branch or detached commit, has staged changes or an unfinished merge or rebase | cannot: clearing it would discard that |
+| worktree | missing, but Git's leftover record of it is locked, names another branch or detached commit, has staged changes (its index differs from both its HEAD and the saved commit), an unfinished merge or rebase, submodule repositories, private refs, or commits no branch holds | cannot: clearing it would discard that |
 | worktree | other branch, nothing uncommitted, saved branch exists and is free | **rebuild: switch branch** |
 | worktree | other branch, anything uncommitted or untracked | cannot: commit or stash first |
 | worktree | other branch, now detached | cannot: switching could strand commits |
