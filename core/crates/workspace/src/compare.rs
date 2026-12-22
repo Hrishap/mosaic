@@ -6,10 +6,10 @@ use mosaic_broker::grants::Grants;
 use mosaic_contracts::Class;
 use mosaic_executor::git;
 use mosaic_executor::inspect::{links_into, record_holds, records, Record};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::ErrorKind;
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,19 +127,17 @@ pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
             (name == branch.as_bytes()).then(|| String::from_utf8_lossy(&l[..at]).into_owned())
         })
     };
-    // shortcut: a branch held by a rebase in another worktree is not seen; `git switch` refuses it.
-    let holder = |branch: &OsStr| {
-        records
-            .iter()
-            .find(|r| r.branch.as_deref() == Some(branch))
-            .map(|r| r.path.clone())
-    };
+    let busy = busy(project);
+    let holder = |branch: &OsStr, except: Option<&Path>| holder(&records, &busy, branch, except);
     for w in &saved.worktrees {
         let path = Path::new(&w.path);
         let current = now.worktrees.iter().find(|c| c.path == w.path);
         // The main folder is the project, already known to be there.
         let away = (path != project)
-            .then(|| away(grants, project, w, current.is_some(), &records, &tip))
+            .then(|| {
+                let registered = current.is_some();
+                away(grants, project, w, registered, &records, &tip, &holder)
+            })
             .flatten();
         if let Some(verdict) = away {
             report.worktrees.push(gone(w, verdict));
@@ -188,6 +186,70 @@ pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
     Ok(report)
 }
 
+/// The worktree, other than `except`, that has `branch` checked out or in use.
+fn holder(
+    records: &[Record],
+    busy: &[(PathBuf, OsString)],
+    branch: &OsStr,
+    except: Option<&Path>,
+) -> Option<PathBuf> {
+    let checked_out = records.iter().filter_map(|r| {
+        let name = r.branch.as_deref()?;
+        Some((r.path.as_path(), name))
+    });
+    let in_use = busy.iter().map(|(p, b)| (p.as_path(), b.as_os_str()));
+    checked_out
+        .chain(in_use)
+        .find(|(p, b)| *b == branch && Some(*p) != except)
+        .map(|(p, _)| p.to_path_buf())
+}
+
+/// Branches held by a rebase or bisect, with the worktree holding each. Such a
+/// worktree is listed as detached. Unreadable files are skipped: this only
+/// informs the report, and git itself refuses a held branch.
+fn busy(project: &Path) -> Vec<(PathBuf, OsString)> {
+    // A regular file only: a FIFO would hang.
+    let read = |file: PathBuf| {
+        fs::symlink_metadata(&file)
+            .is_ok_and(|m| m.is_file())
+            .then(|| fs::read(&file).ok())
+            .flatten()
+    };
+    let git_dir = project.join(".git");
+    let linked = fs::read_dir(git_dir.join("worktrees"))
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            let folder = e.ok()?.path();
+            let text = read(folder.join("gitdir"))?;
+            let text = text.strip_suffix(b"\n").unwrap_or(&text);
+            // Relative with `worktree.useRelativePaths`.
+            let dot_git = folder.join(OsStr::from_bytes(text));
+            let path = dot_git.parent()?;
+            let path = path.canonicalize().unwrap_or_else(|_| path.into());
+            Some((path, folder))
+        });
+    let mut busy = Vec::new();
+    for (path, folder) in linked.chain([(project.to_path_buf(), git_dir.clone())]) {
+        for (file, prefix) in [
+            ("rebase-merge/head-name", "refs/heads/"),
+            ("rebase-apply/head-name", "refs/heads/"),
+            ("rebase-merge/update-refs", "refs/heads/"),
+            // Holds the short name.
+            ("BISECT_START", ""),
+        ] {
+            let text = read(folder.join(file)).unwrap_or_default();
+            let names = text
+                .split(|b| *b == b'\n')
+                .filter_map(|l| l.strip_prefix(prefix.as_bytes()));
+            for name in names.filter(|n| !n.is_empty()) {
+                busy.push((path.clone(), OsString::from_vec(name.to_vec())));
+            }
+        }
+    }
+    busy
+}
+
 /// The verdict for a linked worktree that is not where it was. `None`: this
 /// project's worktree is there, to be compared as usual.
 fn away(
@@ -197,6 +259,7 @@ fn away(
     registered: bool,
     records: &[Record],
     tip: &dyn Fn(&OsStr) -> Option<String>,
+    holder: &dyn Fn(&OsStr, Option<&Path>) -> Option<PathBuf>,
 ) -> Option<Verdict> {
     let path = Path::new(&w.path);
     let not_checked = |why: &str| Some(Verdict::NotChecked(why.into()));
@@ -244,11 +307,7 @@ fn away(
             Err(()) => return not_checked("git's record of it could not be read"),
         }
     }
-    // shortcut: as for a switch, a branch held by a rebase elsewhere is not seen.
-    let other = records
-        .iter()
-        .find(|r| r.path != path && r.branch.as_deref() == Some(branch));
-    if let Some(at) = other.map(|r| r.path.clone()) {
+    if let Some(at) = holder(branch, Some(path)) {
         return cannot(Cannot::BranchInUse { at, saved });
     }
     let Some(branch) = branch.to_str() else {
@@ -292,7 +351,7 @@ fn verdict(
     was: &State,
     is: &State,
     tip: &dyn Fn(&OsStr) -> Option<String>,
-    holder: &dyn Fn(&OsStr) -> Option<PathBuf>,
+    holder: &dyn Fn(&OsStr, Option<&Path>) -> Option<PathBuf>,
 ) -> Verdict {
     if was.head == is.head && was.commit == is.commit {
         return Verdict::Unchanged;
@@ -317,7 +376,7 @@ fn verdict(
     let Some(commit) = tip(branch) else {
         return cannot(Cannot::BranchGone { saved });
     };
-    if let Some(at) = holder(branch) {
+    if let Some(at) = holder(branch, None) {
         return cannot(Cannot::BranchInUse { at, saved });
     }
     let (Some(branch), Some(from)) = (branch.to_str(), from.to_str()) else {
@@ -365,6 +424,16 @@ fn edit(root: &Path, f: &DirtyFile, listed: &[DirtyFile], advanced: bool) -> Edi
         Some(h) => Some(Some(h.clone())),
         None => f.status.contains('D').then_some(None),
     };
+    // A staged delete can be unstaged with the file left as it was.
+    if f.status == "D " {
+        return if listed.iter().any(|l| l.path == f.path && l.status == "D ") {
+            Edit::Kept
+        } else if advanced && in_head(root, &f.path, false) {
+            Edit::Committed
+        } else {
+            Edit::Gone
+        };
+    }
     let full = root.join(&f.path);
     let is = match hash(&full) {
         Some(h) => Some(Some(h)),
