@@ -16,15 +16,20 @@ use std::path::{Path, PathBuf};
 pub fn capture(grants: &Grants, dir: &Path) -> Result<Snapshot, Error> {
     // Checked before git runs in it: repo-local config can run commands.
     let dir = grants.check(Class::Read, dir)?;
+    let not_plain = || {
+        Error::Refused("not a plain git project (bare, submodule or separate git directory)".into())
+    };
+    // A symlinked `.git` would answer for whatever repository it points at.
+    let top = line(run(&dir, &["rev-parse", "--show-toplevel"])?);
+    let dot_git = Path::new(OsStr::from_bytes(&top)).join(".git");
+    if fs::symlink_metadata(dot_git).map_or(true, |m| m.is_symlink()) {
+        return Err(not_plain());
+    }
     let mut records = records(&dir)?;
     let main = records
         .first()
-        .filter(|r| r.path.join(".git").is_dir())
-        .ok_or_else(|| {
-            Error::Refused(
-                "not a plain git project (bare, submodule or separate git directory)".into(),
-            )
-        })?;
+        .filter(|r| fs::symlink_metadata(r.path.join(".git")).is_ok_and(|m| m.is_dir()))
+        .ok_or_else(not_plain)?;
     let project = grants.check(Class::Read, &main.path)?;
     if main.commit.bytes().all(|b| b == b'0') {
         return Err(Error::Refused("repository has no commits yet".into()));
@@ -44,8 +49,7 @@ pub fn capture(grants: &Grants, dir: &Path) -> Result<Snapshot, Error> {
         let state = if i == 0 {
             Some(state(&project, &paths)?)
         } else if grants.check(Class::Read, path).is_ok_and(|c| &c == path)
-            // A linked worktree has a `.git` file; a directory is some other repository.
-            && !path.join(".git").is_dir()
+            && links_into(path, &project)
         {
             state(path, &paths).ok()
         } else {
@@ -61,6 +65,25 @@ pub fn capture(grants: &Grants, dir: &Path) -> Result<Snapshot, Error> {
         project: project.into_os_string(),
         worktrees,
     })
+}
+
+/// Whether the `.git` file of the linked worktree at `path` leads into this
+/// project. Read before git runs there, or it reports another repository.
+fn links_into(path: &Path, project: &Path) -> bool {
+    let file = path.join(".git");
+    // A regular file only: a directory or symlink is something else, a FIFO would hang.
+    if !fs::symlink_metadata(&file).is_ok_and(|m| m.is_file()) {
+        return false;
+    }
+    let Ok(text) = fs::read(&file) else {
+        return false;
+    };
+    let text = line(text);
+    let Some(gitdir) = text.strip_prefix(b"gitdir: ") else {
+        return false;
+    };
+    let gitdir = path.join(OsStr::from_bytes(gitdir)).canonicalize();
+    gitdir.is_ok_and(|g| g.parent() == Some(&project.join(".git/worktrees")))
 }
 
 /// One entry of git's worktree list.
@@ -131,16 +154,25 @@ pub(crate) fn state(path: &Path, others: &[PathBuf]) -> Result<State, Error> {
     }
     let commit = line(run(path, &["rev-parse", "HEAD"])?);
     let head = line(run(path, &["rev-parse", "--symbolic-full-name", "HEAD"])?);
-    let status = run(
-        path,
-        &[
-            "status",
-            "--porcelain",
-            "-z",
-            "--untracked-files=all",
-            "--no-renames",
-        ],
-    )?;
+    let args = [
+        "status",
+        "--porcelain",
+        "-z",
+        "--untracked-files=all",
+        "--no-renames",
+        // Config can otherwise hide a modified submodule.
+        "--ignore-submodules=none",
+    ]
+    .map(OsStr::new);
+    let (status, warnings) = git::run_with_stderr(path, &args)?;
+    // git exits 0 here, leaving the folder's files out.
+    let warnings = String::from_utf8_lossy(&warnings);
+    if let Some(w) = warnings
+        .lines()
+        .find(|l| l.starts_with("warning: could not open directory"))
+    {
+        return Err(Error::Refused(w.into()));
+    }
     let mut files = Vec::new();
     for entry in status.split(|b| *b == 0).filter(|e| e.len() > 3) {
         let (code, name) = (&entry[..2], Path::new(OsStr::from_bytes(&entry[3..])));

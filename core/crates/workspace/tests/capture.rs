@@ -4,7 +4,7 @@ use common::Repo;
 use mosaic_workspace::{capture, Head, Snapshot, State};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::Path;
 
 fn hex(bytes: &[u8]) -> String {
@@ -170,4 +170,90 @@ fn refuses() {
     r.git(&sup, &["init", "-q"]);
     r.git(&sup, &["submodule", "add", "-q", src, "mod"]);
     err(&sup.join("mod"));
+}
+
+/// A repository beside the project, outside a grant on the project.
+fn other_repo(r: &Repo) -> std::path::PathBuf {
+    let other = r.tmp.path().canonicalize().unwrap().join("other");
+    fs::create_dir(&other).unwrap();
+    r.git(&other, &["init", "-q", "-b", "main"]);
+    fs::write(other.join("secret-name"), "x").unwrap();
+    r.git(&other, &["add", "."]);
+    r.git(&other, &["commit", "-q", "-m", "x"]);
+    other
+}
+
+#[test]
+fn linked_worktree_pointing_at_another_repository_is_not_checked() {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    let other = other_repo(&r);
+    let gitdir = format!("gitdir: {}\n", other.join(".git").display());
+    fs::write(w.join(".git"), gitdir).unwrap();
+    let grants = r.grants_on(r.tmp.path());
+    let s = capture(&grants, &r.dir).unwrap();
+    assert_eq!(s.worktrees[1].state, None);
+}
+
+#[test]
+fn linked_worktree_with_a_relative_gitdir_is_checked() {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    fs::write(w.join(".git"), "gitdir: ../repo/.git/worktrees/w\n").unwrap();
+    let s = capture(&r.grants(), &r.dir).unwrap();
+    assert!(s.worktrees[1].state.is_some());
+}
+
+#[test]
+fn symlinked_git_directory_is_refused() {
+    let r = Repo::new();
+    let other = other_repo(&r);
+    fs::remove_dir_all(r.dir.join(".git")).unwrap();
+    symlink(other.join(".git"), r.dir.join(".git")).unwrap();
+    assert!(capture(&r.grants(), &r.dir).is_err());
+}
+
+/// Run `f` while `dir` cannot be opened; permissions come back even on panic.
+fn locked<T>(dir: &Path, f: impl FnOnce() -> T) -> T {
+    struct Restore<'a>(&'a Path);
+    impl Drop for Restore<'_> {
+        fn drop(&mut self) {
+            let _ = fs::set_permissions(self.0, fs::Permissions::from_mode(0o755));
+        }
+    }
+    let _restore = Restore(dir);
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o000)).unwrap();
+    f()
+}
+
+#[test]
+fn unreadable_folder_fails_the_state() {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    for root in [&w, &r.dir] {
+        fs::create_dir(root.join("private")).unwrap();
+        fs::write(root.join("private/f"), "x").unwrap();
+    }
+    let s = locked(&w.join("private"), || {
+        fs::remove_dir_all(r.dir.join("private")).unwrap();
+        capture(&r.grants(), &r.dir)
+    });
+    assert_eq!(s.unwrap().worktrees[1].state, None);
+    fs::create_dir(r.dir.join("private")).unwrap();
+    r.write("private/f", "x");
+    let e = locked(&r.dir.join("private"), || capture(&r.grants(), &r.dir));
+    assert!(e.unwrap_err().to_string().contains("could not open"));
+}
+
+#[test]
+fn submodule_ignored_by_config_is_still_recorded() {
+    let r = Repo::new();
+    let other = other_repo(&r);
+    let url = other.to_str().unwrap();
+    r.git(&r.dir, &["submodule", "add", "-q", url, "mod"]);
+    r.git(&r.dir, &["commit", "-q", "-m", "sub"]);
+    r.git(&r.dir, &["config", "submodule.mod.ignore", "all"]);
+    r.write("mod/secret-name", "changed");
+    let s = capture(&r.grants(), &r.dir).unwrap();
+    assert_eq!(files(&s), [("mod".into(), None)]);
 }

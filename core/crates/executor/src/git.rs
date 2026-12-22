@@ -10,6 +10,11 @@ use std::process::{Command, Stdio};
 
 /// Run git in `dir` and return stdout; any failure becomes a refusal with git's stderr.
 pub fn run(dir: &Path, args: &[&OsStr]) -> Result<Vec<u8>, ExecError> {
+    run_with_stderr(dir, args).map(|(out, _)| out)
+}
+
+/// Like [`run`], also returning stderr: git exits 0 after some warnings.
+pub fn run_with_stderr(dir: &Path, args: &[&OsStr]) -> Result<(Vec<u8>, Vec<u8>), ExecError> {
     let mut c = Command::new("git");
     c.env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
@@ -32,7 +37,7 @@ pub fn run(dir: &Path, args: &[&OsStr]) -> Result<Vec<u8>, ExecError> {
         .output()
         .map_err(|e| ExecError::Io(dir.to_path_buf(), e))?;
     if o.status.success() {
-        Ok(o.stdout)
+        Ok((o.stdout, o.stderr))
     } else {
         let err = String::from_utf8_lossy(&o.stderr);
         Err(ExecError::Refused(format!("git failed: {}", err.trim())))
