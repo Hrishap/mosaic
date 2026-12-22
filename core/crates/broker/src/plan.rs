@@ -56,7 +56,7 @@ pub fn needs_approval(class: Class) -> bool {
 
 /// Group ids are nanoseconds since the epoch, forced strictly increasing within the
 /// process, so they stay unique across restarts as well as within one run.
-fn next_group() -> GroupId {
+pub fn next_group() -> GroupId {
     static LAST: AtomicU64 = AtomicU64::new(0);
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

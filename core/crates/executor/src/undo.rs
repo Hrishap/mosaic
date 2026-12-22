@@ -1,0 +1,125 @@
+//! Undo: run the inverse call, only while the world still matches the recorded
+//! "after". No token: undo is asked for by the person, never by a planner.
+//! The inverse passes the same grant and protected-file checks as `run`, and is
+//! written to the ledger as its own entry under a new group.
+
+use crate::{files_move, worktree, ExecError, Executor};
+use mosaic_broker::next_group;
+use mosaic_contracts::{GroupId, ToolCall};
+use mosaic_ledger::{Entry, EntryId, Outcome, Status};
+use serde_json::{json, Value};
+
+/// Which entries (by original id) were undone, and which were not and why.
+#[derive(Debug, Default)]
+pub struct UndoReport {
+    pub undone: Vec<EntryId>,
+    pub refused: Vec<(EntryId, String)>,
+}
+
+impl Executor {
+    pub fn undo(&self, id: EntryId) -> Result<UndoReport, ExecError> {
+        let mut report = UndoReport::default();
+        match self.ledger.list()?.into_iter().find(|e| e.id == id) {
+            Some(e) => self.undo_into(&e, next_group(), &mut report)?,
+            None => report.refused.push((id, "no such entry".into())),
+        }
+        Ok(report)
+    }
+
+    /// Newest first; a refused step is reported and the rest still run. Failed
+    /// steps changed nothing, so they are skipped.
+    pub fn undo_group(&self, g: GroupId) -> Result<UndoReport, ExecError> {
+        let mut report = UndoReport::default();
+        let group = next_group();
+        for e in self.ledger.entries_in_group(g)?.iter().rev() {
+            if e.status != Status::Failed {
+                self.undo_into(e, group, &mut report)?;
+            }
+        }
+        Ok(report)
+    }
+
+    /// Only a ledger error stops the caller; anything else is a refused step.
+    fn undo_into(
+        &self,
+        e: &Entry,
+        group: GroupId,
+        report: &mut UndoReport,
+    ) -> Result<(), ExecError> {
+        match self.undo_entry(e, group) {
+            Ok(()) => report.undone.push(e.id),
+            Err(err @ ExecError::Ledger(_)) => return Err(err),
+            Err(err) => report.refused.push((e.id, err.to_string())),
+        }
+        Ok(())
+    }
+
+    fn undo_entry(&self, e: &Entry, group: GroupId) -> Result<(), ExecError> {
+        let refuse = |why: &str| Err(ExecError::Refused(why.to_string()));
+        if e.undone {
+            return refuse("already undone");
+        }
+        if e.status != Status::Done {
+            return refuse("the action did not finish, so its result is unknown");
+        }
+        if !e.can_undo {
+            return refuse(e.why_not.as_deref().unwrap_or("cannot be undone"));
+        }
+        let call = mosaic_contracts::parse(&e.args)
+            .map_err(|err| ExecError::Refused(format!("unreadable ledger entry: {err}")))?;
+        let inverse = match call {
+            ToolCall::FilesMove { from, to } => ToolCall::FilesMove { from: to, to: from },
+            ToolCall::WorktreeAdd { repo, path, .. } => ToolCall::WorktreeRemove { repo, path },
+            ToolCall::WorktreeRemove { .. } => return refuse("worktree removal cannot be undone"),
+        };
+        if self.broker.canonicalise(&inverse)? != inverse {
+            return Err(ExecError::PathsChanged);
+        }
+        let id = self.ledger.begin(group, &inverse)?;
+        // From here the entry is always finished, done or failed.
+        let wire = inverse.to_json();
+        let args = &wire["args"];
+        let (key, result) = match &inverse {
+            ToolCall::FilesMove { from, to } => (
+                "from",
+                files_move::run(from, to, Some(&e.after)).map(|mut after| {
+                    after["path"] = args["to"].clone();
+                    (json!({"path": args["from"]}), after)
+                }),
+            ),
+            ToolCall::WorktreeRemove { repo, path } => (
+                "path",
+                // A missing commit matches nothing, so it refuses.
+                worktree::remove(repo, path, Some(e.after["commit"].as_str().unwrap_or(""))).map(
+                    |commit| {
+                        (
+                            json!({"path": args["path"], "commit": commit}),
+                            json!({"path": args["path"], "removed": true}),
+                        )
+                    },
+                ),
+            ),
+            ToolCall::WorktreeAdd { .. } => ("path", Err(ExecError::Unsupported("redo"))),
+        };
+        let outcome = match &result {
+            Ok((before, after)) => Outcome {
+                status: Status::Done,
+                before: before.clone(),
+                after: after.clone(),
+                can_undo: false,
+                why_not: Some("an undo cannot itself be undone".into()),
+            },
+            Err(err) => Outcome {
+                status: Status::Failed,
+                before: json!({"path": args[key]}),
+                after: Value::Null,
+                can_undo: false,
+                why_not: Some(err.to_string()),
+            },
+        };
+        self.ledger.finish(id, outcome)?;
+        result?;
+        self.ledger.mark_undone(e.id)?;
+        Ok(())
+    }
+}

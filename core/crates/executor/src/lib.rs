@@ -8,7 +8,10 @@
 //! contracts wire form (non-UTF-8 as `{"bytes": [...]}`).
 
 mod files_move;
+mod undo;
 mod worktree;
+
+pub use undo::UndoReport;
 
 use mosaic_broker::grants::Denied;
 use mosaic_broker::{ApprovedCall, Broker, TokenError};
@@ -84,7 +87,7 @@ impl Executor {
             "path"
         };
         let result: Result<(Value, Value, bool, Option<&str>), ExecError> = match call {
-            ToolCall::FilesMove { from, to } => files_move::run(from, to).map(|mut after| {
+            ToolCall::FilesMove { from, to } => files_move::run(from, to, None).map(|mut after| {
                 after["path"] = args["to"].clone();
                 (json!({"path": args["from"]}), after, true, None)
             }),
@@ -94,14 +97,16 @@ impl Executor {
                     (json!({"path": args["path"]}), after, true, None)
                 })
             }
-            ToolCall::WorktreeRemove { repo, path } => worktree::remove(repo, path).map(|commit| {
-                (
-                    json!({"path": args["path"], "commit": commit}),
-                    json!({"path": args["path"], "removed": true}),
-                    false,
-                    Some("worktree removal cannot be undone"),
-                )
-            }),
+            ToolCall::WorktreeRemove { repo, path } => {
+                worktree::remove(repo, path, None).map(|commit| {
+                    (
+                        json!({"path": args["path"], "commit": commit}),
+                        json!({"path": args["path"], "removed": true}),
+                        false,
+                        Some("worktree removal cannot be undone"),
+                    )
+                })
+            }
         };
         let outcome = match &result {
             Ok((before, after, can_undo, why_not)) => Outcome {

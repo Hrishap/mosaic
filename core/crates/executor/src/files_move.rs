@@ -12,7 +12,8 @@ use std::path::Path;
 
 /// Move `from` to `to` and return `{size, mtime, sha256}` of what was moved.
 /// A final symlink is moved as the link itself. Never overwrites, never copies.
-pub(crate) fn run(from: &Path, to: &Path) -> Result<Value, ExecError> {
+/// With `expect` (undo), nothing moves unless the file still matches that fingerprint.
+pub(crate) fn run(from: &Path, to: &Path, expect: Option<&Value>) -> Result<Value, ExecError> {
     let err = |e| ExecError::Io(from.to_path_buf(), e);
     let m = fs::symlink_metadata(from).map_err(err)?;
     let digest = if m.file_type().is_symlink() {
@@ -51,6 +52,14 @@ pub(crate) fn run(from: &Path, to: &Path) -> Result<Value, ExecError> {
         "mtime": mtime,
         "sha256": digest.iter().map(|b| format!("{b:02x}")).collect::<String>(),
     });
+    if let Some(want) = expect {
+        if ["size", "mtime", "sha256"].iter().any(|k| want[k] != fp[k]) {
+            return Err(ExecError::Refused(format!(
+                "file changed since it was moved: {}",
+                from.display()
+            )));
+        }
+    }
     match rename_noreplace(from, to) {
         Ok(()) => Ok(fp),
         Err(e) if e.kind() == ErrorKind::AlreadyExists => {

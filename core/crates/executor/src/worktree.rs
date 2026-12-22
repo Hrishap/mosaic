@@ -94,7 +94,8 @@ pub(crate) fn add(repo: &Path, path: &Path, branch: &str) -> Result<String, Exec
 }
 
 /// Remove a clean worktree listed by the repo itself; returns the commit it was at.
-pub(crate) fn remove(repo: &Path, path: &Path) -> Result<String, ExecError> {
+/// With `expect` (undo), the worktree must still be at that commit.
+pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<String, ExecError> {
     check_repo(repo)?;
     let list = git(repo, &[s("worktree"), s("list"), s("--porcelain"), s("-z")])?;
     let listed: Vec<PathBuf> = list
@@ -126,6 +127,12 @@ pub(crate) fn remove(repo: &Path, path: &Path) -> Result<String, ExecError> {
         )));
     }
     let commit = head(path)?;
+    if expect.is_some_and(|c| c != commit) {
+        return Err(refuse(format!(
+            "worktree is no longer at the recorded commit: {}",
+            path.display()
+        )));
+    }
     // No --force: git also refuses locked worktrees.
     git(
         repo,
