@@ -4,6 +4,7 @@ use crate::capture::{capture, hash, records, run};
 use crate::{DirtyFile, Error, Head, Program, Snapshot, State, Worktree};
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::Class;
+use mosaic_executor::git;
 use std::ffi::OsStr;
 use std::fs;
 use std::io::ErrorKind;
@@ -218,6 +219,27 @@ fn verdict(
     }
 }
 
+/// Whether HEAD holds what is at `path` now. Missing from `status` does not
+/// prove it: the file may be ignored, assume-unchanged or skip-worktree.
+fn in_head(root: &Path, path: &OsStr, exists: bool) -> bool {
+    let command: &[&str] = if exists {
+        &["ls-files", "-v", "-z"]
+    } else {
+        &["ls-tree", "-z", "HEAD"]
+    };
+    let mut args = vec![OsStr::new("--literal-pathspecs")];
+    args.extend(command.iter().map(OsStr::new));
+    args.extend([OsStr::new("--"), path]);
+    git::run(root, &args).is_ok_and(|out| {
+        if exists {
+            // Tag `H`: tracked and not marked to hide edits.
+            out == [b"H ", path.as_bytes(), b"\0"].concat()
+        } else {
+            out.is_empty()
+        }
+    })
+}
+
 /// What became of the saved edit `f` in the worktree at `root`.
 fn edit(root: &Path, f: &DirtyFile, listed: &[DirtyFile]) -> Edit {
     // `Some(None)`: no file there. `None`: there is something that could not be hashed.
@@ -238,7 +260,8 @@ fn edit(root: &Path, f: &DirtyFile, listed: &[DirtyFile]) -> Edit {
     match (listed.iter().any(|l| l.path == f.path), was == is) {
         (true, true) => Edit::Kept,
         (true, false) => Edit::Changed,
-        (false, true) => Edit::Committed,
+        (false, true) if in_head(root, &f.path, was.is_some()) => Edit::Committed,
+        (false, true) => Edit::NotCompared,
         (false, false) => Edit::Gone,
     }
 }

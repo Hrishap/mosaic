@@ -293,3 +293,36 @@ fn folder_that_is_now_another_project_or_gone() {
     let got = report(&r, &s);
     assert!(got.project_missing && got.worktrees.is_empty() && got.added.is_empty());
 }
+
+#[test]
+fn committed_only_when_head_confirms_it() {
+    let r = Repo::new();
+    for f in ["gone", "skipped", "[x]", "x"] {
+        r.write(f, "old");
+    }
+    git(&r, &["add", "."]);
+    git(&r, &["commit", "-q", "-m", "files"]);
+    r.write("a.txt", "edited");
+    r.write("[x]", "edited");
+    r.write("ignored", "fresh");
+    fs::remove_file(r.dir.join("gone")).unwrap();
+    fs::remove_file(r.dir.join("skipped")).unwrap();
+    let s = save(&r);
+    git(&r, &["update-index", "--assume-unchanged", "a.txt"]);
+    git(&r, &["update-index", "--skip-worktree", "skipped"]);
+    r.write(".git/info/exclude", "ignored\n");
+    git(&r, &["--literal-pathspecs", "add", "--", "[x]"]);
+    git(&r, &["rm", "-q", "--cached", "gone"]);
+    git(&r, &["commit", "-q", "-m", "c"]);
+    let mut got = report(&r, &s).worktrees[0].edits.clone();
+    got.sort_by(|a, b| a.0.cmp(&b.0));
+    let want = [
+        ("[x]", Edit::Committed),
+        ("a.txt", Edit::NotCompared),
+        ("gone", Edit::Committed),
+        ("ignored", Edit::NotCompared),
+        ("skipped", Edit::NotCompared),
+    ]
+    .map(|(p, e)| (PathBuf::from(p), e));
+    assert_eq!(got, want);
+}
