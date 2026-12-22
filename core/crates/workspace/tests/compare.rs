@@ -498,6 +498,8 @@ fn record_holds_work() {
         "rebase-merge",
         "rebase-apply",
         "sequencer",
+        "NOTES_MERGE_REF",
+        "NOTES_MERGE_WORKTREE",
     ] {
         let got = record(|r, _| r.write(&format!(".git/worktrees/w/{mark}"), "x"));
         assert_eq!(got, holds("unfinished operation"), "{mark}");
@@ -547,4 +549,40 @@ fn missing_and_occupied_list_saved_programs_as_stopped() {
     assert_eq!(running(), [false]);
     fs::write(&w, "x").unwrap();
     assert_eq!(running(), [false]);
+}
+
+#[test]
+fn record_holds_submodule_repositories() {
+    let r = Repo::new();
+    let src = r.tmp.path().canonicalize().unwrap().join("src");
+    fs::create_dir(&src).unwrap();
+    r.git(&src, &["init", "-q"]);
+    r.git(&src, &["commit", "-q", "--allow-empty", "-m", "s"]);
+    git(
+        &r,
+        &["submodule", "add", "-q", src.to_str().unwrap(), "mod"],
+    );
+    git(&r, &["commit", "-q", "-m", "mod"]);
+    let w = r.add_worktree("../w", "f");
+    r.git(&w, &["submodule", "update", "-q", "--init"]);
+    let s = save(&r);
+    // This commit exists only under the record folder.
+    r.git(
+        &w.join("mod"),
+        &["commit", "-q", "--allow-empty", "-m", "only"],
+    );
+    fs::remove_dir_all(&w).unwrap();
+    assert_eq!(linked(&r, &s), holds("submodule repositories"));
+}
+
+#[test]
+fn record_holds_commits_or_refs() {
+    let got = record(|r, w| {
+        r.git(w, &["switch", "-q", "--detach"]);
+        r.git(w, &["commit", "-q", "--allow-empty", "-m", "only"]);
+        r.git(w, &["switch", "-q", "f"]);
+    });
+    assert_eq!(got, holds("commits no branch holds"));
+    let got = record(|r, w| r.git(w, &["update-ref", "refs/worktree/keep", "HEAD"]));
+    assert_eq!(got, holds("private refs"));
 }
