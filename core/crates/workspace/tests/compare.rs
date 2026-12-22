@@ -275,7 +275,10 @@ fn not_checked() {
 
     let s = save(&r);
     fs::remove_dir_all(&w).unwrap();
-    assert_eq!(reason(&report(&r, &s).worktrees[1].verdict), "missing");
+    assert!(matches!(
+        report(&r, &s).worktrees[1].verdict,
+        Verdict::Attach { .. }
+    ));
 }
 
 #[test]
@@ -325,4 +328,190 @@ fn committed_only_when_head_confirms_it() {
     ]
     .map(|(p, e)| (PathBuf::from(p), e));
     assert_eq!(got, want);
+}
+
+/// A saved worktree `../w` on branch `f`.
+fn saved_w() -> (Repo, PathBuf, Snapshot) {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    let s = save(&r);
+    (r, w, s)
+}
+
+/// The linked worktree's verdict.
+fn linked(r: &Repo, s: &Snapshot) -> Verdict {
+    report(r, s).worktrees[1].verdict.clone()
+}
+
+fn attach(commit: String, saved_commit: String) -> Verdict {
+    Verdict::Attach {
+        branch: "f".into(),
+        commit,
+        saved_commit,
+    }
+}
+
+#[test]
+fn missing_attaches() {
+    let (r, w, s) = saved_w();
+    fs::remove_dir_all(&w).unwrap();
+    assert_eq!(linked(&r, &s), attach(head(&r), head(&r)));
+    // With git's record of it cleared too.
+    git(&r, &["worktree", "prune"]);
+    assert_eq!(linked(&r, &s), attach(head(&r), head(&r)));
+}
+
+#[test]
+fn missing_attaches_at_new_tip() {
+    let (r, w, s) = saved_w();
+    let saved = head(&r);
+    fs::remove_dir_all(&w).unwrap();
+    commit(&r);
+    git(&r, &["update-ref", "refs/heads/f", "HEAD"]);
+    assert_eq!(linked(&r, &s), attach(head(&r), saved));
+}
+
+#[test]
+fn missing_branch_gone_or_in_use() {
+    let (r, w, s) = saved_w();
+    let saved = head(&r);
+    fs::remove_dir_all(&w).unwrap();
+    git(&r, &["worktree", "prune"]);
+    let x = r.tmp.path().canonicalize().unwrap().join("x");
+    git(&r, &["worktree", "add", "-q", "../x", "f"]);
+    assert_eq!(
+        linked(&r, &s),
+        Verdict::Cannot(Cannot::BranchInUse {
+            at: x.clone(),
+            saved: saved.clone(),
+        })
+    );
+    git(&r, &["update-ref", "-d", "refs/heads/f"]);
+    assert_eq!(
+        linked(&r, &s),
+        Verdict::Cannot(Cannot::BranchGone { saved })
+    );
+}
+
+#[test]
+fn missing_was_detached() {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    r.git(&w, &["switch", "-q", "--detach"]);
+    let s = save(&r);
+    fs::remove_dir_all(&w).unwrap();
+    assert_eq!(linked(&r, &s), Verdict::Cannot(Cannot::WasDetached));
+}
+
+#[test]
+fn parent_gone() {
+    let r = Repo::new();
+    let sub = r.tmp.path().canonicalize().unwrap().join("sub");
+    fs::create_dir(&sub).unwrap();
+    r.add_worktree("../sub/w", "f");
+    let s = save(&r);
+    fs::remove_dir_all(&sub).unwrap();
+    assert_eq!(linked(&r, &s), Verdict::Cannot(Cannot::ParentGone));
+    // A file where the parent folder was.
+    fs::write(&sub, "x").unwrap();
+    assert_eq!(linked(&r, &s), Verdict::Cannot(Cannot::ParentGone));
+    // A link to another folder: the worktree would land somewhere else.
+    fs::remove_file(&sub).unwrap();
+    std::os::unix::fs::symlink(&r.dir, &sub).unwrap();
+    assert_eq!(linked(&r, &s), Verdict::Cannot(Cannot::ParentGone));
+}
+
+#[test]
+fn occupied() {
+    use std::os::unix::fs::symlink;
+    let put: [fn(&std::path::Path); 5] = [
+        |w| fs::create_dir(w).unwrap(),
+        |w| fs::write(w, "x").unwrap(),
+        |w| symlink("nowhere", w).unwrap(),
+        |w| symlink("repo", w).unwrap(),
+        // Another repository.
+        |w| {
+            fs::create_dir(w).unwrap();
+            fs::create_dir(w.join(".git")).unwrap();
+        },
+    ];
+    for put in put {
+        for prune in [false, true] {
+            let (r, w, s) = saved_w();
+            fs::remove_dir_all(&w).unwrap();
+            if prune {
+                git(&r, &["worktree", "prune"]);
+            }
+            put(&w);
+            assert_eq!(linked(&r, &s), Verdict::Cannot(Cannot::Occupied));
+        }
+    }
+}
+
+#[test]
+fn project_occupied() {
+    let (r, _, s) = saved_w();
+    fs::remove_dir_all(&r.dir).unwrap();
+    std::os::unix::fs::symlink("nowhere", &r.dir).unwrap();
+    assert_eq!(verdict(&r, &s), Verdict::Cannot(Cannot::Occupied));
+    reason(&linked(&r, &s));
+}
+
+#[test]
+fn missing_outside_grant() {
+    let (r, w, s) = saved_w();
+    fs::remove_dir_all(&w).unwrap();
+    let got = compare(&r.grants_on(&r.dir), &s).unwrap();
+    assert!(reason(&got.worktrees[1].verdict).contains("grant"));
+}
+
+/// The verdict after `before` runs, then the folder of `w` is deleted.
+fn record(before: impl FnOnce(&Repo, &std::path::Path)) -> Verdict {
+    let (r, w, s) = saved_w();
+    before(&r, &w);
+    fs::remove_dir_all(&w).unwrap();
+    linked(&r, &s)
+}
+
+fn holds(why: &'static str) -> Verdict {
+    Verdict::Cannot(Cannot::RecordHoldsWork(why))
+}
+
+#[test]
+fn record_holds_work() {
+    let got = record(|r, _| git(r, &["worktree", "lock", "../w"]));
+    assert_eq!(got, holds("locked"));
+    let got = record(|r, w| r.git(w, &["switch", "-q", "-c", "g"]));
+    assert_eq!(got, holds("another branch"));
+    let got = record(|r, w| r.git(w, &["switch", "-q", "--detach"]));
+    assert_eq!(got, holds("another branch"));
+    let got = record(|r, w| {
+        fs::write(w.join("a.txt"), "staged").unwrap();
+        r.git(w, &["add", "a.txt"]);
+    });
+    assert_eq!(got, holds("staged changes"));
+    for mark in [
+        "MERGE_HEAD",
+        "CHERRY_PICK_HEAD",
+        "REVERT_HEAD",
+        "BISECT_LOG",
+        "rebase-merge",
+        "rebase-apply",
+        "sequencer",
+    ] {
+        let got = record(|r, _| r.write(&format!(".git/worktrees/w/{mark}"), "x"));
+        assert_eq!(got, holds("unfinished operation"), "{mark}");
+    }
+    // A record that cannot be read is not offered.
+    let got = record(|r, _| r.write(".git/worktrees/w/index", "junk"));
+    reason(&got);
+}
+
+#[test]
+fn project_gone() {
+    let (r, w, s) = saved_w();
+    fs::remove_dir_all(&w).unwrap();
+    fs::remove_dir_all(&r.dir).unwrap();
+    let got = report(&r, &s);
+    assert!(got.project_missing && got.worktrees.is_empty());
 }

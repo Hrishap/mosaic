@@ -35,11 +35,14 @@ pub fn capture(grants: &Grants, dir: &Path) -> Result<Snapshot, Error> {
     if main.commit.bytes().all(|b| b == b'0') {
         return Err(Error::Refused("repository has no commits yet".into()));
     }
-    records.retain(|r| match fs::symlink_metadata(&r.path) {
-        Ok(m) => m.is_dir(),
-        Err(e) => e.kind() != ErrorKind::NotFound,
-    });
+    // A file or link where a worktree was stays, unchecked: it is not a missing folder.
+    records
+        .retain(|r| !fs::symlink_metadata(&r.path).is_err_and(|e| e.kind() == ErrorKind::NotFound));
     for r in &mut records {
+        // Never through a link: it would record the target instead.
+        if fs::symlink_metadata(&r.path).is_ok_and(|m| m.is_symlink()) {
+            continue;
+        }
         if let Ok(p) = r.path.canonicalize() {
             r.path = p;
         }
@@ -78,7 +81,7 @@ pub fn capture(grants: &Grants, dir: &Path) -> Result<Snapshot, Error> {
 
 /// Whether the `.git` file of the linked worktree at `path` leads into this
 /// project. Read before git runs there, or it reports another repository.
-fn links_into(path: &Path, project: &Path) -> bool {
+pub(crate) fn links_into(path: &Path, project: &Path) -> bool {
     let file = path.join(".git");
     // A regular file only: a directory or symlink is something else, a FIFO would hang.
     if !fs::symlink_metadata(&file).is_ok_and(|m| m.is_file()) {
@@ -100,8 +103,6 @@ pub(crate) struct Record {
     pub path: PathBuf,
     pub head: Head,
     pub commit: String,
-    // shortcut: unread until the report covers missing worktrees (part 2a, task 5).
-    #[allow(dead_code)]
     pub locked: bool,
 }
 

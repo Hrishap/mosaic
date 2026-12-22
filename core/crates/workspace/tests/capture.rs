@@ -135,6 +135,12 @@ fn missing_folder_is_not_recorded_and_broken_one_is_not_checked() {
     let s = capture(&r.grants(), &r.dir).unwrap();
     assert_eq!(s.worktrees.len(), 2);
     assert_eq!(s.worktrees[1].state, None);
+    // A file or link where a worktree was is not a missing folder.
+    fs::remove_dir_all(&broken).unwrap();
+    std::os::unix::fs::symlink("nowhere", &broken).unwrap();
+    let s = capture(&r.grants(), &r.dir).unwrap();
+    assert_eq!(Path::new(&s.worktrees[1].path), broken);
+    assert_eq!(s.worktrees[1].state, None);
 }
 
 #[test]
