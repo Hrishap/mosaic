@@ -66,7 +66,7 @@ Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run e2e` (first ti
 ## Roadmap
 
 1. **Web prototype (done).** Every screen in docs/04 is built, checked with axe in dark and light with both Reduce settings, and deployed as a static site with a guide.
-2. **Real desktop (later).** A shell on KDE Plasma and Wayland with a permission broker between the AI and the system. This is a proposal in [docs/08](docs/08-os-architecture.md), not yet built or tested.
+2. **Real desktop (later).** A shell on KDE Plasma and Wayland with a permission broker between the AI and the system. This is a proposal in [docs/08](docs/08-os-architecture.md); the shell is not yet built or tested. Its first piece, a command-line [trust core](core/README.md) that moves real files only after approval, with undo, is built (not yet a security boundary).
 
 ## Documentation
 
