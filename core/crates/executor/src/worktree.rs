@@ -1,10 +1,11 @@
 //! `git.worktree` add and remove.
 
 use crate::git::run as git;
+use crate::inspect::{hides_edits, links_into, records};
 use crate::ExecError;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 fn refuse(msg: impl Into<String>) -> ExecError {
     ExecError::Refused(msg.into())
@@ -64,14 +65,19 @@ pub(crate) fn add(repo: &Path, path: &Path, branch: &str) -> Result<String, Exec
 /// With `expect` (undo), the worktree must still be at that commit.
 pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<String, ExecError> {
     check_repo(repo)?;
-    let list = git(repo, &[s("worktree"), s("list"), s("--porcelain"), s("-z")])?;
-    let listed: Vec<PathBuf> = list
-        .split(|b| *b == 0)
-        .filter_map(|f| f.strip_prefix(b"worktree "))
-        .filter_map(|p| Path::new(OsStr::from_bytes(p)).canonicalize().ok())
-        .filter(|p| p != repo) // the main worktree is never removable
-        .collect();
-    if !listed.iter().any(|p| p == path) {
+    let records = records(repo)?;
+    // git lists the main worktree first; it is never removable, whatever `repo` is.
+    let linked = records
+        .iter()
+        .skip(1)
+        .filter_map(|r| r.path.canonicalize().ok())
+        .any(|p| p == path && p != repo);
+    // The `.git` check comes before git runs in `path`.
+    let ours = records
+        .first()
+        .and_then(|main| main.path.canonicalize().ok())
+        .is_some_and(|main| linked && links_into(path, &main));
+    if !ours {
         return Err(refuse(format!(
             "not a linked worktree of this repository: {}",
             path.display()
@@ -93,13 +99,8 @@ pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<S
             path.display()
         )));
     }
-    // `status` omits edits to assume-unchanged (lowercase tag) and skip-worktree
-    // (`S`) files, and removal would delete them.
-    let files = git(path, &[s("ls-files"), s("-v"), s("-z")])?;
-    if files.split(|b| *b == 0).any(|f| {
-        f.first()
-            .is_some_and(|t| t.is_ascii_lowercase() || *t == b'S')
-    }) {
+    // `status` omits these edits, and removal would delete them.
+    if hides_edits(path)? {
         return Err(refuse(format!(
             "worktree has files marked assume-unchanged or skip-worktree, whose edits git status hides: {}",
             path.display()

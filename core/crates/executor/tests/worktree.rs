@@ -356,3 +356,22 @@ fn remove_refuses_assume_unchanged_edits() {
 fn remove_refuses_skip_worktree_edits() {
     assert_hidden_edit_survives("--skip-worktree");
 }
+
+#[test]
+fn remove_refuses_main_worktree_through_linked_repo() {
+    let f = fixture();
+    let wt = f.root.join("wt");
+    add(&f, &wt, "feat").unwrap();
+    let a = approve(
+        &f.ex,
+        ToolCall::WorktreeRemove {
+            repo: wt,
+            path: f.repo.clone(),
+        },
+    );
+    match f.ex.run(a) {
+        Err(ExecError::Refused(m)) => assert!(m.contains("not a linked worktree"), "{m}"),
+        other => panic!("{other:?}"),
+    }
+    assert!(f.repo.join("a.txt").exists());
+}

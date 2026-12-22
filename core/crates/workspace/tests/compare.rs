@@ -624,3 +624,23 @@ fn record_holds_commits_or_refs() {
     let got = record(|r, w| r.git(w, &["update-ref", "refs/worktree/keep", "HEAD"]));
     assert_eq!(got, holds("private refs"));
 }
+
+#[test]
+fn record_holds_orig_head_commit() {
+    // No ref and no log names this commit: only ORIG_HEAD does.
+    let got = record(|r, w| {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(w)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(["commit-tree", "HEAD^{tree}", "-m", "only"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        r.write(
+            ".git/worktrees/w/ORIG_HEAD",
+            std::str::from_utf8(&out.stdout).unwrap(),
+        );
+    });
+    assert_eq!(got, holds("commits no branch holds"));
+}

@@ -9,6 +9,7 @@
 
 mod files_move;
 pub mod git;
+pub mod inspect;
 mod organise;
 mod undo;
 mod worktree;

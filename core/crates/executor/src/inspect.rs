@@ -1,0 +1,246 @@
+//! Read-only checks on a repository and its worktrees, shared by the restore
+//! report and the executor so the two cannot disagree.
+
+use crate::git::run as git;
+use crate::ExecError;
+use std::collections::BTreeSet;
+use std::ffi::{OsStr, OsString};
+use std::fs;
+use std::io::ErrorKind;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
+
+/// Files in a worktree's record folder that mean git is in the middle of something.
+pub const UNFINISHED: [&str; 9] = [
+    "MERGE_HEAD",
+    "CHERRY_PICK_HEAD",
+    "REVERT_HEAD",
+    "BISECT_LOG",
+    "rebase-merge",
+    "rebase-apply",
+    "sequencer",
+    "NOTES_MERGE_REF",
+    "NOTES_MERGE_WORKTREE",
+];
+
+/// One entry of git's worktree list.
+pub struct Record {
+    pub path: PathBuf,
+    /// `None`: detached.
+    pub branch: Option<OsString>,
+    pub commit: String,
+    pub locked: bool,
+}
+
+/// Every worktree of `repo`, main first.
+pub fn records(repo: &Path) -> Result<Vec<Record>, ExecError> {
+    let args = ["worktree", "list", "--porcelain", "-z"].map(OsStr::new);
+    let out = git(repo, &args)?;
+    let mut records: Vec<Record> = Vec::new();
+    for field in out.split(|b| *b == 0) {
+        if let Some(p) = field.strip_prefix(b"worktree ") {
+            records.push(Record {
+                path: PathBuf::from(OsString::from_vec(p.to_vec())),
+                branch: None,
+                commit: String::new(),
+                locked: false,
+            });
+        } else if let Some(r) = records.last_mut() {
+            if let Some(c) = field.strip_prefix(b"HEAD ") {
+                r.commit = String::from_utf8_lossy(c).into_owned();
+            } else if let Some(b) = field.strip_prefix(b"branch refs/heads/") {
+                r.branch = Some(OsString::from_vec(b.to_vec()));
+            } else if field == b"locked" || field.starts_with(b"locked ") {
+                r.locked = true;
+            }
+        }
+    }
+    Ok(records)
+}
+
+/// Whether the `.git` file of the linked worktree at `path` leads into this
+/// project. Read before git runs there, or it reports another repository.
+pub fn links_into(path: &Path, project: &Path) -> bool {
+    let file = path.join(".git");
+    // A regular file only: a directory or symlink is something else, a FIFO would hang.
+    if !fs::symlink_metadata(&file).is_ok_and(|m| m.is_file()) {
+        return false;
+    }
+    let Ok(text) = fs::read(&file) else {
+        return false;
+    };
+    let text = text.strip_suffix(b"\n").unwrap_or(&text);
+    let Some(gitdir) = text.strip_prefix(b"gitdir: ") else {
+        return false;
+    };
+    let gitdir = path.join(OsStr::from_bytes(gitdir)).canonicalize();
+    gitdir.is_ok_and(|g| g.parent() == Some(&project.join(".git/worktrees")))
+}
+
+/// Whether the work tree at `root` has files marked assume-unchanged (lowercase
+/// tag) or skip-worktree (`S`): `status` omits their edits.
+pub fn hides_edits(root: &Path) -> Result<bool, ExecError> {
+    let out = git(root, &["ls-files", "-v", "-z"].map(OsStr::new))?;
+    Ok(out.split(|b| *b == 0).any(|f| {
+        f.first()
+            .is_some_and(|t| t.is_ascii_lowercase() || *t == b'S')
+    }))
+}
+
+/// What clearing git's leftover record of a missing worktree would discard.
+/// `Err`: it could not be read.
+#[allow(clippy::result_unit_err)]
+pub fn record_holds(
+    project: &Path,
+    left: &Record,
+    branch: &OsStr,
+) -> Result<Option<&'static str>, ()> {
+    if left.locked {
+        return Ok(Some("locked"));
+    }
+    let dot_git = left.path.join(".git");
+    let names_it = |folder: &Path| {
+        let file = folder.join("gitdir");
+        // A regular file only: a FIFO would hang.
+        fs::symlink_metadata(&file).is_ok_and(|m| m.is_file())
+            && fs::read(&file).is_ok_and(|t| {
+                t.strip_suffix(b"\n").unwrap_or(&t) == dot_git.as_os_str().as_bytes()
+            })
+    };
+    let folder = fs::read_dir(project.join(".git/worktrees"))
+        .map_err(drop)?
+        .filter_map(|e| Some(e.ok()?.path()))
+        .find(|f| names_it(f))
+        .ok_or(())?;
+    for mark in UNFINISHED {
+        if exists(&folder.join(mark))? {
+            return Ok(Some("unfinished operation"));
+        }
+    }
+    if left.branch.as_deref() != Some(branch) {
+        return Ok(Some("another branch"));
+    }
+    if exists(&folder.join("modules"))? {
+        return Ok(Some("submodule repositories"));
+    }
+    if holds_a_file(&folder.join("refs"))? {
+        return Ok(Some("private refs"));
+    }
+    let (mut commits, last) = logged(&folder.join("logs/HEAD"))?;
+    commits.extend(orig_head(&folder.join("ORIG_HEAD"))?);
+    if unheld(project, &commits)? {
+        return Ok(Some("commits no branch holds"));
+    }
+    let mut git_dir = OsString::from("--git-dir=");
+    git_dir.push(&folder);
+    let mut args = vec![git_dir.as_os_str()];
+    // Config can otherwise hide a staged submodule.
+    let diff = [
+        "diff",
+        "--cached",
+        "--name-only",
+        "--ignore-submodules=none",
+    ];
+    args.extend(diff.map(OsStr::new));
+    let differs = |from: &OsStr| {
+        let mut args = args.clone();
+        args.push(from);
+        git(project, &args).map(|out| !out.is_empty()).map_err(drop)
+    };
+    // A branch that advanced elsewhere leaves the index at the last commit made
+    // or checked out here: nothing staged.
+    let staged = differs(OsStr::new("HEAD"))?
+        && match &last {
+            Some(id) => differs(id)?,
+            None => true,
+        };
+    Ok(staged.then_some("staged changes"))
+}
+
+/// `Err`: cannot tell.
+fn exists(p: &Path) -> Result<bool, ()> {
+    match fs::symlink_metadata(p) {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+        Err(_) => Err(()),
+    }
+}
+
+/// Whether anything but folders is at or under `p`. Links are not followed.
+fn holds_a_file(p: &Path) -> Result<bool, ()> {
+    if !exists(p)? {
+        return Ok(false);
+    }
+    if !fs::symlink_metadata(p).map_err(drop)?.is_dir() {
+        return Ok(true);
+    }
+    for entry in fs::read_dir(p).map_err(drop)? {
+        if holds_a_file(&entry.map_err(drop)?.path())? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The text of `p`; `None` if there is no such file.
+fn read_if_there(p: &Path) -> Result<Option<Vec<u8>>, ()> {
+    if !exists(p)? {
+        return Ok(None);
+    }
+    // A regular file only: a FIFO would hang.
+    if !fs::symlink_metadata(p).map_err(drop)?.is_file() {
+        return Err(());
+    }
+    fs::read(p).map(Some).map_err(drop)
+}
+
+/// A commit id from a record file; `None` for all zeros, which stands for no commit.
+fn commit_id(id: &[u8]) -> Result<Option<OsString>, ()> {
+    // Checked: these become git arguments.
+    if !matches!(id.len(), 40 | 64) || !id.iter().all(u8::is_ascii_hexdigit) {
+        return Err(());
+    }
+    Ok(id
+        .iter()
+        .any(|b| *b != b'0')
+        .then(|| OsString::from_vec(id.to_vec())))
+}
+
+/// Every commit the HEAD log names, and the one its last entry moved to.
+fn logged(log: &Path) -> Result<(BTreeSet<OsString>, Option<OsString>), ()> {
+    let mut commits = BTreeSet::new();
+    let mut last = None;
+    let text = read_if_there(log)?.unwrap_or_default();
+    for line in text.split(|b| *b == b'\n').filter(|l| !l.is_empty()) {
+        // `<old> <new> <who> ...`
+        for (i, id) in line.split(|b| *b == b' ').take(2).enumerate() {
+            let id = commit_id(id)?;
+            if i == 1 {
+                last.clone_from(&id);
+            }
+            commits.extend(id);
+        }
+    }
+    Ok((commits, last))
+}
+
+/// The commit `ORIG_HEAD` names, if the file is there.
+fn orig_head(file: &Path) -> Result<Option<OsString>, ()> {
+    match read_if_there(file)? {
+        Some(text) => commit_id(text.strip_suffix(b"\n").unwrap_or(&text)),
+        None => Ok(None),
+    }
+}
+
+/// Whether any of `commits` is reached by no branch, tag or remote.
+fn unheld(project: &Path, commits: &BTreeSet<OsString>) -> Result<bool, ()> {
+    // With no commits given, `--not` alone is a usage error.
+    if commits.is_empty() {
+        return Ok(false);
+    }
+    // shortcut: a log too long for one command line reads as not checked.
+    let mut args = vec![OsStr::new("rev-list"), OsStr::new("--max-count=1")];
+    args.extend(commits.iter().map(OsString::as_os_str));
+    args.extend(["--not", "--branches", "--tags", "--remotes"].map(OsStr::new));
+    git(project, &args).map(|out| !out.is_empty()).map_err(drop)
+}
