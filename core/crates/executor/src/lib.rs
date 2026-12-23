@@ -11,6 +11,7 @@ mod files_move;
 pub mod git;
 pub mod inspect;
 mod organise;
+mod switch;
 mod undo;
 mod worktree;
 
@@ -113,6 +114,19 @@ impl Executor {
                     )
                 })
             }
+            ToolCall::GitSwitch {
+                repo,
+                path,
+                branch,
+                commit,
+                from_branch,
+                from_commit,
+            } => switch::run(repo, path, branch, commit, from_branch, from_commit).map(|()| {
+                let before =
+                    json!({"path": args["path"], "branch": from_branch, "commit": from_commit});
+                let after = json!({"path": args["path"], "branch": branch, "commit": commit});
+                (before, after, true, None)
+            }),
         };
         let outcome = match &result {
             Ok((before, after, can_undo, why_not)) => Outcome {

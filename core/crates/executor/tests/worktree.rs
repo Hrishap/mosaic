@@ -393,3 +393,236 @@ fn remove_refuses_redirected_submodule() {
     assert!(e.contains("submodule mod points outside"), "{e}");
     assert!(w.exists());
 }
+
+fn current(dir: &Path) -> (String, String) {
+    (
+        git(dir, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        git(dir, &["rev-parse", "HEAD"]),
+    )
+}
+
+/// Commit `files` on a new branch `other`, then go back.
+fn other_branch(f: &Fx, files: &[(&str, &str)]) {
+    let start = current(&f.repo).0;
+    git(&f.repo, &["switch", "-q", "-c", "other"]);
+    for (name, text) in files {
+        let p = f.repo.join(name);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, text).unwrap();
+        git(&f.repo, &["add", "-f", name]);
+    }
+    git(&f.repo, &["commit", "-q", "--allow-empty", "-m", "other"]);
+    git(&f.repo, &["switch", "-q", &start]);
+}
+
+/// The call that switches `path` from where it is now to `branch`.
+fn switch_call(f: &Fx, path: &Path, branch: &str) -> ToolCall {
+    let (from_branch, from_commit) = current(&f.repo);
+    ToolCall::GitSwitch {
+        repo: f.repo.clone(),
+        path: path.into(),
+        branch: branch.into(),
+        commit: git(&f.repo, &["rev-parse", &format!("refs/heads/{branch}")]),
+        from_branch,
+        from_commit,
+    }
+}
+
+fn run_refused(f: &Fx, a: ApprovedCall) {
+    let r = f.ex.run(a);
+    assert!(matches!(r, Err(ExecError::Refused(_))), "{r:?}");
+    assert_failed(&last(f));
+}
+
+#[test]
+fn switch_and_undo() {
+    let f = fixture();
+    other_branch(&f, &[("b.txt", "b")]);
+    let start = current(&f.repo);
+    let call = switch_call(&f, &f.repo, "other");
+    let target = git(&f.repo, &["rev-parse", "other"]);
+    let id = f.ex.run(approve(&f.ex, call)).unwrap();
+    assert_eq!(current(&f.repo), ("other".into(), target.clone()));
+    let e = entry(&f, id);
+    assert_eq!((e.status, e.can_undo), (Status::Done, true));
+    let path = f.repo.to_str().unwrap();
+    assert_eq!(
+        e.before,
+        json!({"path": path, "branch": start.0, "commit": start.1})
+    );
+    assert_eq!(
+        e.after,
+        json!({"path": path, "branch": "other", "commit": target})
+    );
+    let r = f.ex.undo(id).unwrap();
+    assert_eq!(r.undone, vec![id], "{r:?}");
+    assert_eq!(current(&f.repo), start);
+    assert!(!f.repo.join("b.txt").exists());
+}
+
+#[test]
+fn switch_keeps_ignored_file() {
+    // a file over a file, and a file over an ignored folder
+    for (tracked, ignored) in [(".env", ".env"), ("build", "build/x")] {
+        let f = fixture();
+        fs::write(f.repo.join(".gitignore"), ".env\nbuild\n").unwrap();
+        git(&f.repo, &["add", ".gitignore"]);
+        git(&f.repo, &["commit", "-q", "-m", "ignore"]);
+        other_branch(&f, &[(tracked, "theirs")]);
+        let kept = f.repo.join(ignored);
+        fs::create_dir_all(kept.parent().unwrap()).unwrap();
+        fs::write(&kept, "secret").unwrap();
+        let start = current(&f.repo);
+        run_refused(&f, approve(&f.ex, switch_call(&f, &f.repo, "other")));
+        assert_eq!(current(&f.repo), start);
+        assert_eq!(fs::read_to_string(kept).unwrap(), "secret");
+    }
+}
+
+#[test]
+fn switch_refuses() {
+    type Spoil = fn(&Fx);
+    let cases: [(&str, Spoil); 8] = [
+        ("modified", |f| {
+            fs::write(f.repo.join("a.txt"), "x").unwrap()
+        }),
+        ("untracked", |f| fs::write(f.repo.join("new"), "x").unwrap()),
+        ("assume-unchanged", |f| {
+            git(&f.repo, &["update-index", "--assume-unchanged", "a.txt"]);
+            fs::write(f.repo.join("a.txt"), "x").unwrap();
+        }),
+        ("detached", |f| {
+            git(&f.repo, &["switch", "-q", "--detach"]);
+        }),
+        ("HEAD moved", |f| {
+            git(&f.repo, &["commit", "-q", "--allow-empty", "-m", "n"]);
+        }),
+        ("target moved", |f| {
+            git(&f.repo, &["branch", "-f", "other", "HEAD"]);
+        }),
+        ("merging", |f| {
+            let head = current(&f.repo).1;
+            fs::write(f.repo.join(".git/MERGE_HEAD"), head).unwrap();
+        }),
+        ("checked out elsewhere", |f| {
+            let wt = f.root.join("wt");
+            git(
+                &f.repo,
+                &["worktree", "add", "-q", wt.to_str().unwrap(), "other"],
+            );
+        }),
+    ];
+    for (name, spoil) in cases {
+        let f = fixture();
+        other_branch(&f, &[("b.txt", "b")]);
+        let a = approve(&f.ex, switch_call(&f, &f.repo, "other"));
+        spoil(&f);
+        let before = current(&f.repo);
+        let r = f.ex.run(a);
+        assert!(matches!(r, Err(ExecError::Refused(_))), "{name}: {r:?}");
+        assert_eq!(current(&f.repo), before, "{name}");
+    }
+}
+
+#[test]
+fn switch_refuses_submodule_difference() {
+    let f = fixture();
+    let start = current(&f.repo);
+    git(&f.repo, &["switch", "-q", "-c", "other"]);
+    let link = format!("160000,{},mod", start.1);
+    git(&f.repo, &["update-index", "--add", "--cacheinfo", &link]);
+    git(&f.repo, &["commit", "-q", "-m", "sub"]);
+    git(&f.repo, &["switch", "-q", &start.0]);
+    let a = approve(&f.ex, switch_call(&f, &f.repo, "other"));
+    let e = f.ex.run(a).unwrap_err().to_string();
+    assert!(e.contains("submodule"), "{e}");
+    assert_eq!(current(&f.repo), start);
+}
+
+#[test]
+fn switch_refuses_path_that_is_not_a_worktree() {
+    let f = fixture();
+    other_branch(&f, &[]);
+    let plain = f.root.join("plain");
+    fs::create_dir(&plain).unwrap();
+    let start = current(&f.repo);
+    run_refused(&f, approve(&f.ex, switch_call(&f, &plain, "other")));
+    assert_eq!(current(&f.repo), start);
+}
+
+#[test]
+fn switch_refuses_bad_branch_names() {
+    let f = fixture();
+    let head = current(&f.repo).1;
+    for bad in ["", "-f", "a\0b"] {
+        let mut call = switch_call(&f, &f.repo, &current(&f.repo).0);
+        if let ToolCall::GitSwitch { branch, commit, .. } = &mut call {
+            *branch = bad.into();
+            *commit = head.clone();
+        }
+        let e = f.ex.run(approve(&f.ex, call)).unwrap_err().to_string();
+        assert!(e.contains("invalid branch name"), "{e}");
+    }
+}
+
+#[test]
+fn switch_with_nested_worktree() {
+    let f = fixture();
+    other_branch(&f, &[("b.txt", "b")]);
+    fs::create_dir(f.repo.join("nested")).unwrap();
+    add(&f, &f.repo.join("nested/wt"), "feat").unwrap();
+    let a = approve(&f.ex, switch_call(&f, &f.repo, "other"));
+    f.ex.run(a).unwrap();
+    assert_eq!(current(&f.repo).0, "other");
+}
+
+#[test]
+fn switch_in_linked_worktree() {
+    let f = fixture();
+    let wt = f.root.join("wt");
+    add(&f, &wt, "feat").unwrap();
+    other_branch(&f, &[("b.txt", "b")]);
+    let commit = git(&f.repo, &["rev-parse", "other"]);
+    let call = ToolCall::GitSwitch {
+        repo: f.repo.clone(),
+        path: wt.clone(),
+        branch: "other".into(),
+        commit: commit.clone(),
+        from_branch: "feat".into(),
+        from_commit: current(&wt).1,
+    };
+    f.ex.run(approve(&f.ex, call)).unwrap();
+    assert_eq!(current(&wt), ("other".into(), commit));
+}
+
+#[test]
+fn undo_switch_refuses_leftover_untracked() {
+    let f = fixture();
+    other_branch(&f, &[]);
+    fs::write(f.repo.join(".gitignore"), "build/\n").unwrap();
+    git(&f.repo, &["add", ".gitignore"]);
+    git(&f.repo, &["commit", "-q", "-m", "ignore"]);
+    fs::create_dir(f.repo.join("build")).unwrap();
+    fs::write(f.repo.join("build/x"), "x").unwrap();
+    let id =
+        f.ex.run(approve(&f.ex, switch_call(&f, &f.repo, "other")))
+            .unwrap();
+    let r = f.ex.undo(id).unwrap();
+    assert!(r.undone.is_empty() && r.refused.len() == 1, "{r:?}");
+    assert_eq!(current(&f.repo).0, "other");
+    assert!(f.repo.join("build/x").exists());
+}
+
+#[test]
+fn undo_switch_refuses_moved_old_branch() {
+    let f = fixture();
+    other_branch(&f, &[("b.txt", "b")]);
+    let from = current(&f.repo).0;
+    let id =
+        f.ex.run(approve(&f.ex, switch_call(&f, &f.repo, "other")))
+            .unwrap();
+    git(&f.repo, &["branch", "-f", &from, "other"]);
+    let r = f.ex.undo(id).unwrap();
+    assert!(r.undone.is_empty() && r.refused.len() == 1, "{r:?}");
+    assert_eq!(current(&f.repo).0, "other");
+}

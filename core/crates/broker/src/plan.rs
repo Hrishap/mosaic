@@ -96,6 +96,21 @@ pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall,
             repo: grants.check(class, repo)?,
             path: wt(path)?,
         },
+        ToolCall::GitSwitch {
+            repo,
+            path,
+            branch,
+            commit,
+            from_branch,
+            from_commit,
+        } => ToolCall::GitSwitch {
+            repo: grants.check(class, repo)?,
+            path: wt(path)?,
+            branch: branch.clone(),
+            commit: commit.clone(),
+            from_branch: from_branch.clone(),
+            from_commit: from_commit.clone(),
+        },
     })
 }
 
@@ -121,7 +136,9 @@ pub(crate) fn plan(grants: &Grants, calls: Vec<ToolCall>) -> Result<Plan, PlanEr
                 );
                 v
             }
-            ToolCall::WorktreeAdd { repo, path, .. } | ToolCall::WorktreeRemove { repo, path } => {
+            ToolCall::WorktreeAdd { repo, path, .. }
+            | ToolCall::WorktreeRemove { repo, path }
+            | ToolCall::GitSwitch { repo, path, .. } => {
                 vec![("repo", repo.clone()), ("path", path.clone())]
             }
         };
@@ -214,6 +231,22 @@ pub fn render_prompt(plan: &Plan) -> String {
         }
         if let ToolCall::WorktreeAdd { branch, .. } = &it.call {
             s.push_str(&format!("   branch: {}\n", escape(branch.as_bytes())));
+        }
+        if let ToolCall::GitSwitch {
+            branch,
+            commit,
+            from_branch,
+            from_commit,
+            ..
+        } = &it.call
+        {
+            for (label, b, c) in [("from", from_branch, from_commit), ("to", branch, commit)] {
+                s.push_str(&format!(
+                    "   {label}: {} at {}\n",
+                    escape(b.as_bytes()),
+                    escape(c.as_bytes())
+                ));
+            }
         }
         if !it.reversible {
             s.push_str("   WARNING: this cannot be undone.\n");

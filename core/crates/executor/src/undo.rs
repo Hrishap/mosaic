@@ -3,7 +3,7 @@
 //! The inverse passes the same grant and protected-file checks as `run`, and is
 //! written to the ledger as its own entry under a new group.
 
-use crate::{files_move, worktree, ExecError, Executor};
+use crate::{files_move, switch, worktree, ExecError, Executor};
 use mosaic_broker::next_group;
 use mosaic_contracts::{GroupId, ToolCall};
 use mosaic_ledger::{Entry, EntryId, Outcome, Status};
@@ -72,6 +72,21 @@ impl Executor {
             ToolCall::FilesMove { from, to } => ToolCall::FilesMove { from: to, to: from },
             ToolCall::WorktreeAdd { repo, path, .. } => ToolCall::WorktreeRemove { repo, path },
             ToolCall::WorktreeRemove { .. } => return refuse("worktree removal cannot be undone"),
+            ToolCall::GitSwitch {
+                repo,
+                path,
+                branch,
+                commit,
+                from_branch,
+                from_commit,
+            } => ToolCall::GitSwitch {
+                repo,
+                path,
+                branch: from_branch,
+                commit: from_commit,
+                from_branch: branch,
+                from_commit: commit,
+            },
         };
         if self.broker.canonicalise(&inverse)? != inverse {
             return Err(ExecError::PathsChanged);
@@ -111,6 +126,22 @@ impl Executor {
                 ),
             ),
             ToolCall::WorktreeAdd { .. } => ("path", Err(ExecError::Unsupported("redo"))),
+            ToolCall::GitSwitch {
+                repo,
+                path,
+                branch,
+                commit,
+                from_branch,
+                from_commit,
+            } => (
+                "path",
+                switch::run(repo, path, branch, commit, from_branch, from_commit).map(|()| {
+                    (
+                        json!({"path": args["path"], "branch": from_branch, "commit": from_commit}),
+                        json!({"path": args["path"], "branch": branch, "commit": commit}),
+                    )
+                }),
+            ),
         };
         let outcome = match &result {
             Ok((before, after)) => Outcome {

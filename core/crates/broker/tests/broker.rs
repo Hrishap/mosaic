@@ -471,3 +471,25 @@ fn plan_rejects_nested_destinations() {
         );
     }
 }
+
+#[test]
+fn switch_prompt_names_both_commits() {
+    let f = fixture();
+    fs::create_dir(f.root.join("repo")).unwrap();
+    let (a, b) = ("a".repeat(40), "b".repeat(40));
+    let plan = f
+        .broker
+        .plan(vec![ToolCall::GitSwitch {
+            repo: f.root.join("repo"),
+            path: f.root.join("repo"),
+            branch: "target\n".into(),
+            commit: b.clone(),
+            from_branch: "start".into(),
+            from_commit: a.clone(),
+        }])
+        .unwrap();
+    let p = render_prompt(&plan);
+    assert!(p.contains(&format!("from: start at {a}\n")), "{p}");
+    assert!(p.contains(&format!("to: target\\x0a at {b}\n")), "{p}");
+    assert!(p.contains("repo: ") && p.contains("path: "), "{p}");
+}

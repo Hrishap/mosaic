@@ -7,16 +7,16 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-fn refuse(msg: impl Into<String>) -> ExecError {
+pub(crate) fn refuse(msg: impl Into<String>) -> ExecError {
     ExecError::Refused(msg.into())
 }
 
-fn s(x: &str) -> &OsStr {
+pub(crate) fn s(x: &str) -> &OsStr {
     OsStr::new(x)
 }
 
 /// `repo` must be the top level of a git work tree, not a plain or nested directory.
-fn check_repo(repo: &Path) -> Result<(), ExecError> {
+pub(crate) fn check_repo(repo: &Path) -> Result<(), ExecError> {
     let out = git(repo, &[s("rev-parse"), s("--show-toplevel")])?;
     let top = out.strip_suffix(b"\n").unwrap_or(&out);
     match Path::new(OsStr::from_bytes(top)).canonicalize() {
@@ -28,16 +28,22 @@ fn check_repo(repo: &Path) -> Result<(), ExecError> {
     }
 }
 
-fn head(dir: &Path) -> Result<String, ExecError> {
+pub(crate) fn head(dir: &Path) -> Result<String, ExecError> {
     let out = git(dir, &[s("rev-parse"), s("HEAD")])?;
     Ok(String::from_utf8_lossy(&out).trim().to_string())
 }
 
-/// Create `path` as a new worktree on new branch `branch`; returns the commit it starts at.
-pub(crate) fn add(repo: &Path, path: &Path, branch: &str) -> Result<String, ExecError> {
+/// Branch names become git arguments.
+pub(crate) fn check_branch(branch: &str) -> Result<(), ExecError> {
     if branch.is_empty() || branch.starts_with('-') || branch.contains('\0') {
         return Err(refuse(format!("invalid branch name: {branch:?}")));
     }
+    Ok(())
+}
+
+/// Create `path` as a new worktree on new branch `branch`; returns the commit it starts at.
+pub(crate) fn add(repo: &Path, path: &Path, branch: &str) -> Result<String, ExecError> {
+    check_branch(branch)?;
     if std::fs::symlink_metadata(path).is_ok() {
         return Err(refuse(format!("path already exists: {}", path.display())));
     }
