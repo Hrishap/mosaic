@@ -482,29 +482,31 @@ fn switch_keeps_ignored_file() {
 #[test]
 fn switch_refuses() {
     type Spoil = fn(&Fx);
-    let cases: [(&str, Spoil); 8] = [
-        ("modified", |f| {
+    let cases: [(&str, &str, Spoil); 8] = [
+        ("modified", "uncommitted or untracked", |f| {
             fs::write(f.repo.join("a.txt"), "x").unwrap()
         }),
-        ("untracked", |f| fs::write(f.repo.join("new"), "x").unwrap()),
-        ("assume-unchanged", |f| {
+        ("untracked", "uncommitted or untracked", |f| {
+            fs::write(f.repo.join("new"), "x").unwrap()
+        }),
+        ("assume-unchanged", "assume-unchanged", |f| {
             git(&f.repo, &["update-index", "--assume-unchanged", "a.txt"]);
             fs::write(f.repo.join("a.txt"), "x").unwrap();
         }),
-        ("detached", |f| {
+        ("detached", "detached", |f| {
             git(&f.repo, &["switch", "-q", "--detach"]);
         }),
-        ("HEAD moved", |f| {
+        ("HEAD moved", "worktree is no longer on", |f| {
             git(&f.repo, &["commit", "-q", "--allow-empty", "-m", "n"]);
         }),
-        ("target moved", |f| {
+        ("target moved", "other is no longer at", |f| {
             git(&f.repo, &["branch", "-f", "other", "HEAD"]);
         }),
-        ("merging", |f| {
-            let head = current(&f.repo).1;
-            fs::write(f.repo.join(".git/MERGE_HEAD"), head).unwrap();
+        ("merging", "unfinished", |f| {
+            // git switches straight through a bisect, so only our check stops it
+            fs::write(f.repo.join(".git/BISECT_LOG"), "").unwrap();
         }),
-        ("checked out elsewhere", |f| {
+        ("checked out elsewhere", "already used by worktree", |f| {
             let wt = f.root.join("wt");
             git(
                 &f.repo,
@@ -512,14 +514,17 @@ fn switch_refuses() {
             );
         }),
     ];
-    for (name, spoil) in cases {
+    for (name, reason, spoil) in cases {
         let f = fixture();
         other_branch(&f, &[("b.txt", "b")]);
         let a = approve(&f.ex, switch_call(&f, &f.repo, "other"));
         spoil(&f);
         let before = current(&f.repo);
         let r = f.ex.run(a);
-        assert!(matches!(r, Err(ExecError::Refused(_))), "{name}: {r:?}");
+        assert!(
+            matches!(&r, Err(ExecError::Refused(m)) if m.contains(reason)),
+            "{name}: {r:?}"
+        );
         assert_eq!(current(&f.repo), before, "{name}");
     }
 }
@@ -543,11 +548,14 @@ fn switch_refuses_submodule_difference() {
 fn switch_refuses_path_that_is_not_a_worktree() {
     let f = fixture();
     other_branch(&f, &[]);
-    let plain = f.root.join("plain");
-    fs::create_dir(&plain).unwrap();
-    let start = current(&f.repo);
-    run_refused(&f, approve(&f.ex, switch_call(&f, &plain, "other")));
-    assert_eq!(current(&f.repo), start);
+    // a separate repository that the switch would work in
+    let clone = f.root.join("clone");
+    git(&f.root, &["clone", "-q", "repo", "clone"]);
+    git(&clone, &["branch", "other", "origin/other"]);
+    let start = current(&clone);
+    let e = refusal(&f, approve(&f.ex, switch_call(&f, &clone, "other")));
+    assert!(e.contains("not a worktree"), "{e}");
+    assert_eq!(current(&clone), start);
 }
 
 #[test]
@@ -625,4 +633,151 @@ fn undo_switch_refuses_moved_old_branch() {
     let r = f.ex.undo(id).unwrap();
     assert!(r.undone.is_empty() && r.refused.len() == 1, "{r:?}");
     assert_eq!(current(&f.repo).0, "other");
+}
+
+fn refusal(f: &Fx, a: ApprovedCall) -> String {
+    let r = f.ex.run(a);
+    assert_failed(&last(f));
+    match r {
+        Err(ExecError::Refused(m)) => m,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// A partial switch is an error, recorded as such, and never undone for the person.
+fn assert_partial(f: &Fx, a: ApprovedCall, start: &(String, String), moved: &str) {
+    let group = a.group();
+    let e = f.ex.run(a).unwrap_err();
+    assert!(matches!(e, ExecError::Partial(_)), "{e:?}");
+    let e = e.to_string();
+    let from = format!("started on {} at {}", start.0, start.1);
+    for want in ["partly changed", &from, moved] {
+        assert!(e.contains(want), "{want}: {e}");
+    }
+    let entry = last(f);
+    assert_failed(&entry);
+    assert_eq!(entry.why_not.as_deref(), Some(e.as_str()));
+    let left = current(&f.repo);
+    for r in [f.ex.undo(entry.id), f.ex.undo_group(group)] {
+        let r = r.unwrap();
+        assert!(r.undone.is_empty(), "{r:?}");
+        assert_eq!(r.refused, vec![(entry.id, format!("refused: {e}"))]);
+    }
+    assert_eq!(current(&f.repo), left);
+}
+
+#[test]
+fn switch_that_git_half_does_is_not_success() {
+    let f = fixture();
+    let sub = f.repo.join("sub");
+    fs::create_dir(&sub).unwrap();
+    fs::write(sub.join("s.txt"), "old").unwrap();
+    git(&f.repo, &["add", "sub"]);
+    git(&f.repo, &["commit", "-q", "-m", "sub"]);
+    other_branch(&f, &[("sub/s.txt", "new")]);
+    let start = current(&f.repo);
+    let a = approve(&f.ex, switch_call(&f, &f.repo, "other"));
+    mode(&sub, 0o555); // git warns that it cannot replace the file, and exits 0
+    assert_partial(&f, a, &start, "HEAD moved");
+    mode(&sub, 0o755);
+    assert_eq!(fs::read_to_string(sub.join("s.txt")).unwrap(), "old");
+}
+
+#[test]
+fn switch_that_fails_midway_says_so() {
+    let f = fixture();
+    other_branch(
+        &f,
+        &[
+            (".gitattributes", "*.x filter=bad\n"),
+            ("a.txt", "new"),
+            ("z.x", "z"),
+        ],
+    );
+    git(&f.repo, &["config", "filter.bad.smudge", "false"]);
+    git(&f.repo, &["config", "filter.bad.required", "true"]);
+    let start = current(&f.repo);
+    let a = approve(&f.ex, switch_call(&f, &f.repo, "other"));
+    assert_partial(&f, a, &start, "HEAD did not move");
+}
+
+#[test]
+fn switch_refuses_target_tracking_a_nested_worktree_path() {
+    for tracked in ["nested/wt/new", "nested/wt"] {
+        let f = fixture();
+        other_branch(&f, &[(tracked, "theirs")]);
+        fs::create_dir(f.repo.join("nested")).unwrap();
+        add(&f, &f.repo.join("nested/wt"), "feat").unwrap();
+        let start = current(&f.repo);
+        let e = refusal(&f, approve(&f.ex, switch_call(&f, &f.repo, "other")));
+        assert!(e.contains("another worktree"), "{e}");
+        assert_eq!(current(&f.repo), start);
+        assert!(!f.repo.join("nested/wt/new").exists());
+    }
+}
+
+#[test]
+fn switch_refuses_unreadable_directory() {
+    let f = fixture();
+    other_branch(&f, &[]);
+    let dir = f.repo.join("closed");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("x"), "x").unwrap();
+    mode(&dir, 0o000);
+    let e = refusal(&f, approve(&f.ex, switch_call(&f, &f.repo, "other")));
+    mode(&dir, 0o755);
+    assert!(e.contains("could not open directory"), "{e}");
+}
+
+#[test]
+fn switch_refuses_redirected_work_tree() {
+    let f = fixture();
+    let wt = f.root.join("wt");
+    add(&f, &wt, "feat").unwrap();
+    other_branch(&f, &[]);
+    let call = ToolCall::GitSwitch {
+        repo: f.repo.clone(),
+        path: wt.clone(),
+        branch: "other".into(),
+        commit: git(&f.repo, &["rev-parse", "other"]),
+        from_branch: "feat".into(),
+        from_commit: current(&wt).1,
+    };
+    let a = approve(&f.ex, call);
+    let elsewhere = f.root.join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    git(&f.repo, &["config", "extensions.worktreeConfig", "true"]);
+    let to = elsewhere.to_str().unwrap();
+    git(&wt, &["config", "--worktree", "core.worktree", to]);
+    let e = refusal(&f, a);
+    assert!(e.contains("not the root"), "{e}");
+}
+
+#[test]
+fn switch_refuses_separate_git_dir() {
+    let f = fixture();
+    other_branch(&f, &[]);
+    let call = switch_call(&f, &f.repo, "other");
+    let store = f.root.join("store");
+    let to = format!("--separate-git-dir={}", store.display());
+    git(&f.repo, &["init", "-q", &to]);
+    let e = refusal(&f, approve(&f.ex, call));
+    assert!(e.contains("not a worktree"), "{e}");
+}
+
+#[test]
+fn switch_refuses_unregistered_nested_repository() {
+    let f = fixture();
+    other_branch(&f, &[]);
+    let inner = f.repo.join("inner");
+    fs::create_dir(&inner).unwrap();
+    git(&inner, &["init", "-q"]);
+    fs::write(inner.join("x"), "x").unwrap();
+    let e = refusal(&f, approve(&f.ex, switch_call(&f, &f.repo, "other")));
+    assert!(e.contains("untracked"), "{e}");
 }

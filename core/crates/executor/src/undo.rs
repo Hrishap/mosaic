@@ -29,12 +29,13 @@ impl Executor {
     }
 
     /// Newest first; a refused step is reported and the rest still run. Failed
-    /// steps changed nothing, so they are skipped.
+    /// steps that changed nothing are skipped; one that left a partial change is
+    /// reported as refused, for the person to sort out.
     pub fn undo_group(&self, g: GroupId) -> Result<UndoReport, ExecError> {
         let mut report = UndoReport::default();
         let group = next_group();
         for e in self.ledger.entries_in_group(g)?.iter().rev() {
-            if e.status != Status::Failed {
+            if e.status != Status::Failed || partial(e).is_some() {
                 self.undo_into(e, group, &mut report);
                 if report.error.is_some() {
                     break;
@@ -59,6 +60,9 @@ impl Executor {
         let refuse = |why: &str| Err(ExecError::Refused(why.to_string()));
         if e.undone {
             return refuse("already undone");
+        }
+        if let Some(why) = partial(e) {
+            return refuse(why);
         }
         if e.status != Status::Done {
             return refuse("the action did not finish, so its result is unknown");
@@ -170,4 +174,11 @@ impl Executor {
             }
         }
     }
+}
+
+/// Why, if the entry is a failure that left something changed.
+fn partial(e: &Entry) -> Option<&str> {
+    e.why_not
+        .as_deref()
+        .filter(|why| e.status == Status::Failed && why.starts_with(switch::PARTIAL))
 }

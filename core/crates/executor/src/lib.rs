@@ -47,6 +47,9 @@ pub enum ExecError {
     CrossFilesystem(PathBuf, PathBuf),
     #[error("refused: {0}")]
     Refused(String),
+    /// The action failed after changing something.
+    #[error("{0}")]
+    Partial(String),
     #[error("{0}: {1}")]
     Io(PathBuf, std::io::Error),
 }

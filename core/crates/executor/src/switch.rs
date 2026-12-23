@@ -8,6 +8,10 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
+/// Starts the message of a failed switch that left something changed. The
+/// ledger keeps only that message, so undo looks for this.
+pub(crate) const PARTIAL: &str = "worktree partly changed";
+
 /// Refused unless everything is still as the call says, and nothing in the
 /// worktree would be overwritten or left behind.
 pub(crate) fn run(
@@ -41,22 +45,64 @@ pub(crate) fn run(
     // Before `status`, which runs git inside submodules.
     check_submodules(path)?;
     check_same_submodules(path, from_commit, commit)?;
-    check_clean(path, &records)?;
-    git(
+    check_nested(path, commit, &records)?;
+    check_clean(path, &records, &[])?;
+    // These stay, and show as untracked if the target does not ignore them.
+    let ignored = git(
         path,
-        &[
-            "switch",
-            "--no-guess",
-            "--no-overwrite-ignore",
-            "--no-recurse-submodules",
-            branch,
-        ]
-        .map(s),
+        &["ls-files", "-o", "-i", "--exclude-standard", "-z"].map(s),
     )?;
-    if !on(path, branch, commit)? {
-        return Err(refuse(format!(
-            "switched, but the worktree is not on {branch} at {commit}"
-        )));
+    let ignored: Vec<&[u8]> = ignored.split(|b| *b == 0).collect();
+    let args = [
+        "switch",
+        "--no-guess",
+        "--no-overwrite-ignore",
+        "--no-recurse-submodules",
+        branch,
+    ];
+    // git can exit 0 with files it could not replace, and fail after replacing some.
+    let switched = git(path, &args.map(s)).and_then(|_| {
+        if !on(path, branch, commit)? {
+            return Err(refuse(format!(
+                "the worktree is not on {branch} at {commit}"
+            )));
+        }
+        check_clean(path, &records, &ignored)
+    });
+    let Err(cause) = switched else {
+        return Ok(());
+    };
+    // Not being able to tell counts as changed.
+    let stayed = on(path, from_branch, from_commit).unwrap_or(false);
+    if stayed && check_clean(path, &records, &ignored).is_ok() {
+        return Err(cause);
+    }
+    // Not restored: that would be a change nobody approved.
+    let head = if stayed { "did not move" } else { "moved" };
+    Err(ExecError::Partial(format!(
+        "{PARTIAL} by the switch to {branch}; HEAD {head}; it started on {from_branch} at {from_commit}: {cause}"
+    )))
+}
+
+/// git would write the target's files into a worktree nested at their path.
+fn check_nested(path: &Path, commit: &str, records: &[Record]) -> Result<(), ExecError> {
+    for record in records {
+        let Ok(inside) = record.path.strip_prefix(path) else {
+            continue;
+        };
+        if inside.as_os_str().is_empty() {
+            continue;
+        }
+        let mut args = ["--literal-pathspecs", "ls-tree", "-z", commit, "--"]
+            .map(s)
+            .to_vec();
+        args.push(inside.as_os_str());
+        if !git(path, &args)?.is_empty() {
+            return Err(refuse(format!(
+                "{commit} has files where another worktree is: {}",
+                record.path.display()
+            )));
+        }
     }
     Ok(())
 }
@@ -108,8 +154,9 @@ fn check_same_submodules(path: &Path, from: &str, to: &str) -> Result<(), ExecEr
     Ok(())
 }
 
-/// Nothing uncommitted or untracked, apart from other worktrees nested inside.
-fn check_clean(path: &Path, records: &[Record]) -> Result<(), ExecError> {
+/// Nothing uncommitted or untracked, apart from other worktrees nested inside
+/// and the untracked files in `ignored`.
+fn check_clean(path: &Path, records: &[Record], ignored: &[&[u8]]) -> Result<(), ExecError> {
     let args = [
         "status",
         "--porcelain",
@@ -127,6 +174,9 @@ fn check_clean(path: &Path, records: &[Record]) -> Result<(), ExecError> {
     }
     let nested = |entry: &[u8]| {
         entry.strip_prefix(b"?? ").is_some_and(|name| {
+            if ignored.contains(&name) {
+                return true;
+            }
             let dir = path.join(OsStr::from_bytes(name));
             dir.canonicalize()
                 .is_ok_and(|d| d != path && records.iter().any(|r| r.path == d))
