@@ -289,3 +289,92 @@ fn finds_a_running_child() {
     };
     assert_eq!(main_state(&s).programs, [sleep]);
 }
+
+#[test]
+fn redirected_submodule_is_not_entered() {
+    let r = Repo::new();
+    let other = other_repo(&r);
+    let url = other.to_str().unwrap();
+    // A submodule with a submodule of its own.
+    let mid = r.tmp.path().canonicalize().unwrap().join("mid");
+    fs::create_dir(&mid).unwrap();
+    r.git(&mid, &["init", "-q", "-b", "main"]);
+    r.git(&mid, &["submodule", "add", "-q", url, "inner"]);
+    r.git(&mid, &["commit", "-q", "-m", "x"]);
+    let mid = mid.to_str().unwrap();
+    r.git(&r.dir, &["submodule", "add", "-q", mid, "mod"]);
+    r.git(&r.dir, &["commit", "-q", "-m", "sub"]);
+    let w = r.add_worktree("../w", "f");
+    let update = ["submodule", "update", "-q", "--init", "--recursive"];
+    r.git(&r.dir, &update);
+    r.git(&w, &update);
+    let grants = r.grants_on(r.tmp.path());
+    let s = capture(&grants, &r.dir).unwrap();
+    assert_eq!(files(&s), []);
+    assert!(s.worktrees[1].state.is_some());
+
+    let gitdir = format!("gitdir: {}\n", other.join(".git").display());
+    for sub in ["mod", "mod/inner"] {
+        for (root, linked) in [(&w, true), (&r.dir, false)] {
+            let file = root.join(sub).join(".git");
+            let good = fs::read(&file).unwrap();
+            fs::write(&file, &gitdir).unwrap();
+            let s = capture(&grants, &r.dir);
+            if linked {
+                assert_eq!(s.unwrap().worktrees[1].state, None, "{sub}");
+            } else {
+                let e = s.unwrap_err().to_string();
+                let want = format!("submodule {sub} points outside this repository");
+                assert!(e.contains(&want), "{e}");
+            }
+            fs::write(&file, good).unwrap();
+        }
+    }
+}
+
+#[test]
+fn submodule_git_folder_leading_elsewhere_is_not_entered() {
+    let r = Repo::new();
+    let other = other_repo(&r);
+    let outside = other.to_str().unwrap();
+    let sub = r.dir.join("mod");
+    let init = || {
+        fs::create_dir_all(&sub).unwrap();
+        r.git(&sub, &["init", "-q"]);
+        r.git(&sub, &["commit", "-q", "--allow-empty", "-m", "x"]);
+    };
+    init();
+    r.git(&r.dir, &["add", "mod"]);
+    let refused = |case: &str| {
+        let e = capture(&r.grants(), &r.dir).unwrap_err().to_string();
+        let want = "submodule mod points outside this repository";
+        assert!(e.contains(want), "{case}: {e}");
+    };
+    assert!(capture(&r.grants(), &r.dir).is_ok());
+
+    r.git(&sub, &["config", "core.worktree", outside]);
+    refused("core.worktree");
+    r.git(&sub, &["config", "--unset", "core.worktree"]);
+
+    let commondir = format!("{outside}/.git\n");
+    fs::write(sub.join(".git/commondir"), commondir).unwrap();
+    refused("commondir");
+
+    // git run here would find the project's own `.git`.
+    fs::remove_dir_all(sub.join(".git")).unwrap();
+    fs::create_dir(sub.join(".git")).unwrap();
+    refused("empty .git");
+
+    // No `.git`: git does not enter it.
+    fs::remove_dir(sub.join(".git")).unwrap();
+    assert!(capture(&r.grants(), &r.dir).is_ok());
+}
+
+#[test]
+fn gitdir_line_endings_are_stripped_as_git_does() {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    fs::write(w.join(".git"), "gitdir: ../repo/.git/worktrees/w\r\n\n\r\n").unwrap();
+    let s = capture(&r.grants(), &r.dir).unwrap();
+    assert!(s.worktrees[1].state.is_some());
+}

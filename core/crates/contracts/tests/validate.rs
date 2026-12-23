@@ -103,3 +103,44 @@ fn rejects_non_integer_path_byte() {
     r["args"]["from"] = json!({"bytes": [47, 97.0]});
     assert!(matches!(parse(&r), Err(ContractError::Invalid(_))));
 }
+
+#[test]
+fn switch_contract_round_trip() {
+    let call = ToolCall::GitSwitch {
+        repo: "/r".into(),
+        path: "/r/w".into(),
+        branch: "b".into(),
+        commit: "a".repeat(40),
+        from_branch: "main".into(),
+        from_commit: "0".repeat(64),
+    };
+    assert_eq!(parse(&call.to_json()).unwrap(), call);
+    assert_eq!(call.tool_name(), "git.switch");
+    assert_eq!((call.class(), call.reversible()), (Class::Modify, true));
+    for key in ["commit", "from_commit"] {
+        let mut r = call.to_json();
+        r["args"][key] = json!("main");
+        assert!(matches!(parse(&r), Err(ContractError::Invalid(_))));
+    }
+}
+
+#[test]
+fn attach_contract_round_trip() {
+    let call = ToolCall::WorktreeAttach {
+        repo: "/r".into(),
+        path: "/w".into(),
+        branch: "feat".into(),
+        commit: "a".repeat(40),
+    };
+    assert_eq!(call.tool_name(), "git.worktree.attach");
+    assert!(matches!(call.class(), mosaic_contracts::Class::Modify) && call.reversible());
+    assert_eq!(parse(&call.to_json()).unwrap(), call);
+    let mut bad = call.to_json();
+    bad["args"]["commit"] = json!("HEAD");
+    assert!(parse(&bad).is_err());
+    for key in ["repo", "path", "branch", "commit"] {
+        let mut bad = call.to_json();
+        bad["args"].as_object_mut().unwrap().remove(key);
+        assert!(parse(&bad).is_err(), "{key}");
+    }
+}

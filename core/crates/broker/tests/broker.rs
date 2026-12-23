@@ -471,3 +471,49 @@ fn plan_rejects_nested_destinations() {
         );
     }
 }
+
+#[test]
+fn switch_prompt_names_both_commits() {
+    let f = fixture();
+    fs::create_dir(f.root.join("repo")).unwrap();
+    let (a, b) = ("a".repeat(40), "b".repeat(40));
+    let plan = f
+        .broker
+        .plan(vec![ToolCall::GitSwitch {
+            repo: f.root.join("repo"),
+            path: f.root.join("repo"),
+            branch: "target\n".into(),
+            commit: b.clone(),
+            from_branch: "start".into(),
+            from_commit: a.clone(),
+        }])
+        .unwrap();
+    let p = render_prompt(&plan);
+    assert!(p.contains(&format!("from: start at {a}\n")), "{p}");
+    assert!(p.contains(&format!("to: target\\x0a at {b}\n")), "{p}");
+    assert!(p.contains("repo: ") && p.contains("path: "), "{p}");
+}
+
+#[test]
+fn attach_prompt_says_record_is_cleared() {
+    let f = fixture();
+    let commit = "c".repeat(40);
+    let p = f
+        .broker
+        .plan(vec![ToolCall::WorktreeAttach {
+            repo: f.root.clone(),
+            path: f.root.join("wt"),
+            branch: "feat".into(),
+            commit: commit.clone(),
+        }])
+        .unwrap();
+    let text = render_prompt(&p);
+    assert!(
+        text.contains("git's leftover record of this folder, if any, is cleared first"),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("branch: feat at {commit}")),
+        "{text}"
+    );
+}

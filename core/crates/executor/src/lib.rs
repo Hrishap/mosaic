@@ -9,7 +9,9 @@
 
 mod files_move;
 pub mod git;
+pub mod inspect;
 mod organise;
+mod switch;
 mod undo;
 mod worktree;
 
@@ -45,6 +47,9 @@ pub enum ExecError {
     CrossFilesystem(PathBuf, PathBuf),
     #[error("refused: {0}")]
     Refused(String),
+    /// The action failed after changing something.
+    #[error("{0}")]
+    Partial(String),
     #[error("{0}: {1}")]
     Io(PathBuf, std::io::Error),
 }
@@ -112,6 +117,28 @@ impl Executor {
                     )
                 })
             }
+            ToolCall::WorktreeAttach {
+                repo,
+                path,
+                branch,
+                commit,
+            } => worktree::attach(repo, path, branch, commit).map(|()| {
+                let after = json!({"path": args["path"], "branch": branch, "commit": commit});
+                (json!({"path": args["path"]}), after, true, None)
+            }),
+            ToolCall::GitSwitch {
+                repo,
+                path,
+                branch,
+                commit,
+                from_branch,
+                from_commit,
+            } => switch::run(repo, path, branch, commit, from_branch, from_commit).map(|()| {
+                let before =
+                    json!({"path": args["path"], "branch": from_branch, "commit": from_commit});
+                let after = json!({"path": args["path"], "branch": branch, "commit": commit});
+                (before, after, true, None)
+            }),
         };
         let outcome = match &result {
             Ok((before, after, can_undo, why_not)) => Outcome {

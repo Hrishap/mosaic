@@ -1,11 +1,11 @@
 //! Where a project stands now against a snapshot. Reads only.
 
-use crate::capture::{capture, hash, links_into, records, run, Record};
+use crate::capture::{capture, hash, run};
 use crate::{DirtyFile, Error, Head, Program, Snapshot, State, Worktree};
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::Class;
 use mosaic_executor::git;
-use std::collections::BTreeSet;
+use mosaic_executor::inspect::{busy, links_into, record_holds, records, unfinished, Record};
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::ErrorKind;
@@ -53,6 +53,7 @@ pub enum Cannot {
     Uncommitted,
     Hidden,
     NowDetached,
+    Unfinished,
     WasDetached,
     NonUtf8Branch,
     Moved { saved: String, now: String },
@@ -74,19 +75,6 @@ pub enum Edit {
 
 const NO_GRANT: &str = "outside the read grant";
 const NOT_READ: &str = "could not be read";
-/// Files in a worktree's record folder that mean git is in the middle of something.
-const UNFINISHED: [&str; 9] = [
-    "MERGE_HEAD",
-    "CHERRY_PICK_HEAD",
-    "REVERT_HEAD",
-    "BISECT_LOG",
-    "rebase-merge",
-    "rebase-apply",
-    "sequencer",
-    "NOTES_MERGE_REF",
-    "NOTES_MERGE_WORKTREE",
-];
-
 pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
     let project = Path::new(&saved.project);
     let mut report = Report {
@@ -140,19 +128,17 @@ pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
             (name == branch.as_bytes()).then(|| String::from_utf8_lossy(&l[..at]).into_owned())
         })
     };
-    // shortcut: a branch held by a rebase in another worktree is not seen; `git switch` refuses it.
-    let holder = |branch: &OsStr| {
-        records
-            .iter()
-            .find(|r| matches!(&r.head, Head::Branch(b) if b == branch))
-            .map(|r| r.path.clone())
-    };
+    let busy = busy(project);
+    let holder = |branch: &OsStr, except: Option<&Path>| holder(&records, &busy, branch, except);
     for w in &saved.worktrees {
         let path = Path::new(&w.path);
         let current = now.worktrees.iter().find(|c| c.path == w.path);
         // The main folder is the project, already known to be there.
         let away = (path != project)
-            .then(|| away(grants, project, w, current.is_some(), &records, &tip))
+            .then(|| {
+                let registered = current.is_some();
+                away(grants, project, w, registered, &records, &tip, &holder)
+            })
             .flatten();
         if let Some(verdict) = away {
             report.worktrees.push(gone(w, verdict));
@@ -175,7 +161,7 @@ pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
         };
         report.worktrees.push(WorktreeReport {
             path: path.to_path_buf(),
-            verdict: verdict(was, is, &tip, &holder),
+            verdict: verdict(path, was, is, &tip, &holder),
             edits: was
                 .files
                 .iter()
@@ -201,6 +187,24 @@ pub fn compare(grants: &Grants, saved: &Snapshot) -> Result<Report, Error> {
     Ok(report)
 }
 
+/// The worktree, other than `except`, that has `branch` checked out or in use.
+fn holder(
+    records: &[Record],
+    busy: &[(PathBuf, OsString)],
+    branch: &OsStr,
+    except: Option<&Path>,
+) -> Option<PathBuf> {
+    let checked_out = records.iter().filter_map(|r| {
+        let name = r.branch.as_deref()?;
+        Some((r.path.as_path(), name))
+    });
+    let in_use = busy.iter().map(|(p, b)| (p.as_path(), b.as_os_str()));
+    checked_out
+        .chain(in_use)
+        .find(|(p, b)| *b == branch && Some(*p) != except)
+        .map(|(p, _)| p.to_path_buf())
+}
+
 /// The verdict for a linked worktree that is not where it was. `None`: this
 /// project's worktree is there, to be compared as usual.
 fn away(
@@ -210,6 +214,7 @@ fn away(
     registered: bool,
     records: &[Record],
     tip: &dyn Fn(&OsStr) -> Option<String>,
+    holder: &dyn Fn(&OsStr, Option<&Path>) -> Option<PathBuf>,
 ) -> Option<Verdict> {
     let path = Path::new(&w.path);
     let not_checked = |why: &str| Some(Verdict::NotChecked(why.into()));
@@ -251,17 +256,13 @@ fn away(
         return cannot(Cannot::BranchGone { saved });
     };
     if let Some(left) = records.iter().find(|r| r.path == path) {
-        match held(project, left, branch, &saved) {
+        match record_holds(project, left, branch) {
             Ok(None) => {}
             Ok(Some(what)) => return cannot(Cannot::RecordHoldsWork(what)),
             Err(()) => return not_checked("git's record of it could not be read"),
         }
     }
-    // shortcut: as for a switch, a branch held by a rebase elsewhere is not seen.
-    let other = records
-        .iter()
-        .find(|r| r.path != path && matches!(&r.head, Head::Branch(b) if b == branch));
-    if let Some(at) = other.map(|r| r.path.clone()) {
+    if let Some(at) = holder(branch, Some(path)) {
         return cannot(Cannot::BranchInUse { at, saved });
     }
     let Some(branch) = branch.to_str() else {
@@ -272,70 +273,6 @@ fn away(
         commit,
         saved_commit: saved,
     })
-}
-
-/// What clearing git's leftover record of a missing worktree would discard.
-/// `Err`: it could not be read.
-fn held(
-    project: &Path,
-    left: &Record,
-    branch: &OsStr,
-    saved: &str,
-) -> Result<Option<&'static str>, ()> {
-    if left.locked {
-        return Ok(Some("locked"));
-    }
-    let dot_git = left.path.join(".git");
-    let names_it = |folder: &Path| {
-        let file = folder.join("gitdir");
-        // A regular file only: a FIFO would hang.
-        fs::symlink_metadata(&file).is_ok_and(|m| m.is_file())
-            && fs::read(&file).is_ok_and(|t| {
-                t.strip_suffix(b"\n").unwrap_or(&t) == dot_git.as_os_str().as_bytes()
-            })
-    };
-    let folder = fs::read_dir(project.join(".git/worktrees"))
-        .map_err(drop)?
-        .filter_map(|e| Some(e.ok()?.path()))
-        .find(|f| names_it(f))
-        .ok_or(())?;
-    for mark in UNFINISHED {
-        if exists(&folder.join(mark))? {
-            return Ok(Some("unfinished operation"));
-        }
-    }
-    if !matches!(&left.head, Head::Branch(b) if b == branch) {
-        return Ok(Some("another branch"));
-    }
-    if exists(&folder.join("modules"))? {
-        return Ok(Some("submodule repositories"));
-    }
-    if holds_a_file(&folder.join("refs"))? {
-        return Ok(Some("private refs"));
-    }
-    if unheld_commits(project, &folder.join("logs/HEAD"))? {
-        return Ok(Some("commits no branch holds"));
-    }
-    let mut git_dir = OsString::from("--git-dir=");
-    git_dir.push(&folder);
-    let mut args = vec![git_dir.as_os_str()];
-    // Config can otherwise hide a staged submodule.
-    let diff = [
-        "diff",
-        "--cached",
-        "--name-only",
-        "--ignore-submodules=none",
-    ];
-    args.extend(diff.map(OsStr::new));
-    // A branch that advanced elsewhere leaves the index at the saved commit: nothing staged.
-    let differs = |from: &str| {
-        let mut args = args.clone();
-        args.push(OsStr::new(from));
-        git::run(project, &args)
-            .map(|out| !out.is_empty())
-            .map_err(drop)
-    };
-    Ok((differs("HEAD")? && differs(saved)?).then_some("staged changes"))
 }
 
 /// A worktree that is not there: nothing saved for it is still running. In an
@@ -353,71 +290,6 @@ fn gone(w: &Worktree, verdict: Verdict) -> WorktreeReport {
     }
 }
 
-/// `Err`: cannot tell.
-fn exists(p: &Path) -> Result<bool, ()> {
-    match fs::symlink_metadata(p) {
-        Ok(_) => Ok(true),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
-        Err(_) => Err(()),
-    }
-}
-
-/// Whether anything but folders is at or under `p`. Links are not followed.
-fn holds_a_file(p: &Path) -> Result<bool, ()> {
-    if !exists(p)? {
-        return Ok(false);
-    }
-    if !fs::symlink_metadata(p).map_err(drop)?.is_dir() {
-        return Ok(true);
-    }
-    for entry in fs::read_dir(p).map_err(drop)? {
-        if holds_a_file(&entry.map_err(drop)?.path())? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// Whether the record's HEAD log names a commit that no branch, tag or remote reaches.
-fn unheld_commits(project: &Path, log: &Path) -> Result<bool, ()> {
-    if !exists(log)? {
-        return Ok(false);
-    }
-    // A regular file only: a FIFO would hang.
-    if !fs::symlink_metadata(log).map_err(drop)?.is_file() {
-        return Err(());
-    }
-    let text = fs::read(log).map_err(drop)?;
-    let mut commits = BTreeSet::new();
-    for line in text.split(|b| *b == b'\n') {
-        // `<old> <new> <who> ...`; all zeros stands for no commit.
-        for id in line
-            .split(|b| *b == b' ')
-            .take(2)
-            .filter(|_| !line.is_empty())
-        {
-            // Checked: these become git arguments.
-            if !matches!(id.len(), 40 | 64) || !id.iter().all(u8::is_ascii_hexdigit) {
-                return Err(());
-            }
-            if id.iter().any(|b| *b != b'0') {
-                commits.insert(OsStr::from_bytes(id));
-            }
-        }
-    }
-    // With no commits given, `--not` alone is a usage error.
-    if commits.is_empty() {
-        return Ok(false);
-    }
-    // shortcut: a log too long for one command line reads as not checked.
-    let mut args = vec![OsStr::new("rev-list"), OsStr::new("--max-count=1")];
-    args.extend(commits.iter().copied());
-    args.extend(["--not", "--branches", "--tags", "--remotes"].map(OsStr::new));
-    git::run(project, &args)
-        .map(|out| !out.is_empty())
-        .map_err(drop)
-}
-
 fn not_checked(w: &Worktree, why: &str) -> WorktreeReport {
     let files = w.state.iter().flat_map(|s| &s.files);
     WorktreeReport {
@@ -431,10 +303,11 @@ fn not_checked(w: &Worktree, why: &str) -> WorktreeReport {
 }
 
 fn verdict(
+    path: &Path,
     was: &State,
     is: &State,
     tip: &dyn Fn(&OsStr) -> Option<String>,
-    holder: &dyn Fn(&OsStr) -> Option<PathBuf>,
+    holder: &dyn Fn(&OsStr, Option<&Path>) -> Option<PathBuf>,
 ) -> Verdict {
     if was.head == is.head && was.commit == is.commit {
         return Verdict::Unchanged;
@@ -450,6 +323,9 @@ fn verdict(
         let now = is.commit.clone();
         return cannot(Cannot::Moved { saved, now });
     }
+    if unfinished(path) {
+        return cannot(Cannot::Unfinished);
+    }
     if !is.files.is_empty() {
         return cannot(Cannot::Uncommitted);
     }
@@ -459,7 +335,7 @@ fn verdict(
     let Some(commit) = tip(branch) else {
         return cannot(Cannot::BranchGone { saved });
     };
-    if let Some(at) = holder(branch) {
+    if let Some(at) = holder(branch, Some(path)) {
         return cannot(Cannot::BranchInUse { at, saved });
     }
     let (Some(branch), Some(from)) = (branch.to_str(), from.to_str()) else {
@@ -507,6 +383,16 @@ fn edit(root: &Path, f: &DirtyFile, listed: &[DirtyFile], advanced: bool) -> Edi
         Some(h) => Some(Some(h.clone())),
         None => f.status.contains('D').then_some(None),
     };
+    // A staged delete can be unstaged with the file left as it was.
+    if f.status == "D " {
+        return if listed.iter().any(|l| l.path == f.path && l.status == "D ") {
+            Edit::Kept
+        } else if advanced && in_head(root, &f.path, false) {
+            Edit::Committed
+        } else {
+            Edit::Gone
+        };
+    }
     let full = root.join(&f.path);
     let is = match hash(&full) {
         Some(h) => Some(Some(h)),

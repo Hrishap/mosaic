@@ -5,6 +5,7 @@ use crate::{DirtyFile, Error, Head, Snapshot, State, Worktree, VERSION};
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::Class;
 use mosaic_executor::git;
+use mosaic_executor::inspect::{check_submodules, hides_edits, links_into, records};
 use sha2::{Digest, Sha256};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
@@ -79,33 +80,6 @@ pub fn capture(grants: &Grants, dir: &Path) -> Result<Snapshot, Error> {
     })
 }
 
-/// Whether the `.git` file of the linked worktree at `path` leads into this
-/// project. Read before git runs there, or it reports another repository.
-pub(crate) fn links_into(path: &Path, project: &Path) -> bool {
-    let file = path.join(".git");
-    // A regular file only: a directory or symlink is something else, a FIFO would hang.
-    if !fs::symlink_metadata(&file).is_ok_and(|m| m.is_file()) {
-        return false;
-    }
-    let Ok(text) = fs::read(&file) else {
-        return false;
-    };
-    let text = line(text);
-    let Some(gitdir) = text.strip_prefix(b"gitdir: ") else {
-        return false;
-    };
-    let gitdir = path.join(OsStr::from_bytes(gitdir)).canonicalize();
-    gitdir.is_ok_and(|g| g.parent() == Some(&project.join(".git/worktrees")))
-}
-
-/// One entry of git's worktree list.
-pub(crate) struct Record {
-    pub path: PathBuf,
-    pub head: Head,
-    pub commit: String,
-    pub locked: bool,
-}
-
 pub(crate) fn run(dir: &Path, args: &[&str]) -> Result<Vec<u8>, Error> {
     let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
     Ok(git::run(dir, &args)?)
@@ -126,31 +100,6 @@ fn head_of(name: &[u8]) -> Head {
     }
 }
 
-/// Every worktree of `repo`, main first.
-pub(crate) fn records(repo: &Path) -> Result<Vec<Record>, Error> {
-    let out = run(repo, &["worktree", "list", "--porcelain", "-z"])?;
-    let mut records: Vec<Record> = Vec::new();
-    for field in out.split(|b| *b == 0) {
-        if let Some(p) = field.strip_prefix(b"worktree ") {
-            records.push(Record {
-                path: PathBuf::from(OsString::from_vec(p.to_vec())),
-                head: Head::Detached,
-                commit: String::new(),
-                locked: false,
-            });
-        } else if let Some(r) = records.last_mut() {
-            if let Some(c) = field.strip_prefix(b"HEAD ") {
-                r.commit = String::from_utf8_lossy(c).into_owned();
-            } else if let Some(b) = field.strip_prefix(b"branch ") {
-                r.head = head_of(b);
-            } else if field == b"locked" || field.starts_with(b"locked ") {
-                r.locked = true;
-            }
-        }
-    }
-    Ok(records)
-}
-
 /// The state of the worktree at canonical `path`; `others` is every worktree path.
 pub(crate) fn state(path: &Path, others: &[PathBuf]) -> Result<State, Error> {
     // A folder that lost its `.git` would otherwise answer for an enclosing repository.
@@ -164,6 +113,8 @@ pub(crate) fn state(path: &Path, others: &[PathBuf]) -> Result<State, Error> {
     }
     let commit = line(run(path, &["rev-parse", "HEAD"])?);
     let head = line(run(path, &["rev-parse", "--symbolic-full-name", "HEAD"])?);
+    // Before `status`, which runs git inside submodules.
+    check_submodules(path)?;
     let args = [
         "status",
         "--porcelain",
@@ -196,13 +147,7 @@ pub(crate) fn state(path: &Path, others: &[PathBuf]) -> Result<State, Error> {
             sha256: hash(&full),
         });
     }
-    // `status` omits edits to assume-unchanged (lowercase tag) and skip-worktree (`S`) files.
-    let hidden = run(path, &["ls-files", "-v", "-z"])?
-        .split(|b| *b == 0)
-        .any(|f| {
-            f.first()
-                .is_some_and(|t| t.is_ascii_lowercase() || *t == b'S')
-        });
+    let hidden = hides_edits(path)?;
     Ok(State {
         head: head_of(&head),
         commit: String::from_utf8_lossy(&commit).into_owned(),

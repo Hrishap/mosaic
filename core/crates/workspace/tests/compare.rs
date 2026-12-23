@@ -624,3 +624,104 @@ fn record_holds_commits_or_refs() {
     let got = record(|r, w| r.git(w, &["update-ref", "refs/worktree/keep", "HEAD"]));
     assert_eq!(got, holds("private refs"));
 }
+
+#[test]
+fn record_holds_orig_head_commit() {
+    // No ref and no log names this commit: only ORIG_HEAD does.
+    let got = record(|r, w| {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(w)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(["commit-tree", "HEAD^{tree}", "-m", "only"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        r.write(
+            ".git/worktrees/w/ORIG_HEAD",
+            std::str::from_utf8(&out.stdout).unwrap(),
+        );
+    });
+    assert_eq!(got, holds("commits no branch holds"));
+}
+
+#[test]
+fn staged_delete_then_unstaged_is_gone() {
+    let r = Repo::new();
+    git(&r, &["rm", "-q", "--cached", "a.txt"]);
+    // Differs from HEAD, so the path is still listed once the delete is unstaged.
+    r.write("a.txt", "edited");
+    let s = save(&r);
+    let deleted = |s: &Snapshot| {
+        let files = &s.worktrees[0].state.as_ref().unwrap().files;
+        files.iter().position(|f| f.status == "D ").unwrap()
+    };
+    let what = || report(&r, &s).worktrees[0].edits[deleted(&s)].1;
+    assert_eq!(what(), Edit::Kept);
+    git(&r, &["reset", "-q"]);
+    assert_eq!(what(), Edit::Gone);
+}
+
+#[test]
+fn branch_held_by_rebase_or_bisect_is_in_use() {
+    let rebase: &[&str] = &["rebase", "main"];
+    let apply: &[&str] = &["rebase", "--apply", "main"];
+    let update_refs: &[&str] = &["rebase", "--update-refs", "main"];
+    // With revisions, so that HEAD detaches.
+    let bisect: &[&str] = &["bisect", "start", "HEAD", "HEAD~2"];
+    for (op, held) in [
+        (rebase, "feat"),
+        (apply, "feat"),
+        (update_refs, "mid"),
+        (bisect, "feat"),
+    ] {
+        let r = Repo::new();
+        git(&r, &["switch", "-q", "-c", "feat"]);
+        commit(&r);
+        git(&r, &["branch", "mid"]);
+        r.write("a.txt", "feat");
+        git(&r, &["commit", "-q", "-a", "-m", "feat"]);
+        git(&r, &["switch", "-q", held]);
+        let s_main = save(&r);
+        let saved = head(&r);
+        git(&r, &["switch", "-q", "main"]);
+        r.write("a.txt", "main");
+        git(&r, &["commit", "-q", "-a", "-m", "main"]);
+        git(&r, &["worktree", "add", "-q", "../g", held]);
+        let s_gone = save(&r);
+        git(&r, &["worktree", "remove", "../g"]);
+        git(&r, &["worktree", "add", "-q", "../w", "feat"]);
+        let w = r.tmp.path().canonicalize().unwrap().join("w");
+        // A conflicting rebase stops with a failure status, so not `r.git`.
+        let out = Command::new("git")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .arg("-C")
+            .arg(&w)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(op)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.success(), op == bisect, "{op:?}");
+        let in_use = Verdict::Cannot(Cannot::BranchInUse { at: w, saved });
+        assert_eq!(verdict(&r, &s_main), in_use, "{op:?}");
+        assert_eq!(linked(&r, &s_gone), in_use, "{op:?}");
+    }
+}
+
+#[test]
+fn unfinished_operation_is_not_offered_a_switch() {
+    let unfinished = Verdict::Cannot(Cannot::Unfinished);
+    // Begun on the saved branch itself, then switched off: it is not "in use".
+    let r = Repo::new();
+    let s = save(&r);
+    git(&r, &["bisect", "start"]);
+    git(&r, &["switch", "-q", "-c", "f"]);
+    assert_eq!(verdict(&r, &s), unfinished);
+
+    let (r, w, s) = saved_w();
+    r.git(&w, &["switch", "-q", "-c", "g"]);
+    assert!(matches!(linked(&r, &s), Verdict::Switch { .. }));
+    r.write(".git/worktrees/w/MERGE_HEAD", &head(&r));
+    assert_eq!(linked(&r, &s), unfinished);
+}

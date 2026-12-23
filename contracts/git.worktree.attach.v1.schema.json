@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "git.worktree.attach v1",
+  "description": "Add a worktree for an existing branch. Paths are a JSON string when valid UTF-8, otherwise an object {\"bytes\":[0-255,...]} holding the raw Linux path bytes.",
+  "type": "object",
+  "$defs": { "path": { "oneOf":[{"type":"string"},{"type":"object","properties":{"bytes":{"type":"array","items":{"type":"integer","minimum":0,"maximum":255}}},"required":["bytes"],"additionalProperties":false}] } },
+  "properties": {
+    "tool": { "const": "git.worktree.attach" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "repo": {"$ref":"#/$defs/path"},
+        "path": {"$ref":"#/$defs/path"},
+        "branch": {"type":"string","minLength":1},
+        "commit": {"type":"string","pattern":"^[0-9a-f]{40}([0-9a-f]{24})?$"}
+      },
+      "required": ["repo", "path", "branch", "commit"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

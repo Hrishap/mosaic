@@ -1,21 +1,24 @@
 //! `git.worktree` add and remove.
 
 use crate::git::run as git;
+use crate::git::run_with_stderr;
+use crate::inspect::{busy, check_submodules, hides_edits, links_into, record_holds, records};
+use crate::switch::{check_clean, PARTIAL};
 use crate::ExecError;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-fn refuse(msg: impl Into<String>) -> ExecError {
+pub(crate) fn refuse(msg: impl Into<String>) -> ExecError {
     ExecError::Refused(msg.into())
 }
 
-fn s(x: &str) -> &OsStr {
+pub(crate) fn s(x: &str) -> &OsStr {
     OsStr::new(x)
 }
 
 /// `repo` must be the top level of a git work tree, not a plain or nested directory.
-fn check_repo(repo: &Path) -> Result<(), ExecError> {
+pub(crate) fn check_repo(repo: &Path) -> Result<(), ExecError> {
     let out = git(repo, &[s("rev-parse"), s("--show-toplevel")])?;
     let top = out.strip_suffix(b"\n").unwrap_or(&out);
     match Path::new(OsStr::from_bytes(top)).canonicalize() {
@@ -27,16 +30,22 @@ fn check_repo(repo: &Path) -> Result<(), ExecError> {
     }
 }
 
-fn head(dir: &Path) -> Result<String, ExecError> {
+pub(crate) fn head(dir: &Path) -> Result<String, ExecError> {
     let out = git(dir, &[s("rev-parse"), s("HEAD")])?;
     Ok(String::from_utf8_lossy(&out).trim().to_string())
 }
 
-/// Create `path` as a new worktree on new branch `branch`; returns the commit it starts at.
-pub(crate) fn add(repo: &Path, path: &Path, branch: &str) -> Result<String, ExecError> {
+/// Branch names become git arguments.
+pub(crate) fn check_branch(branch: &str) -> Result<(), ExecError> {
     if branch.is_empty() || branch.starts_with('-') || branch.contains('\0') {
         return Err(refuse(format!("invalid branch name: {branch:?}")));
     }
+    Ok(())
+}
+
+/// Create `path` as a new worktree on new branch `branch`; returns the commit it starts at.
+pub(crate) fn add(repo: &Path, path: &Path, branch: &str) -> Result<String, ExecError> {
+    check_branch(branch)?;
     if std::fs::symlink_metadata(path).is_ok() {
         return Err(refuse(format!("path already exists: {}", path.display())));
     }
@@ -60,23 +69,132 @@ pub(crate) fn add(repo: &Path, path: &Path, branch: &str) -> Result<String, Exec
     })
 }
 
+/// Add a worktree at `path` for the existing `branch` at `commit`, first clearing
+/// git's leftover record of that folder if it holds no work.
+pub(crate) fn attach(
+    repo: &Path,
+    path: &Path,
+    branch: &str,
+    commit: &str,
+) -> Result<(), ExecError> {
+    check_branch(branch)?;
+    check_repo(repo)?;
+    let exists = || std::fs::symlink_metadata(path).is_ok();
+    if exists() {
+        return Err(refuse(format!("path already exists: {}", path.display())));
+    }
+    let target = format!("refs/heads/{branch}");
+    let tip = git(
+        repo,
+        &[s("show-ref"), s("--verify"), s("--hash"), s(&target)],
+    )?;
+    if tip.trim_ascii_end() != commit.as_bytes() {
+        return Err(refuse(format!("{branch} is no longer at {commit}")));
+    }
+    let records = records(repo)?;
+    // Checked before clearing: `worktree add` would refuse only afterwards.
+    // A rebase or bisect holds its branch while the worktree lists as detached.
+    let checked_out = records
+        .iter()
+        .filter_map(|r| Some((r.path.clone(), r.branch.clone()?)));
+    if let Some((at, _)) = checked_out
+        .chain(busy(&records[0].path))
+        .find(|(p, b)| p != path && b == s(branch))
+    {
+        return Err(refuse(format!(
+            "{branch} is already checked out at {}",
+            at.display()
+        )));
+    }
+    let mut cleared = false;
+    // The first record is the main worktree, never cleared.
+    if let Some(left) = records.iter().skip(1).find(|r| r.path == path) {
+        match record_holds(&records[0].path, left, s(branch)) {
+            Ok(None) => {}
+            Ok(Some(what)) => {
+                return Err(refuse(format!(
+                    "git's record of {} holds {what}",
+                    path.display()
+                )))
+            }
+            Err(()) => {
+                return Err(refuse(format!(
+                    "git's record of {} could not be read",
+                    path.display()
+                )))
+            }
+        }
+        git(
+            repo,
+            &[s("worktree"), s("remove"), s("--"), path.as_os_str()],
+        )?;
+        cleared = true;
+    }
+    let add = [
+        s("worktree"),
+        s("add"),
+        s("--"),
+        path.as_os_str(),
+        s(branch),
+    ];
+    let added = run_with_stderr(repo, &add).and_then(|(_, warnings)| {
+        // git exits 0 after some checkout errors, such as a failed filter.
+        if let Some(e) = String::from_utf8_lossy(&warnings)
+            .lines()
+            .find(|l| l.starts_with("error:"))
+        {
+            return Err(refuse(e));
+        }
+        let name = git(path, &[s("symbolic-ref"), s("-q"), s("HEAD")])?;
+        if name.trim_ascii_end() != target.as_bytes() || head(path)? != commit {
+            return Err(refuse(format!("HEAD is not {branch} at {commit}")));
+        }
+        check_clean(path, &records, &[])
+    });
+    let Err(cause) = added else {
+        return Ok(());
+    };
+    let mut changed = Vec::new();
+    if cleared {
+        changed.push("git's leftover record of this folder was cleared".to_string());
+    }
+    if exists() {
+        changed.push("its folder was created".to_string());
+    }
+    if changed.is_empty() {
+        return Err(cause);
+    }
+    Err(ExecError::Partial(format!(
+        "{PARTIAL} by attaching {branch} at {}: {}: {cause}",
+        path.display(),
+        changed.join("; ")
+    )))
+}
+
 /// Remove a clean worktree listed by the repo itself; returns the commit it was at.
 /// With `expect` (undo), the worktree must still be at that commit.
 pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<String, ExecError> {
     check_repo(repo)?;
-    let list = git(repo, &[s("worktree"), s("list"), s("--porcelain"), s("-z")])?;
-    let listed: Vec<PathBuf> = list
-        .split(|b| *b == 0)
-        .filter_map(|f| f.strip_prefix(b"worktree "))
-        .filter_map(|p| Path::new(OsStr::from_bytes(p)).canonicalize().ok())
-        .filter(|p| p != repo) // the main worktree is never removable
-        .collect();
-    if !listed.iter().any(|p| p == path) {
+    let records = records(repo)?;
+    // git lists the main worktree first; it is never removable, whatever `repo` is.
+    let linked = records
+        .iter()
+        .skip(1)
+        .filter_map(|r| r.path.canonicalize().ok())
+        .any(|p| p == path && p != repo);
+    // The `.git` check comes before git runs in `path`.
+    let ours = records
+        .first()
+        .and_then(|main| main.path.canonicalize().ok())
+        .is_some_and(|main| linked && links_into(path, &main));
+    if !ours {
         return Err(refuse(format!(
             "not a linked worktree of this repository: {}",
             path.display()
         )));
     }
+    // Before `status`, which runs git inside submodules.
+    check_submodules(path)?;
     let status = git(
         path,
         &[
@@ -93,13 +211,8 @@ pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<S
             path.display()
         )));
     }
-    // `status` omits edits to assume-unchanged (lowercase tag) and skip-worktree
-    // (`S`) files, and removal would delete them.
-    let files = git(path, &[s("ls-files"), s("-v"), s("-z")])?;
-    if files.split(|b| *b == 0).any(|f| {
-        f.first()
-            .is_some_and(|t| t.is_ascii_lowercase() || *t == b'S')
-    }) {
+    // `status` omits these edits, and removal would delete them.
+    if hides_edits(path)? {
         return Err(refuse(format!(
             "worktree has files marked assume-unchanged or skip-worktree, whose edits git status hides: {}",
             path.display()

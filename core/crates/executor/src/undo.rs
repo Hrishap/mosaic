@@ -3,7 +3,7 @@
 //! The inverse passes the same grant and protected-file checks as `run`, and is
 //! written to the ledger as its own entry under a new group.
 
-use crate::{files_move, worktree, ExecError, Executor};
+use crate::{files_move, switch, worktree, ExecError, Executor};
 use mosaic_broker::next_group;
 use mosaic_contracts::{GroupId, ToolCall};
 use mosaic_ledger::{Entry, EntryId, Outcome, Status};
@@ -29,12 +29,13 @@ impl Executor {
     }
 
     /// Newest first; a refused step is reported and the rest still run. Failed
-    /// steps changed nothing, so they are skipped.
+    /// steps that changed nothing are skipped; one that left a partial change is
+    /// reported as refused, for the person to sort out.
     pub fn undo_group(&self, g: GroupId) -> Result<UndoReport, ExecError> {
         let mut report = UndoReport::default();
         let group = next_group();
         for e in self.ledger.entries_in_group(g)?.iter().rev() {
-            if e.status != Status::Failed {
+            if e.status != Status::Failed || partial(e).is_some() {
                 self.undo_into(e, group, &mut report);
                 if report.error.is_some() {
                     break;
@@ -60,6 +61,9 @@ impl Executor {
         if e.undone {
             return refuse("already undone");
         }
+        if let Some(why) = partial(e) {
+            return refuse(why);
+        }
         if e.status != Status::Done {
             return refuse("the action did not finish, so its result is unknown");
         }
@@ -70,8 +74,26 @@ impl Executor {
             .map_err(|err| ExecError::Refused(format!("unreadable ledger entry: {err}")))?;
         let inverse = match call {
             ToolCall::FilesMove { from, to } => ToolCall::FilesMove { from: to, to: from },
-            ToolCall::WorktreeAdd { repo, path, .. } => ToolCall::WorktreeRemove { repo, path },
+            ToolCall::WorktreeAdd { repo, path, .. }
+            | ToolCall::WorktreeAttach { repo, path, .. } => {
+                ToolCall::WorktreeRemove { repo, path }
+            }
             ToolCall::WorktreeRemove { .. } => return refuse("worktree removal cannot be undone"),
+            ToolCall::GitSwitch {
+                repo,
+                path,
+                branch,
+                commit,
+                from_branch,
+                from_commit,
+            } => ToolCall::GitSwitch {
+                repo,
+                path,
+                branch: from_branch,
+                commit: from_commit,
+                from_branch: branch,
+                from_commit: commit,
+            },
         };
         if self.broker.canonicalise(&inverse)? != inverse {
             return Err(ExecError::PathsChanged);
@@ -110,7 +132,25 @@ impl Executor {
                     },
                 ),
             ),
-            ToolCall::WorktreeAdd { .. } => ("path", Err(ExecError::Unsupported("redo"))),
+            ToolCall::WorktreeAdd { .. } | ToolCall::WorktreeAttach { .. } => {
+                ("path", Err(ExecError::Unsupported("redo")))
+            }
+            ToolCall::GitSwitch {
+                repo,
+                path,
+                branch,
+                commit,
+                from_branch,
+                from_commit,
+            } => (
+                "path",
+                switch::run(repo, path, branch, commit, from_branch, from_commit).map(|()| {
+                    (
+                        json!({"path": args["path"], "branch": from_branch, "commit": from_commit}),
+                        json!({"path": args["path"], "branch": branch, "commit": commit}),
+                    )
+                }),
+            ),
         };
         let outcome = match &result {
             Ok((before, after)) => Outcome {
@@ -139,4 +179,11 @@ impl Executor {
             }
         }
     }
+}
+
+/// Why, if the entry is a failure that left something changed.
+fn partial(e: &Entry) -> Option<&str> {
+    e.why_not
+        .as_deref()
+        .filter(|why| e.status == Status::Failed && why.starts_with(switch::PARTIAL))
 }

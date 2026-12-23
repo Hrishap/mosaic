@@ -59,11 +59,30 @@ pub enum ToolCall {
         repo: PathBuf,
         path: PathBuf,
     },
+    /// Add a worktree at `path` for the existing `branch`, pinned to `commit`.
+    WorktreeAttach {
+        repo: PathBuf,
+        path: PathBuf,
+        branch: String,
+        commit: String,
+    },
+    /// Switch the worktree at `path` from `from_branch` to `branch`, both
+    /// pinned to the commit they were at when the call was made.
+    GitSwitch {
+        repo: PathBuf,
+        path: PathBuf,
+        branch: String,
+        commit: String,
+        from_branch: String,
+        from_commit: String,
+    },
 }
 
 const MOVE: &str = include_str!("../../../../contracts/files.move.v1.schema.json");
 const ADD: &str = include_str!("../../../../contracts/git.worktree.add.v1.schema.json");
 const REMOVE: &str = include_str!("../../../../contracts/git.worktree.remove.v1.schema.json");
+const ATTACH: &str = include_str!("../../../../contracts/git.worktree.attach.v1.schema.json");
+const SWITCH: &str = include_str!("../../../../contracts/git.switch.v1.schema.json");
 
 impl ToolCall {
     pub fn tool_name(&self) -> &'static str {
@@ -71,6 +90,8 @@ impl ToolCall {
             Self::FilesMove { .. } => "files.move",
             Self::WorktreeAdd { .. } => "git.worktree.add",
             Self::WorktreeRemove { .. } => "git.worktree.remove",
+            Self::WorktreeAttach { .. } => "git.worktree.attach",
+            Self::GitSwitch { .. } => "git.switch",
         }
     }
 
@@ -93,6 +114,23 @@ impl ToolCall {
                 json!({"repo": enc(repo), "path": enc(path), "branch": branch})
             }
             Self::WorktreeRemove { repo, path } => json!({"repo": enc(repo), "path": enc(path)}),
+            Self::WorktreeAttach {
+                repo,
+                path,
+                branch,
+                commit,
+            } => {
+                json!({"repo": enc(repo), "path": enc(path), "branch": branch, "commit": commit})
+            }
+            Self::GitSwitch {
+                repo,
+                path,
+                branch,
+                commit,
+                from_branch,
+                from_commit,
+            } => json!({"repo": enc(repo), "path": enc(path), "branch": branch, "commit": commit,
+                "from_branch": from_branch, "from_commit": from_commit}),
         };
         json!({"tool": self.tool_name(), "version": 1, "args": args})
     }
@@ -136,6 +174,8 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
         "files.move" => MOVE,
         "git.worktree.add" => ADD,
         "git.worktree.remove" => REMOVE,
+        "git.worktree.attach" => ATTACH,
+        "git.switch" => SWITCH,
         other => return Err(ContractError::UnknownTool(other.to_string())),
     };
     if raw["version"] != json!(1) {
@@ -148,6 +188,7 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
         .validate(raw)
         .map_err(|e| ContractError::Invalid(e.to_string()))?;
     let a = &raw["args"];
+    let text = |key: &str| a[key].as_str().expect("validated").to_string();
     Ok(match tool {
         "files.move" => ToolCall::FilesMove {
             from: dec(&a["from"])?,
@@ -156,7 +197,21 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
         "git.worktree.add" => ToolCall::WorktreeAdd {
             repo: dec(&a["repo"])?,
             path: dec(&a["path"])?,
-            branch: a["branch"].as_str().expect("validated").to_string(),
+            branch: text("branch"),
+        },
+        "git.worktree.attach" => ToolCall::WorktreeAttach {
+            repo: dec(&a["repo"])?,
+            path: dec(&a["path"])?,
+            branch: text("branch"),
+            commit: text("commit"),
+        },
+        "git.switch" => ToolCall::GitSwitch {
+            repo: dec(&a["repo"])?,
+            path: dec(&a["path"])?,
+            branch: text("branch"),
+            commit: text("commit"),
+            from_branch: text("from_branch"),
+            from_commit: text("from_commit"),
         },
         _ => ToolCall::WorktreeRemove {
             repo: dec(&a["repo"])?,
