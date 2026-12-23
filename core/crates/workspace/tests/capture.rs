@@ -331,3 +331,50 @@ fn redirected_submodule_is_not_entered() {
         }
     }
 }
+
+#[test]
+fn submodule_git_folder_leading_elsewhere_is_not_entered() {
+    let r = Repo::new();
+    let other = other_repo(&r);
+    let outside = other.to_str().unwrap();
+    let sub = r.dir.join("mod");
+    let init = || {
+        fs::create_dir_all(&sub).unwrap();
+        r.git(&sub, &["init", "-q"]);
+        r.git(&sub, &["commit", "-q", "--allow-empty", "-m", "x"]);
+    };
+    init();
+    r.git(&r.dir, &["add", "mod"]);
+    let refused = |case: &str| {
+        let e = capture(&r.grants(), &r.dir).unwrap_err().to_string();
+        let want = "submodule mod points outside this repository";
+        assert!(e.contains(want), "{case}: {e}");
+    };
+    assert!(capture(&r.grants(), &r.dir).is_ok());
+
+    r.git(&sub, &["config", "core.worktree", outside]);
+    refused("core.worktree");
+    r.git(&sub, &["config", "--unset", "core.worktree"]);
+
+    let commondir = format!("{outside}/.git\n");
+    fs::write(sub.join(".git/commondir"), commondir).unwrap();
+    refused("commondir");
+
+    // git run here would find the project's own `.git`.
+    fs::remove_dir_all(sub.join(".git")).unwrap();
+    fs::create_dir(sub.join(".git")).unwrap();
+    refused("empty .git");
+
+    // No `.git`: git does not enter it.
+    fs::remove_dir(sub.join(".git")).unwrap();
+    assert!(capture(&r.grants(), &r.dir).is_ok());
+}
+
+#[test]
+fn gitdir_line_endings_are_stripped_as_git_does() {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    fs::write(w.join(".git"), "gitdir: ../repo/.git/worktrees/w\r\n\n\r\n").unwrap();
+    let s = capture(&r.grants(), &r.dir).unwrap();
+    assert!(s.worktrees[1].state.is_some());
+}

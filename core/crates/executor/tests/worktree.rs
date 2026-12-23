@@ -375,3 +375,21 @@ fn remove_refuses_main_worktree_through_linked_repo() {
     }
     assert!(f.repo.join("a.txt").exists());
 }
+
+#[test]
+fn remove_refuses_redirected_submodule() {
+    let f = fixture();
+    let w = f.root.join("w");
+    add(&f, &w, "feature").unwrap();
+    let sub = w.join("mod");
+    fs::create_dir(&sub).unwrap();
+    git(&sub, &["init", "-q"]);
+    git(&sub, &["commit", "-q", "--allow-empty", "-m", "x"]);
+    git(&w, &["add", "mod"]);
+    fs::remove_dir_all(sub.join(".git")).unwrap();
+    let gitdir = format!("gitdir: {}\n", f.repo.join("..").display());
+    fs::write(sub.join(".git"), gitdir).unwrap();
+    let e = remove(&f, &w).unwrap_err().to_string();
+    assert!(e.contains("submodule mod points outside"), "{e}");
+    assert!(w.exists());
+}
