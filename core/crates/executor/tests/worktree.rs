@@ -978,3 +978,40 @@ fn attach_that_changes_nothing_is_a_plain_refusal() {
     assert!(e.contains("git failed"), "{e}");
     assert!(!wt.exists());
 }
+
+/// git drops a record's rebased branch from its list, but still holds it.
+#[test]
+fn attach_refuses_branch_held_by_a_rebase_elsewhere() {
+    let f = fixture();
+    let wt = leftover(&f, "wt", "feat");
+    let a = approve(&f.ex, attach_call(&f, &wt, "feat"));
+    let two = f.root.join("two");
+    let path = two.to_str().unwrap();
+    git(&f.repo, &["worktree", "add", "-q", "--detach", path]);
+    let state = f.repo.join(".git/worktrees/two/rebase-merge");
+    fs::create_dir(&state).unwrap();
+    fs::write(state.join("head-name"), "refs/heads/feat\n").unwrap();
+    let before = listed(&f);
+    let e = refusal(&f, a);
+    assert!(e.contains("feat is already checked out"), "{e}");
+    assert_eq!(listed(&f), before);
+}
+
+/// Only a hand-written index can name a submodule ".".
+#[test]
+fn submodule_check_refuses_a_gitlink_to_its_own_folder() {
+    let f = fixture();
+    // header, one 64-byte entry, and the all-zero checksum git accepts
+    let mut index = b"DIRC\0\0\0\x02\0\0\0\x01".to_vec();
+    index.extend([0; 24]);
+    index.extend(0o160000u32.to_be_bytes());
+    index.extend([0; 12]);
+    index.extend([1; 20]);
+    index.extend(b"\0\x01.\0");
+    index.extend([0; 20]);
+    fs::write(f.repo.join(".git/index"), index).unwrap();
+    let e = mosaic_executor::inspect::check_submodules(&f.repo)
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("its own submodule"), "{e}");
+}

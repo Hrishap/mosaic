@@ -58,6 +58,52 @@ pub fn records(repo: &Path) -> Result<Vec<Record>, ExecError> {
     Ok(records)
 }
 
+/// Branches held by a rebase or bisect, with the worktree holding each. Such a
+/// worktree is listed as detached. Unreadable files are skipped: git itself
+/// refuses a held branch.
+pub fn busy(project: &Path) -> Vec<(PathBuf, OsString)> {
+    // A regular file only: a FIFO would hang.
+    let read = |file: PathBuf| {
+        fs::symlink_metadata(&file)
+            .is_ok_and(|m| m.is_file())
+            .then(|| fs::read(&file).ok())
+            .flatten()
+    };
+    let git_dir = project.join(".git");
+    let linked = fs::read_dir(git_dir.join("worktrees"))
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            let folder = e.ok()?.path();
+            let text = read(folder.join("gitdir"))?;
+            let text = text.strip_suffix(b"\n").unwrap_or(&text);
+            // Relative with `worktree.useRelativePaths`.
+            let dot_git = folder.join(OsStr::from_bytes(text));
+            let path = dot_git.parent()?;
+            let path = path.canonicalize().unwrap_or_else(|_| path.into());
+            Some((path, folder))
+        });
+    let mut busy = Vec::new();
+    for (path, folder) in linked.chain([(project.to_path_buf(), git_dir.clone())]) {
+        for (file, prefix) in [
+            ("rebase-merge/head-name", "refs/heads/"),
+            ("rebase-apply/head-name", "refs/heads/"),
+            ("rebase-merge/update-refs", "refs/heads/"),
+            // Holds the short name.
+            ("BISECT_START", ""),
+        ] {
+            let text = read(folder.join(file)).unwrap_or_default();
+            let names = text
+                .split(|b| *b == b'\n')
+                .filter_map(|l| l.strip_prefix(prefix.as_bytes()));
+            for name in names.filter(|n| !n.is_empty()) {
+                busy.push((path.clone(), OsString::from_vec(name.to_vec())));
+            }
+        }
+    }
+    busy
+}
+
 /// Whether the `.git` file of the linked worktree at `path` leads into this
 /// project. Read before git runs there, or it reports another repository.
 pub fn links_into(path: &Path, project: &Path) -> bool {
@@ -146,6 +192,12 @@ fn submodules_within(root: &Path, dir: &Path, common: &Path) -> Result<(), ExecE
             continue;
         }
         let sub = dir.join(OsStr::from_bytes(&entry[tab + 1..]));
+        // Only a hand-written index names "."; entering it would never end.
+        if sub == dir {
+            return Err(ExecError::Refused(
+                "the index names a folder as its own submodule".into(),
+            ));
+        }
         // Missing, or reached through a symlink: git does not enter it.
         if !sub.canonicalize().is_ok_and(|c| c == sub) {
             continue;

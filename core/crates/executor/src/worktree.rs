@@ -2,7 +2,7 @@
 
 use crate::git::run as git;
 use crate::git::run_with_stderr;
-use crate::inspect::{check_submodules, hides_edits, links_into, record_holds, records};
+use crate::inspect::{busy, check_submodules, hides_edits, links_into, record_holds, records};
 use crate::switch::{check_clean, PARTIAL};
 use crate::ExecError;
 use std::ffi::OsStr;
@@ -93,13 +93,17 @@ pub(crate) fn attach(
     }
     let records = records(repo)?;
     // Checked before clearing: `worktree add` would refuse only afterwards.
-    if let Some(at) = records
+    // A rebase or bisect holds its branch while the worktree lists as detached.
+    let checked_out = records
         .iter()
-        .find(|r| r.path != path && r.branch.as_deref() == Some(s(branch)))
+        .filter_map(|r| Some((r.path.clone(), r.branch.clone()?)));
+    if let Some((at, _)) = checked_out
+        .chain(busy(&records[0].path))
+        .find(|(p, b)| p != path && b == s(branch))
     {
         return Err(refuse(format!(
             "{branch} is already checked out at {}",
-            at.path.display()
+            at.display()
         )));
     }
     let mut cleared = false;

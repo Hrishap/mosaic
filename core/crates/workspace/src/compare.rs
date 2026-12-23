@@ -5,11 +5,11 @@ use crate::{DirtyFile, Error, Head, Program, Snapshot, State, Worktree};
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::Class;
 use mosaic_executor::git;
-use mosaic_executor::inspect::{links_into, record_holds, records, unfinished, Record};
+use mosaic_executor::inspect::{busy, links_into, record_holds, records, unfinished, Record};
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::ErrorKind;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -203,52 +203,6 @@ fn holder(
         .chain(in_use)
         .find(|(p, b)| *b == branch && Some(*p) != except)
         .map(|(p, _)| p.to_path_buf())
-}
-
-/// Branches held by a rebase or bisect, with the worktree holding each. Such a
-/// worktree is listed as detached. Unreadable files are skipped: this only
-/// informs the report, and git itself refuses a held branch.
-fn busy(project: &Path) -> Vec<(PathBuf, OsString)> {
-    // A regular file only: a FIFO would hang.
-    let read = |file: PathBuf| {
-        fs::symlink_metadata(&file)
-            .is_ok_and(|m| m.is_file())
-            .then(|| fs::read(&file).ok())
-            .flatten()
-    };
-    let git_dir = project.join(".git");
-    let linked = fs::read_dir(git_dir.join("worktrees"))
-        .into_iter()
-        .flatten()
-        .filter_map(|e| {
-            let folder = e.ok()?.path();
-            let text = read(folder.join("gitdir"))?;
-            let text = text.strip_suffix(b"\n").unwrap_or(&text);
-            // Relative with `worktree.useRelativePaths`.
-            let dot_git = folder.join(OsStr::from_bytes(text));
-            let path = dot_git.parent()?;
-            let path = path.canonicalize().unwrap_or_else(|_| path.into());
-            Some((path, folder))
-        });
-    let mut busy = Vec::new();
-    for (path, folder) in linked.chain([(project.to_path_buf(), git_dir.clone())]) {
-        for (file, prefix) in [
-            ("rebase-merge/head-name", "refs/heads/"),
-            ("rebase-apply/head-name", "refs/heads/"),
-            ("rebase-merge/update-refs", "refs/heads/"),
-            // Holds the short name.
-            ("BISECT_START", ""),
-        ] {
-            let text = read(folder.join(file)).unwrap_or_default();
-            let names = text
-                .split(|b| *b == b'\n')
-                .filter_map(|l| l.strip_prefix(prefix.as_bytes()));
-            for name in names.filter(|n| !n.is_empty()) {
-                busy.push((path.clone(), OsString::from_vec(name.to_vec())));
-            }
-        }
-    }
-    busy
 }
 
 /// The verdict for a linked worktree that is not where it was. `None`: this
