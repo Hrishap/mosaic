@@ -1,7 +1,7 @@
 //! `git.worktree` add and remove.
 
 use crate::git::run as git;
-use crate::inspect::{hides_edits, links_into, records};
+use crate::inspect::{check_submodules, hides_edits, links_into, records};
 use crate::ExecError;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
@@ -83,6 +83,8 @@ pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<S
             path.display()
         )));
     }
+    // Before `status`, which runs git inside submodules.
+    check_submodules(path)?;
     let status = git(
         path,
         &[

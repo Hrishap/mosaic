@@ -104,6 +104,53 @@ pub fn hides_edits(root: &Path) -> Result<bool, ExecError> {
     }))
 }
 
+/// Refuses if the `.git` of a submodule of `root`, at any depth, leads outside
+/// the repository: git run there would read that other one. `root` is canonical.
+pub fn check_submodules(root: &Path) -> Result<(), ExecError> {
+    let args = ["rev-parse", "--path-format=absolute", "--git-common-dir"].map(OsStr::new);
+    let out = git(root, &args)?;
+    let common = Path::new(OsStr::from_bytes(out.strip_suffix(b"\n").unwrap_or(&out)));
+    let common = common
+        .canonicalize()
+        .map_err(|e| ExecError::Io(common.to_path_buf(), e))?;
+    submodules_within(root, root, &common)
+}
+
+fn submodules_within(root: &Path, dir: &Path, common: &Path) -> Result<(), ExecError> {
+    let out = git(dir, &["ls-files", "-s", "-z"].map(OsStr::new))?;
+    for entry in out.split(|b| *b == 0) {
+        // `<mode> <id> <stage>\t<path>`
+        let Some(tab) = entry.iter().position(|b| *b == b'\t') else {
+            continue;
+        };
+        if !entry.starts_with(b"160000 ") {
+            continue;
+        }
+        let sub = dir.join(OsStr::from_bytes(&entry[tab + 1..]));
+        // Missing, or reached through a symlink: git does not enter it.
+        if !sub.canonicalize().is_ok_and(|c| c == sub) {
+            continue;
+        }
+        match fs::symlink_metadata(sub.join(".git")) {
+            Err(e) if e.kind() == ErrorKind::NotFound => continue,
+            Ok(m) if m.is_dir() => {}
+            // `git_dir` is `None` for a symlink or anything else.
+            _ if git_dir(&sub)
+                .and_then(|g| g.canonicalize().ok())
+                .is_some_and(|g| g.starts_with(common)) => {}
+            _ => {
+                let name = sub.strip_prefix(root).unwrap_or(&sub);
+                return Err(ExecError::Refused(format!(
+                    "submodule {} points outside this repository",
+                    name.display()
+                )));
+            }
+        }
+        submodules_within(root, &sub, common)?;
+    }
+    Ok(())
+}
+
 /// What clearing git's leftover record of a missing worktree would discard.
 /// `Err`: it could not be read.
 #[allow(clippy::result_unit_err)]

@@ -5,7 +5,7 @@ use crate::{DirtyFile, Error, Head, Snapshot, State, Worktree, VERSION};
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::Class;
 use mosaic_executor::git;
-use mosaic_executor::inspect::{hides_edits, links_into, records};
+use mosaic_executor::inspect::{check_submodules, hides_edits, links_into, records};
 use sha2::{Digest, Sha256};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
@@ -113,6 +113,8 @@ pub(crate) fn state(path: &Path, others: &[PathBuf]) -> Result<State, Error> {
     }
     let commit = line(run(path, &["rev-parse", "HEAD"])?);
     let head = line(run(path, &["rev-parse", "--symbolic-full-name", "HEAD"])?);
+    // Before `status`, which runs git inside submodules.
+    check_submodules(path)?;
     let args = [
         "status",
         "--porcelain",
