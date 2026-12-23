@@ -15,4 +15,5 @@ sha2 = "0.11.3"
 thiserror = "2.0.21"
 
 [dev-dependencies]
+mosaic-ledger = { version = "0.1.0", path = "../ledger" }
 tempfile = "3.27.0"

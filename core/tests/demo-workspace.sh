@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Save a snapshot, disturb the project, then ask what can be rebuilt.
+# Save a snapshot, disturb the project, ask what can be rebuilt, rebuild it, undo.
 # Uses its own temp HOME, so the real database, grants, git config and projects are never touched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,3 +42,19 @@ grep -qF ': can rebuild: switch other -> main' "$tmp/plan" &&
   cmp "$tmp/before" "$tmp/after" && [ ! -e "$side" ] ||
   { echo 'demo FAILED' >&2; exit 1; }
 echo 'demo OK: both rebuilds reported, nothing changed'
+
+echo '== apply restore'
+printf "modify = ['%s']\ndestructive = ['%s']\n" "$HOME" "$HOME" >> "$HOME/.config/mosaic/grants.toml"
+refs() { git status --porcelain --branch; git for-each-ref; }
+refs > "$tmp/before"
+echo yes | "$mosaic" apply restore S-0001 | tee "$tmp/apply"
+[ "$(git branch --show-current)" = main ] && [ -e "$side/a.txt" ] ||
+  { echo 'demo FAILED' >&2; exit 1; }
+
+echo '== undo'
+group=$(sed -n 's/^Undo with: mosaic undo --group \([0-9]*\).*/\1/p' "$tmp/apply")
+"$mosaic" undo --group "$group"
+refs > "$tmp/after"
+cmp "$tmp/before" "$tmp/after" && [ ! -e "$side" ] ||
+  { echo 'demo FAILED' >&2; exit 1; }
+echo 'demo OK: restored, then undone'

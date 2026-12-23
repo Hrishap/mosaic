@@ -1,6 +1,7 @@
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use tempfile::TempDir;
 
 struct Fx {
@@ -167,10 +168,95 @@ fn no_grants() {
     assert!(!f.home.join(".local").exists(), "no database");
 }
 
-#[test]
-fn apply_restore_refused() {
+/// `mosaic apply restore S-0001`, answering the prompt.
+fn apply(f: &Fx, answer: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .args(["apply", "restore", "S-0001"])
+        .env("HOME", &f.home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The child may exit without reading; a broken pipe is fine.
+    let _ = writeln!(child.stdin.take().unwrap(), "{answer}");
+    child.wait_with_output().unwrap()
+}
+
+/// Saved on `main`, now on `f`, with a modify grant.
+fn switched_away() -> Fx {
     let f = fixture(true);
-    let out = fails(&f, &["apply", "restore", "S-0001"]);
-    assert!(out.contains("restore can only be planned for now"), "{out}");
-    assert!(!f.home.join(".local").exists(), "no database");
+    let home = f.home.to_str().unwrap();
+    let grants = format!("[grants]\nread = [{home:?}]\nmodify = [{home:?}]\n");
+    fs::write(f.home.join(".config/mosaic/grants.toml"), grants).unwrap();
+    ok(&f, &["snapshot", "save", f.repo.to_str().unwrap()]);
+    git(&f, &["switch", "-q", "-c", "f"]);
+    f
+}
+
+#[test]
+fn apply_restore_asks_then_rebuilds() {
+    let f = switched_away();
+    let out = text(&apply(&f, "no"));
+    assert!(out.contains("can rebuild: switch f -> main"), "{out}");
+    let note = out.find("unsaved text inside programs is never captured.");
+    assert!(note.is_some() && note < out.find("Type yes"), "{out}");
+    assert_eq!(git(&f, &["branch", "--show-current"]).trim(), "f");
+    assert!(ok(&f, &["history"]).contains("no actions recorded"));
+
+    let o = apply(&f, "yes");
+    let out = text(&o);
+    assert!(o.status.success(), "{out}");
+    assert!(out.contains("1 of 1 change(s) done."), "{out}");
+    assert!(out.contains("Undo with: mosaic undo --group "), "{out}");
+    assert_eq!(git(&f, &["branch", "--show-current"]).trim(), "main");
+}
+
+#[test]
+fn apply_restore_without_modify_on_a_worktree_changes_nothing() {
+    let f = fixture(true);
+    let side = f.home.join("side");
+    git(
+        &f,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "side",
+            side.to_str().unwrap(),
+        ],
+    );
+    let (home, repo) = (f.home.to_str().unwrap(), f.repo.to_str().unwrap());
+    let grants = format!("[grants]\nread = [{home:?}]\nmodify = [{repo:?}]\n");
+    fs::write(f.home.join(".config/mosaic/grants.toml"), grants).unwrap();
+    ok(&f, &["snapshot", "save", repo]);
+    // The switch alone would be allowed; it must not run either.
+    git(&f, &["switch", "-q", "-c", "f"]);
+    fs::remove_dir_all(&side).unwrap();
+
+    let o = apply(&f, "yes");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(out.contains("is not allowed"), "{out}");
+    assert!(out.contains(side.to_str().unwrap()), "{out}");
+    assert!(!out.contains("Type yes"), "{out}");
+    assert_eq!(git(&f, &["branch", "--show-current"]).trim(), "f");
+    assert!(!side.exists());
+    assert!(ok(&f, &["history"]).contains("no actions recorded"));
+}
+
+#[test]
+fn apply_restore_twice_asks_nothing() {
+    let f = switched_away();
+    assert!(apply(&f, "yes").status.success());
+    let o = apply(&f, "yes");
+    let out = text(&o);
+    assert!(o.status.success(), "{out}");
+    let note = out.find("unsaved text inside programs is never captured.");
+    assert!(
+        note.is_some() && note < out.find("nothing to rebuild"),
+        "{out}"
+    );
+    assert!(!out.contains("Type yes"), "{out}");
 }

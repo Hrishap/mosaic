@@ -243,25 +243,18 @@ pub fn record_holds(
         .filter_map(|e| Some(e.ok()?.path()))
         .find(|f| names_it(f))
         .ok_or(())?;
-    for mark in UNFINISHED {
-        if exists(&folder.join(mark))? {
-            return Ok(Some("unfinished operation"));
-        }
+    // An unfinished operation is named even over another branch: a rebase detaches.
+    let discards = would_discard(project, &folder);
+    if discards == Ok(Some("unfinished operation")) {
+        return discards;
     }
     if left.branch.as_deref() != Some(branch) {
         return Ok(Some("another branch"));
     }
-    if exists(&folder.join("modules"))? {
-        return Ok(Some("submodule repositories"));
+    if let Some(what) = discards? {
+        return Ok(Some(what));
     }
-    if holds_a_file(&folder.join("refs"))? {
-        return Ok(Some("private refs"));
-    }
-    let (mut commits, last) = logged(&folder.join("logs/HEAD"))?;
-    commits.extend(orig_head(&folder.join("ORIG_HEAD"))?);
-    if unheld(project, &commits)? {
-        return Ok(Some("commits no branch holds"));
-    }
+    let (_, last) = logged(&folder.join("logs/HEAD"))?;
     let mut git_dir = OsString::from("--git-dir=");
     git_dir.push(&folder);
     let mut args = vec![git_dir.as_os_str()];
@@ -286,6 +279,31 @@ pub fn record_holds(
             None => true,
         };
     Ok(staged.then_some("staged changes"))
+}
+
+/// What only the worktree whose git folder is `git_dir` holds, so removing it
+/// would discard. `Err`: cannot tell.
+#[allow(clippy::result_unit_err)]
+pub fn would_discard(project: &Path, git_dir: &Path) -> Result<Option<&'static str>, ()> {
+    for mark in UNFINISHED {
+        if exists(&git_dir.join(mark))? {
+            return Ok(Some("unfinished operation"));
+        }
+    }
+    if exists(&git_dir.join("modules"))? {
+        return Ok(Some("submodule repositories"));
+    }
+    if holds_a_file(&git_dir.join("refs"))? {
+        return Ok(Some("private refs"));
+    }
+    let (mut commits, _) = logged(&git_dir.join("logs/HEAD"))?;
+    commits.extend(orig_head(&git_dir.join("ORIG_HEAD"))?);
+    // A detached HEAD is in no log when logging is off.
+    let head = read_if_there(&git_dir.join("HEAD"))?.ok_or(())?;
+    if !head.starts_with(b"ref: ") {
+        commits.extend(commit_id(head.trim_ascii_end())?);
+    }
+    Ok(unheld(project, &commits)?.then_some("commits no branch holds"))
 }
 
 /// `Err`: cannot tell.

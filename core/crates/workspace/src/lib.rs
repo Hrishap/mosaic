@@ -4,10 +4,12 @@
 mod capture;
 mod compare;
 mod programs;
+mod steps;
 mod store;
 
 pub use capture::capture;
 pub use compare::{compare, Cannot, Edit, Report, Verdict, WorktreeReport};
+pub use steps::steps;
 pub use store::{SnapId, Store, Stored};
 
 use mosaic_broker::grants::Denied;

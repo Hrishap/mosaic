@@ -1,4 +1,4 @@
-//! `snapshot save`, `snapshot list` and `plan restore`. Nothing here writes to a
+//! `snapshot save`, `snapshot list` and the restore report. Nothing here writes to a
 //! project. Names, paths, branches and program names are escaped before printing.
 
 use crate::{load_grants, open_ledger, show, Outcome, BUSY};
@@ -13,7 +13,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const NOT_CAPTURED: &str = "Note: unsaved text inside programs is never captured.";
+pub const NOT_CAPTURED: &str = "Note: unsaved text inside programs is never captured.";
 
 #[derive(Subcommand)]
 pub enum SnapshotCmd {
@@ -91,7 +91,12 @@ fn heading(s: &Stored) -> String {
     )
 }
 
-pub fn plan_restore(db: &Path, grants: &Grants, id: SnapId) -> Outcome {
+/// Compare the project with snapshot `id` and print what was found.
+pub fn report(
+    db: &Path,
+    grants: &Grants,
+    id: SnapId,
+) -> Result<(PathBuf, Report), Box<dyn std::error::Error>> {
     let found = match existing(db)? {
         Some(store) => store.get(id)?,
         None => None,
@@ -100,6 +105,11 @@ pub fn plan_restore(db: &Path, grants: &Grants, id: SnapId) -> Outcome {
     let report = compare(grants, &stored.snapshot)?;
     say!("{}", heading(&stored));
     print(&report);
+    Ok((stored.snapshot.project.into(), report))
+}
+
+pub fn plan_restore(db: &Path, grants: &Grants, id: SnapId) -> Outcome {
+    report(db, grants, id)?;
     say!("Nothing was changed.");
     say!("{NOT_CAPTURED}");
     Ok(true)

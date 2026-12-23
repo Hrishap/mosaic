@@ -2,7 +2,7 @@
 
 Track B: a headless Rust core where file actions run only after typed approval,
 are recorded in a ledger, and can be undone. It can also save a snapshot of a Git
-project and report what has changed since. No model, UI or daemon.
+project, report what has changed since and rebuild part of it. No model, UI or daemon.
 
 | Crate | Job |
 |---|---|
@@ -10,7 +10,7 @@ project and report what has changed since. No model, UI or daemon.
 | `broker` | Path grants, planning, the approval prompt and single-use tokens |
 | `executor` | Runs only approved calls; undo |
 | `ledger` | SQLite history of every action |
-| `workspace` | Project snapshots and the restore report; reads only |
+| `workspace` | Project snapshots, the restore report and the restore steps; reads only |
 | `cli` | The `mosaic` command |
 
 ## Not yet a security boundary
@@ -27,8 +27,8 @@ project and report what has changed since. No model, UI or daemon.
 ## Other limits
 
 - Linux only.
-- The CLI changes files through one job, `organise`. `git.worktree.add` and `git.worktree.remove`
-  exist in the library and can appear in history, but no command creates them.
+- The CLI changes things through two jobs, `organise` and `restore`. `git.worktree.add` exists
+  in the library and can appear in history, but no command creates it.
 - `files.move` moves files and symlinks, never folders, never overwrites, and
   refuses to move across filesystems.
 - Undo refuses a file that changed after it was moved, or whose old name is taken.
@@ -38,10 +38,33 @@ project and report what has changed since. No model, UI or daemon.
     cargo run -p mosaic-cli -- snapshot save DIR [--name NAME]
     cargo run -p mosaic-cli -- snapshot list
     cargo run -p mosaic-cli -- plan restore S-0001
+    cargo run -p mosaic-cli -- apply restore S-0001
 
 `plan restore` says what is unchanged, what could be rebuilt, what cannot come
-back and why, and what is new. **Nothing is rebuilt yet:** `apply restore` is
-refused. `tests/demo-workspace.sh` shows it on a throwaway repository.
+back and why, and what is new. It changes nothing. `apply restore` prints the
+same report, then, if you type `yes`, switches branches and then adds back
+missing worktrees. It never creates, resets, merges or deletes a branch, and
+stops at the first step that fails. `tests/demo-workspace.sh` runs both, then
+undoes, on a throwaway repository.
+
+- Rebuilding needs `read` and `modify` (one does not imply the other) on the
+  repository and on each worktree it rebuilds. A step without `modify` refuses
+  the whole restore.
+- `undo --group N` reverses it. Removing a worktree that restore added also
+  needs `destructive` on the repository and that worktree.
+- A worktree is not removed if it is locked, has uncommitted changes, ignored
+  files or edits git is set to hide, or is no longer at the commit it was added at.
+- Nor is it removed if only it holds something: a commit no branch, tag or
+  remote holds, private refs, submodule repositories or an unfinished operation.
+- The refusal does not name an unheld commit. Find it with `git reflog` in that
+  worktree and keep it with `git branch NAME LOST`. If HEAD has moved, return to
+  the commit the worktree was added at (`git switch --detach ADDED`; it was in
+  the approval prompt and starts that worktree's reflog), then undo again.
+- A refused undo still undoes the other steps, so the retry reports those as
+  "already undone" and exits 1 even when the rest succeeds.
+- In a repository that uses the reftable ref format, every worktree counts as
+  having "private refs": it is never removed, and git's leftover record of one
+  is never cleared (`git worktree prune` first, yourself, to restore it).
 
 - Saving and reporting need `read` on the repository and on each worktree. A
   worktree outside it is "not checked".
