@@ -199,7 +199,8 @@ fn apply_restore_asks_then_rebuilds() {
     let f = switched_away();
     let out = text(&apply(&f, "no"));
     assert!(out.contains("can rebuild: switch f -> main"), "{out}");
-    assert!(out.contains("Type yes"), "{out}");
+    let note = out.find("unsaved text inside programs is never captured.");
+    assert!(note.is_some() && note < out.find("Type yes"), "{out}");
     assert_eq!(git(&f, &["branch", "--show-current"]).trim(), "f");
     assert!(ok(&f, &["history"]).contains("no actions recorded"));
 
@@ -218,6 +219,10 @@ fn apply_restore_twice_asks_nothing() {
     let o = apply(&f, "yes");
     let out = text(&o);
     assert!(o.status.success(), "{out}");
-    assert!(out.contains("nothing to rebuild"), "{out}");
+    let note = out.find("unsaved text inside programs is never captured.");
+    assert!(
+        note.is_some() && note < out.find("nothing to rebuild"),
+        "{out}"
+    );
     assert!(!out.contains("Type yes"), "{out}");
 }

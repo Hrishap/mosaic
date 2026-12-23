@@ -13,7 +13,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const NOT_CAPTURED: &str = "Note: unsaved text inside programs is never captured.";
+pub const NOT_CAPTURED: &str = "Note: unsaved text inside programs is never captured.";
 
 #[derive(Subcommand)]
 pub enum SnapshotCmd {

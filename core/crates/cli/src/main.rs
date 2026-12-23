@@ -362,6 +362,7 @@ fn apply(db: &Path, grants: &Path, job: Job, flags: &[(&str, &Path)]) -> Outcome
         Job::Organise { dir, rules } => organise(ex.broker(), dir, rules)?,
         Job::Restore { id } => {
             let (project, report) = snapshot::report(db, ex.broker().grants(), id)?;
+            say!("{}", snapshot::NOT_CAPTURED);
             let calls = steps(&project, &report);
             if calls.is_empty() {
                 say!("nothing to rebuild");
