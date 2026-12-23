@@ -1,6 +1,6 @@
 # Track B, slice 3: planner and local model (design)
 
-Status: draft, awaiting approval.
+Status: approved by the user, 2026-12-23.
 
 ## Intent
 A developer types a request in plain words and gets either an answer that names its sources, or a set of typed steps to approve. They no longer need to know the commands, and nothing changes without their yes.
