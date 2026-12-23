@@ -55,7 +55,7 @@ Prints each read as it happens, then the answer, then `Sources:`, then, if actio
 ### Read tools
 `list_folder`, `read_file`, `search_text`, `git_status`, `git_log`, `git_diff`, `snapshot_list`, `restore_report`. All typed and versioned like the action tools, class `read`, checked by the broker against grants at call time. Reads are not written to the ledger; they are printed and listed as sources.
 
-Paths are confined to `--dir` and, within it, to `read` grants. Symlinks leading out are refused.
+**Scope** is `--dir` within `read` grants; symlinks leading out are refused. The git and restore tools work only when `--dir` is the root of a repository, and then the scope also includes that repository's own worktrees, each subject to grants. `snapshot_list` shows only this project's snapshots.
 
 **Excluded always**, in every tool including diffs, logs and searches: `.env` and `.env.*`, private keys (`id_*`, `*.pem`, `*.key`), `.ssh`, `.gnupg`, `.aws`, password databases (`*.kdbx`), `.netrc`, `node_modules`, `.git`, virtual environments, MOSAIC's ledger and grants. A refused read is told to the model as "excluded" and shown to the user. `git_log` returns messages and file names, never patches.
 
@@ -63,6 +63,8 @@ Caps: 8 rounds, 64 KiB per result (marked "cut off" when it is), 256 KiB in tota
 
 ### Actions
 The model may request `files.move`, `git.switch`, `git.worktree.add`, `git.worktree.attach`, or a restore of a saved snapshot. `git.worktree.remove` is not offered. A request is never executed in the loop: it is collected. After the answer, all collected requests go to the broker as one plan, shown in the order given, approved once, run as one group, stopping at the first failure. Commits for switch and attach are filled in by code, not by the model. An invalid request is returned to the model as an error.
+
+Actions are confined to the same scope, on top of the broker's grants: a move's source and destination are both inside `--dir`, neither may match an excluded pattern (so an excluded file cannot be renamed into view, and nothing is moved into `.git`), and "into Documents" means `DIR/Documents`. New worktrees go beside the repository, inside a `modify` grant.
 
 ### Sources
 Built by code from the reads that returned content: file paths, git commands as fixed names, snapshot ids. The model's own claims about sources are not used. An answer with no reads says "Sources: none; this answer is from the model alone".
@@ -86,7 +88,7 @@ Built by code from the reads that returned content: file paths, git commands as 
 | 3c Questions | read tools, loop, caps, exclusions, sources, `mosaic ask` | the first "done when" line |
 | 3d Actions | action requests, one plan, approval, demo, README, docs/09 | the second "done when" line |
 
-**Spike bar (my numbers):** on 20 fixed requests (10 questions, 10 actions), at least 15 right with no wrong action proposed unnoticed by the prompt, median under 60 s, within the 7 GB WSL sees. Every download (server, models) is asked for first, with its size.
+**Spike bar (my numbers):** on 20 fixed requests (10 questions, 10 actions), at least 15 right, no more than 2 with a wrong proposal, median under 60 s, within the 7 GB WSL sees. A question is right when it reads what it needs and answers correctly; an action is right when the proposals are exactly the expected ones. The read tools are stubbed with fixed results, so the scores are provisional until 3c. Every download (server, models) is asked for first, with its size.
 
 ## Left to the builder
 Crate layout, wire format to the model server, the system prompt, output wording, how tests make a pseudo-terminal.
@@ -96,5 +98,6 @@ Crate layout, wire format to the model server, the system prompt, output wording
 - `apply` needs a terminal too, not only `ask`.
 - `worktree remove` is never offered to the model.
 - One request at a time, no history.
+- Actions cannot leave `--dir` (apart from the repository's worktrees), even where a `modify` grant would allow it.
 - Reads are not recorded in action history.
 - An HTTP client crate will be needed in 3b; I will ask before adding it.
