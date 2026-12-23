@@ -72,25 +72,32 @@ impl<F: FnMut()> Approver for Yes<F> {
 
 #[test]
 fn steps_put_switches_before_adds() {
-    let (r, side, snap) = disturbed();
-    let main = out(&r, &["rev-parse", "main"]);
-    let off = out(&r, &["rev-parse", "off"]);
+    let r = Repo::new();
+    let a = r.add_worktree("../a", "a");
+    let b = r.add_worktree("../b", "b");
+    let snap = capture(&r.grants(), &r.dir).unwrap();
+    fs::remove_dir_all(&a).unwrap();
+    r.git(&b, &["switch", "-q", "-c", "off"]);
+    let report = compare(&r.grants(), &snap).unwrap();
+    // The one to attach is listed first, so report order alone would be wrong.
+    assert_eq!(report.worktrees[1].path, a);
+    let tip = out(&r, &["rev-parse", "main"]);
     assert_eq!(
-        calls(&r, &snap),
+        steps(&r.dir, &report),
         [
             ToolCall::GitSwitch {
                 repo: r.dir.clone(),
-                path: r.dir.clone(),
-                branch: "main".into(),
-                commit: main.clone(),
+                path: b,
+                branch: "b".into(),
+                commit: tip.clone(),
                 from_branch: "off".into(),
-                from_commit: off,
+                from_commit: tip.clone(),
             },
             ToolCall::WorktreeAttach {
                 repo: r.dir.clone(),
-                path: side,
-                branch: "side".into(),
-                commit: main,
+                path: a,
+                branch: "a".into(),
+                commit: tip,
             },
         ]
     );
@@ -115,15 +122,25 @@ fn round_trip() {
 
 #[test]
 fn moved_tip_stops_at_that_step() {
-    let (r, side, snap) = disturbed();
+    // Three steps: switch main, attach `a`, attach `b`. `a`'s branch moves.
+    let r = Repo::new();
+    let a = r.add_worktree("../a", "a");
+    let b = r.add_worktree("../b", "b");
+    let snap = capture(&r.grants(), &r.dir).unwrap();
+    r.git(&r.dir, &["switch", "-q", "-c", "off"]);
+    r.write("a.txt", "off");
+    r.git(&r.dir, &["commit", "-q", "-a", "-m", "off"]);
+    fs::remove_dir_all(&a).unwrap();
+    fs::remove_dir_all(&b).unwrap();
     let ex = executor(&r);
     let plan = ex.broker().plan(calls(&r, &snap)).unwrap();
-    let mut move_tip = Yes(|| r.git(&r.dir, &["update-ref", "refs/heads/side", "refs/heads/off"]));
+    assert_eq!(plan.items().len(), 3);
+    let mut move_tip = Yes(|| r.git(&r.dir, &["update-ref", "refs/heads/a", "refs/heads/off"]));
     let report = ex.run_plan(&plan, &mut move_tip).unwrap();
     assert_eq!(report.done.len(), 1);
     assert!(matches!(report.failed, Some((1, _))), "{:?}", report.failed);
     assert_eq!(out(&r, &["branch", "--show-current"]), "main");
-    assert!(!side.exists());
+    assert!(!a.exists() && !b.exists());
 }
 
 #[test]

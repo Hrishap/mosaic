@@ -4,8 +4,7 @@ use crate::{Report, Verdict};
 use mosaic_contracts::ToolCall;
 use std::path::Path;
 
-/// Every switch in report order, then every attach: a switch can free the
-/// branch an attach needs.
+/// Every switch in report order, then every attach: the spec fixes that order.
 pub fn steps(project: &Path, report: &Report) -> Vec<ToolCall> {
     let switches = report.worktrees.iter().filter_map(|w| match &w.verdict {
         Verdict::Switch {

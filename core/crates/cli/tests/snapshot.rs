@@ -213,6 +213,40 @@ fn apply_restore_asks_then_rebuilds() {
 }
 
 #[test]
+fn apply_restore_without_modify_on_a_worktree_changes_nothing() {
+    let f = fixture(true);
+    let side = f.home.join("side");
+    git(
+        &f,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "side",
+            side.to_str().unwrap(),
+        ],
+    );
+    let (home, repo) = (f.home.to_str().unwrap(), f.repo.to_str().unwrap());
+    let grants = format!("[grants]\nread = [{home:?}]\nmodify = [{repo:?}]\n");
+    fs::write(f.home.join(".config/mosaic/grants.toml"), grants).unwrap();
+    ok(&f, &["snapshot", "save", repo]);
+    // The switch alone would be allowed; it must not run either.
+    git(&f, &["switch", "-q", "-c", "f"]);
+    fs::remove_dir_all(&side).unwrap();
+
+    let o = apply(&f, "yes");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(out.contains("is not allowed"), "{out}");
+    assert!(out.contains(side.to_str().unwrap()), "{out}");
+    assert!(!out.contains("Type yes"), "{out}");
+    assert_eq!(git(&f, &["branch", "--show-current"]).trim(), "f");
+    assert!(!side.exists());
+    assert!(ok(&f, &["history"]).contains("no actions recorded"));
+}
+
+#[test]
 fn apply_restore_twice_asks_nothing() {
     let f = switched_away();
     assert!(apply(&f, "yes").status.success());
