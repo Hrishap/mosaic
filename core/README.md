@@ -27,8 +27,8 @@ project and report what has changed since. No model, UI or daemon.
 ## Other limits
 
 - Linux only.
-- The CLI changes files through one job, `organise`. `git.worktree.add` and `git.worktree.remove`
-  exist in the library and can appear in history, but no command creates them.
+- The CLI changes things through two jobs, `organise` and `restore`. `git.worktree.add` exists
+  in the library and can appear in history, but no command creates it.
 - `files.move` moves files and symlinks, never folders, never overwrites, and
   refuses to move across filesystems.
 - Undo refuses a file that changed after it was moved, or whose old name is taken.
@@ -38,10 +38,14 @@ project and report what has changed since. No model, UI or daemon.
     cargo run -p mosaic-cli -- snapshot save DIR [--name NAME]
     cargo run -p mosaic-cli -- snapshot list
     cargo run -p mosaic-cli -- plan restore S-0001
+    cargo run -p mosaic-cli -- apply restore S-0001
 
 `plan restore` says what is unchanged, what could be rebuilt, what cannot come
-back and why, and what is new. **Nothing is rebuilt yet:** `apply restore` is
-refused. `tests/demo-workspace.sh` shows it on a throwaway repository.
+back and why, and what is new. `apply restore` prints the same report, then, if
+you type `yes`, switches branches and adds back missing worktrees; `undo --group`
+reverses it. It needs `modify` on the repository and each worktree it rebuilds,
+and `destructive` to undo an added worktree. `tests/demo-workspace.sh` shows the
+report on a throwaway repository.
 
 - Saving and reporting need `read` on the repository and on each worktree. A
   worktree outside it is "not checked".

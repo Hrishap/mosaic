@@ -9,7 +9,7 @@ use mosaic_broker::{escape, render_prompt, Approver, Broker, Plan, PlanError};
 use mosaic_contracts::{GroupId, ToolCall};
 use mosaic_executor::{organise_plan, Executor, Rules, UndoReport};
 use mosaic_ledger::{EntryId, Ledger};
-use mosaic_workspace::SnapId;
+use mosaic_workspace::{steps, SnapId};
 use std::error::Error;
 use std::ffi::OsString;
 use std::fs::{self, File, TryLockError};
@@ -75,14 +75,12 @@ enum Job {
         #[arg(long)]
         rules: PathBuf,
     },
-    /// Compare a project with a saved snapshot (plan only, for now)
+    /// Rebuild a project as a saved snapshot recorded it
     Restore {
         /// Snapshot id, such as S-0001
         id: SnapId,
     },
 }
-
-const PLAN_ONLY: &str = "restore can only be planned for now";
 
 #[derive(Args)]
 #[group(required = true, multiple = false)]
@@ -280,10 +278,7 @@ fn describe(args: &serde_json::Value) -> String {
 }
 
 /// `None` when no file matched a rule.
-fn planned(broker: &Broker, job: Job) -> Result<Option<Plan>, Box<dyn Error>> {
-    let Job::Organise { dir, rules } = job else {
-        return Err(PLAN_ONLY.into());
-    };
+fn organise(broker: &Broker, dir: PathBuf, rules: PathBuf) -> Result<Option<Plan>, Box<dyn Error>> {
     let text = fs::read(&rules).map_err(|e| format!("cannot read {}: {e}", rules.display()))?;
     let calls = organise_plan(&std::path::absolute(dir)?, &Rules::parse(&text)?)?;
     match broker.plan(calls) {
@@ -300,14 +295,16 @@ fn plan(db: &Path, grants: &Path, job: Job) -> Outcome {
     let Some(g) = load_grants(grants, db)? else {
         return Ok(false);
     };
-    if let Job::Restore { id } = job {
-        return snapshot::plan_restore(db, &g, id);
+    match job {
+        Job::Restore { id } => snapshot::plan_restore(db, &g, id),
+        Job::Organise { dir, rules } => {
+            if let Some(p) = organise(&Broker::new(g), dir, rules)? {
+                say!("{}", render_prompt(&p).trim_end());
+                say!("Nothing was changed.");
+            }
+            Ok(true)
+        }
     }
-    if let Some(p) = planned(&Broker::new(g), job)? {
-        say!("{}", render_prompt(&p).trim_end());
-        say!("Nothing was changed.");
-    }
-    Ok(true)
 }
 
 /// Asks on the terminal. Only the exact word `yes` approves.
@@ -348,9 +345,6 @@ fn undo_hint(group: u64, flags: &[(&str, &Path)]) -> String {
 }
 
 fn apply(db: &Path, grants: &Path, job: Job, flags: &[(&str, &Path)]) -> Outcome {
-    if matches!(job, Job::Restore { .. }) {
-        return Err(PLAN_ONLY.into());
-    }
     // Checked first so a missing grants file leaves no ledger behind.
     if load_grants(grants, db)?.is_none() {
         return Ok(false);
@@ -364,10 +358,27 @@ fn apply(db: &Path, grants: &Path, job: Job, flags: &[(&str, &Path)]) -> Outcome
         return Ok(false);
     };
     let ex = Executor::new(Broker::new(g), store.ledger);
-    let Some(plan) = planned(ex.broker(), job)? else {
-        return Ok(true);
+    let plan = match job {
+        Job::Organise { dir, rules } => organise(ex.broker(), dir, rules)?,
+        Job::Restore { id } => {
+            let (project, report) = snapshot::report(db, ex.broker().grants(), id)?;
+            let calls = steps(&project, &report);
+            if calls.is_empty() {
+                say!("nothing to rebuild");
+                None
+            } else {
+                Some(ex.broker().plan(calls)?)
+            }
+        }
     };
-    let report = ex.run_plan(&plan, &mut Terminal)?;
+    match plan {
+        Some(plan) => run_approved(&ex, &plan, flags),
+        None => Ok(true),
+    }
+}
+
+fn run_approved(ex: &Executor, plan: &Plan, flags: &[(&str, &Path)]) -> Outcome {
+    let report = ex.run_plan(plan, &mut Terminal)?;
     say!(
         "{} of {} change(s) done.",
         report.done.len(),
