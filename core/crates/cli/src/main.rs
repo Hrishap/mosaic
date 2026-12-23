@@ -261,6 +261,13 @@ fn describe(args: &serde_json::Value) -> String {
         Ok(ToolCall::WorktreeRemove { path, .. }) => {
             format!("git.worktree.remove {}", show(&path))
         }
+        Ok(ToolCall::WorktreeAttach { path, branch, .. }) => {
+            format!(
+                "git.worktree.attach {} <- {}",
+                show(&path),
+                escape(branch.as_bytes())
+            )
+        }
         Ok(ToolCall::GitSwitch { path, branch, .. }) => {
             format!(
                 "git.switch {} -> {}",

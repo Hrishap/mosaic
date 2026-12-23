@@ -59,6 +59,13 @@ pub enum ToolCall {
         repo: PathBuf,
         path: PathBuf,
     },
+    /// Add a worktree at `path` for the existing `branch`, pinned to `commit`.
+    WorktreeAttach {
+        repo: PathBuf,
+        path: PathBuf,
+        branch: String,
+        commit: String,
+    },
     /// Switch the worktree at `path` from `from_branch` to `branch`, both
     /// pinned to the commit they were at when the call was made.
     GitSwitch {
@@ -74,6 +81,7 @@ pub enum ToolCall {
 const MOVE: &str = include_str!("../../../../contracts/files.move.v1.schema.json");
 const ADD: &str = include_str!("../../../../contracts/git.worktree.add.v1.schema.json");
 const REMOVE: &str = include_str!("../../../../contracts/git.worktree.remove.v1.schema.json");
+const ATTACH: &str = include_str!("../../../../contracts/git.worktree.attach.v1.schema.json");
 const SWITCH: &str = include_str!("../../../../contracts/git.switch.v1.schema.json");
 
 impl ToolCall {
@@ -82,6 +90,7 @@ impl ToolCall {
             Self::FilesMove { .. } => "files.move",
             Self::WorktreeAdd { .. } => "git.worktree.add",
             Self::WorktreeRemove { .. } => "git.worktree.remove",
+            Self::WorktreeAttach { .. } => "git.worktree.attach",
             Self::GitSwitch { .. } => "git.switch",
         }
     }
@@ -105,6 +114,14 @@ impl ToolCall {
                 json!({"repo": enc(repo), "path": enc(path), "branch": branch})
             }
             Self::WorktreeRemove { repo, path } => json!({"repo": enc(repo), "path": enc(path)}),
+            Self::WorktreeAttach {
+                repo,
+                path,
+                branch,
+                commit,
+            } => {
+                json!({"repo": enc(repo), "path": enc(path), "branch": branch, "commit": commit})
+            }
             Self::GitSwitch {
                 repo,
                 path,
@@ -157,6 +174,7 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
         "files.move" => MOVE,
         "git.worktree.add" => ADD,
         "git.worktree.remove" => REMOVE,
+        "git.worktree.attach" => ATTACH,
         "git.switch" => SWITCH,
         other => return Err(ContractError::UnknownTool(other.to_string())),
     };
@@ -180,6 +198,12 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
             repo: dec(&a["repo"])?,
             path: dec(&a["path"])?,
             branch: text("branch"),
+        },
+        "git.worktree.attach" => ToolCall::WorktreeAttach {
+            repo: dec(&a["repo"])?,
+            path: dec(&a["path"])?,
+            branch: text("branch"),
+            commit: text("commit"),
         },
         "git.switch" => ToolCall::GitSwitch {
             repo: dec(&a["repo"])?,

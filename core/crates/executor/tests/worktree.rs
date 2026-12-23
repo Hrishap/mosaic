@@ -781,3 +781,200 @@ fn switch_refuses_unregistered_nested_repository() {
     let e = refusal(&f, approve(&f.ex, switch_call(&f, &f.repo, "other")));
     assert!(e.contains("untracked"), "{e}");
 }
+
+/// The call that attaches `branch` at its present tip to `path`.
+fn attach_call(f: &Fx, path: &Path, branch: &str) -> ToolCall {
+    ToolCall::WorktreeAttach {
+        repo: f.repo.clone(),
+        path: path.into(),
+        branch: branch.into(),
+        commit: git(&f.repo, &["rev-parse", &format!("refs/heads/{branch}")]),
+    }
+}
+
+/// A linked worktree `name` on new branch `branch`, its folder then deleted.
+fn leftover(f: &Fx, name: &str, branch: &str) -> PathBuf {
+    let wt = f.root.join(name);
+    let path = wt.to_str().unwrap();
+    git(&f.repo, &["worktree", "add", "-q", "-b", branch, path]);
+    fs::remove_dir_all(&wt).unwrap();
+    wt
+}
+
+fn listed(f: &Fx) -> String {
+    git(&f.repo, &["worktree", "list", "--porcelain"])
+}
+
+#[test]
+fn attach_existing_branch_and_undo() {
+    let f = fixture();
+    other_branch(&f, &[("b.txt", "b")]);
+    let commit = git(&f.repo, &["rev-parse", "other"]);
+    let wt = f.root.join("wt");
+    let id =
+        f.ex.run(approve(&f.ex, attach_call(&f, &wt, "other")))
+            .unwrap();
+    assert_eq!(current(&wt), ("other".into(), commit.clone()));
+    let e = entry(&f, id);
+    assert_eq!((e.status, e.can_undo), (Status::Done, true));
+    let path = wt.to_str().unwrap();
+    assert_eq!(e.before, json!({"path": path}));
+    assert_eq!(
+        e.after,
+        json!({"path": path, "branch": "other", "commit": commit})
+    );
+
+    // undo removes a folder, so it needs the destructive grant
+    let gf = f.root.join("modify.toml");
+    let root = f.root.to_str().unwrap();
+    fs::write(&gf, format!("[grants]\nmodify = [{root:?}]\n")).unwrap();
+    let db = f.root.join("ledger.db");
+    let modify_only = Executor::new(
+        Broker::new(Grants::load(&gf).unwrap()),
+        Ledger::open(&db).unwrap(),
+    );
+    let r = modify_only.undo(id).unwrap();
+    assert!(r.undone.is_empty(), "{r:?}");
+    assert!(r.refused[0].1.contains("no longer allowed"), "{r:?}");
+    assert!(wt.exists());
+
+    let r = f.ex.undo(id).unwrap();
+    assert_eq!(r.undone, vec![id], "{r:?}");
+    assert!(!wt.exists());
+    assert_eq!(git(&f.repo, &["rev-parse", "other"]), commit);
+}
+
+#[test]
+fn attach_clears_only_its_record() {
+    let f = fixture();
+    let one = leftover(&f, "one", "one");
+    let two = leftover(&f, "two", "two");
+    f.ex.run(approve(&f.ex, attach_call(&f, &one, "one")))
+        .unwrap();
+    assert_eq!(current(&one).0, "one");
+    assert!(listed(&f).contains(two.to_str().unwrap()));
+}
+
+#[test]
+fn attach_refuses() {
+    type Spoil = fn(&Fx, &Path);
+    let cases: [(&str, &str, Spoil); 7] = [
+        ("staged", "holds staged changes", |f, _| {
+            let blob = git(&f.repo, &["rev-parse", "HEAD:a.txt"]);
+            let info = format!("100644,{blob},new");
+            let dir = format!("--git-dir={}", f.repo.join(".git/worktrees/wt").display());
+            git(
+                &f.repo,
+                &[&dir, "update-index", "--add", "--cacheinfo", &info],
+            );
+        }),
+        ("locked", "holds locked", |f, wt| {
+            git(&f.repo, &["worktree", "lock", wt.to_str().unwrap()]);
+        }),
+        ("another branch", "holds another branch", |f, _| {
+            git(&f.repo, &["branch", "elsewhere"]);
+            let head = f.repo.join(".git/worktrees/wt/HEAD");
+            fs::write(head, "ref: refs/heads/elsewhere\n").unwrap();
+        }),
+        ("ORIG_HEAD", "holds commits no branch holds", |f, _| {
+            let tree = git(&f.repo, &["rev-parse", "HEAD^{tree}"]);
+            let lost = git(&f.repo, &["commit-tree", "-m", "lost", &tree]);
+            fs::write(f.repo.join(".git/worktrees/wt/ORIG_HEAD"), lost).unwrap();
+        }),
+        ("tip moved", "feat is no longer at", |f, _| {
+            let tree = git(&f.repo, &["rev-parse", "HEAD^{tree}"]);
+            let next = git(&f.repo, &["commit-tree", "-m", "n", "-p", "HEAD", &tree]);
+            git(&f.repo, &["update-ref", "refs/heads/feat", &next]);
+        }),
+        ("in use", "feat is already checked out", |f, _| {
+            let two = f.root.join("two");
+            let two = two.to_str().unwrap();
+            git(&f.repo, &["worktree", "add", "-q", "-f", two, "feat"]);
+        }),
+        ("path exists", "path already exists", |_, wt| {
+            fs::create_dir(wt).unwrap()
+        }),
+    ];
+    for (name, reason, spoil) in cases {
+        let f = fixture();
+        let wt = leftover(&f, "wt", "feat");
+        let a = approve(&f.ex, attach_call(&f, &wt, "feat"));
+        spoil(&f, &wt);
+        let state = || (listed(&f), git(&f.repo, &["for-each-ref"]));
+        let before = state();
+        let e = refusal(&f, a);
+        assert!(e.contains(reason), "{name}: {e}");
+        assert_eq!(state(), before, "{name}");
+        assert!(f.repo.join(".git/worktrees/wt").exists(), "{name}");
+    }
+}
+
+#[test]
+fn attach_with_tag_of_same_name() {
+    let f = fixture();
+    other_branch(&f, &[("b.txt", "b")]);
+    git(&f.repo, &["tag", "other", "HEAD"]);
+    let wt = f.root.join("wt");
+    f.ex.run(approve(&f.ex, attach_call(&f, &wt, "other")))
+        .unwrap();
+    assert_eq!(git(&wt, &["symbolic-ref", "HEAD"]), "refs/heads/other");
+    assert!(wt.join("b.txt").exists());
+}
+
+/// Branch `other` whose `z.x` goes through a smudge filter that fails.
+fn failing_filter(required: bool) -> Fx {
+    let f = fixture();
+    other_branch(&f, &[(".gitattributes", "*.x filter=bad\n"), ("z.x", "z")]);
+    git(&f.repo, &["config", "filter.bad.smudge", "false"]);
+    let required = required.to_string();
+    git(&f.repo, &["config", "filter.bad.required", &required]);
+    f
+}
+
+/// An error that names what changed, and that undo reports rather than acts on.
+fn assert_partial_attach(f: &Fx, a: ApprovedCall, want: &str) {
+    let e = f.ex.run(a).unwrap_err();
+    assert!(matches!(e, ExecError::Partial(_)), "{e:?}");
+    let e = e.to_string();
+    assert!(e.contains("partly changed") && e.contains(want), "{e}");
+    let entry = last(f);
+    assert_failed(&entry);
+    let r = f.ex.undo(entry.id).unwrap();
+    assert_eq!(r.refused, vec![(entry.id, format!("refused: {e}"))]);
+}
+
+#[test]
+fn attach_that_fails_after_clearing_says_so() {
+    let f = failing_filter(true);
+    let wt = f.root.join("wt");
+    let path = wt.to_str().unwrap();
+    let args = ["worktree", "add", "-q", "--no-checkout", path, "other"];
+    git(&f.repo, &args);
+    fs::remove_dir_all(&wt).unwrap();
+    // nothing checked out, so clear the index that would read as staged changes
+    git(
+        &f.repo,
+        &["--git-dir=.git/worktrees/wt", "read-tree", "other"],
+    );
+    let a = approve(&f.ex, attach_call(&f, &wt, "other"));
+    assert_partial_attach(&f, a, "leftover record of this folder was cleared");
+    assert!(!listed(&f).contains(path));
+}
+
+#[test]
+fn attach_with_silent_checkout_error_is_not_success() {
+    let f = failing_filter(false);
+    let wt = f.root.join("wt");
+    let a = approve(&f.ex, attach_call(&f, &wt, "other"));
+    assert_partial_attach(&f, a, "was created");
+    assert!(wt.exists());
+}
+
+#[test]
+fn attach_that_changes_nothing_is_a_plain_refusal() {
+    let f = failing_filter(true);
+    let wt = f.root.join("wt");
+    let e = refusal(&f, approve(&f.ex, attach_call(&f, &wt, "other")));
+    assert!(e.contains("git failed"), "{e}");
+    assert!(!wt.exists());
+}

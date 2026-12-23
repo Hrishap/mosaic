@@ -8,7 +8,7 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-/// Starts the message of a failed switch that left something changed. The
+/// Starts the message of a failed git action that left something changed. The
 /// ledger keeps only that message, so undo looks for this.
 pub(crate) const PARTIAL: &str = "worktree partly changed";
 
@@ -156,7 +156,11 @@ fn check_same_submodules(path: &Path, from: &str, to: &str) -> Result<(), ExecEr
 
 /// Nothing uncommitted or untracked, apart from other worktrees nested inside
 /// and the untracked files in `ignored`.
-fn check_clean(path: &Path, records: &[Record], ignored: &[&[u8]]) -> Result<(), ExecError> {
+pub(crate) fn check_clean(
+    path: &Path,
+    records: &[Record],
+    ignored: &[&[u8]],
+) -> Result<(), ExecError> {
     let args = [
         "status",
         "--porcelain",

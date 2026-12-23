@@ -74,7 +74,10 @@ impl Executor {
             .map_err(|err| ExecError::Refused(format!("unreadable ledger entry: {err}")))?;
         let inverse = match call {
             ToolCall::FilesMove { from, to } => ToolCall::FilesMove { from: to, to: from },
-            ToolCall::WorktreeAdd { repo, path, .. } => ToolCall::WorktreeRemove { repo, path },
+            ToolCall::WorktreeAdd { repo, path, .. }
+            | ToolCall::WorktreeAttach { repo, path, .. } => {
+                ToolCall::WorktreeRemove { repo, path }
+            }
             ToolCall::WorktreeRemove { .. } => return refuse("worktree removal cannot be undone"),
             ToolCall::GitSwitch {
                 repo,
@@ -129,7 +132,9 @@ impl Executor {
                     },
                 ),
             ),
-            ToolCall::WorktreeAdd { .. } => ("path", Err(ExecError::Unsupported("redo"))),
+            ToolCall::WorktreeAdd { .. } | ToolCall::WorktreeAttach { .. } => {
+                ("path", Err(ExecError::Unsupported("redo")))
+            }
             ToolCall::GitSwitch {
                 repo,
                 path,

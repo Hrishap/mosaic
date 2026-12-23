@@ -1,7 +1,9 @@
 //! `git.worktree` add and remove.
 
 use crate::git::run as git;
-use crate::inspect::{check_submodules, hides_edits, links_into, records};
+use crate::git::run_with_stderr;
+use crate::inspect::{check_submodules, hides_edits, links_into, record_holds, records};
+use crate::switch::{check_clean, PARTIAL};
 use crate::ExecError;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
@@ -65,6 +67,104 @@ pub(crate) fn add(repo: &Path, path: &Path, branch: &str) -> Result<String, Exec
             path.display()
         ))
     })
+}
+
+/// Add a worktree at `path` for the existing `branch` at `commit`, first clearing
+/// git's leftover record of that folder if it holds no work.
+pub(crate) fn attach(
+    repo: &Path,
+    path: &Path,
+    branch: &str,
+    commit: &str,
+) -> Result<(), ExecError> {
+    check_branch(branch)?;
+    check_repo(repo)?;
+    let exists = || std::fs::symlink_metadata(path).is_ok();
+    if exists() {
+        return Err(refuse(format!("path already exists: {}", path.display())));
+    }
+    let target = format!("refs/heads/{branch}");
+    let tip = git(
+        repo,
+        &[s("show-ref"), s("--verify"), s("--hash"), s(&target)],
+    )?;
+    if tip.trim_ascii_end() != commit.as_bytes() {
+        return Err(refuse(format!("{branch} is no longer at {commit}")));
+    }
+    let records = records(repo)?;
+    // Checked before clearing: `worktree add` would refuse only afterwards.
+    if let Some(at) = records
+        .iter()
+        .find(|r| r.path != path && r.branch.as_deref() == Some(s(branch)))
+    {
+        return Err(refuse(format!(
+            "{branch} is already checked out at {}",
+            at.path.display()
+        )));
+    }
+    let mut cleared = false;
+    // The first record is the main worktree, never cleared.
+    if let Some(left) = records.iter().skip(1).find(|r| r.path == path) {
+        match record_holds(&records[0].path, left, s(branch)) {
+            Ok(None) => {}
+            Ok(Some(what)) => {
+                return Err(refuse(format!(
+                    "git's record of {} holds {what}",
+                    path.display()
+                )))
+            }
+            Err(()) => {
+                return Err(refuse(format!(
+                    "git's record of {} could not be read",
+                    path.display()
+                )))
+            }
+        }
+        git(
+            repo,
+            &[s("worktree"), s("remove"), s("--"), path.as_os_str()],
+        )?;
+        cleared = true;
+    }
+    let add = [
+        s("worktree"),
+        s("add"),
+        s("--"),
+        path.as_os_str(),
+        s(branch),
+    ];
+    let added = run_with_stderr(repo, &add).and_then(|(_, warnings)| {
+        // git exits 0 after some checkout errors, such as a failed filter.
+        if let Some(e) = String::from_utf8_lossy(&warnings)
+            .lines()
+            .find(|l| l.starts_with("error:"))
+        {
+            return Err(refuse(e));
+        }
+        let name = git(path, &[s("symbolic-ref"), s("-q"), s("HEAD")])?;
+        if name.trim_ascii_end() != target.as_bytes() || head(path)? != commit {
+            return Err(refuse(format!("HEAD is not {branch} at {commit}")));
+        }
+        check_clean(path, &records, &[])
+    });
+    let Err(cause) = added else {
+        return Ok(());
+    };
+    let mut changed = Vec::new();
+    if cleared {
+        changed.push("git's leftover record of this folder was cleared".to_string());
+    }
+    if exists() {
+        changed.push("its folder was created".to_string());
+    }
+    if changed.is_empty() {
+        return Err(cause);
+    }
+    Err(ExecError::Partial(format!(
+        "{PARTIAL} by attaching {branch} at {}: {}: {cause}",
+        path.display(),
+        changed.join("; ")
+    )))
 }
 
 /// Remove a clean worktree listed by the repo itself; returns the commit it was at.

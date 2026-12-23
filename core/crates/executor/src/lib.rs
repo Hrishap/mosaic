@@ -117,6 +117,15 @@ impl Executor {
                     )
                 })
             }
+            ToolCall::WorktreeAttach {
+                repo,
+                path,
+                branch,
+                commit,
+            } => worktree::attach(repo, path, branch, commit).map(|()| {
+                let after = json!({"path": args["path"], "branch": branch, "commit": commit});
+                (json!({"path": args["path"]}), after, true, None)
+            }),
             ToolCall::GitSwitch {
                 repo,
                 path,

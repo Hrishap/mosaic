@@ -493,3 +493,27 @@ fn switch_prompt_names_both_commits() {
     assert!(p.contains(&format!("to: target\\x0a at {b}\n")), "{p}");
     assert!(p.contains("repo: ") && p.contains("path: "), "{p}");
 }
+
+#[test]
+fn attach_prompt_says_record_is_cleared() {
+    let f = fixture();
+    let commit = "c".repeat(40);
+    let p = f
+        .broker
+        .plan(vec![ToolCall::WorktreeAttach {
+            repo: f.root.clone(),
+            path: f.root.join("wt"),
+            branch: "feat".into(),
+            commit: commit.clone(),
+        }])
+        .unwrap();
+    let text = render_prompt(&p);
+    assert!(
+        text.contains("git's leftover record of this folder, if any, is cleared first"),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("branch: feat at {commit}")),
+        "{text}"
+    );
+}
