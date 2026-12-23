@@ -1015,3 +1015,72 @@ fn submodule_check_refuses_a_gitlink_to_its_own_folder() {
         .to_string();
     assert!(e.contains("its own submodule"), "{e}");
 }
+
+/// A commit made detached in the worktree at `wt`, then `branch` checked out again.
+fn detached_commit(wt: &Path, branch: &str) -> String {
+    git(wt, &["switch", "-q", "--detach"]);
+    git(wt, &["commit", "-q", "--allow-empty", "-m", "lost"]);
+    let id = git(wt, &["rev-parse", "HEAD"]);
+    git(wt, &["switch", "-q", branch]);
+    id
+}
+
+/// Undo of `id` is refused for `want`; the folder and `commit` stay.
+fn assert_undo_refused(f: &Fx, id: EntryId, wt: &Path, commit: &str, want: &str) {
+    let r = f.ex.undo(id).unwrap();
+    assert!(r.undone.is_empty(), "{r:?}");
+    assert!(r.refused[0].1.contains(want), "{r:?}");
+    assert!(wt.exists());
+    assert_eq!(git(&f.repo, &["cat-file", "-t", commit]), "commit");
+}
+
+#[test]
+fn undo_add_refuses_detached_commit() {
+    let f = fixture();
+    let wt = f.root.join("wt");
+    let id = add(&f, &wt, "feat").unwrap();
+    let lost = detached_commit(&wt, "feat");
+    assert_undo_refused(&f, id, &wt, &lost, "commits no branch holds");
+
+    git(&f.repo, &["branch", "keep", &lost]);
+    let r = f.ex.undo(id).unwrap();
+    assert_eq!(r.undone, vec![id], "{r:?}");
+    assert!(!wt.exists());
+    assert_eq!(git(&f.repo, &["rev-parse", "keep"]), lost);
+}
+
+#[test]
+fn undo_add_refuses_private_ref() {
+    let f = fixture();
+    let wt = f.root.join("wt");
+    let id = add(&f, &wt, "feat").unwrap();
+    git(&wt, &["update-ref", "refs/worktree/x", "HEAD"]);
+    let head = git(&wt, &["rev-parse", "HEAD"]);
+    assert_undo_refused(&f, id, &wt, &head, "private refs");
+}
+
+#[test]
+fn undo_attach_refuses_detached_commit() {
+    let f = fixture();
+    other_branch(&f, &[("b.txt", "b")]);
+    let wt = f.root.join("wt");
+    let id =
+        f.ex.run(approve(&f.ex, attach_call(&f, &wt, "other")))
+            .unwrap();
+    let lost = detached_commit(&wt, "other");
+    assert_undo_refused(&f, id, &wt, &lost, "commits no branch holds");
+}
+
+/// Without a HEAD log, only HEAD itself names a detached commit.
+#[test]
+fn remove_refuses_unlogged_detached_head() {
+    let f = fixture();
+    git(&f.repo, &["config", "core.logAllRefUpdates", "false"]);
+    let wt = f.root.join("wt");
+    add(&f, &wt, "feat").unwrap();
+    git(&wt, &["switch", "-q", "--detach"]);
+    git(&wt, &["commit", "-q", "--allow-empty", "-m", "lost"]);
+    let e = remove(&f, &wt).unwrap_err().to_string();
+    assert!(e.contains("commits no branch holds"), "{e}");
+    assert!(wt.exists());
+}

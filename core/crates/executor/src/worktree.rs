@@ -2,7 +2,9 @@
 
 use crate::git::run as git;
 use crate::git::run_with_stderr;
-use crate::inspect::{busy, check_submodules, hides_edits, links_into, record_holds, records};
+use crate::inspect::{
+    busy, check_submodules, git_dir, hides_edits, links_into, record_holds, records, would_discard,
+};
 use crate::switch::{check_clean, PARTIAL};
 use crate::ExecError;
 use std::ffi::OsStr;
@@ -171,28 +173,25 @@ pub(crate) fn attach(
     )))
 }
 
-/// Remove a clean worktree listed by the repo itself; returns the commit it was at.
+/// Remove a clean worktree listed by the repo itself, holding nothing of its own; returns the commit it was at.
 /// With `expect` (undo), the worktree must still be at that commit.
 pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<String, ExecError> {
     check_repo(repo)?;
     let records = records(repo)?;
     // git lists the main worktree first; it is never removable, whatever `repo` is.
+    let main = records.first().and_then(|r| r.path.canonicalize().ok());
     let linked = records
         .iter()
         .skip(1)
         .filter_map(|r| r.path.canonicalize().ok())
         .any(|p| p == path && p != repo);
     // The `.git` check comes before git runs in `path`.
-    let ours = records
-        .first()
-        .and_then(|main| main.path.canonicalize().ok())
-        .is_some_and(|main| linked && links_into(path, &main));
-    if !ours {
+    let Some(main) = main.filter(|main| linked && links_into(path, main)) else {
         return Err(refuse(format!(
             "not a linked worktree of this repository: {}",
             path.display()
         )));
-    }
+    };
     // Before `status`, which runs git inside submodules.
     check_submodules(path)?;
     let status = git(
@@ -224,6 +223,25 @@ pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<S
             "worktree is no longer at the recorded commit: {}",
             path.display()
         )));
+    }
+    // git's record goes with the folder, and with it anything only it names.
+    match git_dir(path)
+        .ok_or(())
+        .and_then(|g| would_discard(&main, &g))
+    {
+        Ok(None) => {}
+        Ok(Some(what)) => {
+            return Err(refuse(format!(
+                "removing {} would discard {what}",
+                path.display()
+            )))
+        }
+        Err(()) => {
+            return Err(refuse(format!(
+                "git's record of {} could not be read",
+                path.display()
+            )))
+        }
     }
     // No --force: git also refuses locked worktrees.
     git(
