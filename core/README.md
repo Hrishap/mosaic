@@ -18,8 +18,9 @@ project, report what has changed since and rebuild part of it. No model, UI or d
 - Everything runs in one process. The broker and executor are separated by Rust
   types, not by the operating system, so compromised code in that process could
   bypass them. The daemon that separates them is not built.
-- Approval is the word `yes` read from standard input. It is not tied to a
-  terminal, so any program that can run `mosaic` can pipe `yes` into it.
+- Approval is the word `yes` typed at a terminal; a pipe is refused. A program
+  that opens its own pseudo-terminal can still answer. Only the daemon and the
+  shell's approval sheet will close that.
 - `undo` runs at once, without an approval prompt.
 - Grants limit what the tools move. They do not sandbox the process: `organise`
   lists the folder you name, and reads the rules file, before any grant check.
@@ -32,6 +33,8 @@ project, report what has changed since and rebuild part of it. No model, UI or d
 - `files.move` moves files and symlinks, never folders, never overwrites, and
   refuses to move across filesystems.
 - Undo refuses a file that changed after it was moved, or whose old name is taken.
+- Partial clones are not fetched into: an action that needs a missing file
+  fails; fetch it with git first.
 
 ## Snapshots
 
@@ -72,9 +75,12 @@ undoes, on a throwaway repository.
   untracked file, never its content. Ignored files are not recorded.
 - Programs are recorded by name and folder only, never arguments or environment.
   "Not found" means no process of that name was seen in that folder.
-- Git's own settings still apply while status is read: repository-local config
-  (for example `filter.*.clean`) can run commands. Only grant `read` on
-  repositories whose `.git/config` you trust.
+- A repository whose own config (local or per-worktree, submodules included)
+  can run a program is refused, naming the key: filters, external diff, merge
+  and signing programs, a pager or ssh command, and `include`/`includeIf`. This
+  refuses, for example, a repository where Git LFS is installed locally. In a
+  restore report, a missing worktree whose leftover record does this is "not
+  checked", with the key.
 - Snapshots share the ledger's database file. There is no delete command yet.
 
 ## Setup
@@ -90,8 +96,8 @@ From this directory:
 
     bash tests/demo.sh
 
-It makes a temporary home with 20 mixed files, then plans, applies (piping
-`yes`), lists history, undoes the group and fails unless every file and folder is
+It makes a temporary home with 20 mixed files, then plans, applies (typing
+`yes` on a pseudo-terminal made by `script`), lists history, undoes the group and fails unless every file and folder is
 as before. It does not touch your files, ledger or grants. The snapshot demo is
 `bash tests/demo-workspace.sh`.
 

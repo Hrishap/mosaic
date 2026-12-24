@@ -6,6 +6,9 @@ cd "$(dirname "$0")/.."
 cargo build --quiet -p mosaic-cli
 mosaic=$(realpath "${CARGO_TARGET_DIR:-target}/debug/mosaic")
 
+# `apply` asks only at a terminal: type "yes" on one made by `script`.
+approve() { echo yes | SHELL=/bin/bash script -qec "$(printf '%q ' "$mosaic" "$@")" /dev/null | tr -d '\r'; }
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home"
@@ -41,7 +44,7 @@ echo '== plan'
 snapshot | cmp - "$tmp/before"
 
 echo '== apply (the script types "yes")'
-echo yes | "$mosaic" apply organise "$dl" --rules "$tmp/rules.json" | tee "$tmp/apply"
+approve apply organise "$dl" --rules "$tmp/rules.json" | tee "$tmp/apply"
 grep -qx '16 of 16 change(s) done.' "$tmp/apply"
 [ -f "$dl/Documents/PDF/a.pdf" ] && [ ! -e "$dl/a.pdf" ]
 group=$(sed -n 's/^Undo with: mosaic undo --group //p' "$tmp/apply")

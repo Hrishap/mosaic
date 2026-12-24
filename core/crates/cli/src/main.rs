@@ -13,7 +13,7 @@ use mosaic_workspace::{steps, SnapId};
 use std::error::Error;
 use std::ffi::OsString;
 use std::fs::{self, File, TryLockError};
-use std::io::{BufRead, Write};
+use std::io::{BufRead, IsTerminal, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -379,6 +379,10 @@ fn apply(db: &Path, grants: &Path, job: Job, flags: &[(&str, &Path)]) -> Outcome
 }
 
 fn run_approved(ex: &Executor, plan: &Plan, flags: &[(&str, &Path)]) -> Outcome {
+    // A pipe is not a person. No flag or variable skips this.
+    if !(std::io::stdin().is_terminal() && std::io::stdout().is_terminal()) {
+        return Err("approval needs a terminal; run this yourself, not through a pipe".into());
+    }
     let report = ex.run_plan(plan, &mut Terminal)?;
     say!(
         "{} of {} change(s) done.",

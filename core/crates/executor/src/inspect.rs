@@ -168,17 +168,18 @@ fn rev_parse(dir: &Path, what: &str) -> Result<PathBuf, ExecError> {
 }
 
 /// Whether git run in the submodule at `sub` stays there and in this repository.
-fn stays_inside(sub: &Path, common: &Path) -> bool {
+fn stays_inside(sub: &Path, common: &Path) -> Result<bool, ExecError> {
     let own = sub.join(".git");
     // Read first; `None` for a symlinked `.git` or anything but a file or folder.
     let dir = git_dir(sub).and_then(|g| g.canonicalize().ok());
     if !dir.is_some_and(|g| g == own || g.starts_with(common)) {
-        return false;
+        return Ok(false);
     }
     // Then ask git: `core.worktree`, a `commondir` file, or a `.git` folder it
     // does not accept (it then searches upwards) all lead elsewhere.
-    rev_parse(sub, "--show-toplevel").is_ok_and(|t| t == sub)
-        && rev_parse(sub, "--git-common-dir").is_ok_and(|c| c == own || c.starts_with(common))
+    let top = rev_parse(sub, "--show-toplevel")?;
+    let shared = rev_parse(sub, "--git-common-dir")?;
+    Ok(top == sub && (shared == own || shared.starts_with(common)))
 }
 
 fn submodules_within(root: &Path, dir: &Path, common: &Path) -> Result<(), ExecError> {
@@ -206,7 +207,7 @@ fn submodules_within(root: &Path, dir: &Path, common: &Path) -> Result<(), ExecE
         if fs::symlink_metadata(sub.join(".git")).is_err_and(|e| e.kind() == ErrorKind::NotFound) {
             continue;
         }
-        if !stays_inside(&sub, common) {
+        if !stays_inside(&sub, common)? {
             let name = sub.strip_prefix(root).unwrap_or(&sub);
             return Err(ExecError::Refused(format!(
                 "submodule {} points outside this repository",
@@ -219,13 +220,12 @@ fn submodules_within(root: &Path, dir: &Path, common: &Path) -> Result<(), ExecE
 }
 
 /// What clearing git's leftover record of a missing worktree would discard.
-/// `Err`: it could not be read.
-#[allow(clippy::result_unit_err)]
+/// `Err(Some)`: the record's config is refused. `Err(None)`: it could not be read.
 pub fn record_holds(
     project: &Path,
     left: &Record,
     branch: &OsStr,
-) -> Result<Option<&'static str>, ()> {
+) -> Result<Option<&'static str>, Option<ExecError>> {
     if left.locked {
         return Ok(Some("locked"));
     }
@@ -239,13 +239,13 @@ pub fn record_holds(
             })
     };
     let folder = fs::read_dir(project.join(".git/worktrees"))
-        .map_err(drop)?
+        .map_err(|_| None)?
         .filter_map(|e| Some(e.ok()?.path()))
         .find(|f| names_it(f))
-        .ok_or(())?;
+        .ok_or(None)?;
     // An unfinished operation is named even over another branch: a rebase detaches.
     let discards = would_discard(project, &folder);
-    if discards == Ok(Some("unfinished operation")) {
+    if matches!(discards, Ok(Some("unfinished operation"))) {
         return discards;
     }
     if left.branch.as_deref() != Some(branch) {
@@ -254,7 +254,7 @@ pub fn record_holds(
     if let Some(what) = discards? {
         return Ok(Some(what));
     }
-    let (_, last) = logged(&folder.join("logs/HEAD"))?;
+    let (_, last) = logged(&folder.join("logs/HEAD")).map_err(|()| None)?;
     let mut git_dir = OsString::from("--git-dir=");
     git_dir.push(&folder);
     let mut args = vec![git_dir.as_os_str()];
@@ -264,12 +264,16 @@ pub fn record_holds(
         "--cached",
         "--name-only",
         "--ignore-submodules=none",
+        "--no-ext-diff",
+        "--no-textconv",
     ];
     args.extend(diff.map(OsStr::new));
     let differs = |from: &OsStr| {
         let mut args = args.clone();
         args.push(from);
-        git(project, &args).map(|out| !out.is_empty()).map_err(drop)
+        git(project, &args)
+            .map(|out| !out.is_empty())
+            .map_err(config_refusal)
     };
     // A branch that advanced elsewhere leaves the index at the last commit made
     // or checked out here: nothing staged.
@@ -282,26 +286,31 @@ pub fn record_holds(
 }
 
 /// What only the worktree whose git folder is `git_dir` holds, so removing it
-/// would discard. `Err`: cannot tell.
-#[allow(clippy::result_unit_err)]
-pub fn would_discard(project: &Path, git_dir: &Path) -> Result<Option<&'static str>, ()> {
+/// would discard. `Err(Some)`: a config is refused. `Err(None)`: cannot tell.
+pub fn would_discard(
+    project: &Path,
+    git_dir: &Path,
+) -> Result<Option<&'static str>, Option<ExecError>> {
+    let cannot_tell = |()| None;
     for mark in UNFINISHED {
-        if exists(&git_dir.join(mark))? {
+        if exists(&git_dir.join(mark)).map_err(cannot_tell)? {
             return Ok(Some("unfinished operation"));
         }
     }
-    if exists(&git_dir.join("modules"))? {
+    if exists(&git_dir.join("modules")).map_err(cannot_tell)? {
         return Ok(Some("submodule repositories"));
     }
-    if holds_a_file(&git_dir.join("refs"))? {
+    if holds_a_file(&git_dir.join("refs")).map_err(cannot_tell)? {
         return Ok(Some("private refs"));
     }
-    let (mut commits, _) = logged(&git_dir.join("logs/HEAD"))?;
-    commits.extend(orig_head(&git_dir.join("ORIG_HEAD"))?);
+    let (mut commits, _) = logged(&git_dir.join("logs/HEAD")).map_err(cannot_tell)?;
+    commits.extend(orig_head(&git_dir.join("ORIG_HEAD")).map_err(cannot_tell)?);
     // A detached HEAD is in no log when logging is off.
-    let head = read_if_there(&git_dir.join("HEAD"))?.ok_or(())?;
+    let head = read_if_there(&git_dir.join("HEAD"))
+        .map_err(cannot_tell)?
+        .ok_or(None)?;
     if !head.starts_with(b"ref: ") {
-        commits.extend(commit_id(head.trim_ascii_end())?);
+        commits.extend(commit_id(head.trim_ascii_end()).map_err(cannot_tell)?);
     }
     Ok(unheld(project, &commits)?.then_some("commits no branch holds"))
 }
@@ -382,7 +391,7 @@ fn orig_head(file: &Path) -> Result<Option<OsString>, ()> {
 }
 
 /// Whether any of `commits` is reached by no branch, tag or remote.
-fn unheld(project: &Path, commits: &BTreeSet<OsString>) -> Result<bool, ()> {
+fn unheld(project: &Path, commits: &BTreeSet<OsString>) -> Result<bool, Option<ExecError>> {
     // With no commits given, `--not` alone is a usage error.
     if commits.is_empty() {
         return Ok(false);
@@ -391,5 +400,12 @@ fn unheld(project: &Path, commits: &BTreeSet<OsString>) -> Result<bool, ()> {
     let mut args = vec![OsStr::new("rev-list"), OsStr::new("--max-count=1")];
     args.extend(commits.iter().map(OsString::as_os_str));
     args.extend(["--not", "--branches", "--tags", "--remotes"].map(OsStr::new));
-    git(project, &args).map(|out| !out.is_empty()).map_err(drop)
+    git(project, &args)
+        .map(|out| !out.is_empty())
+        .map_err(config_refusal)
+}
+
+/// Keeps a config refusal, so the key is named; other errors read as "cannot tell".
+fn config_refusal(e: ExecError) -> Option<ExecError> {
+    matches!(e, ExecError::ConfigRunsProgram(_)).then_some(e)
 }

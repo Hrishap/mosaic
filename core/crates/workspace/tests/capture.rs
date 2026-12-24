@@ -378,3 +378,36 @@ fn gitdir_line_endings_are_stripped_as_git_does() {
     let s = capture(&r.grants(), &r.dir).unwrap();
     assert!(s.worktrees[1].state.is_some());
 }
+
+/// The parent's 'status' would run a filter set only in the submodule's config.
+#[test]
+fn submodule_filter_is_refused() {
+    let r = Repo::new();
+    let other = other_repo(&r);
+    let url = other.to_str().unwrap();
+    r.git(&r.dir, &["submodule", "add", "-q", url, "mod"]);
+    r.git(&r.dir, &["commit", "-q", "-m", "sub"]);
+    let sub = r.dir.join("mod");
+    let ran = r.tmp.path().join("ran");
+    let command = format!("touch {}; cat", ran.display());
+    r.git(&sub, &["config", "filter.bad.clean", &command]);
+    fs::write(sub.join(".gitattributes"), "* filter=bad\n").unwrap();
+    // same size, other content: status has to run the filter to compare
+    fs::write(sub.join("secret-name"), "y").unwrap();
+    let e = capture(&r.grants(), &r.dir).unwrap_err().to_string();
+    assert!(e.contains("repository config sets filter.bad.clean"), "{e}");
+    assert!(!ran.exists());
+}
+
+#[test]
+fn linked_worktree_filter_is_refused_not_skipped() {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    r.git(&r.dir, &["config", "extensions.worktreeConfig", "true"]);
+    let ran = r.tmp.path().join("ran");
+    let command = format!("touch {}; cat", ran.display());
+    r.git(&w, &["config", "--worktree", "filter.bad.clean", &command]);
+    let e = capture(&r.grants(), &r.dir).unwrap_err().to_string();
+    assert!(e.contains("repository config sets filter.bad.clean"), "{e}");
+    assert!(!ran.exists());
+}

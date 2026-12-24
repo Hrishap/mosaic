@@ -725,3 +725,17 @@ fn unfinished_operation_is_not_offered_a_switch() {
     r.write(".git/worktrees/w/MERGE_HEAD", &head(&r));
     assert_eq!(linked(&r, &s), unfinished);
 }
+
+#[test]
+fn record_config_refusal_names_the_key() {
+    let got = record(|r, _| {
+        git(r, &["config", "extensions.worktreeConfig", "true"]);
+        let file = r.dir.join(".git/worktrees/w/config.worktree");
+        let file = file.to_str().unwrap();
+        git(r, &["config", "--file", file, "filter.bad.clean", "cat"]);
+    });
+    let Verdict::NotChecked(why) = got else {
+        panic!("{got:?}");
+    };
+    assert!(why.contains("filter.bad.clean"), "{why}");
+}

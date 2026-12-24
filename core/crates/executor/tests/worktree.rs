@@ -691,16 +691,9 @@ fn switch_that_git_half_does_is_not_success() {
 #[test]
 fn switch_that_fails_midway_says_so() {
     let f = fixture();
-    other_branch(
-        &f,
-        &[
-            (".gitattributes", "*.x filter=bad\n"),
-            ("a.txt", "new"),
-            ("z.x", "z"),
-        ],
-    );
-    git(&f.repo, &["config", "filter.bad.smudge", "false"]);
-    git(&f.repo, &["config", "filter.bad.required", "true"]);
+    other_branch(&f, &[("a.txt", "new")]);
+    // git replaces the files, then cannot move HEAD
+    fs::write(f.repo.join(".git/HEAD.lock"), "").unwrap();
     let start = current(&f.repo);
     let a = approve(&f.ex, switch_call(&f, &f.repo, "other"));
     assert_partial(&f, a, &start, "HEAD did not move");
@@ -921,13 +914,17 @@ fn attach_with_tag_of_same_name() {
     assert!(wt.join("b.txt").exists());
 }
 
-/// Branch `other` whose `z.x` goes through a smudge filter that fails.
-fn failing_filter(required: bool) -> Fx {
+/// Branch `other` whose checkout fails: a file name too long for any file system.
+fn unwritable_branch() -> Fx {
     let f = fixture();
-    other_branch(&f, &[(".gitattributes", "*.x filter=bad\n"), ("z.x", "z")]);
-    git(&f.repo, &["config", "filter.bad.smudge", "false"]);
-    let required = required.to_string();
-    git(&f.repo, &["config", "filter.bad.required", &required]);
+    let blob = git(&f.repo, &["rev-parse", "HEAD:a.txt"]);
+    let name = "n".repeat(300);
+    let info = format!("100644,{blob},{name}");
+    git(&f.repo, &["update-index", "--add", "--cacheinfo", &info]);
+    let tree = git(&f.repo, &["write-tree"]);
+    let commit = git(&f.repo, &["commit-tree", "-m", "long", "-p", "HEAD", &tree]);
+    git(&f.repo, &["branch", "other", &commit]);
+    git(&f.repo, &["update-index", "--force-remove", &name]);
     f
 }
 
@@ -945,7 +942,7 @@ fn assert_partial_attach(f: &Fx, a: ApprovedCall, want: &str) {
 
 #[test]
 fn attach_that_fails_after_clearing_says_so() {
-    let f = failing_filter(true);
+    let f = unwritable_branch();
     let wt = f.root.join("wt");
     let path = wt.to_str().unwrap();
     let args = ["worktree", "add", "-q", "--no-checkout", path, "other"];
@@ -963,7 +960,11 @@ fn attach_that_fails_after_clearing_says_so() {
 
 #[test]
 fn attach_with_silent_checkout_error_is_not_success() {
-    let f = failing_filter(false);
+    let f = fixture();
+    // git reports the failed conversion, checks out anyway and exits 0
+    let attributes = "*.x working-tree-encoding=nonsense\n";
+    // added first, so that adding it does not convert it
+    other_branch(&f, &[("z.x", "z"), (".gitattributes", attributes)]);
     let wt = f.root.join("wt");
     let a = approve(&f.ex, attach_call(&f, &wt, "other"));
     assert_partial_attach(&f, a, "was created");
@@ -972,7 +973,7 @@ fn attach_with_silent_checkout_error_is_not_success() {
 
 #[test]
 fn attach_that_changes_nothing_is_a_plain_refusal() {
-    let f = failing_filter(true);
+    let f = unwritable_branch();
     let wt = f.root.join("wt");
     let e = refusal(&f, approve(&f.ex, attach_call(&f, &wt, "other")));
     assert!(e.contains("git failed"), "{e}");
@@ -1082,5 +1083,141 @@ fn remove_refuses_unlogged_detached_head() {
     git(&wt, &["commit", "-q", "--allow-empty", "-m", "lost"]);
     let e = remove(&f, &wt).unwrap_err().to_string();
     assert!(e.contains("commits no branch holds"), "{e}");
+    assert!(wt.exists());
+}
+
+/// A config command that would leave `ran` behind if anything ran it.
+fn marker(f: &Fx) -> String {
+    format!("touch {}/ran; cat", f.root.display())
+}
+
+/// The refusal names `key`, and nothing ran.
+fn assert_config_refused(f: &Fx, r: Result<impl std::fmt::Debug, ExecError>, key: &str) {
+    assert!(
+        matches!(&r, Err(ExecError::ConfigRunsProgram(k)) if k == key),
+        "{key}: {r:?}"
+    );
+    assert!(!f.root.join("ran").exists(), "{key}");
+}
+
+fn status(dir: &Path) -> Result<Vec<u8>, ExecError> {
+    mosaic_executor::git::run(dir, &["status".as_ref()])
+}
+
+#[test]
+fn repo_filter_is_refused_and_never_runs() {
+    let f = fixture();
+    other_branch(&f, &[(".gitattributes", "*.x filter=bad\n"), ("z.x", "z")]);
+    let start = current(&f.repo);
+    let a = approve(&f.ex, switch_call(&f, &f.repo, "other"));
+    git(&f.repo, &["config", "filter.bad.smudge", &marker(&f)]);
+    assert_config_refused(&f, f.ex.run(a), "filter.bad.smudge");
+    assert_failed(&last(&f));
+    assert_eq!(current(&f.repo), start);
+    assert!(!f.repo.join("z.x").exists());
+}
+
+#[test]
+fn every_program_key_is_refused() {
+    for key in [
+        "filter.a.B.clean",
+        "filter.bad.smudge",
+        "filter.bad.process",
+        "diff.external",
+        "diff.bad.command",
+        "diff.bad.textconv",
+        "merge.bad.driver",
+        "core.pager",
+        "core.sshcommand",
+        "core.gitproxy",
+        "core.alternaterefscommand",
+        "gpg.program",
+        "gpg.ssh.program",
+        "gpg.ssh.defaultkeycommand",
+        "include.path",
+        "includeif.gitdir:/x.y/.path",
+        "hook.a.b.command",
+    ] {
+        let f = fixture();
+        status(&f.repo).unwrap();
+        git(&f.repo, &["config", key, &marker(&f)]);
+        assert_config_refused(&f, status(&f.repo), key);
+    }
+}
+
+#[test]
+fn worktree_config_filter_is_refused() {
+    let f = fixture();
+    other_branch(&f, &[(".gitattributes", "*.x filter=bad\n"), ("z.x", "z")]);
+    let wt = f.root.join("wt");
+    add(&f, &wt, "feat").unwrap();
+    let call = ToolCall::GitSwitch {
+        repo: f.repo.clone(),
+        path: wt.clone(),
+        branch: "other".into(),
+        commit: git(&f.repo, &["rev-parse", "other"]),
+        from_branch: "feat".into(),
+        from_commit: current(&wt).1,
+    };
+    let a = approve(&f.ex, call);
+    git(&f.repo, &["config", "extensions.worktreeConfig", "true"]);
+    let key = "filter.bad.smudge";
+    git(&wt, &["config", "--worktree", key, &marker(&f)]);
+    assert_config_refused(&f, f.ex.run(a), key);
+    assert_config_refused(&f, status(&wt), key);
+    assert_eq!(current(&wt).0, "feat");
+    // the main worktree does not read it
+    status(&f.repo).unwrap();
+}
+
+#[test]
+fn repo_cannot_switch_a_transport_back_on() {
+    let f = fixture();
+    git(&f.repo, &["config", "protocol.ext.allow", "always"]);
+    let ran = f.root.join("ran");
+    let url = format!("ext::sh -c touch% {}", ran.display());
+    let r = mosaic_executor::git::run(&f.repo, &["ls-remote".as_ref(), url.as_ref()]);
+    assert!(r.is_err(), "{r:?}");
+    assert!(!ran.exists());
+}
+
+#[test]
+fn attach_names_the_key_set_in_the_leftover_record() {
+    let f = fixture();
+    let wt = leftover(&f, "wt", "feat");
+    let a = approve(&f.ex, attach_call(&f, &wt, "feat"));
+    git(&f.repo, &["config", "extensions.worktreeConfig", "true"]);
+    let file = f.repo.join(".git/worktrees/wt/config.worktree");
+    let file = file.to_str().unwrap();
+    let key = "filter.bad.smudge";
+    git(&f.repo, &["config", "--file", file, key, &marker(&f)]);
+    assert_config_refused(&f, f.ex.run(a), key);
+    assert!(listed(&f).contains(wt.to_str().unwrap()));
+}
+
+/// Asked through a linked worktree, only the check for unheld commits runs git
+/// in the main one, which alone reads its `config.worktree`.
+#[test]
+fn main_worktree_config_is_named_when_asked_through_a_linked_one() {
+    let f = fixture();
+    let (asker, wt) = (f.root.join("asker"), f.root.join("wt"));
+    add(&f, &asker, "asker").unwrap();
+    add(&f, &wt, "feat").unwrap();
+    let left = leftover(&f, "left", "gone");
+    let through = |call| approve(&f.ex, call);
+    let remove = through(ToolCall::WorktreeRemove {
+        repo: asker.clone(),
+        path: wt.clone(),
+    });
+    let mut call = attach_call(&f, &left, "gone");
+    if let ToolCall::WorktreeAttach { repo, .. } = &mut call {
+        repo.clone_from(&asker);
+    }
+    let attach = through(call);
+    git(&f.repo, &["config", "extensions.worktreeConfig", "true"]);
+    let key = "filter.bad.smudge";
+    git(&f.repo, &["config", "--worktree", key, &marker(&f)]);
+    assert_config_refused(&f, f.ex.run(remove), key);
+    assert_config_refused(&f, f.ex.run(attach), key);
     assert!(wt.exists());
 }

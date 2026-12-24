@@ -47,6 +47,9 @@ pub enum ExecError {
     CrossFilesystem(PathBuf, PathBuf),
     #[error("refused: {0}")]
     Refused(String),
+    /// The repository's own config sets this key.
+    #[error("refused: repository config sets {0}, which can run a program; not run")]
+    ConfigRunsProgram(String),
     /// The action failed after changing something.
     #[error("{0}")]
     Partial(String),

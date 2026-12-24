@@ -259,7 +259,8 @@ fn away(
         match record_holds(project, left, branch) {
             Ok(None) => {}
             Ok(Some(what)) => return cannot(Cannot::RecordHoldsWork(what)),
-            Err(()) => return not_checked("git's record of it could not be read"),
+            Err(Some(e)) => return not_checked(&e.to_string()),
+            Err(None) => return not_checked("git's record of it could not be read"),
         }
     }
     if let Some(at) = holder(branch, Some(path)) {

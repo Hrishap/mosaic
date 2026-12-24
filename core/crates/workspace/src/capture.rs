@@ -4,8 +4,8 @@ use crate::programs::programs;
 use crate::{DirtyFile, Error, Head, Snapshot, State, Worktree, VERSION};
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::Class;
-use mosaic_executor::git;
 use mosaic_executor::inspect::{check_submodules, hides_edits, links_into, records};
+use mosaic_executor::{git, ExecError};
 use sha2::{Digest, Sha256};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
@@ -56,7 +56,11 @@ pub fn capture(grants: &Grants, dir: &Path) -> Result<Snapshot, Error> {
         } else if grants.check(Class::Read, path).is_ok_and(|c| &c == path)
             && links_into(path, &project)
         {
-            state(path, &paths).ok()
+            match state(path, &paths) {
+                // Not "not checked": the person must learn which key.
+                Err(e @ Error::Git(ExecError::ConfigRunsProgram(_))) => return Err(e),
+                state => state.ok(),
+            }
         } else {
             None
         };
