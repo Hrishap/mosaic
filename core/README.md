@@ -72,9 +72,11 @@ undoes, on a throwaway repository.
   untracked file, never its content. Ignored files are not recorded.
 - Programs are recorded by name and folder only, never arguments or environment.
   "Not found" means no process of that name was seen in that folder.
-- Git's own settings still apply while status is read: repository-local config
-  (for example `filter.*.clean`) can run commands. Only grant `read` on
-  repositories whose `.git/config` you trust.
+- A repository whose own config (local or per-worktree, submodules included)
+  can run a program is refused, naming the key: filters, external diff, merge
+  and signing programs, a pager or ssh command, and `include`/`includeIf`. This
+  refuses, for example, a repository where Git LFS is installed locally. A linked
+  worktree whose own config does this is reported as "not checked".
 - Snapshots share the ledger's database file. There is no delete command yet.
 
 ## Setup

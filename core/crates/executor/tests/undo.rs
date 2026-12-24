@@ -382,3 +382,15 @@ fn undo_group_keeps_partial_report_on_ledger_error() {
     // Stopped: the oldest step was not touched.
     assert!(f.root.join("moved-1").exists() && !f.root.join("1").exists());
 }
+
+#[test]
+fn undo_refuses_after_filter_added() {
+    let f = fixture();
+    let (wt, id) = added(&f);
+    let ran = f.root.join("ran");
+    let command = format!("touch {}; cat", ran.display());
+    git(&f.repo, &["config", "filter.bad.clean", &command]);
+    assert_refused(&f.ex.undo(id).unwrap(), id, "filter.bad.clean");
+    assert!(wt.exists() && !ran.exists());
+    assert_failed_attempt(&f, id);
+}

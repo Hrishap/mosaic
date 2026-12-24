@@ -168,17 +168,18 @@ fn rev_parse(dir: &Path, what: &str) -> Result<PathBuf, ExecError> {
 }
 
 /// Whether git run in the submodule at `sub` stays there and in this repository.
-fn stays_inside(sub: &Path, common: &Path) -> bool {
+fn stays_inside(sub: &Path, common: &Path) -> Result<bool, ExecError> {
     let own = sub.join(".git");
     // Read first; `None` for a symlinked `.git` or anything but a file or folder.
     let dir = git_dir(sub).and_then(|g| g.canonicalize().ok());
     if !dir.is_some_and(|g| g == own || g.starts_with(common)) {
-        return false;
+        return Ok(false);
     }
     // Then ask git: `core.worktree`, a `commondir` file, or a `.git` folder it
     // does not accept (it then searches upwards) all lead elsewhere.
-    rev_parse(sub, "--show-toplevel").is_ok_and(|t| t == sub)
-        && rev_parse(sub, "--git-common-dir").is_ok_and(|c| c == own || c.starts_with(common))
+    let top = rev_parse(sub, "--show-toplevel")?;
+    let shared = rev_parse(sub, "--git-common-dir")?;
+    Ok(top == sub && (shared == own || shared.starts_with(common)))
 }
 
 fn submodules_within(root: &Path, dir: &Path, common: &Path) -> Result<(), ExecError> {
@@ -206,7 +207,7 @@ fn submodules_within(root: &Path, dir: &Path, common: &Path) -> Result<(), ExecE
         if fs::symlink_metadata(sub.join(".git")).is_err_and(|e| e.kind() == ErrorKind::NotFound) {
             continue;
         }
-        if !stays_inside(&sub, common) {
+        if !stays_inside(&sub, common)? {
             let name = sub.strip_prefix(root).unwrap_or(&sub);
             return Err(ExecError::Refused(format!(
                 "submodule {} points outside this repository",
@@ -264,6 +265,8 @@ pub fn record_holds(
         "--cached",
         "--name-only",
         "--ignore-submodules=none",
+        "--no-ext-diff",
+        "--no-textconv",
     ];
     args.extend(diff.map(OsStr::new));
     let differs = |from: &OsStr| {
