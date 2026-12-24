@@ -33,6 +33,8 @@ project, report what has changed since and rebuild part of it. No model, UI or d
 - `files.move` moves files and symlinks, never folders, never overwrites, and
   refuses to move across filesystems.
 - Undo refuses a file that changed after it was moved, or whose old name is taken.
+- Partial clones are not fetched into: an action that needs a missing file
+  fails; fetch it with git first.
 
 ## Snapshots
 
@@ -79,8 +81,6 @@ undoes, on a throwaway repository.
   refuses, for example, a repository where Git LFS is installed locally. In a
   restore report, a missing worktree whose leftover record does this is "not
   checked", with the key.
-- Partial clones are not fetched into: an action that needs a missing file
-  fails; fetch it with git first.
 - Snapshots share the ledger's database file. There is no delete command yet.
 
 ## Setup
