@@ -1,3 +1,7 @@
+mod common;
+
+use common::on_terminal;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
@@ -168,19 +172,10 @@ fn no_grants() {
     assert!(!f.home.join(".local").exists(), "no database");
 }
 
-/// `mosaic apply restore S-0001`, answering the prompt.
+/// `mosaic apply restore S-0001` at a terminal, answering the prompt.
 fn apply(f: &Fx, answer: &str) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mosaic"))
-        .args(["apply", "restore", "S-0001"])
-        .env("HOME", &f.home)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    // The child may exit without reading; a broken pipe is fine.
-    let _ = writeln!(child.stdin.take().unwrap(), "{answer}");
-    child.wait_with_output().unwrap()
+    let args = ["apply", "restore", "S-0001"].map(OsStr::new);
+    on_terminal(&f.home, &args, "", &format!("{answer}\n"))
 }
 
 /// Saved on `main`, now on `f`, with a modify grant.
@@ -192,6 +187,31 @@ fn switched_away() -> Fx {
     ok(&f, &["snapshot", "save", f.repo.to_str().unwrap()]);
     git(&f, &["switch", "-q", "-c", "f"]);
     f
+}
+
+#[test]
+fn apply_refuses_a_pipe() {
+    let f = switched_away();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .args(["apply", "restore", "S-0001"])
+        .env("HOME", &f.home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The child may exit without reading; a broken pipe is fine.
+    let _ = child.stdin.take().unwrap().write_all(b"yes\n");
+    let o = child.wait_with_output().unwrap();
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(
+        out.contains("approval needs a terminal; run this yourself, not through a pipe"),
+        "{out}"
+    );
+    assert!(!out.contains("Type yes"), "{out}");
+    assert_eq!(git(&f, &["branch", "--show-current"]).trim(), "f");
+    assert!(ok(&f, &["history"]).contains("no actions recorded"));
 }
 
 #[test]

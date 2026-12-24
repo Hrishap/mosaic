@@ -1,3 +1,6 @@
+mod common;
+
+use common::on_terminal;
 use mosaic_contracts::{GroupId, ToolCall};
 use mosaic_ledger::Ledger;
 use std::ffi::{OsStr, OsString};
@@ -70,6 +73,18 @@ fn organise(f: &Fx, verb: &str, stdin: &str) -> Output {
     mosaic(f, &args, stdin)
 }
 
+/// `apply organise` at a terminal, typing `answer` at the prompt.
+fn approve(f: &Fx, redirect: &str, answer: &str) -> Output {
+    let args = [
+        OsStr::new("apply"),
+        OsStr::new("organise"),
+        f.dir.as_os_str(),
+        OsStr::new("--rules"),
+        f.rules.as_os_str(),
+    ];
+    on_terminal(&f.home, &args, redirect, answer)
+}
+
 fn text(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr)
 }
@@ -114,11 +129,32 @@ fn apply_requires_typed_yes() {
         " yes\n",
         "no\nyes\n",
     ] {
-        let o = organise(&f, "apply", answer);
+        let o = approve(&f, "", answer);
         assert_eq!(code(&o), 1, "{answer:?}: {}", text(&o));
         assert!(text(&o).contains("Approve these"));
         assert!(untouched(&f.dir), "{answer:?}");
     }
+    let o = run(&f, &["history"], "");
+    assert!(text(&o).contains("no actions"), "{}", text(&o));
+}
+
+#[test]
+fn apply_refuses_a_pipe() {
+    let f = fixture(true);
+    let refused = |o: Output| {
+        let t = text(&o);
+        assert!(
+            t.contains("approval needs a terminal; run this yourself, not through a pipe"),
+            "{t}"
+        );
+        assert!(!t.contains("Type yes"), "{t}");
+        assert!(untouched(&f.dir));
+        o
+    };
+    assert_eq!(code(&refused(organise(&f, "apply", "yes\n"))), 1);
+    // Half a terminal is not enough: input piped, then output piped.
+    assert_eq!(code(&refused(approve(&f, "< /dev/null", "yes\n"))), 1);
+    refused(approve(&f, "| cat", "yes\n"));
     let o = run(&f, &["history"], "");
     assert!(text(&o).contains("no actions"), "{}", text(&o));
 }
@@ -143,7 +179,7 @@ fn there_is_no_flag_that_skips_approval() {
 #[test]
 fn apply_then_history_lists_moves() {
     let f = fixture(true);
-    let o = organise(&f, "apply", "yes\n");
+    let o = approve(&f, "", "yes\n");
     assert_eq!(code(&o), 0, "{}", text(&o));
     assert!(f.dir.join("Documents/a.pdf").is_file());
     let h = run(&f, &["history"], "");
@@ -157,7 +193,7 @@ fn apply_then_history_lists_moves() {
 #[test]
 fn undo_group_restores() {
     let f = fixture(true);
-    let g = group(&organise(&f, "apply", "yes\n"));
+    let g = group(&approve(&f, "", "yes\n"));
     let o = run(&f, &["undo", "--group", &g], "");
     assert_eq!(code(&o), 0, "{}", text(&o));
     assert!(untouched(&f.dir));
@@ -170,7 +206,7 @@ fn undo_group_restores() {
 #[test]
 fn undo_by_id_and_unknown_targets() {
     let f = fixture(true);
-    organise(&f, "apply", "yes\n");
+    approve(&f, "", "yes\n");
     for args in [&["undo", "AH-0099"][..], &["undo", "--group", "7"][..]] {
         let o = run(&f, args, "");
         assert_eq!(code(&o), 1, "{args:?}: {}", text(&o));
@@ -188,7 +224,7 @@ fn a_failed_step_exits_1_and_says_how_to_undo() {
     fs::write(f.dir.join("b.pdf"), "b").unwrap();
     fs::create_dir(f.dir.join("Documents")).unwrap();
     fs::write(f.dir.join("Documents/b.pdf"), "keep").unwrap();
-    let o = organise(&f, "apply", "yes\n");
+    let o = approve(&f, "", "yes\n");
     assert_eq!(code(&o), 1, "{}", text(&o));
     assert!(text(&o).contains("step 2"), "{}", text(&o));
     assert!(text(&o).contains("undo --group "));
@@ -327,7 +363,7 @@ fn untrusted_names_are_escaped_and_non_utf8_paths_work() {
         assert!(t.contains("\\x1b") && t.contains("\\xff"), "{t:?}");
     };
     clean(&organise(&f, "plan", ""));
-    let o = organise(&f, "apply", "yes\n");
+    let o = approve(&f, "", "yes\n");
     assert_eq!(code(&o), 0, "{}", text(&o));
     clean(&o);
     clean(&run(&f, &["history"], ""));
@@ -416,10 +452,7 @@ fn a_held_ledger_lock_blocks_writers_and_recovery() {
         .unwrap();
     let held = fs::File::open(&data).unwrap();
     held.lock().unwrap();
-    for o in [
-        organise(&f, "apply", "yes\n"),
-        run(&f, &["undo", "AH-0001"], ""),
-    ] {
+    for o in [approve(&f, "", "yes\n"), run(&f, &["undo", "AH-0001"], "")] {
         assert_eq!(code(&o), 1, "{}", text(&o));
         assert!(text(&o).contains("another mosaic"), "{}", text(&o));
     }
@@ -509,31 +542,13 @@ fn closed_output_never_panics() {
     assert_eq!(closed(&f, &["grants"]), 0);
     assert_eq!(closed(&f, &["history"]), 0);
     assert_eq!(closed(&f, &["plan", "organise", dir, "--rules", rules]), 0);
-    // A prompt that cannot be shown is not approved.
+    // Not a terminal, so refused.
     assert_eq!(closed(&f, &["apply", "organise", dir, "--rules", rules]), 1);
     assert!(untouched(&f.dir));
 
-    // Closed after the prompt: the move runs and the exit code still says so.
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mosaic"))
-        .args(["apply", "organise", dir, "--rules", rules])
-        .env("HOME", &f.home)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut out = child.stdout.take().unwrap();
-    let mut seen = Vec::new();
-    let mut buf = [0; 1024];
-    while !String::from_utf8_lossy(&seen).contains("Type yes to approve: ") {
-        let n = std::io::Read::read(&mut out, &mut buf).unwrap();
-        assert!(n > 0, "no prompt");
-        seen.extend_from_slice(&buf[..n]);
-    }
-    drop(out);
-    child.stdin.take().unwrap().write_all(b"yes\n").unwrap();
-    let o = child.wait_with_output().unwrap();
-    assert_eq!(code(&o), 0, "{}", text(&o));
+    // Not covered: output closed between "yes" and the report. The prompt needs
+    // a terminal, and a test cannot close one without also hanging up `mosaic`.
+    assert_eq!(code(&approve(&f, "", "yes\n")), 0);
     assert!(f.dir.join("Documents/a.pdf").is_file());
     assert_eq!(closed(&f, &["undo", "AH-0001"]), 0);
     assert!(f.dir.join("a.pdf").is_file());
@@ -551,7 +566,7 @@ fn apply_with_files(f: &Fx, db: &Path, grants: &Path) -> String {
         OsStr::new("--grants"),
         grants.as_os_str(),
     ];
-    let o = mosaic(f, &args, "yes\n");
+    let o = on_terminal(&f.home, &args, "", "yes\n");
     assert_eq!(code(&o), 0, "{}", text(&o));
     text(&o)
 }

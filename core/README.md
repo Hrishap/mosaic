@@ -18,8 +18,9 @@ project, report what has changed since and rebuild part of it. No model, UI or d
 - Everything runs in one process. The broker and executor are separated by Rust
   types, not by the operating system, so compromised code in that process could
   bypass them. The daemon that separates them is not built.
-- Approval is the word `yes` read from standard input. It is not tied to a
-  terminal, so any program that can run `mosaic` can pipe `yes` into it.
+- Approval is the word `yes` typed at a terminal; a pipe is refused. A program
+  that opens its own pseudo-terminal can still answer. Only the daemon and the
+  shell's approval sheet will close that.
 - `undo` runs at once, without an approval prompt.
 - Grants limit what the tools move. They do not sandbox the process: `organise`
   lists the folder you name, and reads the rules file, before any grant check.
@@ -93,8 +94,8 @@ From this directory:
 
     bash tests/demo.sh
 
-It makes a temporary home with 20 mixed files, then plans, applies (piping
-`yes`), lists history, undoes the group and fails unless every file and folder is
+It makes a temporary home with 20 mixed files, then plans, applies (typing
+`yes` on a pseudo-terminal made by `script`), lists history, undoes the group and fails unless every file and folder is
 as before. It does not touch your files, ledger or grants. The snapshot demo is
 `bash tests/demo-workspace.sh`.
 

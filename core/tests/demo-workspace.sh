@@ -6,6 +6,9 @@ cd "$(dirname "$0")/.."
 cargo build --quiet -p mosaic-cli
 mosaic=$(realpath "${CARGO_TARGET_DIR:-target}/debug/mosaic")
 
+# `apply` asks only at a terminal: type "yes" on one made by `script`.
+approve() { echo yes | SHELL=/bin/bash script -qec "$(printf '%q ' "$mosaic" "$@")" /dev/null | tr -d '\r'; }
+
 tmp=$(realpath "$(mktemp -d)")
 trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
@@ -47,7 +50,7 @@ echo '== apply restore'
 printf "modify = ['%s']\ndestructive = ['%s']\n" "$HOME" "$HOME" >> "$HOME/.config/mosaic/grants.toml"
 refs() { git status --porcelain --branch; git for-each-ref; }
 refs > "$tmp/before"
-echo yes | "$mosaic" apply restore S-0001 | tee "$tmp/apply"
+approve apply restore S-0001 | tee "$tmp/apply"
 [ "$(git branch --show-current)" = main ] && [ -e "$side/a.txt" ] ||
   { echo 'demo FAILED' >&2; exit 1; }
 
