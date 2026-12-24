@@ -244,7 +244,7 @@ pub fn record_holds(
         .find(|f| names_it(f))
         .ok_or(None)?;
     // An unfinished operation is named even over another branch: a rebase detaches.
-    let discards = would_discard(project, &folder).map_err(|()| None);
+    let discards = would_discard(project, &folder);
     if matches!(discards, Ok(Some("unfinished operation"))) {
         return discards;
     }
@@ -273,7 +273,7 @@ pub fn record_holds(
         args.push(from);
         git(project, &args)
             .map(|out| !out.is_empty())
-            .map_err(|e| matches!(e, ExecError::ConfigRunsProgram(_)).then_some(e))
+            .map_err(config_refusal)
     };
     // A branch that advanced elsewhere leaves the index at the last commit made
     // or checked out here: nothing staged.
@@ -286,26 +286,31 @@ pub fn record_holds(
 }
 
 /// What only the worktree whose git folder is `git_dir` holds, so removing it
-/// would discard. `Err`: cannot tell.
-#[allow(clippy::result_unit_err)]
-pub fn would_discard(project: &Path, git_dir: &Path) -> Result<Option<&'static str>, ()> {
+/// would discard. `Err(Some)`: a config is refused. `Err(None)`: cannot tell.
+pub fn would_discard(
+    project: &Path,
+    git_dir: &Path,
+) -> Result<Option<&'static str>, Option<ExecError>> {
+    let cannot_tell = |()| None;
     for mark in UNFINISHED {
-        if exists(&git_dir.join(mark))? {
+        if exists(&git_dir.join(mark)).map_err(cannot_tell)? {
             return Ok(Some("unfinished operation"));
         }
     }
-    if exists(&git_dir.join("modules"))? {
+    if exists(&git_dir.join("modules")).map_err(cannot_tell)? {
         return Ok(Some("submodule repositories"));
     }
-    if holds_a_file(&git_dir.join("refs"))? {
+    if holds_a_file(&git_dir.join("refs")).map_err(cannot_tell)? {
         return Ok(Some("private refs"));
     }
-    let (mut commits, _) = logged(&git_dir.join("logs/HEAD"))?;
-    commits.extend(orig_head(&git_dir.join("ORIG_HEAD"))?);
+    let (mut commits, _) = logged(&git_dir.join("logs/HEAD")).map_err(cannot_tell)?;
+    commits.extend(orig_head(&git_dir.join("ORIG_HEAD")).map_err(cannot_tell)?);
     // A detached HEAD is in no log when logging is off.
-    let head = read_if_there(&git_dir.join("HEAD"))?.ok_or(())?;
+    let head = read_if_there(&git_dir.join("HEAD"))
+        .map_err(cannot_tell)?
+        .ok_or(None)?;
     if !head.starts_with(b"ref: ") {
-        commits.extend(commit_id(head.trim_ascii_end())?);
+        commits.extend(commit_id(head.trim_ascii_end()).map_err(cannot_tell)?);
     }
     Ok(unheld(project, &commits)?.then_some("commits no branch holds"))
 }
@@ -386,7 +391,7 @@ fn orig_head(file: &Path) -> Result<Option<OsString>, ()> {
 }
 
 /// Whether any of `commits` is reached by no branch, tag or remote.
-fn unheld(project: &Path, commits: &BTreeSet<OsString>) -> Result<bool, ()> {
+fn unheld(project: &Path, commits: &BTreeSet<OsString>) -> Result<bool, Option<ExecError>> {
     // With no commits given, `--not` alone is a usage error.
     if commits.is_empty() {
         return Ok(false);
@@ -395,5 +400,12 @@ fn unheld(project: &Path, commits: &BTreeSet<OsString>) -> Result<bool, ()> {
     let mut args = vec![OsStr::new("rev-list"), OsStr::new("--max-count=1")];
     args.extend(commits.iter().map(OsString::as_os_str));
     args.extend(["--not", "--branches", "--tags", "--remotes"].map(OsStr::new));
-    git(project, &args).map(|out| !out.is_empty()).map_err(drop)
+    git(project, &args)
+        .map(|out| !out.is_empty())
+        .map_err(config_refusal)
+}
+
+/// Keeps a config refusal, so the key is named; other errors read as "cannot tell".
+fn config_refusal(e: ExecError) -> Option<ExecError> {
+    matches!(e, ExecError::ConfigRunsProgram(_)).then_some(e)
 }

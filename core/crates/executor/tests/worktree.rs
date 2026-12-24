@@ -1194,3 +1194,30 @@ fn attach_names_the_key_set_in_the_leftover_record() {
     assert_config_refused(&f, f.ex.run(a), key);
     assert!(listed(&f).contains(wt.to_str().unwrap()));
 }
+
+/// Asked through a linked worktree, only the check for unheld commits runs git
+/// in the main one, which alone reads its `config.worktree`.
+#[test]
+fn main_worktree_config_is_named_when_asked_through_a_linked_one() {
+    let f = fixture();
+    let (asker, wt) = (f.root.join("asker"), f.root.join("wt"));
+    add(&f, &asker, "asker").unwrap();
+    add(&f, &wt, "feat").unwrap();
+    let left = leftover(&f, "left", "gone");
+    let through = |call| approve(&f.ex, call);
+    let remove = through(ToolCall::WorktreeRemove {
+        repo: asker.clone(),
+        path: wt.clone(),
+    });
+    let mut call = attach_call(&f, &left, "gone");
+    if let ToolCall::WorktreeAttach { repo, .. } = &mut call {
+        repo.clone_from(&asker);
+    }
+    let attach = through(call);
+    git(&f.repo, &["config", "extensions.worktreeConfig", "true"]);
+    let key = "filter.bad.smudge";
+    git(&f.repo, &["config", "--worktree", key, &marker(&f)]);
+    assert_config_refused(&f, f.ex.run(remove), key);
+    assert_config_refused(&f, f.ex.run(attach), key);
+    assert!(wt.exists());
+}

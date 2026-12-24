@@ -227,7 +227,7 @@ pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<S
     }
     // git's record goes with the folder, and with it anything only it names.
     match git_dir(path)
-        .ok_or(())
+        .ok_or(None)
         .and_then(|g| would_discard(&main, &g))
     {
         Ok(None) => {}
@@ -237,7 +237,8 @@ pub(crate) fn remove(repo: &Path, path: &Path, expect: Option<&str>) -> Result<S
                 path.display()
             )))
         }
-        Err(()) => {
+        Err(Some(e)) => return Err(e),
+        Err(None) => {
             return Err(refuse(format!(
                 "git's record of {} could not be read",
                 path.display()

@@ -79,6 +79,8 @@ undoes, on a throwaway repository.
   refuses, for example, a repository where Git LFS is installed locally. In a
   restore report, a missing worktree whose leftover record does this is "not
   checked", with the key.
+- Partial clones are not fetched into: an action that needs a missing file
+  fails; fetch it with git first.
 - Snapshots share the ledger's database file. There is no delete command yet.
 
 ## Setup
