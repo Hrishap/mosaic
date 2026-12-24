@@ -1093,9 +1093,8 @@ fn marker(f: &Fx) -> String {
 
 /// The refusal names `key`, and nothing ran.
 fn assert_config_refused(f: &Fx, r: Result<impl std::fmt::Debug, ExecError>, key: &str) {
-    let want = format!("repository config sets {key}, which can run a program; not run");
     assert!(
-        matches!(&r, Err(ExecError::Refused(m)) if *m == want),
+        matches!(&r, Err(ExecError::ConfigRunsProgram(k)) if k == key),
         "{key}: {r:?}"
     );
     assert!(!f.root.join("ran").exists(), "{key}");
@@ -1137,6 +1136,7 @@ fn every_program_key_is_refused() {
         "gpg.ssh.defaultkeycommand",
         "include.path",
         "includeif.gitdir:/x.y/.path",
+        "hook.a.b.command",
     ] {
         let f = fixture();
         status(&f.repo).unwrap();
@@ -1168,4 +1168,29 @@ fn worktree_config_filter_is_refused() {
     assert_eq!(current(&wt).0, "feat");
     // the main worktree does not read it
     status(&f.repo).unwrap();
+}
+
+#[test]
+fn repo_cannot_switch_a_transport_back_on() {
+    let f = fixture();
+    git(&f.repo, &["config", "protocol.ext.allow", "always"]);
+    let ran = f.root.join("ran");
+    let url = format!("ext::sh -c touch% {}", ran.display());
+    let r = mosaic_executor::git::run(&f.repo, &["ls-remote".as_ref(), url.as_ref()]);
+    assert!(r.is_err(), "{r:?}");
+    assert!(!ran.exists());
+}
+
+#[test]
+fn attach_names_the_key_set_in_the_leftover_record() {
+    let f = fixture();
+    let wt = leftover(&f, "wt", "feat");
+    let a = approve(&f.ex, attach_call(&f, &wt, "feat"));
+    git(&f.repo, &["config", "extensions.worktreeConfig", "true"]);
+    let file = f.repo.join(".git/worktrees/wt/config.worktree");
+    let file = file.to_str().unwrap();
+    let key = "filter.bad.smudge";
+    git(&f.repo, &["config", "--file", file, key, &marker(&f)]);
+    assert_config_refused(&f, f.ex.run(a), key);
+    assert!(listed(&f).contains(wt.to_str().unwrap()));
 }

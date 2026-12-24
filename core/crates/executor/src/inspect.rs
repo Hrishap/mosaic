@@ -220,13 +220,12 @@ fn submodules_within(root: &Path, dir: &Path, common: &Path) -> Result<(), ExecE
 }
 
 /// What clearing git's leftover record of a missing worktree would discard.
-/// `Err`: it could not be read.
-#[allow(clippy::result_unit_err)]
+/// `Err(Some)`: the record's config is refused. `Err(None)`: it could not be read.
 pub fn record_holds(
     project: &Path,
     left: &Record,
     branch: &OsStr,
-) -> Result<Option<&'static str>, ()> {
+) -> Result<Option<&'static str>, Option<ExecError>> {
     if left.locked {
         return Ok(Some("locked"));
     }
@@ -240,13 +239,13 @@ pub fn record_holds(
             })
     };
     let folder = fs::read_dir(project.join(".git/worktrees"))
-        .map_err(drop)?
+        .map_err(|_| None)?
         .filter_map(|e| Some(e.ok()?.path()))
         .find(|f| names_it(f))
-        .ok_or(())?;
+        .ok_or(None)?;
     // An unfinished operation is named even over another branch: a rebase detaches.
-    let discards = would_discard(project, &folder);
-    if discards == Ok(Some("unfinished operation")) {
+    let discards = would_discard(project, &folder).map_err(|()| None);
+    if matches!(discards, Ok(Some("unfinished operation"))) {
         return discards;
     }
     if left.branch.as_deref() != Some(branch) {
@@ -255,7 +254,7 @@ pub fn record_holds(
     if let Some(what) = discards? {
         return Ok(Some(what));
     }
-    let (_, last) = logged(&folder.join("logs/HEAD"))?;
+    let (_, last) = logged(&folder.join("logs/HEAD")).map_err(|()| None)?;
     let mut git_dir = OsString::from("--git-dir=");
     git_dir.push(&folder);
     let mut args = vec![git_dir.as_os_str()];
@@ -272,7 +271,9 @@ pub fn record_holds(
     let differs = |from: &OsStr| {
         let mut args = args.clone();
         args.push(from);
-        git(project, &args).map(|out| !out.is_empty()).map_err(drop)
+        git(project, &args)
+            .map(|out| !out.is_empty())
+            .map_err(|e| matches!(e, ExecError::ConfigRunsProgram(_)).then_some(e))
     };
     // A branch that advanced elsewhere leaves the index at the last commit made
     // or checked out here: nothing staged.

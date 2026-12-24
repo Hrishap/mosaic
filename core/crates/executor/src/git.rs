@@ -33,7 +33,7 @@ fn check_config(dir: &Path, args: &[&OsStr]) -> Result<(), ExecError> {
         .copied()
         .take_while(|a| a.as_bytes().starts_with(b"--git-dir="))
         .collect();
-    list.extend(["config", "--list", "-z", "--show-scope"].map(OsStr::new));
+    list.extend(["config", "--list", "--no-includes", "-z", "--show-scope"].map(OsStr::new));
     let (out, _) = spawn(dir, &list)?;
     // `<scope>\0<key>\n<value>\0`, or `<scope>\0<key>\0` for a key without value.
     let mut fields = out.split(|b| *b == 0);
@@ -41,9 +41,7 @@ fn check_config(dir: &Path, args: &[&OsStr]) -> Result<(), ExecError> {
         let key = entry.split(|b| *b == b'\n').next().unwrap_or(entry);
         let key = String::from_utf8_lossy(key);
         if matches!(scope, b"local" | b"worktree") && runs_a_program(&key) {
-            return Err(ExecError::Refused(format!(
-                "repository config sets {key}, which can run a program; not run"
-            )));
+            return Err(ExecError::ConfigRunsProgram(key.into_owned()));
         }
     }
     Ok(())
@@ -72,6 +70,7 @@ fn runs_a_program(key: &str) -> bool {
             )
             | ("gpg", _, "program")
             | ("gpg", Some("ssh"), "defaultkeycommand")
+            | ("hook", Some(_), "command")
             | ("include", None, "path")
             | ("includeif", Some(_), "path")
     )

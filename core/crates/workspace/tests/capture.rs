@@ -398,3 +398,16 @@ fn submodule_filter_is_refused() {
     assert!(e.contains("repository config sets filter.bad.clean"), "{e}");
     assert!(!ran.exists());
 }
+
+#[test]
+fn linked_worktree_filter_is_refused_not_skipped() {
+    let r = Repo::new();
+    let w = r.add_worktree("../w", "f");
+    r.git(&r.dir, &["config", "extensions.worktreeConfig", "true"]);
+    let ran = r.tmp.path().join("ran");
+    let command = format!("touch {}; cat", ran.display());
+    r.git(&w, &["config", "--worktree", "filter.bad.clean", &command]);
+    let e = capture(&r.grants(), &r.dir).unwrap_err().to_string();
+    assert!(e.contains("repository config sets filter.bad.clean"), "{e}");
+    assert!(!ran.exists());
+}

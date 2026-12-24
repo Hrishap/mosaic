@@ -75,8 +75,9 @@ undoes, on a throwaway repository.
 - A repository whose own config (local or per-worktree, submodules included)
   can run a program is refused, naming the key: filters, external diff, merge
   and signing programs, a pager or ssh command, and `include`/`includeIf`. This
-  refuses, for example, a repository where Git LFS is installed locally. A linked
-  worktree whose own config does this is reported as "not checked".
+  refuses, for example, a repository where Git LFS is installed locally. In a
+  restore report, a missing worktree whose leftover record does this is "not
+  checked", with the key.
 - Snapshots share the ledger's database file. There is no delete command yet.
 
 ## Setup

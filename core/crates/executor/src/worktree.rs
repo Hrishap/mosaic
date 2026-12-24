@@ -119,7 +119,8 @@ pub(crate) fn attach(
                     path.display()
                 )))
             }
-            Err(()) => {
+            Err(Some(e)) => return Err(e),
+            Err(None) => {
                 return Err(refuse(format!(
                     "git's record of {} could not be read",
                     path.display()
