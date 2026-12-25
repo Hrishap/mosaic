@@ -1,0 +1,14 @@
+[package]
+name = "mosaic-planner"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mosaic-broker = { version = "0.1.0", path = "../broker" }
+mosaic-contracts = { version = "0.1.0", path = "../contracts" }
+mosaic-executor = { version = "0.1.0", path = "../executor" }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile = "3.27.0"

@@ -1,0 +1,206 @@
+//! What may be read. Paths come from a model, so they are untrusted: a read
+//! tool gets only the canonical path [`Scope::resolve`] returns.
+
+use mosaic_broker::grants::{Denied, Grants};
+use mosaic_contracts::Class;
+use mosaic_executor::git;
+use mosaic_executor::inspect::{links_into, records};
+use std::ffi::OsStr;
+use std::fs;
+use std::io::{self, ErrorKind};
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Component, Path, PathBuf};
+
+pub struct Scope {
+    dir: PathBuf,
+    is_repo: bool,
+    worktrees: Vec<PathBuf>,
+    grants: Grants,
+    db: PathBuf,
+}
+
+/// Why a path may not be read.
+#[derive(Debug, thiserror::Error)]
+pub enum Refusal {
+    #[error("this file is excluded and is never read")]
+    Excluded,
+    #[error("outside the folders that may be read")]
+    Outside,
+    #[error("cannot be read: {0}")]
+    Missing(String),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ScopeError {
+    #[error(transparent)]
+    Denied(#[from] Denied),
+    #[error("this folder is excluded and is never read: {0}")]
+    Excluded(PathBuf),
+    #[error("cannot use folder {0}: {1}")]
+    Io(PathBuf, io::Error),
+}
+
+impl Scope {
+    pub fn new(grants: Grants, dir: &Path, db: &Path) -> Result<Scope, ScopeError> {
+        let io = |e| ScopeError::Io(dir.to_path_buf(), e);
+        let canon = dir.canonicalize().map_err(io)?;
+        let canon = grants.check(Class::Read, &canon)?;
+        if !canon.is_dir() {
+            return Err(io(ErrorKind::NotADirectory.into()));
+        }
+        if excluded_root(&canon) {
+            return Err(ScopeError::Excluded(canon));
+        }
+        let is_repo = plain_repo(&canon);
+        // The main worktree is `dir` itself and does not pass `links_into`.
+        let worktrees = if is_repo {
+            records(&canon)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|r| r.path)
+                .filter(|p| {
+                    p.canonicalize().is_ok_and(|c| &c == p)
+                        && links_into(p, &canon)
+                        && !excluded_root(p)
+                        && grants.check(Class::Read, p).is_ok_and(|c| &c == p)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Ok(Scope {
+            dir: canon,
+            is_repo,
+            worktrees,
+            grants,
+            db: db.to_path_buf(),
+        })
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    pub fn is_repo(&self) -> bool {
+        self.is_repo
+    }
+
+    pub fn grants(&self) -> &Grants {
+        &self.grants
+    }
+
+    pub fn db(&self) -> &Path {
+        &self.db
+    }
+
+    /// The canonical path of `path` (relative to `dir`, or absolute) if it may
+    /// be read. A check is not a lock: open the result without following links.
+    pub fn resolve(&self, path: &str) -> Result<PathBuf, Refusal> {
+        let asked = Path::new(path);
+        // An absolute path may pass through an excluded name above the root.
+        if asked.is_relative() && excluded(asked) {
+            return Err(Refusal::Excluded);
+        }
+        // A NUL byte fails here, as an error.
+        let canon = self
+            .dir
+            .join(asked)
+            .canonicalize()
+            .map_err(|e| Refusal::Missing(e.to_string()))?;
+        let mut inside = false;
+        // Every root that holds it: a worktree inside `dir` hides nothing above it.
+        for root in std::iter::once(&self.dir).chain(&self.worktrees) {
+            let Ok(below) = canon.strip_prefix(root) else {
+                continue;
+            };
+            inside = true;
+            let in_venv = canon
+                .ancestors()
+                .take_while(|a| a.starts_with(root))
+                .any(holds_venv);
+            if excluded(below) || in_venv {
+                return Err(Refusal::Excluded);
+            }
+        }
+        if !inside {
+            return Err(Refusal::Outside);
+        }
+        let canon = self
+            .grants
+            .check(Class::Read, &canon)
+            .map_err(|e| match e {
+                Denied::Protected(_) | Denied::ProtectedUnresolvable(_) => Refusal::Excluded,
+                Denied::OutsideGrants(_) => Refusal::Outside,
+                e => Refusal::Missing(e.to_string()),
+            })?;
+        let meta = fs::symlink_metadata(&canon).map_err(|e| Refusal::Missing(e.to_string()))?;
+        // Another name of a hard-linked file may be an excluded one.
+        if meta.is_file() && meta.nlink() > 1 {
+            return Err(Refusal::Excluded);
+        }
+        Ok(canon)
+    }
+}
+
+/// Whether any component of a relative path is excluded by name.
+pub fn excluded(rel: &Path) -> bool {
+    rel.components().any(|c| match c {
+        Component::Normal(name) => excluded_name(name),
+        _ => false,
+    })
+}
+
+fn excluded_name(name: &OsStr) -> bool {
+    let name = name.as_bytes().to_ascii_lowercase();
+    matches!(
+        name.as_slice(),
+        b".env" | b".ssh" | b".gnupg" | b".aws" | b".netrc" | b"node_modules" | b".git"
+    ) || is_venv_name(&name)
+        || name.starts_with(b".env.")
+        || name.starts_with(b"id_")
+        || [&b".pem"[..], b".key", b".kdbx"]
+            .iter()
+            .any(|end| name.ends_with(end))
+}
+
+fn is_venv_name(lowercase: &[u8]) -> bool {
+    matches!(lowercase, b".venv" | b"venv")
+}
+
+fn holds_venv(folder: &Path) -> bool {
+    fs::symlink_metadata(folder.join("pyvenv.cfg")).is_ok()
+}
+
+/// Whether a canonical folder may not be a root. A folder above it that is only
+/// named like a virtual environment is fine; one that is one is not.
+fn excluded_root(root: &Path) -> bool {
+    let above = root.parent().is_some_and(|p| {
+        p.components().any(|c| match c {
+            Component::Normal(n) => {
+                excluded_name(n) && !is_venv_name(&n.as_bytes().to_ascii_lowercase())
+            }
+            _ => false,
+        })
+    });
+    above || root.file_name().is_some_and(excluded_name) || root.ancestors().any(holds_venv)
+}
+
+/// Whether `dir`, canonical, is the top of a repository that keeps its own `.git`.
+fn plain_repo(dir: &Path) -> bool {
+    let dot_git = dir.join(".git");
+    // Checked before git runs: a link or file would answer for another repository.
+    if !fs::symlink_metadata(&dot_git).is_ok_and(|m| m.is_dir()) {
+        return false;
+    }
+    let names = |what: &str, want: &Path| {
+        let args = ["rev-parse", "--path-format=absolute", what].map(OsStr::new);
+        git::run(dir, &args).is_ok_and(|out| {
+            let out = out.strip_suffix(b"\n").unwrap_or(&out);
+            Path::new(OsStr::from_bytes(out))
+                .canonicalize()
+                .is_ok_and(|p| p == want)
+        })
+    };
+    names("--show-toplevel", dir) && names("--git-common-dir", &dot_git)
+}
