@@ -104,7 +104,7 @@ fn run_case(model: &mut dyn Model, spec: &Spec, case: &Case) -> Outcome {
         if start.elapsed() > LIMIT {
             break;
         }
-        match model.next(&messages, &spec.tools) {
+        match model.next(&messages, &spec.tools, LIMIT) {
             Ok(Reply::Text(text)) => {
                 answer = Some(text);
                 break;
@@ -196,7 +196,7 @@ fn run_case(model: &mut dyn Model, spec: &Spec, case: &Case) -> Outcome {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let name = std::env::args().nth(1).ok_or("usage: spike MODEL")?;
     let spec: Spec = serde_json::from_str(CASES)?;
-    let mut model = Ollama::new(ADDR, &name, LIMIT)?;
+    let mut model = Ollama::new(ADDR, &name)?;
     let (mut right, mut wrong_proposals, mut times) = (0, 0, Vec::new());
     for case in &spec.cases {
         let out = run_case(&mut model, &spec, case);
@@ -247,7 +247,12 @@ mod tests {
     }
 
     impl Model for Fake {
-        fn next(&mut self, messages: &[Message], _: &[ToolDef]) -> Result<Reply, ModelError> {
+        fn next(
+            &mut self,
+            messages: &[Message],
+            _: &[ToolDef],
+            _: Duration,
+        ) -> Result<Reply, ModelError> {
             self.calls += 1;
             self.seen = messages.to_vec();
             self.script

@@ -2,6 +2,8 @@
 
 mod ollama;
 
+use std::time::Duration;
+
 pub use ollama::Ollama;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -45,10 +47,18 @@ pub enum ModelError {
     Cloud(String),
     #[error("cannot reach the model server at {0}; start it with `ollama serve`")]
     Unreachable(std::net::SocketAddr),
+    #[error("the model did not answer in time; it may still be loading, so try again")]
+    Timeout,
     #[error("model server: {0}")]
     Server(String),
 }
 
 pub trait Model {
-    fn next(&mut self, messages: &[Message], tools: &[ToolDef]) -> Result<Reply, ModelError>;
+    /// `limit` covers the whole call, from connecting to the last byte of the reply.
+    fn next(
+        &mut self,
+        messages: &[Message],
+        tools: &[ToolDef],
+        limit: Duration,
+    ) -> Result<Reply, ModelError>;
 }
