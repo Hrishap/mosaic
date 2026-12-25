@@ -43,14 +43,14 @@ fn fake(status_line: &str, body: &str) -> (SocketAddr, JoinHandle<String>) {
 }
 
 fn ask(addr: SocketAddr) -> Result<Reply, ModelError> {
-    Ollama::new(addr, "m", T)?.next(&[Message::User("q".into())], &[])
+    Ollama::new(addr, "m")?.next(&[Message::User("q".into())], &[], T)
 }
 
 #[test]
 fn refuses_non_loopback() {
     let a = "192.168.1.5:11434".parse().unwrap();
     assert!(matches!(
-        Ollama::new(a, "m", T),
+        Ollama::new(a, "m"),
         Err(ModelError::NotLoopback(_))
     ));
 }
@@ -60,11 +60,11 @@ fn refuses_cloud_models() {
     let a = "127.0.0.1:11434".parse().unwrap();
     for name in ["gpt-oss:120b-cloud", "x:cloud", "X:CLOUD", "y:7b-Cloud"] {
         assert!(
-            matches!(Ollama::new(a, name, T), Err(ModelError::Cloud(n)) if n == name),
+            matches!(Ollama::new(a, name), Err(ModelError::Cloud(n)) if n == name),
             "{name}"
         );
     }
-    assert!(Ollama::new(a, "cloud:7b", T).is_ok());
+    assert!(Ollama::new(a, "cloud:7b").is_ok());
 }
 
 #[test]
@@ -91,9 +91,9 @@ fn sends_the_request_and_reads_text() {
             content: "c".into(),
         },
     ];
-    let reply = Ollama::new(addr, "m", T)
+    let reply = Ollama::new(addr, "m")
         .unwrap()
-        .next(&messages, &[tool])
+        .next(&messages, &[tool], T)
         .unwrap();
     assert_eq!(reply, Reply::Text("hi".into()));
 
@@ -174,4 +174,37 @@ fn server_error_detail_is_capped_and_escaped() {
         "{}",
         error.len()
     );
+}
+
+#[test]
+fn silent_server_times_out() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut model = Ollama::new(listener.local_addr().unwrap(), "m").unwrap();
+    let got = model.next(
+        &[Message::User("q".into())],
+        &[],
+        Duration::from_millis(200),
+    );
+    assert!(matches!(got, Err(ModelError::Timeout)));
+}
+
+#[test]
+fn stall_in_the_body_times_out() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream.read_exact(&mut [0; 4]).unwrap();
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\n{\r\n")
+            .unwrap();
+        stream
+    });
+    let got = Ollama::new(addr, "m").unwrap().next(
+        &[Message::User("q".into())],
+        &[],
+        Duration::from_millis(200),
+    );
+    assert!(matches!(got, Err(ModelError::Timeout)), "{got:?}");
+    drop(server.join());
 }

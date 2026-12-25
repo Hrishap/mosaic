@@ -13,7 +13,7 @@ pub struct Ollama {
 }
 
 impl Ollama {
-    pub fn new(addr: SocketAddr, model: &str, timeout: Duration) -> Result<Self, ModelError> {
+    pub fn new(addr: SocketAddr, model: &str) -> Result<Self, ModelError> {
         if !addr.ip().is_loopback() {
             return Err(ModelError::NotLoopback(addr));
         }
@@ -26,7 +26,6 @@ impl Ollama {
         let agent = ureq::Agent::config_builder()
             .proxy(None)
             .max_redirects(0)
-            .timeout_global(Some(timeout))
             .http_status_as_error(false)
             .build()
             .into();
@@ -83,7 +82,12 @@ fn wire(message: &Message) -> Value {
 }
 
 impl Model for Ollama {
-    fn next(&mut self, messages: &[Message], tools: &[ToolDef]) -> Result<Reply, ModelError> {
+    fn next(
+        &mut self,
+        messages: &[Message],
+        tools: &[ToolDef],
+        limit: Duration,
+    ) -> Result<Reply, ModelError> {
         let body = json!({
             "model": self.model,
             "messages": messages.iter().map(wire).collect::<Vec<_>>(),
@@ -96,10 +100,16 @@ impl Model for Ollama {
             // Without num_ctx Ollama silently cuts long conversations.
             "options": {"num_ctx": 16384, "temperature": 0},
         });
-        let server = |e: ureq::Error| ModelError::Server(e.to_string());
+        let server = |e: ureq::Error| match e {
+            ureq::Error::Timeout(_) => ModelError::Timeout,
+            e => ModelError::Server(e.to_string()),
+        };
         let mut response = self
             .agent
             .post(format!("http://{}/api/chat", self.addr))
+            .config()
+            .timeout_global(Some(limit))
+            .build()
             .send_json(&body)
             .map_err(|e| match e {
                 ureq::Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused => {
@@ -118,7 +128,10 @@ impl Model for Ollama {
                 detail.escape_debug()
             )));
         }
-        let Response { message } = response.body_mut().read_json().map_err(server)?;
+        // Not read_json: on a streamed body it hides a timeout inside a JSON error.
+        let bytes = response.body_mut().read_to_vec().map_err(server)?;
+        let Response { message } =
+            serde_json::from_slice(&bytes).map_err(|e| ModelError::Server(e.to_string()))?;
         Ok(if message.tool_calls.is_empty() {
             Reply::Text(message.content)
         } else {

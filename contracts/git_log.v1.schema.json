@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "git_log v1",
+  "description": "Show recent commits, newest first.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "git_log" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

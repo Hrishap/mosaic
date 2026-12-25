@@ -1,4 +1,6 @@
-use mosaic_contracts::{parse, Class, ContractError, ToolCall};
+use mosaic_contracts::{
+    parse, parse_read, read_tool, Class, ContractError, ReadCall, ToolCall, READ_TOOLS,
+};
 use serde_json::{json, Value};
 use std::ffi::OsString;
 use std::os::unix::ffi::OsStringExt;
@@ -142,5 +144,51 @@ fn attach_contract_round_trip() {
         let mut bad = call.to_json();
         bad["args"].as_object_mut().unwrap().remove(key);
         assert!(parse(&bad).is_err(), "{key}");
+    }
+}
+
+#[test]
+fn read_calls_parse() {
+    assert_eq!(
+        parse_read("read_file", &json!({"path": "a"})).unwrap(),
+        ReadCall::ReadFile { path: "a".into() }
+    );
+    assert_eq!(
+        parse_read("git_log", &Value::Null).unwrap(),
+        ReadCall::GitLog
+    );
+    assert!(matches!(
+        parse_read("files_move", &json!({})),
+        Err(ContractError::UnknownTool(_))
+    ));
+    for bad in [
+        json!({}),
+        json!({"path": 1}),
+        json!({"path": ""}),
+        json!({"path": "a", "x": 1}),
+        json!("a"),
+    ] {
+        assert!(matches!(
+            parse_read("read_file", &bad),
+            Err(ContractError::Invalid(_))
+        ));
+    }
+}
+
+#[test]
+fn every_read_tool_parses_and_describes_itself() {
+    for name in READ_TOOLS {
+        let (description, args) = read_tool(name);
+        assert!(!description.is_empty());
+        assert_eq!(args["type"], "object", "{name}");
+        // Exactly the required arguments make a valid call.
+        let call: Value = args["required"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|k| (k.as_str().unwrap().to_string(), json!("v")))
+            .collect::<serde_json::Map<_, _>>()
+            .into();
+        parse_read(name, &call).unwrap();
     }
 }

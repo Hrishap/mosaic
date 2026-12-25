@@ -1,0 +1,69 @@
+//! `mosaic ask`: a local model reads the folder and answers. Nothing is written.
+
+use crate::{escape_lines, load_grants, Outcome};
+use mosaic_model::Ollama;
+use mosaic_planner::scope::Scope;
+use mosaic_planner::{ask, Limits, Stop};
+use std::io::Write;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+
+#[derive(clap::Args)]
+pub struct Ask {
+    /// The question, in quotes
+    request: String,
+    /// Folder the question is about
+    #[arg(long, default_value = ".")]
+    dir: PathBuf,
+    /// Local Ollama model
+    #[arg(long, default_value = "qwen3.5:4b")]
+    model: String,
+    /// Ollama address; loopback only
+    #[arg(long, default_value = "127.0.0.1:11434")]
+    server: SocketAddr,
+}
+
+pub fn run(db: &Path, grants: &Path, a: Ask) -> Outcome {
+    // Protects the ledger and the grants file before anything can be read.
+    let Some(g) = load_grants(grants, db)? else {
+        return Ok(false);
+    };
+    let scope = Scope::new(g, &a.dir, db)?;
+    let mut model = Ollama::new(a.server, &a.model)?;
+    let out = ask(
+        &mut model,
+        &scope,
+        &a.request,
+        &Limits::default(),
+        &mut |line| say!("{line}"),
+    )?;
+    say!();
+    match &out.answer {
+        Some(answer) => say!("{}", escape_lines(answer)),
+        None => complain!("mosaic: the model gave no answer"),
+    }
+    if let Some(stop) = out.stopped {
+        let limit = match stop {
+            Stop::Rounds => "round",
+            Stop::Bytes => "size",
+            Stop::Time => "time",
+        };
+        let not_read = match out.not_read.as_slice() {
+            [] => String::new(),
+            list => format!(" Not read: {}", list.join(", ")),
+        };
+        say!("Stopped: {limit} limit reached.{not_read}");
+    }
+    if !out.cut.is_empty() {
+        say!("Seen only in part: {}", out.cut.join(", "));
+    }
+    if out.sources.is_empty() {
+        say!("Sources: none; this answer is from the model alone");
+    } else {
+        say!("Sources:");
+        for source in &out.sources {
+            say!("  {source}");
+        }
+    }
+    Ok(out.answer.is_some())
+}
