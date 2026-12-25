@@ -2,7 +2,7 @@ use mosaic_broker::grants::Grants;
 use mosaic_contracts::ReadCall;
 use mosaic_planner::scope::{Refusal, Scope};
 use mosaic_planner::{run_read, Read};
-use mosaic_workspace::{capture, Store};
+use mosaic_workspace::{capture, Program, Store};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -261,4 +261,98 @@ fn snapshots_of_this_project_only() {
         "no snapshot S-0009 of this project"
     );
     assert!(why(&s, restore("x\u{1b}")).contains("invalid snapshot id"));
+}
+
+#[test]
+fn a_virtual_environment_stays_hidden_after_its_files_are_gone() {
+    let fx = Fx::new();
+    let files = [
+        ("env/pyvenv.cfg", "home = x\n"),
+        ("env/s.py", "SECRET-VENV\n"),
+        ("app.rs", "a\n"),
+    ];
+    let dir = fx.repo("p", &files);
+    fx.write("p/env/s.py", "SECRET-VENV edited\n");
+    fx.save("p", "mine");
+    fs::remove_file(dir.join("env/s.py")).unwrap();
+    let c = ok(&fx.scope("p"), ReadCall::GitDiff).content;
+    assert!(!c.contains("SECRET"), "{c}");
+    let c = ok(&fx.scope("p"), restore("S-0001")).content;
+    assert!(!c.contains("s.py"), "{c}");
+
+    fs::remove_dir_all(dir.join("env")).unwrap();
+    let c = ok(&fx.scope("p"), ReadCall::GitDiff).content;
+    assert!(!c.contains("SECRET"), "{c}");
+
+    // pyvenv.cfg gone but the file still there, changed.
+    fx.write("p/env/s.py", "SECRET-NEW\n");
+    let c = ok(&fx.scope("p"), ReadCall::GitDiff).content;
+    assert!(!c.contains("SECRET"), "{c}");
+}
+
+#[test]
+fn a_deleted_ledger_or_grants_file_shows_no_content() {
+    let fx = Fx::new();
+    let files = [
+        ("state/ledger.db", "SECRET-LEDGER\n"),
+        ("grants.toml", "[grants]\n# SECRET-GRANTS\n"),
+        ("app.rs", "a\n"),
+    ];
+    let dir = fx.repo("p", &files);
+    let text = format!("[grants]\nread = [{:?}]\n# SECRET-GRANTS\n", fx.base);
+    fs::write(dir.join("grants.toml"), text).unwrap();
+    let mut grants = Grants::load(&dir.join("grants.toml")).unwrap();
+    grants.protect(dir.join("state/ledger.db"));
+    fs::remove_file(dir.join("grants.toml")).unwrap();
+    fs::remove_file(dir.join("state/ledger.db")).unwrap();
+    let s = Scope::new(grants, &dir, &fx.db()).unwrap();
+    let c = ok(&s, ReadCall::GitDiff).content;
+    assert!(!c.contains("SECRET"), "{c}");
+}
+
+#[test]
+fn log_output_encoding_cannot_hide_a_name() {
+    let fx = Fx::new();
+    let dir = fx.repo("p", &[(".env", "e\n"), ("app.rs", "a\n")]);
+    git(&dir, &["config", "i18n.logOutputEncoding", "UTF-16LE"]);
+    let c = ok(&fx.scope("p"), ReadCall::GitLog).content;
+    assert!(!c.contains(".env"), "{c:?}");
+    assert!(
+        c.contains("first commit") && c.contains("  app.rs\n"),
+        "{c:?}"
+    );
+}
+
+#[test]
+fn restore_report_leaves_out_excluded_folders() {
+    let fx = Fx::new();
+    let dir = fx.repo("p", &[("app.rs", "a\n")]);
+    let mut s = capture(&fx.grants(), &dir).unwrap();
+    let programs = &mut s.worktrees[0].state.as_mut().unwrap().programs;
+    for (name, folder) in [("hidden-one", "p/.ssh"), ("shown-one", "p/src")] {
+        programs.push(Program {
+            name: name.into(),
+            folder: fx.base.join(folder).into(),
+        });
+    }
+    Store::open(&fx.db()).unwrap().save("x", 0, &s).unwrap();
+    git(&dir, &["worktree", "add", "-q", "-b", "a", "../.aws/wt"]);
+    git(&dir, &["worktree", "add", "-q", "-b", "b", "../side"]);
+    let c = ok(&fx.scope("p"), restore("S-0001")).content;
+    assert!(c.contains("shown-one") && c.contains("side"), "{c}");
+    assert!(!c.contains("hidden-one") && !c.contains(".aws"), "{c}");
+}
+
+#[test]
+fn a_cut_snapshot_line_is_not_a_source() {
+    let fx = Fx::new();
+    fx.repo("p", &[("app.rs", "a\n")]);
+    let name = "n".repeat(3000);
+    for _ in 0..30 {
+        fx.save("p", &name);
+    }
+    let r = ok(&fx.scope("p"), ReadCall::SnapshotList);
+    assert!(r.content.ends_with("[cut off]"));
+    let whole = r.content.lines().filter(|l| l.ends_with("/p")).count();
+    assert_eq!(r.sources.len(), whole);
 }

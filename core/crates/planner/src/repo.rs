@@ -2,14 +2,16 @@
 //! no excluded file's content is ever asked of it.
 
 use crate::files::{cap, Read, CAP};
-use crate::scope::{excluded, Refusal, Scope};
+use crate::scope::{excluded, excluded_root, holds_venv, Refusal, Scope};
 use mosaic_broker::escape;
+use mosaic_broker::grants::Denied;
+use mosaic_contracts::Class;
 use mosaic_executor::inspect::check_submodules;
 use mosaic_executor::{git, ExecError};
 use mosaic_workspace::{compare, heading, report_text, SnapId, Store};
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub(crate) fn status(s: &Scope) -> Result<Read, Refusal> {
     committed(s)?;
@@ -32,7 +34,7 @@ pub(crate) fn status(s: &Scope) -> Result<Read, Refusal> {
     )?;
     let mut clean = true;
     for entry in out.split(|b| *b == 0).filter(|e| e.len() > 3) {
-        if hidden(s, path(&entry[3..])) {
+        if hidden(s, s.dir(), path(&entry[3..])) {
             continue;
         }
         clean = false;
@@ -60,6 +62,8 @@ pub(crate) fn log(s: &Scope) -> Result<Read, Refusal> {
             "--no-renames",
             "--name-only",
             "--no-show-signature",
+            // Another output encoding would break the fields apart.
+            "--encoding=UTF-8",
             "--no-ext-diff",
             "--no-textconv",
             "--format=%x00%h%x00%B%x00",
@@ -78,7 +82,7 @@ pub(crate) fn log(s: &Scope) -> Result<Read, Refusal> {
         if let Some(first) = fields.next_if(|f| f.starts_with(b"\n")) {
             let rest = std::iter::from_fn(|| fields.next_if(|f| !f.is_empty()));
             for name in std::iter::once(&first[1..]).chain(rest) {
-                if !hidden(s, path(name)) {
+                if !hidden(s, s.dir(), path(name)) {
                     content.push_str(&format!("  {}\n", escape(name)));
                 }
             }
@@ -105,11 +109,20 @@ pub(crate) fn diff(s: &Scope) -> Result<Read, Refusal> {
             "--no-textconv",
         ],
     )?;
-    let (mut dropped, mut kept): (Vec<&Path>, Vec<&Path>) = out
+    let names: Vec<&Path> = out
         .split(|b| *b == 0)
         .filter(|n| !n.is_empty())
         .map(path)
-        .partition(|p| hidden(s, p));
+        .collect();
+    // A removed virtual environment is known only by its listed `pyvenv.cfg`.
+    let venvs: Vec<&Path> = names
+        .iter()
+        .filter(|n| n.file_name() == Some(OsStr::new("pyvenv.cfg")))
+        .filter_map(|n| n.parent())
+        .collect();
+    let (mut dropped, mut kept): (Vec<&Path>, Vec<&Path>) = names
+        .into_iter()
+        .partition(|n| venvs.iter().any(|v| n.starts_with(v)) || hidden(s, s.dir(), n));
     // A pathspec also matches what is under it: a file that was, or became, a
     // folder holding an excluded one is left out too.
     // shortcut: a swap between the two git calls is not seen; diff the two
@@ -166,14 +179,16 @@ pub(crate) fn snapshot_list(s: &Scope) -> Result<Read, Refusal> {
             if stored.snapshot.project != s.dir().as_os_str() {
                 continue;
             }
-            if content.len() <= CAP {
-                sources.push(stored.id.to_string());
-                content.push_str(&heading(&stored));
-                content.push('\n');
+            content.push_str(&heading(&stored));
+            content.push('\n');
+            // A line the cap cuts is not a source.
+            if content.len() > CAP {
+                break;
             }
+            sources.push(stored.id.to_string());
         }
     }
-    if sources.is_empty() {
+    if content.is_empty() {
         content = "no snapshots saved\n".into();
         sources.push("snapshot list".into());
     }
@@ -195,18 +210,34 @@ pub(crate) fn restore_report(s: &Scope, snapshot: &str) -> Result<Read, Refusal>
         .ok_or_else(|| Refusal::Missing(format!("no snapshot {id} of this project")))?;
     let mut report = compare(s.grants(), &stored.snapshot).map_err(missing)?;
     for w in &mut report.worktrees {
-        let root: &PathBuf = &w.path;
-        w.edits
-            .retain(|(file, _)| !excluded(file) && !hidden(s, &root.join(file)));
+        let root = &w.path;
+        w.edits.retain(|(file, _)| !hidden(s, root, file));
+        w.programs
+            .retain(|(p, _)| !hidden_folder(s, Path::new(&p.folder)));
     }
+    report.added.retain(|p| !hidden_folder(s, p));
     Ok(read(report_text(&report), &id.to_string()))
 }
 
-/// Whether nothing about `name` may be shown. A deleted file cannot be
-/// resolved, so its name alone decides.
-fn hidden(s: &Scope, name: &Path) -> bool {
-    // Absolute names come only from `restore_report`, which checks the name itself.
-    (name.is_relative() && excluded(name)) || matches!(s.resolve(name), Err(Refusal::Excluded))
+/// Whether nothing about `name`, relative to the worktree `root`, may be shown.
+/// It may be deleted, so it cannot only be resolved.
+fn hidden(s: &Scope, root: &Path, name: &Path) -> bool {
+    let full = root.join(name);
+    excluded(name)
+        || name
+            .ancestors()
+            .any(|a| !a.as_os_str().is_empty() && holds_venv(&root.join(a)))
+        // Protected files, absent ones too. Fails closed.
+        || matches!(
+            s.grants().check_new(Class::Read, &full),
+            Err(e) if !matches!(e, Denied::OutsideGrants(_))
+        )
+        || matches!(s.resolve(&full), Err(Refusal::Excluded))
+}
+
+/// [`hidden`] for a folder a report names, which may be outside every root.
+fn hidden_folder(s: &Scope, folder: &Path) -> bool {
+    excluded_root(folder) || matches!(s.resolve(folder), Err(Refusal::Excluded))
 }
 
 fn path(bytes: &[u8]) -> &Path {

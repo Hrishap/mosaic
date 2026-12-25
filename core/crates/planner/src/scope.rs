@@ -217,13 +217,13 @@ fn is_venv_name(lowercase: &[u8]) -> bool {
     matches!(lowercase, b".venv" | b"venv")
 }
 
-fn holds_venv(folder: &Path) -> bool {
+pub(crate) fn holds_venv(folder: &Path) -> bool {
     fs::symlink_metadata(folder.join("pyvenv.cfg")).is_ok()
 }
 
 /// Whether a canonical folder may not be a root. A folder above it that is only
 /// named like a virtual environment is fine; one that is one is not.
-fn excluded_root(root: &Path) -> bool {
+pub(crate) fn excluded_root(root: &Path) -> bool {
     let above = root.parent().is_some_and(|p| {
         p.components().any(|c| match c {
             Component::Normal(n) => {
