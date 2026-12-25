@@ -195,3 +195,26 @@ fn no_grants_file_denies() {
     assert_eq!(o.status.code(), Some(1));
     assert!(err(&o).contains("no grants file"), "{}", err(&o));
 }
+
+#[test]
+fn what_was_not_seen_is_said() {
+    let f = fixture(true);
+    fs::write(f.repo.join(".env"), "S=1").unwrap();
+    fs::write(f.repo.join("big"), "y".repeat(20_000)).unwrap();
+    let (server, _) = fake(vec![
+        calls("git_status", serde_json::json!({})),
+        calls("read_file", serde_json::json!({"path": "big"})),
+        says("ok"),
+    ]);
+    let o = ask(&f, &server, &[]);
+    assert!(
+        out(&o).contains("read git_status\n1 excluded files have changes, not shown\n"),
+        "{}",
+        out(&o)
+    );
+    assert!(
+        out(&o).contains("\nSeen only in part: read_file big\nSources:\n"),
+        "{}",
+        out(&o)
+    );
+}

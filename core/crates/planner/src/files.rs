@@ -15,15 +15,18 @@ use std::time::Instant;
 
 pub(crate) const CAP: usize = 64 * 1024;
 const SEARCH_FILE_CAP: usize = 1024 * 1024;
-const CUT: &str = "[cut off]";
+pub(crate) const CUT: &str = "[cut off]";
 
 /// What a tool gives the model, and the files or folders it came from.
+#[derive(Default)]
 pub struct Read {
     pub content: String,
     pub sources: Vec<String>,
     /// How many bytes of `content` must survive a cut for each source to
     /// count; one not listed here needs any byte at all.
     pub(crate) ends: Vec<usize>,
+    /// Excluded files with changes, for the user to be told of.
+    pub(crate) excluded: usize,
 }
 
 impl Read {
@@ -31,7 +34,7 @@ impl Read {
         Read {
             content,
             sources: vec![source],
-            ends: Vec::new(),
+            ..Read::default()
         }
     }
 
@@ -150,7 +153,7 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
     }
     // A search that was cut short cannot say this.
     if content.is_empty() && !cut {
-        content.push_str("no matches\n");
+        content.push_str("no matches; excluded files are not searched\n");
     }
     if skipped > 0 {
         content.push_str(&format!(
@@ -164,6 +167,7 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
         content,
         sources,
         ends,
+        ..Read::default()
     })
 }
 

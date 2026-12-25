@@ -9,6 +9,7 @@ use mosaic_contracts::Class;
 use mosaic_executor::inspect::check_submodules;
 use mosaic_executor::{git, ExecError};
 use mosaic_workspace::{compare, heading, report_text, SnapId, Store};
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
@@ -34,22 +35,33 @@ pub(crate) fn status(s: &Scope) -> Result<Read, Refusal> {
         ],
     )?;
     let mut clean = true;
+    let mut unseen = BTreeSet::new();
+    let mut lines = String::new();
     for entry in out.split(|b| *b == 0).filter(|e| e.len() > 3) {
         let name = path(&entry[3..]);
         if under(&venvs, name) || hidden(s, s.dir(), name) {
+            unseen.insert(name);
             continue;
         }
         clean = false;
-        content.push_str(&format!("{}\n", escape(entry)));
+        lines.push_str(&format!("{}\n", escape(entry)));
     }
-    if clean {
+    // Ahead of the names, so that a cut cannot take it.
+    if !unseen.is_empty() {
+        content.push_str(&excluded_note(unseen.len()));
+        content.push('\n');
+    }
+    content.push_str(&lines);
+    if clean && unseen.is_empty() {
         content.push_str("no changes\n");
     }
     for w in s.worktrees() {
         let w = escape(w.as_os_str().as_bytes());
         content.push_str(&format!("other worktree: {w}\n"));
     }
-    Ok(read(content, "git status"))
+    let mut status = read(content, "git status");
+    status.excluded = unseen.len();
+    Ok(status)
 }
 
 pub(crate) fn log(s: &Scope) -> Result<Read, Refusal> {
@@ -115,7 +127,30 @@ pub(crate) fn diff(s: &Scope) -> Result<Read, Refusal> {
     kept.retain(|k| !holds.contains(k));
     dropped.extend(holds);
 
+    // A diff against HEAD does not show these at all.
+    let args = ["ls-files", "--others", "--exclude-standard", "-z"];
+    let others = run(s, &args)?;
+    let (hidden_new, new): (Vec<&Path>, Vec<&Path>) =
+        split(&others).partition(|n| under(&venvs, n) || hidden(s, s.dir(), n));
+    let unseen: BTreeSet<&Path> = dropped.iter().copied().chain(hidden_new).collect();
+
     let mut content = String::new();
+    if !unseen.is_empty() {
+        content.push_str(&excluded_note(unseen.len()));
+        content.push('\n');
+    }
+    // Every name ahead of the patches: one large patch must not hide the rest.
+    for (title, names) in [
+        ("changed files:", &kept),
+        ("new untracked files, not in the diff:", &new),
+    ] {
+        if !names.is_empty() {
+            content.push_str(&format!("{title}\n"));
+        }
+        for name in names {
+            content.push_str(&format!("  {}\n", escape(name.as_os_str().as_bytes())));
+        }
+    }
     for name in &dropped {
         let name = escape(name.as_os_str().as_bytes());
         content.push_str(&format!("excluded, not shown: {name}\n"));
@@ -148,7 +183,9 @@ pub(crate) fn diff(s: &Scope) -> Result<Read, Refusal> {
     if content.is_empty() {
         content.push_str("no changes\n");
     }
-    Ok(read(content, "git diff"))
+    let mut diff = read(content, "git diff");
+    diff.excluded = unseen.len();
+    Ok(diff)
 }
 
 pub(crate) fn snapshot_list(s: &Scope) -> Result<Read, Refusal> {
@@ -178,6 +215,7 @@ pub(crate) fn snapshot_list(s: &Scope) -> Result<Read, Refusal> {
         content,
         sources,
         ends,
+        ..Read::default()
     };
     read.cap(CAP);
     Ok(read)
@@ -210,6 +248,10 @@ pub(crate) fn restore_report(s: &Scope, snapshot: &str) -> Result<Read, Refusal>
     }
     report.added.retain(|p| !hidden_folder(s, p));
     Ok(read(report_text(&report), &id.to_string()))
+}
+
+pub(crate) fn excluded_note(n: usize) -> String {
+    format!("{n} excluded files have changes, not shown")
 }
 
 /// The names `diff HEAD` lists in the worktree at `root`, NUL separated.

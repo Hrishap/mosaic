@@ -62,6 +62,8 @@ pub struct Outcome {
     pub stopped: Option<Stop>,
     /// Requests that were not run, escaped.
     pub not_read: Vec<String>,
+    /// Calls whose result the model received cut short, escaped.
+    pub cut: Vec<String>,
 }
 
 /// Lets the model read until it answers or reaches a limit.
@@ -145,19 +147,22 @@ pub fn ask(
                 let result = parse_read(&call.name, &call.args)
                     .map_err(|e| short(&e.to_string()))
                     .map(|read| run_read(scope, &read, deadline));
-                let arg = argument(&call.args);
                 progress(&match &result {
-                    Ok(Err(Refusal::Excluded)) => format!("excluded: {arg}"),
-                    _ => format!("read {}", label(call)),
+                    Ok(Ok(_)) => format!("read {}", label(call)),
+                    Ok(Err(Refusal::Excluded)) => format!("excluded: {}", argument(&call.args)),
+                    Ok(Err(why)) => refused(call, &why.to_string()),
+                    Err(bad_call) => refused(call, bad_call),
                 });
                 let failed = |content| Read {
                     content,
-                    sources: Vec::new(),
-                    ends: Vec::new(),
+                    ..Read::default()
                 };
                 let mut read = match result {
                     Ok(Ok(read)) => {
                         read_any = true;
+                        if read.excluded > 0 {
+                            progress(&repo::excluded_note(read.excluded));
+                        }
                         read
                     }
                     Ok(Err(Refusal::Excluded)) => failed("excluded".into()),
@@ -172,6 +177,12 @@ pub fn ask(
                     read.cap(room);
                 }
                 used += read.content.len();
+                if read.content.ends_with(files::CUT) {
+                    let call = label(call);
+                    if !out.cut.contains(&call) {
+                        out.cut.push(call);
+                    }
+                }
                 for source in read.sources {
                     if !out.sources.contains(&source) {
                         out.sources.push(source);
@@ -211,6 +222,14 @@ fn label(call: &ToolRequest) -> String {
     let name = escape(short(&call.name).as_bytes());
     let line = format!("{name} {}", argument(&call.args));
     short(line.trim_end())
+}
+
+fn refused(call: &ToolRequest, why: &str) -> String {
+    // Shares of ECHO, so that a long argument cannot push out the reason.
+    let call: String = label(call).chars().take(ECHO * 7 / 10).collect();
+    let why = escape(short(why).as_bytes());
+    let why: String = why.chars().take(ECHO * 3 / 10).collect();
+    format!("refused: {call} ({why})")
 }
 
 /// A call as it goes back to the model in the conversation.

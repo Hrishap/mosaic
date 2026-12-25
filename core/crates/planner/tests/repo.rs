@@ -373,3 +373,45 @@ fn a_virtual_environment_removed_from_a_linked_worktree_stays_hidden() {
     let c = ok(&fx.scope("p"), restore("S-0001")).content;
     assert!(!c.contains("s.py"), "{c}");
 }
+
+#[test]
+fn an_untracked_file_is_a_change() {
+    let fx = Fx::new();
+    fx.repo("p", &[("a", "a\n")]);
+    fx.write("p/new\u{1b}.rs", "x\n");
+    let c = ok(&fx.scope("p"), ReadCall::GitDiff).content;
+    assert!(!c.contains("no changes") && !c.contains('\u{1b}'), "{c}");
+    assert!(
+        c.starts_with("new untracked files, not in the diff:\n  new"),
+        "{c}"
+    );
+}
+
+#[test]
+fn changed_names_come_before_any_patch() {
+    let fx = Fx::new();
+    fx.repo("p", &[("a", "a\n"), ("z", "z\n")]);
+    fx.write("p/a", &"long line\n".repeat(20_000));
+    fx.write("p/z", "new\n");
+    let c = ok(&fx.scope("p"), ReadCall::GitDiff).content;
+    assert!(c.starts_with("changed files:\n  a\n  z\n"), "{}", &c[..200]);
+    assert!(c.ends_with("[cut off]"));
+}
+
+#[test]
+fn excluded_changes_are_never_no_changes() {
+    let fx = Fx::new();
+    fx.repo("p", &[(".env", "SECRET-OLD\n")]);
+    fx.write("p/.env", "SECRET-NEW\n");
+    fx.write("p/.env.local", "SECRET-UNTRACKED\n");
+    let s = fx.scope("p");
+    for call in [ReadCall::GitStatus, ReadCall::GitDiff] {
+        let c = ok(&s, call).content;
+        assert!(
+            c.contains("2 excluded files have changes, not shown\n"),
+            "{c}"
+        );
+        assert!(!c.contains("no changes") && !c.contains("SECRET"), "{c}");
+    }
+    assert!(!ok(&s, ReadCall::GitStatus).content.contains(".env"));
+}

@@ -54,6 +54,9 @@ pub fn run(db: &Path, grants: &Path, a: Ask) -> Outcome {
         };
         say!("Stopped: {limit} limit reached.{not_read}");
     }
+    if !out.cut.is_empty() {
+        say!("Seen only in part: {}", out.cut.join(", "));
+    }
     if out.sources.is_empty() {
         say!("Sources: none; this answer is from the model alone");
     } else {

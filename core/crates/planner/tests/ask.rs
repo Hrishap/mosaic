@@ -112,7 +112,7 @@ fn null_args_are_no_arguments() {
     let mut model = fake(vec![call("list_folder", Value::Null), text("x")]);
     let (out, lines) = ok(&mut model, Limits::default());
     assert!(out.sources.is_empty());
-    assert_eq!(lines, ["read list_folder"]);
+    assert!(lines[0].starts_with("refused: list_folder ("), "{lines:?}");
     assert!(matches!(&model.seen[2],
         Message::Assistant { calls, .. } if calls[0].args == json!({})));
 }
@@ -291,7 +291,10 @@ fn only_what_the_model_received_is_a_source() {
 fn a_search_with_no_match_says_so() {
     let mut model = fake(vec![search("zebra"), text("none")]);
     let (out, _) = ok(&mut model, Limits::default());
-    assert_eq!(model.results(), ["no matches\n"]);
+    assert_eq!(
+        model.results(),
+        ["no matches; excluded files are not searched\n"]
+    );
     assert!(out.sources.is_empty());
 }
 
@@ -343,4 +346,55 @@ fn default_limits_fit_the_model_context() {
     ask(&mut model, &scope, "?", &d, &mut |_| {}).unwrap();
     assert_eq!(model.results()[0].len(), d.per_result);
     assert!(model.results()[0].ends_with("\n[cut off]"));
+}
+
+#[test]
+fn cut_results_are_recorded() {
+    let mut model = fake(vec![read("b.txt"), read("a.txt"), text("x")]);
+    let limits = Limits {
+        per_result: 83,
+        ..Limits::default()
+    };
+    let (out, _) = ok(&mut model, limits);
+    assert_eq!(out.cut, ["read_file a.txt"]);
+
+    // The total cuts it too, and so does the tool itself.
+    let mut model = fake(vec![read("b.txt"), text("x")]);
+    let limits = Limits {
+        total: 20,
+        ..Limits::default()
+    };
+    assert_eq!(ok(&mut model, limits).0.cut, ["read_file b.txt"]);
+    let (_tmp, scope) = folder();
+    fs::write(scope.dir().join("big"), "y".repeat(70_000)).unwrap();
+    let mut model = fake(vec![read("big"), text("x")]);
+    let limits = Limits {
+        per_result: 1 << 20,
+        total: 1 << 20,
+        ..Limits::default()
+    };
+    let out = ask(&mut model, &scope, "?", &limits, &mut |_| {}).unwrap();
+    assert_eq!(out.cut, ["read_file big"]);
+}
+
+#[test]
+fn a_refused_call_is_not_called_a_read() {
+    let mut model = fake(vec![
+        read("../x"),
+        read("nope"),
+        call("git_status", json!({})),
+        call("rm\u{1b}", json!({ "path": "y".repeat(5000) })),
+        text("x"),
+    ]);
+    let (_, lines) = ok(&mut model, Limits::default());
+    assert_eq!(lines.len(), 4);
+    for (line, start) in lines.iter().zip([
+        "refused: read_file ../x (",
+        "refused: read_file nope (",
+        "refused: git_status (",
+        "refused: rm",
+    ]) {
+        assert!(line.starts_with(start) && line.ends_with(')'), "{line}");
+        assert!(line.len() < 520 && !line.contains('\u{1b}'), "{line}");
+    }
 }
