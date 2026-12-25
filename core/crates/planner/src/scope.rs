@@ -5,7 +5,7 @@ use mosaic_broker::grants::{Denied, Grants};
 use mosaic_contracts::Class;
 use mosaic_executor::git;
 use mosaic_executor::inspect::{links_into, records};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::os::unix::ffi::OsStrExt;
@@ -97,34 +97,34 @@ impl Scope {
     /// The canonical path of `path` (relative to `dir`, or absolute) if it may
     /// be read. A check is not a lock: open the result without following links.
     pub fn resolve(&self, path: &str) -> Result<PathBuf, Refusal> {
-        let asked = Path::new(path);
-        // An absolute path may pass through an excluded name above the root.
-        if asked.is_relative() && excluded(asked) {
-            return Err(Refusal::Excluded);
-        }
+        let full = self.dir.join(path);
+        let at = self.walk(&full)?;
         // A NUL byte fails here, as an error.
-        let canon = self
-            .dir
-            .join(asked)
-            .canonicalize()
-            .map_err(|e| Refusal::Missing(e.to_string()))?;
-        let mut inside = false;
+        let canon = match full.canonicalize() {
+            Ok(c) if c == at => c,
+            // Only a path that plainly stays inside may say what is wrong with it:
+            // anything else would tell what exists outside.
+            Err(e)
+                if self.inside(&full)
+                    && self.inside(&at)
+                    && !full.components().any(|c| c == Component::ParentDir) =>
+            {
+                return Err(Refusal::Missing(e.to_string()))
+            }
+            _ => return Err(Refusal::Outside),
+        };
+        if !self.inside(&canon) {
+            return Err(Refusal::Outside);
+        }
         // Every root that holds it: a worktree inside `dir` hides nothing above it.
-        for root in std::iter::once(&self.dir).chain(&self.worktrees) {
-            let Ok(below) = canon.strip_prefix(root) else {
-                continue;
-            };
-            inside = true;
-            let in_venv = canon
+        let in_venv = self.roots().any(|root| {
+            canon
                 .ancestors()
                 .take_while(|a| a.starts_with(root))
-                .any(holds_venv);
-            if excluded(below) || in_venv {
-                return Err(Refusal::Excluded);
-            }
-        }
-        if !inside {
-            return Err(Refusal::Outside);
+                .any(holds_venv)
+        });
+        if in_venv {
+            return Err(Refusal::Excluded);
         }
         let canon = self
             .grants
@@ -140,6 +140,50 @@ impl Scope {
             return Err(Refusal::Excluded);
         }
         Ok(canon)
+    }
+
+    fn roots(&self) -> impl Iterator<Item = &PathBuf> {
+        std::iter::once(&self.dir).chain(&self.worktrees)
+    }
+
+    fn inside(&self, path: &Path) -> bool {
+        self.roots().any(|root| path.starts_with(root))
+    }
+
+    /// Follows `full` one name at a time, link targets included, and refuses an
+    /// excluded name below a root at any hop: canonicalising alone forgets the
+    /// names of the links it went through. Returns where the path leads, with
+    /// names that do not exist kept.
+    fn walk(&self, full: &Path) -> Result<PathBuf, Refusal> {
+        let parts = |p: &Path| -> Vec<OsString> {
+            p.components()
+                .rev()
+                .map(|c| c.as_os_str().to_owned())
+                .collect()
+        };
+        let (mut todo, mut at, mut links) = (parts(full), PathBuf::new(), 0);
+        while let Some(part) = todo.pop() {
+            if part == "." {
+                continue;
+            }
+            if part == ".." {
+                at.pop();
+                continue;
+            }
+            if self.inside(&at) && excluded_name(&part) {
+                return Err(Refusal::Excluded);
+            }
+            let next = at.join(part); // "/" replaces, so an absolute target restarts.
+            match fs::read_link(&next) {
+                // The kernel stops at 40 links too, so canonicalising then fails.
+                Ok(target) if links < 40 => {
+                    links += 1;
+                    todo.extend(parts(&target));
+                }
+                _ => at = next,
+            }
+        }
+        Ok(at)
     }
 }
 
@@ -191,6 +235,13 @@ fn plain_repo(dir: &Path) -> bool {
     let dot_git = dir.join(".git");
     // Checked before git runs: a link or file would answer for another repository.
     if !fs::symlink_metadata(&dot_git).is_ok_and(|m| m.is_dir()) {
+        return false;
+    }
+    // Objects kept elsewhere would let git show another repository's files.
+    let objects = dot_git.join("objects");
+    let own = fs::symlink_metadata(&objects).is_ok_and(|m| m.is_dir());
+    let alternates = fs::symlink_metadata(objects.join("info/alternates"));
+    if !own || !alternates.is_err_and(|e| e.kind() == ErrorKind::NotFound) {
         return false;
     }
     let names = |what: &str, want: &Path| {

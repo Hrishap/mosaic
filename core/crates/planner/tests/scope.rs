@@ -202,3 +202,88 @@ fn linked_worktrees_need_their_own_grant() {
     assert!(matches!(at("other/notes.txt"), Err(Refusal::Outside)));
     assert!(matches!(at(".ssh/wt/notes.txt"), Err(Refusal::Outside)));
 }
+
+#[test]
+fn excluded_names_are_refused_at_every_hop() {
+    let fx = Fx::new();
+    fx.write("dir/config/secrets.txt");
+    fx.write("dir/keys/credentials");
+    let dir = fx.base.join("dir");
+    symlink("config/secrets.txt", dir.join(".env")).unwrap();
+    symlink("keys", dir.join(".aws")).unwrap();
+    symlink(".env", dir.join("chain")).unwrap();
+    symlink(".aws", dir.join("awslink")).unwrap();
+    symlink(dir.join(".env"), dir.join("abs-chain")).unwrap();
+    symlink(&dir, fx.base.join("alias")).unwrap();
+    let scope = fx.scope("dir").unwrap();
+
+    let through_proc = format!("/proc/self/root{}/.env", dir.display());
+    let through_alias = fx.base.join("alias/.env");
+    let mut paths = vec![through_proc, through_alias.display().to_string()];
+    for name in [
+        ".env",
+        ".aws/credentials",
+        "chain",
+        "abs-chain",
+        "awslink/credentials",
+    ] {
+        paths.push(name.into());
+        paths.push(dir.join(name).display().to_string());
+    }
+    for path in paths {
+        let got = scope.resolve(&path);
+        assert!(matches!(got, Err(Refusal::Excluded)), "{path}: {got:?}");
+    }
+    // Asked under its own innocent name: accepted.
+    assert!(scope.resolve("config/secrets.txt").is_ok());
+}
+
+#[test]
+fn what_exists_outside_is_not_told_apart() {
+    let fx = Fx::new();
+    fx.write("dir/sub/a");
+    fx.write("secret/a");
+    let dir = fx.base.join("dir");
+    symlink("../secret", dir.join("link-dir")).unwrap();
+    symlink("../nothing", dir.join("dangling-out")).unwrap();
+    symlink("/no/such/file", dir.join("dangling-abs")).unwrap();
+    symlink("nothing", dir.join("dangling-in")).unwrap();
+    symlink("loop", dir.join("loop")).unwrap();
+    let scope = fx.scope("dir").unwrap();
+
+    for name in [
+        "/no/such/file",
+        "../nothing",
+        "../secret/nothing",
+        "sub/../nothing",
+        "link-dir/a",
+        "link-dir/nothing",
+        "dangling-out",
+        "dangling-abs",
+    ] {
+        let got = scope.resolve(name);
+        assert!(matches!(got, Err(Refusal::Outside)), "{name}: {got:?}");
+    }
+    for name in ["nothing", "sub/nothing", "dangling-in", "loop"] {
+        let got = scope.resolve(name);
+        assert!(matches!(got, Err(Refusal::Missing(_))), "{name}: {got:?}");
+    }
+}
+
+#[test]
+fn a_repository_that_borrows_objects_is_not_one() {
+    let fx = Fx::new();
+    let linked = repo(&fx, "linked");
+    let objects = fx.base.join("objects");
+    fs::rename(linked.join(".git/objects"), &objects).unwrap();
+    symlink(&objects, linked.join(".git/objects")).unwrap();
+    let borrows = repo(&fx, "borrows");
+    fs::write(
+        borrows.join(".git/objects/info/alternates"),
+        format!("{}\n", objects.display()),
+    )
+    .unwrap();
+    for dir in ["linked", "borrows"] {
+        assert!(!fx.scope(dir).unwrap().is_repo(), "{dir}");
+    }
+}
