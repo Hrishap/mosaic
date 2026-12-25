@@ -96,7 +96,7 @@ impl Scope {
 
     /// The canonical path of `path` (relative to `dir`, or absolute) if it may
     /// be read. A check is not a lock: open the result without following links.
-    pub fn resolve(&self, path: &str) -> Result<PathBuf, Refusal> {
+    pub fn resolve(&self, path: impl AsRef<Path>) -> Result<PathBuf, Refusal> {
         let full = self.dir.join(path);
         let at = self.walk(&full)?;
         // A NUL byte fails here, as an error.
