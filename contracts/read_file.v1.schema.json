@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "read_file v1",
+  "description": "Read a text file.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "read_file" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "description": "Path relative to the working folder." }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

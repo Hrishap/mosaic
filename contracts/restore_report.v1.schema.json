@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "restore_report v1",
+  "description": "Show what restoring a snapshot would change, without restoring it.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "restore_report" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "snapshot": { "type": "string", "minLength": 1, "description": "Snapshot id." }
+      },
+      "required": ["snapshot"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

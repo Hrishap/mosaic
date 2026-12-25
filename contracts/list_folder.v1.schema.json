@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "list_folder v1",
+  "description": "List the files in a folder.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "list_folder" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "description": "Path relative to the working folder. Use . for the working folder." }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

@@ -11,6 +11,9 @@ use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
+mod read;
+pub use read::{parse_read, read_tool, ReadCall, READ_TOOLS};
+
 /// Identifier shared by all ledger entries of one batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct GroupId(u64);
@@ -181,12 +184,7 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
     if raw["version"] != json!(1) {
         return Err(ContractError::UnknownVersion(raw["version"].to_string()));
     }
-    // shortcut: schema recompiled on every parse, cache it if parse becomes hot.
-    let schema: Value = serde_json::from_str(schema).expect("embedded schema is JSON");
-    let validator = jsonschema::validator_for(&schema).expect("embedded schema is valid");
-    validator
-        .validate(raw)
-        .map_err(|e| ContractError::Invalid(e.to_string()))?;
+    validate(schema, raw)?;
     let a = &raw["args"];
     let text = |key: &str| a[key].as_str().expect("validated").to_string();
     Ok(match tool {
@@ -218,4 +216,13 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
             path: dec(&a["path"])?,
         },
     })
+}
+
+fn validate(schema: &str, raw: &Value) -> Result<(), ContractError> {
+    // shortcut: schema recompiled on every parse, cache it if parse becomes hot.
+    let schema: Value = serde_json::from_str(schema).expect("embedded schema is JSON");
+    let validator = jsonschema::validator_for(&schema).expect("embedded schema is valid");
+    validator
+        .validate(raw)
+        .map_err(|e| ContractError::Invalid(e.to_string()))
 }

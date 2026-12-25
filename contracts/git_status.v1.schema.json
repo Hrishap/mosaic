@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "git_status v1",
+  "description": "Show the current branch and the uncommitted changes.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "git_status" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

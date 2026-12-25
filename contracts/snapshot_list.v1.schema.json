@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "snapshot_list v1",
+  "description": "List the saved snapshots of the working folder.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "snapshot_list" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

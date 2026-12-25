@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "search_text v1",
+  "description": "Search the text of the files in the working folder.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "search_text" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string", "minLength": 1, "description": "Words to look for." }
+      },
+      "required": ["query"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}
