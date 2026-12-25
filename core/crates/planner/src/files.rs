@@ -127,10 +127,10 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
     Ok(Read { content, sources })
 }
 
-/// `content` held to the size of one result.
-pub(crate) fn cap(mut content: String) -> String {
-    if content.len() > CAP {
-        content.truncate(content.floor_char_boundary(CAP));
+/// `content` held to `limit` bytes, and marked if it was cut.
+pub(crate) fn cap(mut content: String, limit: usize) -> String {
+    if content.len() > limit {
+        content.truncate(content.floor_char_boundary(limit));
         content.push('\n');
         content.push_str(CUT);
     }

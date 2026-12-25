@@ -173,7 +173,7 @@ pub(crate) fn snapshot_list(s: &Scope) -> Result<Read, Refusal> {
         sources.push("snapshot list".into());
     }
     Ok(Read {
-        content: cap(content),
+        content: cap(content, CAP),
         sources,
     })
 }
@@ -313,7 +313,7 @@ fn store(s: &Scope) -> Result<Option<Store>, Refusal> {
 
 fn read(content: String, source: &str) -> Read {
     Read {
-        content: cap(content),
+        content: cap(content, CAP),
         sources: vec![source.into()],
     }
 }

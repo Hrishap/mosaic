@@ -797,7 +797,9 @@ dependencies = [
  "mosaic-broker",
  "mosaic-contracts",
  "mosaic-executor",
+ "mosaic-model",
  "mosaic-workspace",
+ "serde_json",
  "tempfile",
  "thiserror",
 ]

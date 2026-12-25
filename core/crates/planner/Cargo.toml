@@ -8,7 +8,9 @@ publish.workspace = true
 mosaic-broker = { version = "0.1.0", path = "../broker" }
 mosaic-contracts = { version = "0.1.0", path = "../contracts" }
 mosaic-executor = { version = "0.1.0", path = "../executor" }
+mosaic-model = { version = "0.1.0", path = "../model" }
 mosaic-workspace = { version = "0.1.0", path = "../workspace" }
+serde_json = "1"
 thiserror = "2.0.21"
 
 [dev-dependencies]
