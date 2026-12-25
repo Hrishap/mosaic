@@ -1,0 +1,267 @@
+//! The git and snapshot tools. Git runs only through the hardened runner, and
+//! no excluded file's content is ever asked of it.
+
+use crate::files::{cap, Read, CAP};
+use crate::scope::{excluded, Refusal, Scope};
+use mosaic_broker::escape;
+use mosaic_executor::inspect::check_submodules;
+use mosaic_executor::{git, ExecError};
+use mosaic_workspace::{compare, heading, report_text, SnapId, Store};
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+
+pub(crate) fn status(s: &Scope) -> Result<Read, Refusal> {
+    committed(s)?;
+    check_submodules(s.dir()).map_err(missing)?;
+    let branch = run(s, &["branch", "--show-current"])?;
+    let branch = branch.strip_suffix(b"\n").unwrap_or(&branch);
+    let mut content = match branch {
+        b"" => "HEAD is detached\n".into(),
+        b => format!("branch: {}\n", escape(b)),
+    };
+    let out = run(
+        s,
+        &[
+            "status",
+            "--porcelain",
+            "-z",
+            "--no-renames",
+            "--untracked-files=all",
+        ],
+    )?;
+    let mut clean = true;
+    for entry in out.split(|b| *b == 0).filter(|e| e.len() > 3) {
+        if hidden(s, path(&entry[3..])) {
+            continue;
+        }
+        clean = false;
+        content.push_str(&format!("{}\n", escape(entry)));
+    }
+    if clean {
+        content.push_str("no changes\n");
+    }
+    for w in s.worktrees() {
+        let w = escape(w.as_os_str().as_bytes());
+        content.push_str(&format!("other worktree: {w}\n"));
+    }
+    Ok(read(content, "git status"))
+}
+
+pub(crate) fn log(s: &Scope) -> Result<Read, Refusal> {
+    committed(s)?;
+    // An empty field starts each commit; a file name is never empty.
+    let out = run(
+        s,
+        &[
+            "log",
+            "-n30",
+            "-z",
+            "--no-renames",
+            "--name-only",
+            "--no-show-signature",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--format=%x00%h%x00%B%x00",
+        ],
+    )?;
+    let mut fields = out.split(|b| *b == 0).peekable();
+    let mut content = String::new();
+    while let Some(id) = fields.find(|f| !f.is_empty()) {
+        let message = fields.next().unwrap_or_default();
+        fields.next();
+        content.push_str(&escape(id));
+        for line in message.trim_ascii_end().split(|b| *b == b'\n') {
+            content.push_str(&format!(" {}\n", escape(line)));
+        }
+        // git puts a newline before the first name.
+        if let Some(first) = fields.next_if(|f| f.starts_with(b"\n")) {
+            let rest = std::iter::from_fn(|| fields.next_if(|f| !f.is_empty()));
+            for name in std::iter::once(&first[1..]).chain(rest) {
+                if !hidden(s, path(name)) {
+                    content.push_str(&format!("  {}\n", escape(name)));
+                }
+            }
+        }
+        if content.len() > CAP {
+            break;
+        }
+    }
+    Ok(read(content, "git log"))
+}
+
+pub(crate) fn diff(s: &Scope) -> Result<Read, Refusal> {
+    committed(s)?;
+    check_submodules(s.dir()).map_err(missing)?;
+    let out = run(
+        s,
+        &[
+            "diff",
+            "HEAD",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--no-ext-diff",
+            "--no-textconv",
+        ],
+    )?;
+    let (mut dropped, mut kept): (Vec<&Path>, Vec<&Path>) = out
+        .split(|b| *b == 0)
+        .filter(|n| !n.is_empty())
+        .map(path)
+        .partition(|p| hidden(s, p));
+    // A pathspec also matches what is under it: a file that was, or became, a
+    // folder holding an excluded one is left out too.
+    // shortcut: a swap between the two git calls is not seen; diff the two
+    // trees by object id if something may write while a question runs.
+    let holds: Vec<&Path> = kept
+        .iter()
+        .copied()
+        .filter(|k| dropped.iter().any(|d| d.starts_with(k)))
+        .collect();
+    kept.retain(|k| !holds.contains(k));
+    dropped.extend(holds);
+
+    let mut content = String::new();
+    for name in &dropped {
+        let name = escape(name.as_os_str().as_bytes());
+        content.push_str(&format!("excluded, not shown: {name}\n"));
+    }
+    // In batches, to stay under the argument limit; none kept, no call.
+    for batch in kept.chunks(256) {
+        if content.len() > CAP {
+            break;
+        }
+        let mut args: Vec<&OsStr> = [
+            "-c",
+            "core.quotePath=true",
+            "--literal-pathspecs",
+            "diff",
+            "HEAD",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-renames",
+            // `diff.submodule=diff` would show the files inside a submodule.
+            "--submodule=short",
+            "--",
+        ]
+        .map(OsStr::new)
+        .to_vec();
+        args.extend(batch.iter().map(|p| p.as_os_str()));
+        let patch = git::run(s.dir(), &args).map_err(missing)?;
+        content.push_str(&String::from_utf8_lossy(&patch));
+    }
+    if content.is_empty() {
+        content.push_str("no changes\n");
+    }
+    Ok(read(content, "git diff"))
+}
+
+pub(crate) fn snapshot_list(s: &Scope) -> Result<Read, Refusal> {
+    repo(s)?;
+    let (mut content, mut sources) = (String::new(), Vec::new());
+    if let Some(store) = store(s)? {
+        for stored in store.list().map_err(missing)? {
+            if stored.snapshot.project != s.dir().as_os_str() {
+                continue;
+            }
+            if content.len() <= CAP {
+                sources.push(stored.id.to_string());
+                content.push_str(&heading(&stored));
+                content.push('\n');
+            }
+        }
+    }
+    if sources.is_empty() {
+        content = "no snapshots saved\n".into();
+        sources.push("snapshot list".into());
+    }
+    Ok(Read {
+        content: cap(content),
+        sources,
+    })
+}
+
+pub(crate) fn restore_report(s: &Scope, snapshot: &str) -> Result<Read, Refusal> {
+    repo(s)?;
+    let id: SnapId = snapshot.parse().map_err(missing)?;
+    let stored = match store(s)? {
+        Some(store) => store.get(id).map_err(missing)?,
+        None => None,
+    };
+    let stored = stored
+        .filter(|st| st.snapshot.project == s.dir().as_os_str())
+        .ok_or_else(|| Refusal::Missing(format!("no snapshot {id} of this project")))?;
+    let mut report = compare(s.grants(), &stored.snapshot).map_err(missing)?;
+    for w in &mut report.worktrees {
+        let root: &PathBuf = &w.path;
+        w.edits
+            .retain(|(file, _)| !excluded(file) && !hidden(s, &root.join(file)));
+    }
+    Ok(read(report_text(&report), &id.to_string()))
+}
+
+/// Whether nothing about `name` may be shown. A deleted file cannot be
+/// resolved, so its name alone decides.
+fn hidden(s: &Scope, name: &Path) -> bool {
+    // Absolute names come only from `restore_report`, which checks the name itself.
+    (name.is_relative() && excluded(name)) || matches!(s.resolve(name), Err(Refusal::Excluded))
+}
+
+fn path(bytes: &[u8]) -> &Path {
+    Path::new(OsStr::from_bytes(bytes))
+}
+
+fn repo(s: &Scope) -> Result<(), Refusal> {
+    if s.is_repo() {
+        return Ok(());
+    }
+    // A config that runs programs also stops `Scope` seeing a repository:
+    // name the key instead.
+    if std::fs::symlink_metadata(s.dir().join(".git")).is_ok_and(|m| m.is_dir()) {
+        let args = ["rev-parse", "--git-dir"].map(OsStr::new);
+        if let Err(e @ ExecError::ConfigRunsProgram(_)) = git::run(s.dir(), &args) {
+            return Err(missing(e));
+        }
+    }
+    Err(Refusal::Missing(
+        "this folder is not the root of a git repository".into(),
+    ))
+}
+
+/// A repository with a commit to compare against.
+fn committed(s: &Scope) -> Result<(), Refusal> {
+    repo(s)?;
+    let args = ["rev-parse", "-q", "--verify", "HEAD"].map(OsStr::new);
+    match git::run(s.dir(), &args) {
+        Ok(_) => Ok(()),
+        Err(e @ ExecError::ConfigRunsProgram(_)) => Err(missing(e)),
+        Err(_) => Err(Refusal::Missing("repository has no commits yet".into())),
+    }
+}
+
+fn run(s: &Scope, args: &[&str]) -> Result<Vec<u8>, Refusal> {
+    let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+    git::run(s.dir(), &args).map_err(missing)
+}
+
+/// Errors can carry names from the repository.
+fn missing(why: impl ToString) -> Refusal {
+    Refusal::Missing(escape(why.to_string().as_bytes()))
+}
+
+/// `None`: there is no database, and none is made.
+fn store(s: &Scope) -> Result<Option<Store>, Refusal> {
+    if !s.db().try_exists().map_err(missing)? {
+        return Ok(None);
+    }
+    Store::open(s.db()).map(Some).map_err(missing)
+}
+
+fn read(content: String, source: &str) -> Read {
+    Read {
+        content: cap(content),
+        sources: vec![source.into()],
+    }
+}

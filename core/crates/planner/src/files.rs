@@ -13,7 +13,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-const CAP: usize = 64 * 1024;
+pub(crate) const CAP: usize = 64 * 1024;
 const SEARCH_FILE_CAP: usize = 1024 * 1024;
 const CUT: &str = "[cut off]";
 
@@ -125,6 +125,16 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
         content.push_str(CUT);
     }
     Ok(Read { content, sources })
+}
+
+/// `content` held to the size of one result.
+pub(crate) fn cap(mut content: String) -> String {
+    if content.len() > CAP {
+        content.truncate(content.floor_char_boundary(CAP));
+        content.push('\n');
+        content.push_str(CUT);
+    }
+    content
 }
 
 fn missing(why: impl ToString) -> Refusal {

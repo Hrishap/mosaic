@@ -86,6 +86,11 @@ impl Scope {
         self.is_repo
     }
 
+    /// The linked worktrees that may be read.
+    pub(crate) fn worktrees(&self) -> &[PathBuf] {
+        &self.worktrees
+    }
+
     pub fn grants(&self) -> &Grants {
         &self.grants
     }

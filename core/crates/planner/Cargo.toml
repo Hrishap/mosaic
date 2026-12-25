@@ -8,6 +8,7 @@ publish.workspace = true
 mosaic-broker = { version = "0.1.0", path = "../broker" }
 mosaic-contracts = { version = "0.1.0", path = "../contracts" }
 mosaic-executor = { version = "0.1.0", path = "../executor" }
+mosaic-workspace = { version = "0.1.0", path = "../workspace" }
 thiserror = "2.0.21"
 
 [dev-dependencies]
