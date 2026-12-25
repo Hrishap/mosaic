@@ -283,6 +283,10 @@ fn a_virtual_environment_stays_hidden_after_its_files_are_gone() {
     fs::remove_dir_all(dir.join("env")).unwrap();
     let c = ok(&fx.scope("p"), ReadCall::GitDiff).content;
     assert!(!c.contains("SECRET"), "{c}");
+    for call in [ReadCall::GitStatus, restore("S-0001")] {
+        let c = ok(&fx.scope("p"), call.clone()).content;
+        assert!(!c.contains("s.py"), "{call:?}: {c}");
+    }
 
     // pyvenv.cfg gone but the file still there, changed.
     fx.write("p/env/s.py", "SECRET-NEW\n");
@@ -355,4 +359,17 @@ fn a_cut_snapshot_line_is_not_a_source() {
     assert!(r.content.ends_with("[cut off]"));
     let whole = r.content.lines().filter(|l| l.ends_with("/p")).count();
     assert_eq!(r.sources.len(), whole);
+}
+
+#[test]
+fn a_virtual_environment_removed_from_a_linked_worktree_stays_hidden() {
+    let fx = Fx::new();
+    let files = [("env/pyvenv.cfg", "home = x\n"), ("env/s.py", "a\n")];
+    let dir = fx.repo("p", &files);
+    git(&dir, &["worktree", "add", "-q", "-b", "side", "../side"]);
+    fx.write("side/env/s.py", "edited\n");
+    fx.save("p", "mine");
+    fs::remove_dir_all(fx.base.join("side/env")).unwrap();
+    let c = ok(&fx.scope("p"), restore("S-0001")).content;
+    assert!(!c.contains("s.py"), "{c}");
 }

@@ -15,7 +15,8 @@ use std::path::Path;
 
 pub(crate) fn status(s: &Scope) -> Result<Read, Refusal> {
     committed(s)?;
-    check_submodules(s.dir()).map_err(missing)?;
+    let changed = changed(s.dir())?;
+    let venvs = removed_venvs(&changed);
     let branch = run(s, &["branch", "--show-current"])?;
     let branch = branch.strip_suffix(b"\n").unwrap_or(&branch);
     let mut content = match branch {
@@ -34,7 +35,8 @@ pub(crate) fn status(s: &Scope) -> Result<Read, Refusal> {
     )?;
     let mut clean = true;
     for entry in out.split(|b| *b == 0).filter(|e| e.len() > 3) {
-        if hidden(s, s.dir(), path(&entry[3..])) {
+        let name = path(&entry[3..]);
+        if under(&venvs, name) || hidden(s, s.dir(), name) {
             continue;
         }
         clean = false;
@@ -96,33 +98,11 @@ pub(crate) fn log(s: &Scope) -> Result<Read, Refusal> {
 
 pub(crate) fn diff(s: &Scope) -> Result<Read, Refusal> {
     committed(s)?;
-    check_submodules(s.dir()).map_err(missing)?;
-    let out = run(
-        s,
-        &[
-            "diff",
-            "HEAD",
-            "--name-only",
-            "-z",
-            "--no-renames",
-            "--no-ext-diff",
-            "--no-textconv",
-        ],
-    )?;
-    let names: Vec<&Path> = out
-        .split(|b| *b == 0)
-        .filter(|n| !n.is_empty())
-        .map(path)
-        .collect();
-    // A removed virtual environment is known only by its listed `pyvenv.cfg`.
-    let venvs: Vec<&Path> = names
-        .iter()
-        .filter(|n| n.file_name() == Some(OsStr::new("pyvenv.cfg")))
-        .filter_map(|n| n.parent())
-        .collect();
-    let (mut dropped, mut kept): (Vec<&Path>, Vec<&Path>) = names
-        .into_iter()
-        .partition(|n| venvs.iter().any(|v| n.starts_with(v)) || hidden(s, s.dir(), n));
+    let out = changed(s.dir())?;
+    let venvs = removed_venvs(&out);
+    let names = split(&out);
+    let (mut dropped, mut kept): (Vec<&Path>, Vec<&Path>) =
+        names.partition(|n| under(&venvs, n) || hidden(s, s.dir(), n));
     // A pathspec also matches what is under it: a file that was, or became, a
     // folder holding an excluded one is left out too.
     // shortcut: a swap between the two git calls is not seen; diff the two
@@ -211,12 +191,53 @@ pub(crate) fn restore_report(s: &Scope, snapshot: &str) -> Result<Read, Refusal>
     let mut report = compare(s.grants(), &stored.snapshot).map_err(missing)?;
     for w in &mut report.worktrees {
         let root = &w.path;
-        w.edits.retain(|(file, _)| !hidden(s, root, file));
+        // Git runs only in a worktree that may be read.
+        let out = if root == s.dir() || s.worktrees().contains(root) {
+            changed(root)?
+        } else {
+            Vec::new()
+        };
+        let venvs = removed_venvs(&out);
+        w.edits
+            .retain(|(file, _)| !under(&venvs, file) && !hidden(s, root, file));
         w.programs
             .retain(|(p, _)| !hidden_folder(s, Path::new(&p.folder)));
     }
     report.added.retain(|p| !hidden_folder(s, p));
     Ok(read(report_text(&report), &id.to_string()))
+}
+
+/// The names `diff HEAD` lists in the worktree at `root`, NUL separated.
+fn changed(root: &Path) -> Result<Vec<u8>, Refusal> {
+    check_submodules(root).map_err(missing)?;
+    let args = [
+        "diff",
+        "HEAD",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+    ]
+    .map(OsStr::new);
+    git::run(root, &args).map_err(missing)
+}
+
+fn split(names: &[u8]) -> impl Iterator<Item = &Path> {
+    names.split(|b| *b == 0).filter(|n| !n.is_empty()).map(path)
+}
+
+/// Folders with a changed `pyvenv.cfg`: a removed virtual environment is known
+/// only by that.
+fn removed_venvs(changed: &[u8]) -> Vec<&Path> {
+    split(changed)
+        .filter(|n| n.file_name() == Some(OsStr::new("pyvenv.cfg")))
+        .filter_map(Path::parent)
+        .collect()
+}
+
+fn under(folders: &[&Path], name: &Path) -> bool {
+    folders.iter().any(|f| name.starts_with(f))
 }
 
 /// Whether nothing about `name`, relative to the worktree `root`, may be shown.
