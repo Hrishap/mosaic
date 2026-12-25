@@ -11,6 +11,7 @@ project, report what has changed since and rebuild part of it. No model, UI or d
 | `executor` | Runs only approved calls; undo |
 | `ledger` | SQLite history of every action |
 | `workspace` | Project snapshots, the restore report and the restore steps; reads only |
+| `model` | The model interface and a loopback-only Ollama adapter |
 | `cli` | The `mosaic` command |
 
 ## Not yet a security boundary

@@ -17,6 +17,11 @@ impl Ollama {
         if !addr.ip().is_loopback() {
             return Err(ModelError::NotLoopback(addr));
         }
+        // Ollama forwards these to its hosted service, even when asked over loopback.
+        let name = model.to_ascii_lowercase();
+        if name.ends_with("-cloud") || name.ends_with(":cloud") {
+            return Err(ModelError::Cloud(model.into()));
+        }
         // No proxy and no redirects: either could carry the request off this machine.
         let agent = ureq::Agent::config_builder()
             .proxy(None)

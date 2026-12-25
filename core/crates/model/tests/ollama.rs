@@ -56,6 +56,18 @@ fn refuses_non_loopback() {
 }
 
 #[test]
+fn refuses_cloud_models() {
+    let a = "127.0.0.1:11434".parse().unwrap();
+    for name in ["gpt-oss:120b-cloud", "x:cloud", "X:CLOUD", "y:7b-Cloud"] {
+        assert!(
+            matches!(Ollama::new(a, name, T), Err(ModelError::Cloud(n)) if n == name),
+            "{name}"
+        );
+    }
+    assert!(Ollama::new(a, "cloud:7b", T).is_ok());
+}
+
+#[test]
 fn sends_the_request_and_reads_text() {
     let (addr, server) = fake("200 OK", TEXT);
     let tool = ToolDef {

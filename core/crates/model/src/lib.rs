@@ -41,6 +41,8 @@ pub enum Reply {
 pub enum ModelError {
     #[error("{0} is not a loopback address")]
     NotLoopback(std::net::SocketAddr),
+    #[error("{0} is a cloud model; only local models are allowed")]
+    Cloud(String),
     #[error("cannot reach the model server at {0}; start it with `ollama serve`")]
     Unreachable(std::net::SocketAddr),
     #[error("model server: {0}")]
