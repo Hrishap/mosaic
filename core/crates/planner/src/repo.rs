@@ -1,7 +1,7 @@
 //! The git and snapshot tools. Git runs only through the hardened runner, and
 //! no excluded file's content is ever asked of it.
 
-use crate::files::{cap, Read, CAP};
+use crate::files::{Read, CAP};
 use crate::scope::{excluded, excluded_root, holds_venv, Refusal, Scope};
 use mosaic_broker::escape;
 use mosaic_broker::grants::Denied;
@@ -153,29 +153,34 @@ pub(crate) fn diff(s: &Scope) -> Result<Read, Refusal> {
 
 pub(crate) fn snapshot_list(s: &Scope) -> Result<Read, Refusal> {
     repo(s)?;
-    let (mut content, mut sources) = (String::new(), Vec::new());
+    let (mut content, mut sources, mut ends) = (String::new(), Vec::new(), Vec::new());
     if let Some(store) = store(s)? {
         for stored in store.list().map_err(missing)? {
             if stored.snapshot.project != s.dir().as_os_str() {
                 continue;
             }
+            let id = stored.id.to_string();
             content.push_str(&heading(&stored));
             content.push('\n');
             // A line the cap cuts is not a source.
+            ends.push(content.len());
+            sources.push(id);
             if content.len() > CAP {
                 break;
             }
-            sources.push(stored.id.to_string());
         }
     }
     if content.is_empty() {
         content = "no snapshots saved\n".into();
         sources.push("snapshot list".into());
     }
-    Ok(Read {
-        content: cap(content, CAP),
+    let mut read = Read {
+        content,
         sources,
-    })
+        ends,
+    };
+    read.cap(CAP);
+    Ok(read)
 }
 
 pub(crate) fn restore_report(s: &Scope, snapshot: &str) -> Result<Read, Refusal> {
@@ -312,8 +317,7 @@ fn store(s: &Scope) -> Result<Option<Store>, Refusal> {
 }
 
 fn read(content: String, source: &str) -> Read {
-    Read {
-        content: cap(content, CAP),
-        sources: vec![source.into()],
-    }
+    let mut read = Read::new(content, source.into());
+    read.cap(CAP);
+    read
 }

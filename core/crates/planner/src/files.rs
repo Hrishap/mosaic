@@ -21,6 +21,42 @@ const CUT: &str = "[cut off]";
 pub struct Read {
     pub content: String,
     pub sources: Vec<String>,
+    /// How many bytes of `content` must survive a cut for each source to
+    /// count; one not listed here needs any byte at all.
+    pub(crate) ends: Vec<usize>,
+}
+
+impl Read {
+    pub(crate) fn new(content: String, source: String) -> Read {
+        Read {
+            content,
+            sources: vec![source],
+            ends: Vec::new(),
+        }
+    }
+
+    /// Holds `content` and its mark to `limit` bytes and drops the sources the
+    /// cut took away.
+    pub(crate) fn cap(&mut self, limit: usize) {
+        if self.content.len() <= limit {
+            return;
+        }
+        let room = limit.saturating_sub(CUT.len() + 1);
+        let kept = self.content.floor_char_boundary(room);
+        self.content.truncate(kept);
+        if kept > 0 {
+            self.content.push('\n');
+        }
+        self.content.push_str(CUT);
+        let mut i = 0;
+        let ends = &self.ends;
+        self.sources.retain(|_| {
+            i += 1;
+            ends.get(i - 1).copied().unwrap_or(1) <= kept
+        });
+        // Kept sources are a prefix: ends only grow.
+        self.ends.truncate(self.sources.len());
+    }
 }
 
 pub(crate) fn list_folder(s: &Scope, path: &str) -> Result<Read, Refusal> {
@@ -41,10 +77,7 @@ pub(crate) fn list_folder(s: &Scope, path: &str) -> Result<Read, Refusal> {
         content.push_str(&line);
         content.push('\n');
     }
-    Ok(Read {
-        content,
-        sources: vec![source(s, &dir)],
-    })
+    Ok(Read::new(content, source(s, &dir)))
 }
 
 pub(crate) fn read_file(s: &Scope, path: &str) -> Result<Read, Refusal> {
@@ -55,15 +88,12 @@ pub(crate) fn read_file(s: &Scope, path: &str) -> Result<Read, Refusal> {
         content.push('\n');
         content.push_str(CUT);
     }
-    Ok(Read {
-        content,
-        sources: vec![source(s, &file)],
-    })
+    Ok(Read::new(content, source(s, &file)))
 }
 
 pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<Read, Refusal> {
     let query = query.to_lowercase();
-    let (mut content, mut sources) = (String::new(), Vec::new());
+    let (mut content, mut sources, mut ends) = (String::new(), Vec::new(), Vec::new());
     let (mut skipped, mut cut) = (0, false);
     // Popped from the end, so children go on in reverse to be read in order.
     let mut todo: Vec<(PathBuf, bool)> = vec![(s.dir().to_path_buf(), true)];
@@ -100,11 +130,13 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
             if !line.to_lowercase().contains(&query) {
                 continue;
             }
-            if sources.last() != Some(&name) {
-                sources.push(name.clone());
-            }
-            let found = format!("{name}:{}: {line}\n", i + 1);
+            let prefix = format!("{name}:{}:", i + 1);
+            let found = format!("{prefix} {line}\n");
             let room = CAP - content.len();
+            if sources.last() != Some(&name) && prefix.len() <= room {
+                sources.push(name.clone());
+                ends.push(content.len() + prefix.len());
+            }
             if found.len() > room {
                 content.push_str(&found[..found.floor_char_boundary(room)]);
                 cut = true;
@@ -116,6 +148,10 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
     if !content.is_empty() && !content.ends_with('\n') {
         content.push('\n');
     }
+    // A search that was cut short cannot say this.
+    if content.is_empty() && !cut {
+        content.push_str("no matches\n");
+    }
     if skipped > 0 {
         content.push_str(&format!(
             "[{skipped} skipped: too large, not text or unreadable]\n"
@@ -124,17 +160,11 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
     if cut {
         content.push_str(CUT);
     }
-    Ok(Read { content, sources })
-}
-
-/// `content` held to `limit` bytes, and marked if it was cut.
-pub(crate) fn cap(mut content: String, limit: usize) -> String {
-    if content.len() > limit {
-        content.truncate(content.floor_char_boundary(limit));
-        content.push('\n');
-        content.push_str(CUT);
-    }
-    content
+    Ok(Read {
+        content,
+        sources,
+        ends,
+    })
 }
 
 fn missing(why: impl ToString) -> Refusal {

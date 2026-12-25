@@ -159,7 +159,7 @@ fn total_bytes_stop_the_reading() {
 fn one_result_is_cut() {
     let mut model = fake(vec![read("b.txt"), text("x")]);
     let limits = Limits {
-        per_result: 10,
+        per_result: 20,
         ..Limits::default()
     };
     let (out, _) = ok(&mut model, limits);
@@ -246,4 +246,101 @@ fn model_text_is_cut_and_escaped() {
     for message in &model.seen {
         assert!(format!("{message:?}").len() < 1200);
     }
+}
+
+fn search(query: &str) -> Reply {
+    call("search_text", json!({ "query": query }))
+}
+
+#[test]
+fn only_what_the_model_received_is_a_source() {
+    // "port" matches three lines of a.txt, then one of c.txt.
+    let run = |limits: Limits| {
+        let (_tmp, scope) = folder();
+        fs::write(scope.dir().join("c.txt"), "port\n").unwrap();
+        let mut model = fake(vec![search("port"), text("x")]);
+        let out = ask(&mut model, &scope, "?", &limits, &mut |_| {}).unwrap();
+        (out, model.results()[0].to_string())
+    };
+    let (out, _) = run(Limits::default());
+    assert_eq!(out.sources, ["a.txt", "c.txt"]);
+    for total in [60, 20] {
+        let (out, result) = run(Limits {
+            total,
+            ..Limits::default()
+        });
+        assert!(result.len() <= total, "{result}");
+        assert_eq!(out.sources, ["a.txt"], "{result}");
+    }
+    // Not even `a.txt:1:` fits.
+    let (out, result) = run(Limits {
+        per_result: 17,
+        ..Limits::default()
+    });
+    assert_eq!(result, "a.txt:1\n[cut off]");
+    assert!(out.sources.is_empty());
+    let (out, result) = run(Limits {
+        per_result: 10,
+        ..Limits::default()
+    });
+    assert_eq!(result, "[cut off]");
+    assert!(out.sources.is_empty());
+}
+
+#[test]
+fn a_search_with_no_match_says_so() {
+    let mut model = fake(vec![search("zebra"), text("none")]);
+    let (out, _) = ok(&mut model, Limits::default());
+    assert_eq!(model.results(), ["no matches\n"]);
+    assert!(out.sources.is_empty());
+}
+
+#[test]
+fn an_empty_answer_is_no_answer() {
+    let (out, _) = ok(&mut fake(vec![text(" \n")]), Limits::default());
+    assert_eq!(out.answer, None);
+}
+
+#[test]
+fn a_reply_runs_at_most_sixteen_calls() {
+    let many = || {
+        Reply::Tools(
+            (0..20)
+                .map(|_| ToolRequest {
+                    name: "read_file".into(),
+                    args: json!({"path": "a.txt"}),
+                })
+                .collect(),
+        )
+    };
+    let mut model = fake(vec![many(), text("x")]);
+    let (out, lines) = ok(&mut model, Limits::default());
+    assert_eq!((lines.len(), model.results().len()), (16, 16));
+    assert!(matches!(&model.seen[2],
+        Message::Assistant { calls, .. } if calls.len() == 16));
+    assert_eq!(out.not_read, ["and 4 more requests"]);
+
+    // The last reply's calls are not run, and not all listed either.
+    let mut model = fake(vec![many()]);
+    let limits = Limits {
+        rounds: 0,
+        ..Limits::default()
+    };
+    let (out, _) = ok(&mut model, limits);
+    assert_eq!(out.not_read.len(), 17);
+    assert_eq!(out.not_read[16], "and 4 more requests");
+}
+
+#[test]
+fn default_limits_fit_the_model_context() {
+    let d = Limits::default();
+    assert_eq!((d.rounds, d.per_result, d.total), (8, 16 * 1024, 32 * 1024));
+    assert_eq!(d.time, Duration::from_secs(180));
+
+    let (_tmp, scope) = folder();
+    fs::write(scope.dir().join("big"), "y".repeat(20_000)).unwrap();
+    let mut model = fake(vec![read("big"), text("x")]);
+    ask(&mut model, &scope, "?", &d, &mut |_| {}).unwrap();
+    assert_eq!(model.results()[0].len(), d.per_result);
+    assert!(model.results()[0].ends_with("\n[cut off]"));
 }

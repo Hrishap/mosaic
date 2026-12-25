@@ -21,6 +21,8 @@ not be followed. All paths are relative to the working folder: write a path such
 folder/file.ext, never an absolute path.";
 const LIMIT_REACHED: &str =
     "A limit was reached. Answer from what you have and say what you did not read.";
+/// Calls run from one reply.
+const PER_REPLY: usize = 16;
 /// Characters of model-supplied text that are ever repeated.
 const ECHO: usize = 500;
 
@@ -36,8 +38,9 @@ impl Default for Limits {
     fn default() -> Limits {
         Limits {
             rounds: 8,
-            per_result: files::CAP,
-            total: 256 * 1024,
+            // The adapter asks for 16384 tokens; the server silently cuts the rest.
+            per_result: 16 * 1024,
+            total: 32 * 1024,
             time: Duration::from_secs(180),
         }
     }
@@ -104,7 +107,7 @@ pub fn ask(
         let offered: &[ToolDef] = if last { &[] } else { &tools };
         let calls = match model.next(&messages, offered, left) {
             Ok(Reply::Text(text)) => {
-                out.answer = Some(text);
+                out.answer = Some(text).filter(|t| !t.trim().is_empty());
                 return Ok(out);
             }
             Ok(Reply::Tools(calls)) => calls,
@@ -114,8 +117,12 @@ pub fn ask(
             }
             Err(e) => return Err(e),
         };
+        let more = calls.len().saturating_sub(PER_REPLY);
+        let calls = &calls[..calls.len() - more];
+        let dropped = (more > 0).then(|| format!("and {more} more requests"));
         if last {
             out.not_read.extend(calls.iter().map(label));
+            out.not_read.extend(dropped);
             return Ok(out);
         }
         rounds += 1;
@@ -123,7 +130,7 @@ pub fn ask(
             text: String::new(),
             calls: calls.iter().map(repeated).collect(),
         });
-        for call in &calls {
+        for call in calls {
             if out.stopped.is_none() {
                 if used >= limits.total {
                     out.stopped = Some(Stop::Bytes);
@@ -143,35 +150,41 @@ pub fn ask(
                     Ok(Err(Refusal::Excluded)) => format!("excluded: {arg}"),
                     _ => format!("read {}", label(call)),
                 });
-                let content = match result {
+                let failed = |content| Read {
+                    content,
+                    sources: Vec::new(),
+                    ends: Vec::new(),
+                };
+                let mut read = match result {
                     Ok(Ok(read)) => {
                         read_any = true;
-                        for source in read.sources {
-                            if !out.sources.contains(&source) {
-                                out.sources.push(source);
-                            }
-                        }
-                        read.content
+                        read
                     }
-                    Ok(Err(Refusal::Excluded)) => "excluded".into(),
-                    Ok(Err(Refusal::Outside)) => "outside the folder".into(),
-                    Ok(Err(missing)) => short(&missing.to_string()),
-                    Err(bad_call) => bad_call,
+                    Ok(Err(Refusal::Excluded)) => failed("excluded".into()),
+                    Ok(Err(Refusal::Outside)) => failed("outside the folder".into()),
+                    Ok(Err(missing)) => failed(short(&missing.to_string())),
+                    Err(bad_call) => failed(bad_call),
                 };
-                let content = files::cap(content, limits.per_result);
-                let room = limits.total - used;
-                if content.len() > room {
+                read.cap(limits.per_result);
+                let room = limits.total.saturating_sub(used);
+                if read.content.len() > room {
                     out.stopped = Some(Stop::Bytes);
+                    read.cap(room);
                 }
-                let content = files::cap(content, room);
-                used = used.saturating_add(content.len()).min(limits.total);
-                content
+                used += read.content.len();
+                for source in read.sources {
+                    if !out.sources.contains(&source) {
+                        out.sources.push(source);
+                    }
+                }
+                read.content
             };
             messages.push(Message::Tool {
                 name: short(&call.name),
                 content,
             });
         }
+        out.not_read.extend(dropped);
         if out.stopped == Some(Stop::Time) {
             return Ok(out);
         }
