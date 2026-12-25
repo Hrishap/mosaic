@@ -1,4 +1,5 @@
-//! `mosaic`: plan, approve, run and undo file moves, and save project snapshots.
+//! `mosaic`: plan, approve, run and undo file moves, save project snapshots
+//! and ask a local model about a folder.
 //!
 //! Filenames are untrusted: every path and error goes through [`show`] or
 //! [`escape`] before it is printed.
@@ -31,6 +32,7 @@ macro_rules! complain {
     }};
 }
 
+mod ask;
 mod snapshot;
 
 /// Organise files, only after you approve, with history and undo.
@@ -58,6 +60,8 @@ enum Cmd {
     /// Save or list what a Git project looked like
     #[command(subcommand)]
     Snapshot(snapshot::SnapshotCmd),
+    /// Answer a question about a folder. Reads only
+    Ask(ask::Ask),
     /// List recorded actions
     History,
     /// Reverse one action or a whole group
@@ -177,6 +181,7 @@ fn run(cli: Cli) -> Outcome {
             apply(&db, &grants, job, &given)
         }
         Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),
+        Cmd::Ask(a) => ask::run(&db, &grants, a),
         Cmd::History => history(&db),
         Cmd::Undo(t) => undo(&db, &grants, t),
     }

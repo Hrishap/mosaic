@@ -14,6 +14,8 @@ mosaic-broker = { version = "0.1.0", path = "../broker" }
 mosaic-contracts = { version = "0.1.0", path = "../contracts" }
 mosaic-executor = { version = "0.1.0", path = "../executor" }
 mosaic-ledger = { version = "0.1.0", path = "../ledger" }
+mosaic-model = { version = "0.1.0", path = "../model" }
+mosaic-planner = { version = "0.1.0", path = "../planner" }
 mosaic-workspace = { version = "0.1.0", path = "../workspace" }
 serde_json = "1.0.157"
 

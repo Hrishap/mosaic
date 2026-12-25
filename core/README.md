@@ -2,7 +2,8 @@
 
 Track B: a headless Rust core where file actions run only after typed approval,
 are recorded in a ledger, and can be undone. It can also save a snapshot of a Git
-project, report what has changed since and rebuild part of it. No model, UI or daemon.
+project, report what has changed since and rebuild part of it. A local model can
+answer questions about a folder, reading only. No UI or daemon.
 
 | Crate | Job |
 |---|---|
@@ -12,6 +13,7 @@ project, report what has changed since and rebuild part of it. No model, UI or d
 | `ledger` | SQLite history of every action |
 | `workspace` | Project snapshots, the restore report and the restore steps; reads only |
 | `model` | The model interface and a loopback-only Ollama adapter |
+| `planner` | Answers questions: what may be read, the read tools and a bounded model loop |
 | `cli` | The `mosaic` command |
 
 ## Not yet a security boundary
@@ -83,6 +85,41 @@ undoes, on a throwaway repository.
   restore report, a missing worktree whose leftover record does this is "not
   checked", with the key.
 - Snapshots share the ledger's database file. There is no delete command yet.
+
+## Asking
+
+    cargo run --release -p mosaic-cli -- ask "what changed here?" [--dir DIR]
+
+A local model answers by reading `DIR` (default: the current folder) through
+read-only tools: files, text search, `git status`, log and diff, and saved
+snapshots. It prints each read, the answer, and the sources, which are listed by
+the program and not by the model. Nothing is changed or created. The exit code
+is 1 without an answer.
+
+It needs `read` in the grants file:
+
+    [grants]
+    read = ["/home/you/project"]
+
+and [Ollama](https://ollama.com) on this machine, with cloud models off:
+
+    OLLAMA_NO_CLOUD=1 ollama serve
+    ollama pull qwen3.5:4b          # once
+
+`--model` and `--server` (loopback only, default `127.0.0.1:11434`) change them.
+
+Never read: `.env`, `.env.*`, `id_*`, `*.pem`, `*.key`, `.ssh`, `.gnupg`,
+`.aws`, `*.kdbx`, `.netrc`, `node_modules`, `.git`, virtual environments,
+hard-linked files, and MOSAIC's ledger and grants file.
+
+- One question may use 8 rounds of reads, 16 KiB per result, 32 KiB in total and
+  3 minutes. The model's context is 16384 tokens, so more would be cut silently.
+  Answers about large files see only part of them.
+- Names and commit messages are not filtered for secrets.
+- A secret copied into an ordinary file is readable.
+- The target of a link with an excluded name is still readable under its own name.
+- `git log` may still name files of a virtual environment that has been removed.
+- The git tools need `--dir` to be the top of the main worktree.
 
 ## Setup
 

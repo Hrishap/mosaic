@@ -738,6 +738,8 @@ dependencies = [
  "mosaic-contracts",
  "mosaic-executor",
  "mosaic-ledger",
+ "mosaic-model",
+ "mosaic-planner",
  "mosaic-workspace",
  "serde_json",
  "tempfile",
