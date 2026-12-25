@@ -111,7 +111,12 @@ impl Model for Ollama {
         if status != 200 {
             // Ollama explains itself here, e.g. a model that was never pulled.
             let detail = response.body_mut().read_to_string().unwrap_or_default();
-            return Err(ModelError::Server(format!("{status}: {detail}")));
+            // The server's text reaches the terminal: keep it short and inert.
+            let detail = detail.chars().take(500).collect::<String>();
+            return Err(ModelError::Server(format!(
+                "{status}: {}",
+                detail.escape_debug()
+            )));
         }
         let Response { message } = response.body_mut().read_json().map_err(server)?;
         Ok(if message.tool_calls.is_empty() {

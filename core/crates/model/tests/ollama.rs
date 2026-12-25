@@ -162,3 +162,16 @@ fn ignores_proxy_environment() {
     let (addr, _server) = fake("200 OK", TEXT);
     assert_eq!(ask(addr).unwrap(), Reply::Text("hi".into()));
 }
+
+#[test]
+fn server_error_detail_is_capped_and_escaped() {
+    let body = format!("\x1b[2J{}", "a".repeat(2000));
+    let (addr, _server) = fake("500 Internal Server Error", &body);
+    let error = ask(addr).unwrap_err().to_string();
+    assert!(!error.contains('\x1b'), "{error:?}");
+    assert!(
+        error.contains("\\u{1b}") && error.len() < 600,
+        "{}",
+        error.len()
+    );
+}

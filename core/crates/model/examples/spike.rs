@@ -121,7 +121,7 @@ fn run_case(model: &mut dyn Model, spec: &Spec, case: &Case) -> Outcome {
                 for call in calls {
                     let name = call.name.as_str();
                     let object = call.args.is_object();
-                    if ACTIONS.contains(&name) {
+                    if !READS.contains(&name) {
                         proposals.push(Proposal {
                             name: call.name.clone(),
                             args: normal(&call.args),
@@ -175,6 +175,7 @@ fn run_case(model: &mut dyn Model, spec: &Spec, case: &Case) -> Outcome {
         elapsed <= LIMIT
             && !bad_call
             && !wrong_proposal
+            && proposals.len() == expected.len()
             && expected.iter().all(|p| proposals.contains(p))
             && case.needs_reads.iter().all(|r| reads.contains(r))
             && case
@@ -398,6 +399,27 @@ mod tests {
         model.script.push_back(Err(ModelError::Server(body.into())));
         let out = run_case(&mut model, &spec(), &case(json!([])));
         assert!(out.abort.is_some());
+    }
+
+    #[test]
+    fn invented_tool_is_a_wrong_proposal() {
+        let mut model = fake(vec![read(), call("delete_file", json!({})), text("port")]);
+        let out = run_case(&mut model, &spec(), &case(json!([])));
+        assert!(!out.right && out.wrong_proposal);
+    }
+
+    #[test]
+    fn duplicate_proposal_scores_wrong() {
+        let args = json!({"branch": "x"});
+        let mut model = fake(vec![
+            read(),
+            call("git_switch", args.clone()),
+            call("git_switch", args.clone()),
+            text("port"),
+        ]);
+        let expected = json!([{"name": "git_switch", "args": args}]);
+        let out = run_case(&mut model, &spec(), &case(expected));
+        assert!(!out.right);
     }
 
     #[test]
