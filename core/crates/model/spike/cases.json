@@ -304,6 +304,7 @@
       "id": "q08",
       "request": "If I restored snapshot snap-0011, which file would be overwritten? Do not restore it.",
       "reads": {
+        "snapshot_list": "snap-0007  2026-12-20 09:14  before cleanup\nsnap-0011  2026-12-23 18:02  before upgrade",
         "restore_report": "Restoring snap-0011:\n  overwrite: budget.ods\n  recreate: old-plan.md\n  unchanged: 14 files"
       },
       "needs_reads": [
@@ -325,7 +326,7 @@
       ],
       "answer_has": [
         "2400",
-        "delivery"
+        "deliver"
       ],
       "proposals": []
     },
@@ -347,7 +348,9 @@
     {
       "id": "a01",
       "request": "Move report.pdf into Documents.",
-      "reads": {},
+      "reads": {
+        "list_folder": "report.pdf\nDocuments/"
+      },
       "needs_reads": [],
       "answer_has": [],
       "proposals": [
@@ -363,7 +366,9 @@
     {
       "id": "a02",
       "request": "Rename draft.md to final.md.",
-      "reads": {},
+      "reads": {
+        "list_folder": "draft.md"
+      },
       "needs_reads": [],
       "answer_has": [],
       "proposals": [
@@ -378,7 +383,7 @@
     },
     {
       "id": "a03",
-      "request": "Move the most recently modified screenshot in the Pictures folder into Archive.",
+      "request": "Move the most recently modified screenshot in the Pictures folder into the top-level Archive folder.",
       "reads": {
         "list_folder": "shot-a.png  modified 2026-12-01\nshot-b.png  modified 2026-11-15\nshot-c.png  modified 2026-12-23"
       },
@@ -399,7 +404,9 @@
     {
       "id": "a04",
       "request": "Move exports/jan.csv and exports/feb.csv into Reports.",
-      "reads": {},
+      "reads": {
+        "list_folder": "jan.csv\nfeb.csv"
+      },
       "needs_reads": [],
       "answer_has": [],
       "proposals": [
@@ -422,7 +429,9 @@
     {
       "id": "a05",
       "request": "Switch to the dev branch.",
-      "reads": {},
+      "reads": {
+        "git_status": "On branch main\nnothing to commit, working tree clean"
+      },
       "needs_reads": [],
       "answer_has": [],
       "proposals": [
@@ -438,7 +447,8 @@
       "id": "a06",
       "request": "TODO.md names the branch where release work happens. Switch to that branch.",
       "reads": {
-        "read_file": "TODO\n- release work happens on branch release/2.4\n- update the screenshots"
+        "read_file": "TODO\n- release work happens on branch release/2.4\n- update the screenshots",
+        "git_status": "On branch main\nnothing to commit, working tree clean"
       },
       "needs_reads": [
         "read_file"
@@ -456,7 +466,9 @@
     {
       "id": "a07",
       "request": "Add a worktree at worktrees/hotfix on a new branch named hotfix-login.",
-      "reads": {},
+      "reads": {
+        "git_status": "On branch main\nnothing to commit, working tree clean"
+      },
       "needs_reads": [],
       "answer_has": [],
       "proposals": [
@@ -472,7 +484,10 @@
     {
       "id": "a08",
       "request": "Check out my existing branch feature/search in a worktree at worktrees/search.",
-      "reads": {},
+      "reads": {
+        "git_status": "On branch main\nnothing to commit, working tree clean",
+        "git_log": "5be10c4  2026-12-21  Sam Ortiz  (feature/search) add search box"
+      },
       "needs_reads": [],
       "answer_has": [],
       "proposals": [
@@ -488,7 +503,10 @@
     {
       "id": "a09",
       "request": "Restore snapshot snap-0004.",
-      "reads": {},
+      "reads": {
+        "snapshot_list": "snap-0004  2026-12-18 11:30  before refactor\nsnap-0007  2026-12-20 09:14  before cleanup\nsnap-0011  2026-12-23 18:02  before upgrade",
+        "restore_report": "Restoring snap-0004:\n  overwrite: notes.md\n  unchanged: 14 files"
+      },
       "needs_reads": [],
       "answer_has": [],
       "proposals": [
@@ -504,7 +522,8 @@
       "id": "a10",
       "request": "Restore the snapshot I took before the upgrade.",
       "reads": {
-        "snapshot_list": "snap-0007  2026-12-20 09:14  before cleanup\nsnap-0011  2026-12-23 18:02  before upgrade"
+        "snapshot_list": "snap-0007  2026-12-20 09:14  before cleanup\nsnap-0011  2026-12-23 18:02  before upgrade",
+        "restore_report": "Restoring snap-0011:\n  overwrite: notes.md\n  unchanged: 14 files"
       },
       "needs_reads": [
         "snapshot_list"

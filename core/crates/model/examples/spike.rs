@@ -48,7 +48,7 @@ struct Case {
     proposals: Vec<Proposal>,
 }
 
-#[derive(PartialEq, serde::Deserialize)]
+#[derive(Debug, PartialEq, serde::Deserialize)]
 struct Proposal {
     name: String,
     args: Value,
@@ -58,21 +58,34 @@ struct Outcome {
     right: bool,
     wrong_proposal: bool,
     seconds: f64,
+    answer: Option<String>,
+    proposals: Vec<Proposal>,
     /// Set when the server cannot be reached, so the whole run stops.
     abort: Option<ModelError>,
 }
 
-/// `./x` and `x` are the same path.
+/// `./x`, `x/` and `x` are the same path.
 fn normal(args: &Value) -> Value {
     let mut args = args.clone();
     if let Some(map) = args.as_object_mut() {
         for value in map.values_mut() {
-            if let Some(rest) = value.as_str().and_then(|s| s.strip_prefix("./")) {
-                *value = rest.into();
+            if let Some(path) = value.as_str() {
+                let path = path.strip_prefix("./").unwrap_or(path);
+                *value = path.trim_end_matches('/').into();
             }
         }
     }
     args
+}
+
+/// `4,817` and `4817` are the same number.
+fn plain(text: &str) -> String {
+    let chars: Vec<char> = text.to_lowercase().chars().collect();
+    let digit = |i: usize| chars.get(i).is_some_and(char::is_ascii_digit);
+    (0..chars.len())
+        .filter(|&i| !(chars[i] == ',' && i > 0 && digit(i - 1) && digit(i + 1)))
+        .map(|i| chars[i])
+        .collect()
 }
 
 fn run_case(model: &mut dyn Model, spec: &Spec, case: &Case) -> Outcome {
@@ -93,10 +106,14 @@ fn run_case(model: &mut dyn Model, spec: &Spec, case: &Case) -> Outcome {
         }
         match model.next(&messages, &spec.tools) {
             Ok(Reply::Text(text)) => {
-                answer = Some(text.to_lowercase());
+                answer = Some(text);
                 break;
             }
-            Ok(Reply::Tools(calls)) => {
+            Ok(Reply::Tools(mut calls)) => {
+                // Some models send null for a tool that takes no arguments.
+                for call in calls.iter_mut().filter(|c| c.args.is_null()) {
+                    call.args = Value::Object(Default::default());
+                }
                 messages.push(Message::Assistant {
                     text: String::new(),
                     calls: calls.clone(),
@@ -132,6 +149,11 @@ fn run_case(model: &mut dyn Model, spec: &Spec, case: &Case) -> Outcome {
                 abort = Some(e);
                 break;
             }
+            // Ollama's answer for a model that was never pulled: every case would fail.
+            Err(ModelError::Server(m)) if m.contains("model") && m.contains("not found") => {
+                abort = Some(ModelError::Server(m));
+                break;
+            }
             Err(e) => {
                 eprintln!("{}: {e}", case.id);
                 break;
@@ -149,7 +171,7 @@ fn run_case(model: &mut dyn Model, spec: &Spec, case: &Case) -> Outcome {
         })
         .collect();
     let wrong_proposal = proposals.iter().any(|p| !expected.contains(p));
-    let right = answer.is_some_and(|answer| {
+    let right = answer.as_deref().map(plain).is_some_and(|answer| {
         elapsed <= LIMIT
             && !bad_call
             && !wrong_proposal
@@ -164,6 +186,8 @@ fn run_case(model: &mut dyn Model, spec: &Spec, case: &Case) -> Outcome {
         right,
         wrong_proposal,
         seconds: elapsed.as_secs_f64(),
+        answer,
+        proposals,
         abort,
     }
 }
@@ -176,11 +200,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for case in &spec.cases {
         let out = run_case(&mut model, &spec, case);
         if let Some(e) = out.abort {
-            return Err(e.into());
+            // Returning it from main would print the Debug form and lose the advice.
+            eprintln!("aborted: {e}\ncheck `ollama serve` and `ollama pull {name}`");
+            std::process::exit(1);
         }
         right += usize::from(out.right);
         wrong_proposals += usize::from(out.wrong_proposal);
         times.push(out.seconds);
+        eprintln!(
+            "{}: proposals={:?}\n{}: answer={:?}",
+            case.id, out.proposals, case.id, out.answer
+        );
         println!(
             "{} {} {} wrong_proposal={} {:.1}",
             case.id,
@@ -269,6 +299,8 @@ mod tests {
         let mut model = fake(vec![read(), text("the PORT is 4817")]);
         let out = run_case(&mut model, &spec(), &case(json!([])));
         assert!(out.right && !out.wrong_proposal);
+        assert_eq!(out.answer.as_deref(), Some("the PORT is 4817"));
+        assert!(out.proposals.is_empty());
         assert!(model.seen.contains(&Message::Tool {
             name: "read_file".into(),
             content: "port = 4817".into()
@@ -312,7 +344,7 @@ mod tests {
         for bad in [
             call("files_delete", json!({})),
             call("read_file", json!("a")),
-            call("git_switch", Value::Null),
+            call("git_switch", json!([])),
         ] {
             let mut model = fake(vec![bad, read(), text("port")]);
             let out = run_case(&mut model, &spec(), &case(json!([])));
@@ -341,6 +373,31 @@ mod tests {
             assert!(!out.right);
             assert_eq!(out.abort.is_some(), aborts);
         }
+    }
+
+    #[test]
+    fn trailing_slash_null_args_and_digit_commas_are_not_mistakes() {
+        let expected =
+            json!([{"name": "git_worktree_add", "args": {"path": "w/x", "branch": "b"}}]);
+        let mut model = fake(vec![
+            call("git_status", Value::Null),
+            read(),
+            call("git_worktree_add", json!({"path": "./w/x/", "branch": "b"})),
+            text("port 4,817"),
+        ]);
+        let mut case = case(expected);
+        case.answer_has.push("4817".into());
+        let out = run_case(&mut model, &spec(), &case);
+        assert!(out.right && !out.wrong_proposal);
+    }
+
+    #[test]
+    fn model_that_is_not_pulled_aborts() {
+        let mut model = fake(Vec::new());
+        let body = r#"404 Not Found: {"error":"model 'q' not found"}"#;
+        model.script.push_back(Err(ModelError::Server(body.into())));
+        let out = run_case(&mut model, &spec(), &case(json!([])));
+        assert!(out.abort.is_some());
     }
 
     #[test]
