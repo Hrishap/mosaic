@@ -6,11 +6,13 @@ mod compare;
 mod programs;
 mod steps;
 mod store;
+mod text;
 
 pub use capture::capture;
 pub use compare::{compare, Cannot, Edit, Report, Verdict, WorktreeReport};
 pub use steps::steps;
 pub use store::{SnapId, Store, Stored};
+pub use text::{heading, report_text, utc};
 
 use mosaic_broker::grants::Denied;
 use mosaic_executor::ExecError;
