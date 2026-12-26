@@ -188,8 +188,8 @@ searched.
   (beside the ledger, so `--ledger` moves it), readable only by you (mode 0600)
   and **not encrypted**. What is removed, excluded or deleted is erased from
   that file; this does not reach backups or old disk blocks.
-- After any file changes, the next search rebuilds the whole index: about 9 s
-  or more at 200 MB of text. Meanwhile `ask` and `index exclude` wait for it.
+- After any file changes, the next search rebuilds the whole index: about 9 to 15 s
+  at 200 MB of text. Meanwhile `ask` and `index exclude` wait for it.
 
 `bash tests/demo-index.sh` runs add, search, exclude and delete on a throwaway
 folder.
