@@ -5,7 +5,8 @@ use crate::{load_grants, open_ledger, run_approved, Outcome, BUSY};
 use mosaic_broker::{escape, Broker};
 use mosaic_executor::Executor;
 use mosaic_model::Ollama;
-use mosaic_planner::scope::Scope;
+use mosaic_planner::index;
+use mosaic_planner::scope::{Scope, ScopeError};
 use mosaic_planner::{ask, Limits, Stop};
 use std::io::Write;
 use std::net::SocketAddr;
@@ -31,7 +32,13 @@ pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome
     let Some(g) = load_grants(grants, db)? else {
         return Ok(false);
     };
-    let scope = Scope::new(g, &a.dir, db)?;
+    let mut scope = Scope::new(g, &a.dir, db)?;
+    // Unreadable exclusions stop the question: nothing may be read without them.
+    scope.exclude(index::exclusions(&index::path_beside(db))?);
+    // An excluded folder would still show its branch and log.
+    if scope.resolve(scope.dir()).is_err() {
+        return Err(ScopeError::Excluded(scope.dir().to_path_buf()).into());
+    }
     let mut model = Ollama::new(a.server, &a.model)?;
     let out = ask(
         &mut model,
