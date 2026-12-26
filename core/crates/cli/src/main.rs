@@ -14,8 +14,9 @@ use mosaic_workspace::{steps, SnapId};
 use std::error::Error;
 use std::ffi::OsString;
 use std::fs::{self, File, TryLockError};
-use std::io::{BufRead, IsTerminal, Write};
+use std::io::{BufRead, ErrorKind, IsTerminal, Read, Write};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -311,11 +312,39 @@ fn plan(db: &Path, grants: &Path, job: Job) -> Outcome {
     }
 }
 
+/// Throws away what was typed before the question, so that it cannot answer it.
+/// Opened anew: stdin's own flags are shared with the shell and stay as they are.
+// shortcut: a line typed without Enter stays in the terminal's line buffer and
+// joins the answer; flushing that needs tcflush, so `libc` or `rustix`.
+fn drain_stdin() -> std::io::Result<()> {
+    const O_NONBLOCK: i32 = 0o4000;
+    let mut input = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(O_NONBLOCK)
+        .open("/proc/self/fd/0")?;
+    let mut buf = [0; 1024];
+    loop {
+        match input.read(&mut buf) {
+            // End of input typed ahead, or the terminal has gone.
+            Ok(0) => return Err(ErrorKind::UnexpectedEof.into()),
+            Ok(_) => {}
+            Err(e) if e.kind() == ErrorKind::WouldBlock => return Ok(()),
+            Err(e) if e.kind() == ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 /// Asks on the terminal. Only the exact word `yes` approves.
 struct Terminal;
 
 impl Approver for Terminal {
     fn approve(&mut self, prompt: &str) -> bool {
+        // Before the prompt, so that nothing typed in reply to it is lost.
+        if let Err(e) = drain_stdin() {
+            complain!("mosaic: cannot clear what was typed early: {e}");
+            return false;
+        }
         // A prompt that cannot be shown is not approved.
         let mut out = std::io::stdout();
         if write!(out, "{prompt}Type yes to approve: ")

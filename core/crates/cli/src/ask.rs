@@ -1,8 +1,8 @@
 //! `mosaic ask`: a local model reads the folder and answers. Changes it asks for run only
 //! after `yes`, as with `apply`.
 
-use crate::{escape_lines, load_grants, open_ledger, run_approved, Outcome, BUSY};
-use mosaic_broker::Broker;
+use crate::{load_grants, open_ledger, run_approved, Outcome, BUSY};
+use mosaic_broker::{escape, Broker};
 use mosaic_executor::Executor;
 use mosaic_model::Ollama;
 use mosaic_planner::scope::Scope;
@@ -42,7 +42,12 @@ pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome
     )?;
     say!();
     match &out.answer {
-        Some(answer) => say!("{}", escape_lines(answer)),
+        // Marked, so that the model cannot forge the lines the program prints.
+        Some(answer) => {
+            for line in answer.lines() {
+                say!("  | {}", escape(line.as_bytes()));
+            }
+        }
         None => complain!("mosaic: the model gave no answer"),
     }
     if let Some(stop) = out.stopped {

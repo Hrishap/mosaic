@@ -30,10 +30,11 @@ pub fn propose(s: &Scope, call: &ActionCall) -> Result<Proposal, Refusal> {
 
 fn build(s: &Scope, call: &ActionCall) -> Result<Proposal, Refusal> {
     let calls = match call {
-        ActionCall::Move { from, to } => vec![ToolCall::FilesMove {
-            from: source(s, short(from)?)?,
-            to: destination(s, short(to)?)?,
-        }],
+        ActionCall::Move { from, to } => {
+            let from = source(s, short(from)?)?;
+            let to = destination(s, short(to)?, from.file_name())?;
+            vec![ToolCall::FilesMove { from, to }]
+        }
         ActionCall::Switch { branch } => vec![switch(s, short(branch)?)?],
         ActionCall::WorktreeAdd { folder, branch } => {
             repo(s)?;
@@ -119,8 +120,9 @@ fn source(s: &Scope, from: &str) -> Result<PathBuf, Refusal> {
 }
 
 /// A path that does not exist yet: the folders that do are resolved, and the
-/// names that do not are plain and not excluded.
-fn destination(s: &Scope, to: &str) -> Result<PathBuf, Refusal> {
+/// names that do not are plain and not excluded. `kept` is the name the file has
+/// now, which it may keep however it reads.
+fn destination(s: &Scope, to: &str, kept: Option<&OsStr>) -> Result<PathBuf, Refusal> {
     // `Path` drops a trailing `/` or `/.`, which would make a file of a folder's name.
     if to == "." || to.ends_with('/') || to.ends_with("/.") {
         return Err(Refusal::Missing(
@@ -149,6 +151,8 @@ fn destination(s: &Scope, to: &str) -> Result<PathBuf, Refusal> {
     if names.iter().any(|n| barred(n)) {
         return Err(Refusal::Excluded);
     }
+    let renamed = usize::from(kept == names.first().copied());
+    readable(&path, &names[renamed..])?;
     free(&path)?;
     s.grants().check_new(Class::Modify, &path).map_err(denied)
 }
@@ -163,6 +167,7 @@ fn beside(s: &Scope, folder: &str) -> Result<PathBuf, Refusal> {
     }
     let parent = s.dir().parent().ok_or(Refusal::Outside)?;
     let path = parent.join(folder);
+    readable(&path, &[OsStr::new(folder)])?;
     let path = s.grants().check_new(Class::Modify, &path).map_err(denied)?;
     free(&path)?;
     Ok(path)
@@ -172,6 +177,33 @@ fn beside(s: &Scope, folder: &str) -> Result<PathBuf, Refusal> {
 /// environment, hiding all of it.
 fn barred(name: &OsStr) -> bool {
     excluded(Path::new(name)) || name.eq_ignore_ascii_case("pyvenv.cfg")
+}
+
+/// The model chooses new names: one must not look like something else in the
+/// approval prompt.
+fn readable(path: &Path, names: &[&OsStr]) -> Result<(), Refusal> {
+    if path.as_os_str().len() > 1024 {
+        return Err(Refusal::Missing("the new path is too long".into()));
+    }
+    for name in names {
+        let name = name.to_string_lossy();
+        let mut run = 0;
+        let misleading = name.chars().any(|c| {
+            run = if c.is_whitespace() { run + 1 } else { 0 };
+            run >= 3
+                || (c.is_whitespace() && !c.is_ascii())
+                || matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202f}'
+                    | '\u{2060}'..='\u{2064}' | '\u{2800}' | '\u{3164}' | '\u{feff}'
+                    | '\u{e0000}'..='\u{e007f}')
+        });
+        if misleading {
+            return Err(refused(
+                "this name could mislead the approval prompt",
+                &name,
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn free(path: &Path) -> Result<(), Refusal> {

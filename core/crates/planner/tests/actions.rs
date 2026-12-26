@@ -370,3 +370,50 @@ fn a_refused_restore_reaches_the_terminal_in_lines() {
         "{report}"
     );
 }
+
+#[test]
+fn new_names_cannot_mislead_the_prompt() {
+    let f = Fx::new();
+    f.write("dir/a.txt");
+    f.write("dir/odd   \u{200b}name");
+    let s = f.scope();
+    let long = format!("{}a.txt", "d/".repeat(520));
+    let mut bad = vec![
+        "a   b".to_string(),
+        "a \t b/a.txt".into(),
+        "a\u{a0}b".into(),
+        "a\u{3000}b/a.txt".into(),
+        long,
+    ];
+    for c in "\u{ad}\u{200b}\u{200f}\u{2028}\u{202e}\u{202f}\u{2060}\u{2064}\u{2800}\u{3164}\u{feff}\u{e0000}\u{e007f}".chars() {
+        bad.push(format!("a{c}b"));
+    }
+    for to in &bad {
+        let e = why(propose(&s, &mv("a.txt", to)));
+        assert!(
+            e.contains("mislead") || e.contains("too long"),
+            "{to:?}: {e}"
+        );
+    }
+    // Two spaces and ordinary non-ASCII are fine.
+    assert!(propose(&s, &mv("a.txt", "r\u{e9}sum\u{e9}  1.txt")).is_ok());
+    // A kept name is exempt, a changed one is not, and nor are new folders.
+    let odd = "odd   \u{200b}name";
+    assert!(propose(&s, &mv(odd, &format!("kept/{odd}"))).is_ok());
+    assert!(propose(&s, &mv(odd, &format!("kept/{odd}2"))).is_err());
+    assert!(propose(&s, &mv(odd, &format!("{odd}/{odd}"))).is_err());
+
+    f.repo();
+    let s = f.scope();
+    for folder in ["a   b", "a\u{2800}b", &"x".repeat(1100)] {
+        let add = ActionCall::WorktreeAdd {
+            folder: folder.into(),
+            branch: "new".into(),
+        };
+        let e = why(propose(&s, &add));
+        assert!(
+            e.contains("mislead") || e.contains("too long"),
+            "{folder:?}: {e}"
+        );
+    }
+}
