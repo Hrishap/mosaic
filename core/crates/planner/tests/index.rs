@@ -1,7 +1,9 @@
 use mosaic_broker::grants::Grants;
-use mosaic_planner::index::{exclusions, path_beside, Folder, Index, State};
+use mosaic_planner::index::{exclusions, path_beside, Folder, Index, Results, State};
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use tempfile::TempDir;
@@ -54,6 +56,9 @@ impl Fx {
     }
     fn refresh(&self, index: &mut Index) -> Vec<Folder> {
         index.refresh(&self.all(), &self.ledger).unwrap()
+    }
+    fn search(&self, index: &mut Index, query: &str) -> Results {
+        index.search(&self.all(), &self.ledger, query).unwrap()
     }
     /// Whether `word` is anywhere in the bytes of the index.
     fn stored(&self, word: &str) -> bool {
@@ -354,4 +359,146 @@ fn what_cannot_be_looked_at_is_counted_as_skipped() {
     assert_eq!(folder.state, State::UpToDate);
     assert_eq!((folder.files, folder.skipped), (0, 2));
     assert!(!fx.stored("qsealedword"));
+}
+
+/// The hit paths below `docs`, in order.
+fn names(fx: &Fx, results: &Results) -> Vec<PathBuf> {
+    let hits = results.hits.iter();
+    hits.map(|h| h.path.strip_prefix(&fx.docs).unwrap().into())
+        .collect()
+}
+
+#[test]
+fn search_needs_all_words_and_shows_the_lines_holding_any() {
+    let fx = Fx::new();
+    fx.write(
+        "a.txt",
+        "Rent is due.\r\nnothing\nparent receipts\nthe RECEIPT, filed",
+    );
+    fx.write("b.txt", "rent only");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let got = fx.search(&mut index, "Rent RECEIPT");
+    assert_eq!(names(&fx, &got), [Path::new("a.txt")]);
+    let lines = [(1, "Rent is due.".into()), (4, "the RECEIPT, filed".into())];
+    assert_eq!(got.hits[0].lines, lines);
+    assert!(!got.more);
+    assert!(fx.search(&mut index, "rent missingword").hits.is_empty());
+}
+
+#[test]
+fn query_text_is_never_fts_syntax() {
+    let fx = Fx::new();
+    fx.write("a.txt", "a b x rent");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    for query in ["NEAR(", "a:b", "-x", "\"rent*", "body:rent"] {
+        let got = index.search(&fx.all(), &fx.ledger, query);
+        assert!(got.is_ok(), "{query}: {:?}", got.err());
+    }
+    // Words, not operators: there is no "or" in the file.
+    assert!(fx.search(&mut index, "rent OR").hits.is_empty());
+    assert_eq!(fx.search(&mut index, "-x").hits.len(), 1);
+    for query in ["", "\"", "*", " - "] {
+        let got = index.search(&fx.all(), &fx.ledger, query);
+        let error = got.err().unwrap().to_string();
+        assert_eq!(error, "nothing to search for", "{query}");
+    }
+}
+
+#[test]
+fn search_stops_at_20_files_3_lines_and_500_characters() {
+    let fx = Fx::new();
+    let long = format!("rent {}", "é".repeat(600));
+    fx.write("00.txt", [long.as_str(); 3].join("\n"));
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let got = fx.search(&mut index, "rent");
+    assert_eq!(got.hits[0].lines.len(), 3);
+    assert_eq!(got.hits[0].lines[0].1.chars().count(), 500);
+    assert!(!got.more);
+    // A fourth line is not shown, and that is said.
+    fx.write("00.txt", "rent\n".repeat(4));
+    fx.refresh(&mut index);
+    let got = fx.search(&mut index, "rent");
+    assert_eq!((got.hits[0].lines.len(), got.more), (3, true));
+
+    for i in 0..20 {
+        fx.write(&format!("{i:02}.txt"), "rent");
+    }
+    fx.refresh(&mut index);
+    let got = fx.search(&mut index, "rent");
+    assert_eq!((got.hits.len(), got.more), (20, false));
+    // Equal rank: by path.
+    let order = names(&fx, &got);
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
+    for i in 20..25 {
+        fx.write(&format!("{i}.txt"), "rent");
+    }
+    fx.refresh(&mut index);
+    let got = fx.search(&mut index, "rent");
+    assert_eq!((got.hits.len(), got.more), (20, true));
+}
+
+#[test]
+fn odd_file_names_are_returned_as_they_are() {
+    let fx = Fx::new();
+    let path = fx.docs.join(OsStr::from_bytes(b"a\nb\xff.txt"));
+    fs::write(&path, "rent").unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    assert_eq!(fx.search(&mut index, "rent").hits[0].path, path);
+}
+
+/// What happens to the file after indexing, with no refresh in between.
+#[test]
+fn a_hit_that_no_longer_passes_is_dropped_and_erased() {
+    type Change = fn(&Fx, &Path, &mut Index);
+    let changes: [(&str, Change); 9] = [
+        ("excluded", |_, file, index| {
+            index.exclude(file.parent().unwrap()).unwrap();
+        }),
+        ("hard link", |fx, file, _| {
+            fs::hard_link(file, fx.home.join("other")).unwrap();
+        }),
+        ("link", |fx, file, _| {
+            fs::rename(file, fx.home.join("moved")).unwrap();
+            symlink(fx.home.join("moved"), file).unwrap();
+        }),
+        ("linked folder", |fx, file, _| {
+            let sub = file.parent().unwrap();
+            fs::rename(sub, fx.home.join("moved")).unwrap();
+            symlink(fx.home.join("moved"), sub).unwrap();
+        }),
+        ("venv", |fx, _, _| {
+            fx.write("sub/pyvenv.cfg", "");
+        }),
+        ("changed", |_, file, _| {
+            fs::write(file, "qsecretword, rewritten").unwrap();
+        }),
+        ("deleted", |_, file, _| fs::remove_file(file).unwrap()),
+        ("folder a link", |fx, _, _| {
+            fs::rename(&fx.docs, fx.home.join("moved")).unwrap();
+            symlink(fx.home.join("moved"), &fx.docs).unwrap();
+        }),
+        ("revoked", |fx, _, _| {
+            fx.grants(&[]);
+        }),
+    ];
+    for (what, change) in changes {
+        let fx = Fx::new();
+        let file = fx.write("sub/a.txt", "qsecretword");
+        let mut index = fx.index();
+        fx.add(&mut index);
+        let grants = fx.all();
+        assert_eq!(fx.search(&mut index, "qsecretword").hits.len(), 1);
+        change(&fx, &file, &mut index);
+        let grants = match what {
+            "revoked" => fx.grants(&[]),
+            _ => grants,
+        };
+        let got = index.search(&grants, &fx.ledger, "qsecretword").unwrap();
+        assert!(got.hits.is_empty() && !got.more, "{what}");
+        assert!(!fx.stored("qsecretword"), "{what}");
+    }
 }

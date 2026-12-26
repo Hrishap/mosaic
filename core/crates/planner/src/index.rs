@@ -39,6 +39,28 @@ pub enum IndexError {
     Folder(#[from] ScopeError),
     #[error("the home folder, and any folder holding it, cannot be indexed: {0}")]
     Home(PathBuf),
+    #[error("nothing to search for")]
+    NoWords,
+}
+
+/// At most this many files, and lines of each, are shown.
+const HITS: usize = 20;
+const LINES: usize = 3;
+const LINE_CHARS: usize = 500;
+
+/// A file that holds every word. Neither field is escaped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hit {
+    pub path: PathBuf,
+    /// Line numbers, from 1, and the lines.
+    pub lines: Vec<(usize, String)>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Results {
+    pub hits: Vec<Hit>,
+    /// Whether files or lines were left out.
+    pub more: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -227,6 +249,68 @@ impl Index {
         Ok(folders)
     }
 
+    /// The files that hold every word of `query`, best first. Does not
+    /// refresh: a hit that has changed, or may no longer be read, is erased.
+    pub fn search(
+        &mut self,
+        grants: &Grants,
+        ledger: &Path,
+        query: &str,
+    ) -> Result<Results, IndexError> {
+        let wanted: Vec<String> = words(query).collect();
+        if wanted.is_empty() {
+            return Err(IndexError::NoWords);
+        }
+        // Words hold no quote, so each is a plain FTS5 string.
+        let expr: Vec<String> = wanted.iter().map(|w| format!("\"{w}\"")).collect();
+        let tx = write(&self.db)?;
+        let excluded = paths(&tx, "excludes")?;
+        let scopes: Vec<Scope> = paths(&tx, "folders")?
+            .iter()
+            .filter_map(|folder| {
+                let mut scope = Scope::new(grants.clone(), folder, ledger).ok()?;
+                scope.exclude(excluded.clone());
+                // A link put where the folder was is not followed.
+                (scope.dir() == folder).then_some(scope)
+            })
+            .collect();
+        let found: Vec<(i64, PathBuf, Stamp)> = tx
+            .prepare(
+                "SELECT f.id, f.path, f.size, f.mtime_ns, f.ctime_ns
+                 FROM docs JOIN files f ON f.id = docs.rowid
+                 WHERE docs MATCH ?1 ORDER BY bm25(docs), f.path",
+            )?
+            .query_map([expr.join(" ")], |r| {
+                let stamp = (r.get::<_, i64>(2)? as u64, r.get(3)?, r.get(4)?);
+                Ok((r.get(0)?, path(r.get(1)?), stamp))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut results = Results::default();
+        let mut erased = false;
+        for (id, path, stamp) in found {
+            let Some(body) = current(&scopes, &path, stamp) else {
+                erased |= erase(&tx, id)?;
+                continue;
+            };
+            if results.hits.len() == HITS {
+                results.more = true;
+                break;
+            }
+            let mut lines: Vec<(usize, String)> = body
+                .lines()
+                .enumerate()
+                .filter(|(_, line)| words(line).any(|w| wanted.contains(&w)))
+                .take(LINES + 1)
+                .map(|(i, line)| (i + 1, line.chars().take(LINE_CHARS).collect()))
+                .collect();
+            results.more |= lines.len() > LINES;
+            lines.truncate(LINES);
+            results.hits.push(Hit { path, lines });
+        }
+        finish(&self.db, tx, erased)?;
+        Ok(results)
+    }
+
     /// Reads every allowed folder again from nothing.
     pub fn rebuild(&mut self, grants: &Grants, ledger: &Path) -> Result<Vec<Folder>, IndexError> {
         let tx = write(&self.db)?;
@@ -241,6 +325,35 @@ impl Index {
         tx.execute_batch("DELETE FROM docs; DELETE FROM files; DELETE FROM folders;")?;
         finish(&self.db, tx, true)
     }
+}
+
+/// The alphanumeric runs of `text`, lowercased.
+fn words(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+}
+
+/// The text of `path`, if an added folder may still read it and it is as it
+/// was when indexed.
+fn current(scopes: &[Scope], path: &Path, indexed: Stamp) -> Option<String> {
+    let may = scopes
+        .iter()
+        .any(|s| path.starts_with(s.dir()) && s.resolve(path).is_ok_and(|p| p == path));
+    if !may || stamp(&fs::symlink_metadata(path).ok()?) != indexed {
+        return None;
+    }
+    let (text, cut) = files::text(path, SEARCH_FILE_CAP).ok()?;
+    text.filter(|_| !cut)
+}
+
+fn stamp(meta: &fs::Metadata) -> Stamp {
+    let ns = |s: i64, n: i64| s.saturating_mul(1_000_000_000).saturating_add(n);
+    (
+        meta.len(),
+        ns(meta.mtime(), meta.mtime_nsec()),
+        ns(meta.ctime(), meta.ctime_nsec()),
+    )
 }
 
 /// Commits. If text was erased, also writes the index and then the file anew:
@@ -319,12 +432,7 @@ fn walk(
             if !meta.is_file() || meta.nlink() > 1 || scope.hides(&path) {
                 continue;
             }
-            let ns = |s: i64, n: i64| s.saturating_mul(1_000_000_000).saturating_add(n);
-            let stamp = (
-                meta.len(),
-                ns(meta.mtime(), meta.mtime_nsec()),
-                ns(meta.ctime(), meta.ctime_nsec()),
-            );
+            let stamp = stamp(&meta);
             let skipped = match old.get(&path) {
                 Some(row) if row.stamp == stamp => row.skipped,
                 _ => {
