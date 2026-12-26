@@ -105,7 +105,12 @@ pub fn run(db: &Path, grants: &Path, cmd: Option<IndexCmd>, flags: &[(&str, &Pat
         }
         IndexCmd::Exclude { path } => {
             let stored = created(db)?.exclude(&path)?;
-            say!("excluded: {}", show(&stored));
+            // Likely a typo, though excluding ahead of time is allowed.
+            let absent = match stored.try_exists() {
+                Ok(false) => " (nothing is there now)",
+                _ => "",
+            };
+            say!("excluded: {}{absent}", show(&stored));
             say!("{}", reverse("include", &stored, flags));
         }
         IndexCmd::Include { path } => {
@@ -194,6 +199,10 @@ pub fn search(db: &Path, grants: &Path, words: &[String]) -> Outcome {
     }
     for f in folders.iter().filter(|f| f.state != State::UpToDate) {
         complain!("mosaic: {}: {}", show(&f.path), state(&f.state));
+    }
+    let skipped: usize = folders.iter().map(|f| f.skipped).sum();
+    if skipped > 0 {
+        complain!("mosaic: {skipped} file(s) not searched (too large, not text or unreadable)");
     }
     let results = index.search(&g, db, &words.join(" "))?;
     for hit in &results.hits {

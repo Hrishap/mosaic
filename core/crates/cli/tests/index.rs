@@ -123,6 +123,31 @@ fn a_cut_result_says_so() {
 }
 
 #[test]
+fn a_search_says_how_many_files_it_could_not_search() {
+    let f = fixture();
+    fs::write(f.docs.join("bin"), [0u8]).unwrap();
+    ok(&f, &["index", "add", "docs"]);
+    let o = mosaic(&f, &["search", "absent"]);
+    assert_eq!(o.status.code(), Some(0));
+    assert_eq!(out(&o), "no matches\n");
+    assert_eq!(
+        err(&o),
+        "mosaic: 1 file(s) not searched (too large, not text or unreadable)\n"
+    );
+}
+
+#[test]
+fn excluding_what_is_not_there_says_so() {
+    let f = fixture();
+    let docs = show(&f.docs);
+    let o = ok(&f, &["index", "exclude", "docs/typo"]);
+    assert!(
+        o.starts_with(&format!("excluded: {docs}/typo (nothing is there now)\n")),
+        "{o}"
+    );
+}
+
+#[test]
 fn a_folder_that_is_not_up_to_date_is_reported() {
     let f = fixture();
     ok(&f, &["index", "add", "docs"]);

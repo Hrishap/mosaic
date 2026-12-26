@@ -170,22 +170,26 @@ readable too, even outside `DIR`.
 `search` prints the files that hold every word, ignoring case, as
 `path:line: text`: at most 20 files and 3 lines each, and it says when there
 were more. It refreshes first, so changed files are found as they are now; there
-is no background process.
+is no background process. It also says how many files could not be
+searched.
 
 - A folder must be inside a `read` grant. `/`, your home folder, any folder
   holding it and excluded places are refused. Revoking the grant erases its
   text at the next `search` or `index`.
 - Everything `ask` never reads (above) is never indexed, and you cannot lift
   that. Your own exclusions add to it, and also stop `ask` reading or moving
-  them inside `--dir`.
+  them inside `--dir`. They match case exactly, also on case-insensitive mounts
+  such as `/mnt/c`.
+- `index remove` keeps text that another added folder also holds. `index delete`
+  keeps your exclusions.
 - Files over 1 MiB, or not UTF-8 text, are skipped and counted. Links are not
   followed.
 - A copy of the indexed text is kept in `~/.local/share/mosaic/index.db`
   (beside the ledger, so `--ledger` moves it), readable only by you (mode 0600)
   and **not encrypted**. What is removed, excluded or deleted is erased from
   that file; this does not reach backups or old disk blocks.
-- After any change to an indexed file, the next search rewrites the whole index,
-  so it takes longer the more text is indexed.
+- After any file changes, the next search rebuilds the whole index: about 9 s
+  or more at 200 MB of text. Meanwhile `ask` and `index exclude` wait for it.
 
 `bash tests/demo-index.sh` runs add, search, exclude and delete on a throwaway
 folder.

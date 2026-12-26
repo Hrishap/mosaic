@@ -196,6 +196,48 @@ fn a_large_index_keeps_no_part_of_erased_words() {
     assert!(found.contains(&b"qz00001w"[..]));
 }
 
+/// What a changed file costs: its words and their starts go, the rest stay.
+#[test]
+fn a_rewrite_among_many_files_leaves_nothing_of_the_old_text() {
+    let fx = Fx::new();
+    // The index stores a term without the start it shares with the one before,
+    // so one word per file differs early: `m150qr150` is kept as `50qr150`.
+    let body = |tag: &str, f: usize| -> String {
+        let words: String = (0..100).map(|i| format!("{tag}{f:03}w{i:03} ")).collect();
+        words + &format!("m{f:03}{tag}{f:03}")
+    };
+    let files: Vec<PathBuf> = (0..300)
+        .map(|f| fx.write(&format!("{f}.txt"), body("qr", f)))
+        .collect();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    fs::write(&files[150], body("qn", 150)).unwrap();
+    fx.refresh(&mut index);
+    let bytes = fs::read(path_beside(&fx.ledger)).unwrap();
+    let holds = |word: &[u8]| bytes.windows(word.len()).any(|w| w == word);
+    assert!(!holds(b"qr150") && !holds(b"50qr150"));
+    assert!(holds(b"49qr149") && holds(b"50qn150"));
+}
+
+/// A long refresh holds the lock for minutes; `ask` and `index exclude` wait.
+#[test]
+fn another_writer_is_waited_for() {
+    let fx = Fx::new();
+    let db = path_beside(&fx.ledger);
+    let mut index = fx.index();
+    let other = rusqlite::Connection::open(&db).unwrap();
+    other.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    std::thread::scope(|s| {
+        let asked = s.spawn(|| exclusions(&db).map(|_| ()));
+        let excluded = s.spawn(|| index.exclude(&fx.docs.join("x")).map(|_| ()));
+        // Longer than the 5 s that rusqlite waits by default.
+        std::thread::sleep(std::time::Duration::from_secs(7));
+        other.execute_batch("COMMIT").unwrap();
+        asked.join().unwrap().unwrap();
+        excluded.join().unwrap().unwrap();
+    });
+}
+
 #[test]
 fn delete_keeps_exclusions_and_the_file_is_private() {
     let fx = Fx::new();

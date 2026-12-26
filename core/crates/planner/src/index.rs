@@ -13,9 +13,10 @@ use std::io::{self, ErrorKind};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-/// The pragma zeroes what SQLite frees; FTS5's own `secure-delete` is needed
-/// besides, or deleted words stay in its index.
+/// The pragma zeroes what SQLite frees. FTS5 keeps deleted words until the
+/// `rebuild` in `finish`; its own `secure-delete` is too slow per row.
 const SCHEMA: &str = "
     PRAGMA secure_delete = ON;
     PRAGMA temp_store = MEMORY;
@@ -26,7 +27,6 @@ const SCHEMA: &str = "
         mtime_ns INTEGER NOT NULL, ctime_ns INTEGER NOT NULL, skipped INTEGER NOT NULL);
     CREATE VIRTUAL TABLE IF NOT EXISTS docs
         USING fts5(body, tokenize = 'unicode61 remove_diacritics 0');
-    INSERT INTO docs (docs, rank) VALUES ('secure-delete', 1);
 ";
 
 #[derive(Debug, thiserror::Error)]
@@ -120,6 +120,8 @@ impl Index {
             .and_then(|f| f.set_permissions(Permissions::from_mode(0o600)))
             .map_err(|e| IndexError::Io(path.into(), e))?;
         let db = Connection::open(path)?;
+        // A long refresh holds the write lock; wait for it instead of failing.
+        db.busy_timeout(Duration::from_secs(600))?;
         db.execute_batch(SCHEMA)?;
         Ok(Index { db })
     }
@@ -363,7 +365,7 @@ fn stamp(meta: &fs::Metadata) -> Stamp {
 }
 
 /// Commits. If text was erased, also writes the index and then the file anew:
-/// FTS5 keeps the starts of erased words as page keys, even with `secure-delete`.
+/// FTS5 otherwise keeps erased words, and their starts as page keys.
 // shortcut: rebuilds the whole index after any erasure, a changed file
 // included; erase in batches or split the index if searches get slow.
 fn finish(db: &Connection, tx: Transaction, erased: bool) -> Result<(), IndexError> {
