@@ -7,7 +7,7 @@ use mosaic_broker::escape;
 use mosaic_broker::grants::Denied;
 use mosaic_contracts::{ActionCall, Class, ToolCall};
 use mosaic_executor::git;
-use mosaic_workspace::steps;
+use mosaic_workspace::{steps, Verdict};
 use std::ffi::OsStr;
 use std::fs;
 use std::io::ErrorKind;
@@ -21,6 +21,14 @@ pub struct Proposal {
 }
 
 pub fn propose(s: &Scope, call: &ActionCall) -> Result<Proposal, Refusal> {
+    // Checks shared with reads word their refusals for reads.
+    build(s, call).map_err(|e| match e {
+        Refusal::Missing(why) => Refusal::Action(why),
+        e => e,
+    })
+}
+
+fn build(s: &Scope, call: &ActionCall) -> Result<Proposal, Refusal> {
     let calls = match call {
         ActionCall::Move { from, to } => vec![ToolCall::FilesMove {
             from: source(s, short(from)?)?,
@@ -56,7 +64,15 @@ pub fn propose(s: &Scope, call: &ActionCall) -> Result<Proposal, Refusal> {
             let (read, report) = restore(s, short(snapshot)?)?;
             let calls = steps(s.dir(), &report);
             if calls.is_empty() {
-                return Err(Refusal::Missing("nothing to rebuild".into()));
+                let blocked = report
+                    .worktrees
+                    .iter()
+                    .any(|w| w.verdict != Verdict::Unchanged);
+                return Err(Refusal::Missing(if blocked {
+                    format!("nothing can be rebuilt:\n{}", read.content)
+                } else {
+                    "nothing to rebuild".into()
+                }));
             }
             return Ok(Proposal {
                 calls,
@@ -105,6 +121,12 @@ fn source(s: &Scope, from: &str) -> Result<PathBuf, Refusal> {
 /// A path that does not exist yet: the folders that do are resolved, and the
 /// names that do not are plain and not excluded.
 fn destination(s: &Scope, to: &str) -> Result<PathBuf, Refusal> {
+    // `Path` drops a trailing `/` or `/.`, which would make a file of a folder's name.
+    if to == "." || to.ends_with('/') || to.ends_with("/.") {
+        return Err(Refusal::Missing(
+            "give the new path including the file name".into(),
+        ));
+    }
     let full = s.dir().join(to);
     let mut names = Vec::new();
     let mut at = full.as_path();
@@ -124,7 +146,7 @@ fn destination(s: &Scope, to: &str) -> Result<PathBuf, Refusal> {
     if !path.starts_with(s.dir()) {
         return Err(Refusal::Outside);
     }
-    if names.iter().any(|n| excluded(Path::new(n))) {
+    if names.iter().any(|n| barred(n)) {
         return Err(Refusal::Excluded);
     }
     free(&path)?;
@@ -136,7 +158,7 @@ fn beside(s: &Scope, folder: &str) -> Result<PathBuf, Refusal> {
     if matches!(folder, "" | "." | "..") || folder.contains('/') {
         return Err(refused("not a plain folder name", folder));
     }
-    if excluded(Path::new(folder)) {
+    if barred(OsStr::new(folder)) {
         return Err(Refusal::Excluded);
     }
     let parent = s.dir().parent().ok_or(Refusal::Outside)?;
@@ -144,6 +166,12 @@ fn beside(s: &Scope, folder: &str) -> Result<PathBuf, Refusal> {
     let path = s.grants().check_new(Class::Modify, &path).map_err(denied)?;
     free(&path)?;
     Ok(path)
+}
+
+/// A name nothing may be given: `pyvenv.cfg` would make its folder a virtual
+/// environment, hiding all of it.
+fn barred(name: &OsStr) -> bool {
+    excluded(Path::new(name)) || name.eq_ignore_ascii_case("pyvenv.cfg")
 }
 
 fn free(path: &Path) -> Result<(), Refusal> {
@@ -156,6 +184,9 @@ fn free(path: &Path) -> Result<(), Refusal> {
 
 fn switch(s: &Scope, branch: &str) -> Result<ToolCall, Refusal> {
     repo(s)?;
+    s.grants()
+        .check(Class::Modify, s.dir())
+        .map_err(|e| Refusal::Missing(format!("changing this folder is not allowed: {e}")))?;
     let branch = valid(s, branch)?;
     let commit = tip(s, &branch)?;
     let head = out(s, &["symbolic-ref", "-q", "HEAD"])
@@ -164,6 +195,9 @@ fn switch(s: &Scope, branch: &str) -> Result<ToolCall, Refusal> {
         .strip_prefix("refs/heads/")
         .ok_or_else(|| Refusal::Missing("HEAD is not on a branch".into()))?
         .to_string();
+    if branch == from_branch {
+        return Err(refused("already on that branch", &branch));
+    }
     let from_commit = tip(s, &from_branch)?;
     Ok(ToolCall::GitSwitch {
         repo: s.dir().into(),

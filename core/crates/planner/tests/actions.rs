@@ -269,3 +269,61 @@ fn restore_rebuilds_this_project_only() {
     let id = f.save(&theirs);
     assert!(why(restore(&id)).contains("of this project"));
 }
+
+#[test]
+fn nothing_may_be_named_pyvenv_cfg() {
+    let f = Fx::new();
+    f.repo();
+    for to in ["pyvenv.cfg", "sub/PyVenv.CFG", "pyvenv.cfg/a"] {
+        let e = why(propose(&f.scope(), &mv("a.txt", to)));
+        assert!(e.contains("excluded"), "{to}: {e}");
+    }
+    let (folder, branch) = ("Pyvenv.cfg".to_string(), "other".to_string());
+    let call = ActionCall::WorktreeAttach { folder, branch };
+    assert!(why(propose(&f.scope(), &call)).contains("excluded"));
+}
+
+#[test]
+fn a_destination_names_the_file() {
+    let f = Fx::new();
+    f.write("dir/notes.txt");
+    for to in ["Documents/", "Documents/.", "a//", "."] {
+        let e = why(propose(&f.scope(), &mv("notes.txt", to)));
+        assert_eq!(
+            e, "cannot be done: give the new path including the file name",
+            "{to}"
+        );
+    }
+}
+
+#[test]
+fn a_switch_needs_modify_and_another_branch() {
+    let f = Fx::new();
+    f.repo();
+    let switch = |s: &Scope, b: &str| {
+        let branch = b.into();
+        why(propose(s, &ActionCall::Switch { branch }))
+    };
+    assert!(switch(&f.scope(), "main").contains("already on that branch"));
+    let read_only = Scope::new(f.grants(&["read"]), &f.dir(), &f.db()).unwrap();
+    let e = switch(&read_only, "other");
+    assert!(
+        e.starts_with("cannot be done: changing this folder is not allowed"),
+        "{e}"
+    );
+}
+
+#[test]
+fn a_restore_that_cannot_rebuild_says_why() {
+    let f = Fx::new();
+    f.repo();
+    let snapshot = f.save(&f.dir());
+    git(&f.dir(), &["switch", "-q", "other"]);
+    fs::write(f.dir().join("untracked"), "x").unwrap();
+    let e = why(propose(&f.scope(), &ActionCall::Restore { snapshot }));
+    assert!(
+        e.starts_with("cannot be done: nothing can be rebuilt"),
+        "{e}"
+    );
+    assert!(e.contains("commit or stash"), "{e}");
+}

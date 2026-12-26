@@ -29,6 +29,9 @@ pub enum Refusal {
     Outside,
     #[error("cannot be read: {0}")]
     Missing(String),
+    /// Why an action is not proposed.
+    #[error("cannot be done: {0}")]
+    Action(String),
 }
 
 #[derive(Debug, thiserror::Error)]
