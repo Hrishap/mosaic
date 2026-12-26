@@ -219,3 +219,31 @@ fn delete_needs_a_person_to_type_yes() {
     let raw = fs::read(db(&f)).unwrap();
     assert!(!raw.windows(6).any(|w| w == b"is due"));
 }
+
+#[test]
+fn without_a_grants_file_the_text_is_erased() {
+    let f = fixture();
+    ok(&f, &["index", "add", "docs"]);
+    let holds = || {
+        let raw = fs::read(db(&f)).unwrap();
+        raw.windows(6).any(|w| w == b"is due")
+    };
+    for args in [&["search", "rent"][..], &["index"]] {
+        assert!(holds());
+        fs::rename(
+            f.home.join(".config/mosaic/grants.toml"),
+            f.home.join("aside"),
+        )
+        .unwrap();
+        let o = mosaic(&f, args);
+        assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+        assert!(err(&o).contains("everything is denied"), "{}", err(&o));
+        assert!(!holds(), "{args:?}");
+        fs::rename(
+            f.home.join("aside"),
+            f.home.join(".config/mosaic/grants.toml"),
+        )
+        .unwrap();
+        ok(&f, &["index"]);
+    }
+}

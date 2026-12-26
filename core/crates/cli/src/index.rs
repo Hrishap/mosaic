@@ -2,6 +2,7 @@
 //! is written to the action ledger.
 
 use crate::{at_terminal, load_grants, quoted, show, under_home, with_flags, Outcome, Terminal};
+use mosaic_broker::grants::Grants;
 use mosaic_broker::{escape, Approver};
 use mosaic_planner::index::{path_beside, Folder, Index, State};
 use std::error::Error;
@@ -125,13 +126,23 @@ pub fn run(db: &Path, grants: &Path, cmd: Option<IndexCmd>, flags: &[(&str, &Pat
     Ok(true)
 }
 
+/// `load_grants`, erasing all indexed text when there is no grants file, as
+/// then nothing is granted.
+fn granted(index: &mut Index, grants: &Path, db: &Path) -> Result<Option<Grants>, Box<dyn Error>> {
+    let loaded = load_grants(grants, db)?;
+    if loaded.is_none() {
+        index.refresh(&Grants::default(), db)?;
+    }
+    Ok(loaded)
+}
+
 /// Refreshes, or rebuilds, then lists folders and exclusions.
 fn list(db: &Path, grants: &Path, rebuild: bool) -> Outcome {
     let Some(mut index) = existing(db)? else {
         say!("{NOTHING}");
         return Ok(true);
     };
-    let Some(g) = load_grants(grants, db)? else {
+    let Some(g) = granted(&mut index, grants, db)? else {
         return Ok(false);
     };
     let folders = if rebuild {
@@ -173,7 +184,7 @@ pub fn search(db: &Path, grants: &Path, words: &[String]) -> Outcome {
         say!("{NOTHING}");
         return Ok(true);
     };
-    let Some(g) = load_grants(grants, db)? else {
+    let Some(g) = granted(&mut index, grants, db)? else {
         return Ok(false);
     };
     let folders = index.refresh(&g, db)?;

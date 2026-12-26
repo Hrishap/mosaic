@@ -485,3 +485,27 @@ fn unreadable_exclusions_stop_the_question() {
     assert!(err(&o).contains("index database"), "{}", err(&o));
     assert!(requests.try_recv().is_err(), "nothing reaches the model");
 }
+
+#[test]
+fn another_ledger_keeps_the_default_exclusions() {
+    let f = fixture(true);
+    fs::write(f.repo.join("diary.txt"), "PRIVATE\n").unwrap();
+    exclude(&f, &f.repo.join("diary.txt"));
+    let other = f.home.join("other/ledger.db");
+    let flags = ["--ledger", other.to_str().unwrap()];
+    let (server, requests) = fake(vec![
+        calls("read_file", serde_json::json!({"path": "diary.txt"})),
+        says("done"),
+    ]);
+    let o = ask(&f, &server, &flags);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(out(&o).contains("excluded: diary.txt"), "{}", out(&o));
+    requests.recv().unwrap();
+    assert!(!requests.recv().unwrap().contains("PRIVATE"));
+
+    exclude(&f, &f.home);
+    let (server, requests) = fake(vec![says("done")]);
+    let o = ask(&f, &server, &flags);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(requests.try_recv().is_err(), "nothing reaches the model");
+}

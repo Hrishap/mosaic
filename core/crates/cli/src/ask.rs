@@ -1,7 +1,7 @@
 //! `mosaic ask`: a local model reads the folder and answers. Changes it asks for run only
 //! after `yes`, as with `apply`.
 
-use crate::{load_grants, open_ledger, run_approved, Outcome, BUSY};
+use crate::{load_grants, open_ledger, run_approved, under_home, Outcome, BUSY, DEFAULT_LEDGER};
 use mosaic_broker::{escape, Broker};
 use mosaic_executor::Executor;
 use mosaic_model::Ollama;
@@ -34,7 +34,13 @@ pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome
     };
     let mut scope = Scope::new(g, &a.dir, db)?;
     // Unreadable exclusions stop the question: nothing may be read without them.
-    scope.exclude(index::exclusions(&index::path_beside(db))?);
+    // The default ledger's too: a plain `mosaic index exclude` puts them there.
+    for db in [Some(db.to_path_buf()), under_home(DEFAULT_LEDGER)]
+        .into_iter()
+        .flatten()
+    {
+        scope.exclude(index::exclusions(&index::path_beside(&db))?);
+    }
     // An excluded folder would still show its branch and log.
     if scope.resolve(scope.dir()).is_err() {
         return Err(ScopeError::Excluded(scope.dir().to_path_buf()).into());
