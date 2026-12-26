@@ -6,8 +6,23 @@ cd "$(dirname "$0")/.."
 cargo build --quiet -p mosaic-cli
 mosaic=$(realpath "${CARGO_TARGET_DIR:-target}/debug/mosaic")
 
-# `apply` asks only at a terminal: type "yes" on one made by `script`.
-approve() { echo yes | SHELL=/bin/bash script -qec "$(printf '%q ' "$mosaic" "$@")" /dev/null | tr -d '\r'; }
+# `apply` asks only at a terminal, one made by `script`. Input typed before the
+# question is thrown away, so type "yes" once it shows.
+approve() {
+  rm -f "$tmp/keys" "$tmp/screen"
+  mkfifo "$tmp/keys"
+  SHELL=/bin/bash script -qefc "$(printf '%q ' "$mosaic" "$@")" /dev/null < "$tmp/keys" > "$tmp/screen" &
+  local pid=$!
+  exec 3> "$tmp/keys"
+  until grep -q 'Type yes to approve: ' "$tmp/screen"; do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  echo yes >&3 || true
+  wait "$pid" || { tr -d '\r' < "$tmp/screen"; return 1; }
+  exec 3>&-
+  tr -d '\r' < "$tmp/screen"
+}
 
 tmp=$(realpath "$(mktemp -d)")
 trap 'rm -rf "$tmp"' EXIT
@@ -33,6 +48,8 @@ echo '== disturb: switch branch, delete the linked worktree folder'
 git switch -q other
 rm -rf "$side"
 
+fail() { echo 'demo FAILED' >&2; exit 1; }
+
 state() { git status --porcelain --branch; git worktree list --porcelain; git for-each-ref; }
 state > "$tmp/before"
 
@@ -40,10 +57,10 @@ echo '== plan restore'
 "$mosaic" plan restore S-0001 | tee "$tmp/plan"
 
 state > "$tmp/after"
-grep -qF ': can rebuild: switch other -> main' "$tmp/plan" &&
-  grep -qF ': can rebuild: add worktree on side' "$tmp/plan" &&
-  cmp "$tmp/before" "$tmp/after" && [ ! -e "$side" ] ||
-  { echo 'demo FAILED' >&2; exit 1; }
+grep -qF ': can rebuild: switch other -> main' "$tmp/plan" || fail
+grep -qF ': can rebuild: add worktree on side' "$tmp/plan" || fail
+cmp "$tmp/before" "$tmp/after" || fail
+[ ! -e "$side" ] || fail
 echo 'demo OK: both rebuilds reported, nothing changed'
 
 echo '== apply restore'
@@ -51,13 +68,13 @@ printf "modify = ['%s']\ndestructive = ['%s']\n" "$HOME" "$HOME" >> "$HOME/.conf
 refs() { git status --porcelain --branch; git for-each-ref; }
 refs > "$tmp/before"
 approve apply restore S-0001 | tee "$tmp/apply"
-[ "$(git branch --show-current)" = main ] && [ -e "$side/a.txt" ] ||
-  { echo 'demo FAILED' >&2; exit 1; }
+[ "$(git branch --show-current)" = main ] || fail
+[ -e "$side/a.txt" ] || fail
 
 echo '== undo'
 group=$(sed -n 's/^Undo with: mosaic undo --group \([0-9]*\).*/\1/p' "$tmp/apply")
 "$mosaic" undo --group "$group"
 refs > "$tmp/after"
-cmp "$tmp/before" "$tmp/after" && [ ! -e "$side" ] ||
-  { echo 'demo FAILED' >&2; exit 1; }
+cmp "$tmp/before" "$tmp/after" || fail
+[ ! -e "$side" ] || fail
 echo 'demo OK: restored, then undone'

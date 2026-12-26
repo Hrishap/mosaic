@@ -14,8 +14,9 @@ use mosaic_workspace::{steps, SnapId};
 use std::error::Error;
 use std::ffi::OsString;
 use std::fs::{self, File, TryLockError};
-use std::io::{BufRead, IsTerminal, Write};
+use std::io::{BufRead, ErrorKind, IsTerminal, Read, Write};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -60,7 +61,7 @@ enum Cmd {
     /// Save or list what a Git project looked like
     #[command(subcommand)]
     Snapshot(snapshot::SnapshotCmd),
-    /// Answer a question about a folder. Reads only
+    /// Answer a question, or propose changes that need your yes
     Ask(ask::Ask),
     /// List recorded actions
     History,
@@ -168,20 +169,19 @@ fn run(cli: Cli) -> Outcome {
     ];
     let db = path_or(cli.ledger, DEFAULT_LEDGER)?;
     let grants = path_or(cli.grants, DEFAULT_GRANTS)?;
+    // For the undo hint of whatever runs changes.
+    let given: Vec<(&str, &Path)> = flags
+        .into_iter()
+        .zip([&db, &grants])
+        .filter(|((_, given), _)| *given)
+        .map(|((flag, _), p)| (flag, p.as_path()))
+        .collect();
     match cli.command {
         Cmd::Grants => show_grants(&grants),
         Cmd::Plan(job) => plan(&db, &grants, job),
-        Cmd::Apply(job) => {
-            let given: Vec<(&str, &Path)> = flags
-                .into_iter()
-                .zip([&db, &grants])
-                .filter(|((_, given), _)| *given)
-                .map(|((flag, _), p)| (flag, p.as_path()))
-                .collect();
-            apply(&db, &grants, job, &given)
-        }
+        Cmd::Apply(job) => apply(&db, &grants, job, &given),
         Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),
-        Cmd::Ask(a) => ask::run(&db, &grants, a),
+        Cmd::Ask(a) => ask::run(&db, &grants, a, &given),
         Cmd::History => history(&db),
         Cmd::Undo(t) => undo(&db, &grants, t),
     }
@@ -312,11 +312,39 @@ fn plan(db: &Path, grants: &Path, job: Job) -> Outcome {
     }
 }
 
+/// Throws away what was typed before the question, so that it cannot answer it.
+/// Opened anew: stdin's own flags are shared with the shell and stay as they are.
+// shortcut: a line typed without Enter stays in the terminal's line buffer and
+// joins the answer; flushing that needs tcflush, so `libc` or `rustix`.
+fn drain_stdin() -> std::io::Result<()> {
+    const O_NONBLOCK: i32 = 0o4000;
+    let mut input = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(O_NONBLOCK)
+        .open("/proc/self/fd/0")?;
+    let mut buf = [0; 1024];
+    loop {
+        match input.read(&mut buf) {
+            // End of input typed ahead, or the terminal has gone.
+            Ok(0) => return Err(ErrorKind::UnexpectedEof.into()),
+            Ok(_) => {}
+            Err(e) if e.kind() == ErrorKind::WouldBlock => return Ok(()),
+            Err(e) if e.kind() == ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 /// Asks on the terminal. Only the exact word `yes` approves.
 struct Terminal;
 
 impl Approver for Terminal {
     fn approve(&mut self, prompt: &str) -> bool {
+        // Before the prompt, so that nothing typed in reply to it is lost.
+        if let Err(e) = drain_stdin() {
+            complain!("mosaic: cannot clear what was typed early: {e}");
+            return false;
+        }
         // A prompt that cannot be shown is not approved.
         let mut out = std::io::stdout();
         if write!(out, "{prompt}Type yes to approve: ")

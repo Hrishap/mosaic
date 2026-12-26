@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "snapshot_restore v1",
+  "description": "Restore the working folder from a snapshot.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "snapshot_restore" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "snapshot": { "type": "string", "minLength": 1, "description": "Snapshot id." }
+      },
+      "required": ["snapshot"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

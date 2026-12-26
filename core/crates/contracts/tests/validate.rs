@@ -1,5 +1,6 @@
 use mosaic_contracts::{
-    parse, parse_read, read_tool, Class, ContractError, ReadCall, ToolCall, READ_TOOLS,
+    action_tool, parse, parse_action, parse_read, read_tool, ActionCall, Class, ContractError,
+    ReadCall, ToolCall, ACTION_TOOLS, READ_TOOLS,
 };
 use serde_json::{json, Value};
 use std::ffi::OsString;
@@ -190,5 +191,57 @@ fn every_read_tool_parses_and_describes_itself() {
             .collect::<serde_json::Map<_, _>>()
             .into();
         parse_read(name, &call).unwrap();
+    }
+}
+
+#[test]
+fn action_calls_parse() {
+    assert_eq!(
+        parse_action("files_move", &json!({"from": "a", "to": "b"})).unwrap(),
+        ActionCall::Move {
+            from: "a".into(),
+            to: "b".into()
+        }
+    );
+    assert!(matches!(
+        parse_action("files_delete", &json!({})),
+        Err(ContractError::UnknownTool(_))
+    ));
+    for name in ACTION_TOOLS {
+        assert!(
+            matches!(
+                parse_action(name, &json!({"x": 1})),
+                Err(ContractError::Invalid(_))
+            ),
+            "{name}"
+        );
+    }
+    for (name, bad) in [
+        ("git_switch", json!({"branch": "a", "commit": "b"})),
+        ("git_switch", json!({"branch": ""})),
+        ("files_move", json!({"from": "a"})),
+    ] {
+        assert!(matches!(
+            parse_action(name, &bad),
+            Err(ContractError::Invalid(_))
+        ));
+    }
+}
+
+#[test]
+fn every_action_tool_parses_and_describes_itself() {
+    for name in ACTION_TOOLS {
+        let (description, args) = action_tool(name);
+        assert!(!description.is_empty());
+        assert_eq!(args["type"], "object", "{name}");
+        // Exactly the required arguments make a valid call.
+        let call: Value = args["required"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|k| (k.as_str().unwrap().to_string(), json!("v")))
+            .collect::<serde_json::Map<_, _>>()
+            .into();
+        parse_action(name, &call).unwrap();
     }
 }

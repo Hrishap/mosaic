@@ -8,7 +8,7 @@ use mosaic_broker::grants::Denied;
 use mosaic_contracts::Class;
 use mosaic_executor::inspect::check_submodules;
 use mosaic_executor::{git, ExecError};
-use mosaic_workspace::{compare, heading, report_text, SnapId, Store};
+use mosaic_workspace::{compare, heading, report_text, Report, SnapId, Store};
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
@@ -222,6 +222,11 @@ pub(crate) fn snapshot_list(s: &Scope) -> Result<Read, Refusal> {
 }
 
 pub(crate) fn restore_report(s: &Scope, snapshot: &str) -> Result<Read, Refusal> {
+    restore(s, snapshot).map(|(read, _)| read)
+}
+
+/// The filtered report of a snapshot of this project, and its text.
+pub(crate) fn restore(s: &Scope, snapshot: &str) -> Result<(Read, Report), Refusal> {
     repo(s)?;
     let id: SnapId = snapshot.parse().map_err(missing)?;
     let stored = match store(s)? {
@@ -247,7 +252,7 @@ pub(crate) fn restore_report(s: &Scope, snapshot: &str) -> Result<Read, Refusal>
             .retain(|(p, _)| !hidden_folder(s, Path::new(&p.folder)));
     }
     report.added.retain(|p| !hidden_folder(s, p));
-    Ok(read(report_text(&report), &id.to_string()))
+    Ok((read(report_text(&report), &id.to_string()), report))
 }
 
 pub(crate) fn excluded_note(n: usize) -> String {
@@ -312,7 +317,7 @@ fn path(bytes: &[u8]) -> &Path {
     Path::new(OsStr::from_bytes(bytes))
 }
 
-fn repo(s: &Scope) -> Result<(), Refusal> {
+pub(crate) fn repo(s: &Scope) -> Result<(), Refusal> {
     if s.is_repo() {
         return Ok(());
     }
@@ -346,7 +351,7 @@ fn run(s: &Scope, args: &[&str]) -> Result<Vec<u8>, Refusal> {
 }
 
 /// Errors can carry names from the repository.
-fn missing(why: impl ToString) -> Refusal {
+pub(crate) fn missing(why: impl ToString) -> Refusal {
     Refusal::Missing(escape(why.to_string().as_bytes()))
 }
 

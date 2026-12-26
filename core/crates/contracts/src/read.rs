@@ -1,7 +1,7 @@
 //! Typed read calls. They change nothing, so they have no wire form or hash.
 
-use crate::{validate, ContractError};
-use serde_json::{json, Value};
+use crate::{description_and_args, validate_args, ContractError};
+use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReadCall {
@@ -49,14 +49,8 @@ fn schema(name: &str) -> Option<&'static str> {
 /// `Value::Null` counts as no arguments.
 pub fn parse_read(name: &str, args: &Value) -> Result<ReadCall, ContractError> {
     let schema = schema(name).ok_or_else(|| ContractError::UnknownTool(name.to_string()))?;
-    let args = if args.is_null() {
-        json!({})
-    } else {
-        args.clone()
-    };
-    let raw = json!({"tool": name, "version": 1, "args": args});
-    validate(schema, &raw)?;
-    let text = |key: &str| raw["args"][key].as_str().expect("validated").to_string();
+    let args = validate_args(schema, name, args)?;
+    let text = |key: &str| args[key].as_str().expect("validated").to_string();
     Ok(match name {
         "list_folder" => ReadCall::ListFolder { path: text("path") },
         "read_file" => ReadCall::ReadFile { path: text("path") },
@@ -77,11 +71,5 @@ pub fn parse_read(name: &str, args: &Value) -> Result<ReadCall, ContractError> {
 ///
 /// Panics if `name` is not in [`READ_TOOLS`].
 pub fn read_tool(name: &str) -> (String, Value) {
-    let text = schema(name).expect("a name from READ_TOOLS");
-    let mut schema: Value = serde_json::from_str(text).expect("embedded schema is JSON");
-    let description = schema["description"]
-        .as_str()
-        .expect("schema has a description")
-        .to_string();
-    (description, schema["properties"]["args"].take())
+    description_and_args(schema(name).expect("a name from READ_TOOLS"))
 }

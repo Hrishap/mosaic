@@ -1,6 +1,9 @@
-//! `mosaic ask`: a local model reads the folder and answers. Nothing is written.
+//! `mosaic ask`: a local model reads the folder and answers. Changes it asks for run only
+//! after `yes`, as with `apply`.
 
-use crate::{escape_lines, load_grants, Outcome};
+use crate::{load_grants, open_ledger, run_approved, Outcome, BUSY};
+use mosaic_broker::{escape, Broker};
+use mosaic_executor::Executor;
 use mosaic_model::Ollama;
 use mosaic_planner::scope::Scope;
 use mosaic_planner::{ask, Limits, Stop};
@@ -23,7 +26,7 @@ pub struct Ask {
     server: SocketAddr,
 }
 
-pub fn run(db: &Path, grants: &Path, a: Ask) -> Outcome {
+pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome {
     // Protects the ledger and the grants file before anything can be read.
     let Some(g) = load_grants(grants, db)? else {
         return Ok(false);
@@ -39,7 +42,12 @@ pub fn run(db: &Path, grants: &Path, a: Ask) -> Outcome {
     )?;
     say!();
     match &out.answer {
-        Some(answer) => say!("{}", escape_lines(answer)),
+        // Marked, so that the model cannot forge the lines the program prints.
+        Some(answer) => {
+            for line in answer.lines() {
+                say!("  | {}", escape(line.as_bytes()));
+            }
+        }
         None => complain!("mosaic: the model gave no answer"),
     }
     if let Some(stop) = out.stopped {
@@ -48,11 +56,10 @@ pub fn run(db: &Path, grants: &Path, a: Ask) -> Outcome {
             Stop::Bytes => "size",
             Stop::Time => "time",
         };
-        let not_read = match out.not_read.as_slice() {
-            [] => String::new(),
-            list => format!(" Not read: {}", list.join(", ")),
-        };
-        say!("Stopped: {limit} limit reached.{not_read}");
+        say!("Stopped: {limit} limit reached.");
+    }
+    if !out.not_read.is_empty() {
+        say!("Not run: {}", out.not_read.join(", "));
     }
     if !out.cut.is_empty() {
         say!("Seen only in part: {}", out.cut.join(", "));
@@ -65,5 +72,25 @@ pub fn run(db: &Path, grants: &Path, a: Ask) -> Outcome {
             say!("  {source}");
         }
     }
-    Ok(out.answer.is_some())
+    if out.actions.is_empty() {
+        // The model may claim a change after a refused call, or after none.
+        say!("Nothing was changed.");
+        return Ok(out.answer.is_some());
+    }
+    // Said by code: the model's answer may claim the changes are done.
+    say!(
+        "{} change(s) proposed. Nothing has changed yet.",
+        out.actions.len()
+    );
+    let store = open_ledger(db)?;
+    if store.lock.is_none() {
+        return Err(BUSY.into());
+    }
+    // Loaded again now that the ledger exists and its real path is known.
+    let Some(g) = load_grants(grants, db)? else {
+        return Ok(false);
+    };
+    let ex = Executor::new(Broker::new(g), store.ledger);
+    let plan = ex.broker().plan(out.actions)?;
+    run_approved(&ex, &plan, flags)
 }

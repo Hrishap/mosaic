@@ -11,7 +11,9 @@ use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
+mod action;
 mod read;
+pub use action::{action_tool, parse_action, ActionCall, ACTION_TOOLS};
 pub use read::{parse_read, read_tool, ReadCall, READ_TOOLS};
 
 /// Identifier shared by all ledger entries of one batch.
@@ -225,4 +227,27 @@ fn validate(schema: &str, raw: &Value) -> Result<(), ContractError> {
     validator
         .validate(raw)
         .map_err(|e| ContractError::Invalid(e.to_string()))
+}
+
+/// Validate a model's arguments for the tool `name` and return them.
+/// `Value::Null` counts as no arguments.
+fn validate_args(schema: &str, name: &str, args: &Value) -> Result<Value, ContractError> {
+    let args = if args.is_null() {
+        json!({})
+    } else {
+        args.clone()
+    };
+    let mut raw = json!({"tool": name, "version": 1, "args": args});
+    validate(schema, &raw)?;
+    Ok(raw["args"].take())
+}
+
+/// (description, JSON Schema of `args`) of an embedded schema file.
+fn description_and_args(schema: &str) -> (String, Value) {
+    let mut schema: Value = serde_json::from_str(schema).expect("embedded schema is JSON");
+    let description = schema["description"]
+        .as_str()
+        .expect("schema has a description")
+        .to_string();
+    (description, schema["properties"]["args"].take())
 }

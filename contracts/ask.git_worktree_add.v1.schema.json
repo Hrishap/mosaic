@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "git_worktree_add v1",
+  "description": "Create a new branch and check it out in a new worktree.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "git_worktree_add" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "folder": { "type": "string", "minLength": 1, "description": "Name of the new folder; it is created beside the repository. A name, not a path." },
+        "branch": { "type": "string", "minLength": 1, "description": "Name of the new branch." }
+      },
+      "required": ["folder", "branch"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

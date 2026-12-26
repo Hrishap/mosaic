@@ -3,7 +3,8 @@
 Track B: a headless Rust core where file actions run only after typed approval,
 are recorded in a ledger, and can be undone. It can also save a snapshot of a Git
 project, report what has changed since and rebuild part of it. A local model can
-answer questions about a folder, reading only. No UI or daemon.
+answer questions about a folder and propose changes, which run only after
+approval. No UI or daemon.
 
 | Crate | Job |
 |---|---|
@@ -13,7 +14,7 @@ answer questions about a folder, reading only. No UI or daemon.
 | `ledger` | SQLite history of every action |
 | `workspace` | Project snapshots, the restore report and the restore steps; reads only |
 | `model` | The model interface and a loopback-only Ollama adapter |
-| `planner` | Answers questions: what may be read, the read tools and a bounded model loop |
+| `planner` | Answers questions: what may be read, the read tools, the changes asked for and a bounded model loop |
 | `cli` | The `mosaic` command |
 
 ## Not yet a security boundary
@@ -31,8 +32,7 @@ answer questions about a folder, reading only. No UI or daemon.
 ## Other limits
 
 - Linux only.
-- The CLI changes things through two jobs, `organise` and `restore`. `git.worktree.add` exists
-  in the library and can appear in history, but no command creates it.
+- The CLI changes things through `organise`, `restore` and what `ask` proposes.
 - `files.move` moves files and symlinks, never folders, never overwrites, and
   refuses to move across filesystems.
 - Undo refuses a file that changed after it was moved, or whose old name is taken.
@@ -94,8 +94,36 @@ A local model answers by reading `DIR` (default: the current folder) through
 read-only tools: files, text search, `git status`, log and diff, and saved
 snapshots. It prints each read, the answer, and the sources, which are listed by
 the program and not by the model. It also says when a read was refused, when a
-result was cut short and when excluded files have changes. Nothing is changed or created. The exit code
-is 1 without an answer.
+result was cut short and when excluded files have changes. When the model queues
+no change, nothing is created, and without an answer the exit code is 1. Lines of
+the answer start with `|`, so they cannot pass for the program's own.
+
+It can also propose five changes:
+
+| Action | What it does |
+|---|---|
+| `files_move` | Moves a file; both ends inside `DIR`, never overwriting |
+| `git_switch` | Switches to an existing branch |
+| `git_worktree_add` | New branch in a new worktree |
+| `git_worktree_attach` | Existing branch in a new worktree |
+| `snapshot_restore` | The same steps as `apply restore` |
+
+Removing a worktree is never offered. A new worktree goes beside the repository
+(a sibling folder), which `modify` must cover, so grant the folder that holds
+both.
+
+The approval plan comes only after the answer (`proposed:` lines appear during
+it), as one plan that runs in order if you type `yes` at a terminal, and stops at
+the first failure. No flag skips the question, and a pipe is refused. Every change
+needs `modify` in the grants file.
+History and `undo --group N` work as with `apply`; undoing an added worktree
+also needs `destructive` on the repository and that worktree (see the rules
+under Snapshots).
+
+    bash tests/demo-ask.sh
+
+moves three PDFs in a throwaway folder and undoes it. It needs the Ollama server
+below already running, and the model's proposal can differ from run to run.
 
 It needs `read` in the grants file:
 
@@ -116,8 +144,9 @@ hard-linked files, and MOSAIC's ledger and grants file.
 Linked worktrees of the repository that the grants file lets it read are
 readable too, even outside `DIR`.
 
-- One question may use 8 rounds of reads, 16 KiB per result, 32 KiB in total and
-  3 minutes. The model's context is 16384 tokens, so more would be cut silently.
+- One question may use 8 rounds, 16 KiB per result, 32 KiB in total and
+  3 minutes. Rounds that only request changes count toward the 8, and change
+  requests count toward the 32 KiB. The model's context is 16384 tokens, so more would be cut silently.
   Answers about large files see only part of them.
 - Names and commit messages are not filtered for secrets.
 - A secret copied into an ordinary file is readable.

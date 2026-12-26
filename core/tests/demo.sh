@@ -6,8 +6,23 @@ cd "$(dirname "$0")/.."
 cargo build --quiet -p mosaic-cli
 mosaic=$(realpath "${CARGO_TARGET_DIR:-target}/debug/mosaic")
 
-# `apply` asks only at a terminal: type "yes" on one made by `script`.
-approve() { echo yes | SHELL=/bin/bash script -qec "$(printf '%q ' "$mosaic" "$@")" /dev/null | tr -d '\r'; }
+# `apply` asks only at a terminal, one made by `script`. Input typed before the
+# question is thrown away, so type "yes" once it shows.
+approve() {
+  rm -f "$tmp/keys" "$tmp/screen"
+  mkfifo "$tmp/keys"
+  SHELL=/bin/bash script -qefc "$(printf '%q ' "$mosaic" "$@")" /dev/null < "$tmp/keys" > "$tmp/screen" &
+  local pid=$!
+  exec 3> "$tmp/keys"
+  until grep -q 'Type yes to approve: ' "$tmp/screen"; do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  echo yes >&3 || true
+  wait "$pid" || { tr -d '\r' < "$tmp/screen"; return 1; }
+  exec 3>&-
+  tr -d '\r' < "$tmp/screen"
+}
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -46,7 +61,8 @@ snapshot | cmp - "$tmp/before"
 echo '== apply (the script types "yes")'
 approve apply organise "$dl" --rules "$tmp/rules.json" | tee "$tmp/apply"
 grep -qx '16 of 16 change(s) done.' "$tmp/apply"
-[ -f "$dl/Documents/PDF/a.pdf" ] && [ ! -e "$dl/a.pdf" ]
+[ -f "$dl/Documents/PDF/a.pdf" ]
+[ ! -e "$dl/a.pdf" ]
 group=$(sed -n 's/^Undo with: mosaic undo --group //p' "$tmp/apply")
 
 echo '== history'
