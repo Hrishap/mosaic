@@ -94,8 +94,13 @@ A local model answers by reading `DIR` (default: the current folder) through
 read-only tools: files, text search, `git status`, log and diff, and saved
 snapshots. It prints each read, the answer, and the sources, which are listed by
 the program and not by the model. It also says when a read was refused, when a
-result was cut short and when excluded files have changes. Nothing is changed or created. The exit code
-is 1 without an answer.
+result was cut short and when excluded files have changes. A question that asks
+for no change creates nothing; its exit code is 1 without an answer.
+
+It can also propose changes: file moves, a branch switch, a new worktree or a
+snapshot restore. They are listed only after the answer, as one plan that runs
+if you type `yes` at a terminal, with the same history and undo as `apply`.
+These need `modify` in the grants file.
 
 It needs `read` in the grants file:
 

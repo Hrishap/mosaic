@@ -1,7 +1,10 @@
+mod common;
+
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::thread;
 use tempfile::TempDir;
@@ -147,7 +150,7 @@ fn a_limit_is_reported_and_is_no_answer() {
     assert_eq!(o.status.code(), Some(1), "{}", err(&o));
     assert!(
         out(&o).ends_with(
-            "\nStopped: round limit reached. Not read: git_diff\nSources:\n  git diff\n"
+            "\nStopped: round limit reached.\nNot run: git_diff\nSources:\n  git diff\n"
         ),
         "{}",
         out(&o)
@@ -217,4 +220,169 @@ fn what_was_not_seen_is_said() {
         "{}",
         out(&o)
     );
+}
+
+fn git(repo: &Path, args: &[&str]) -> String {
+    let o = Command::new("git")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .arg("-C")
+        .arg(repo)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "git {args:?}");
+    String::from_utf8_lossy(&o.stdout).trim().to_string()
+}
+
+/// The fixture with a `modify` grant and two PDFs.
+fn actions_fixture() -> Fx {
+    let f = fixture(true);
+    let all = f.home.to_str().unwrap();
+    let text = format!("[grants]\nread = [{all:?}]\nmodify = [{all:?}]\n");
+    fs::write(f.home.join(".config/mosaic/grants.toml"), text).unwrap();
+    fs::write(f.repo.join("x.pdf"), "x").unwrap();
+    fs::write(f.repo.join("y.pdf"), "y").unwrap();
+    f
+}
+
+fn moves(pairs: &[(&str, &str)]) -> String {
+    let calls: Vec<_> = pairs
+        .iter()
+        .map(|(from, to)| {
+            serde_json::json!({"function": {"name": "files_move", "arguments": {"from": from, "to": to}}})
+        })
+        .collect();
+    serde_json::json!({"message": {"tool_calls": calls}}).to_string()
+}
+
+const PDFS: [(&str, &str); 2] = [("x.pdf", "Documents/x.pdf"), ("y.pdf", "Documents/y.pdf")];
+
+/// `mosaic ask` on a pseudo-terminal, typing `input`.
+fn ask_typing(f: &Fx, replies: Vec<String>, redirect: &str, input: &str) -> Output {
+    let (server, _) = fake(replies);
+    let args = ["ask", "do it", "--server", &server, "--dir"];
+    let mut args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+    args.push(f.repo.as_os_str());
+    common::on_terminal(&f.home, &args, redirect, input)
+}
+
+fn unmoved(f: &Fx) -> bool {
+    f.repo.join("x.pdf").exists()
+        && f.repo.join("y.pdf").exists()
+        && !f.repo.join("Documents").exists()
+}
+
+#[test]
+fn yes_runs_the_changes_and_undo_reverses_them() {
+    let f = actions_fixture();
+    let o = ask_typing(&f, vec![moves(&PDFS), says("Queued.")], "", "yes\n");
+    let text = out(&o);
+    assert_eq!(o.status.code(), Some(0), "{text}");
+    assert!(
+        text.contains("\n2 change(s) proposed. Nothing has changed yet.\n"),
+        "{text}"
+    );
+    assert!(text.contains("2 of 2 change(s) done."), "{text}");
+    assert!(f.repo.join("Documents/x.pdf").exists() && f.repo.join("Documents/y.pdf").exists());
+    let group = text
+        .split("Undo with: mosaic undo --group ")
+        .nth(1)
+        .expect(&text)
+        .split_whitespace()
+        .next()
+        .unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .args(["undo", "--group", group])
+        .env("HOME", &f.home)
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(f.repo.join("x.pdf").exists() && f.repo.join("y.pdf").exists());
+}
+
+#[test]
+fn no_changes_nothing() {
+    let f = actions_fixture();
+    let o = ask_typing(&f, vec![moves(&PDFS), says("Queued.")], "", "no\n");
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(out(&o).contains("the plan was declined"), "{}", out(&o));
+    assert!(unmoved(&f));
+}
+
+#[test]
+fn a_piped_yes_is_not_approval() {
+    let f = actions_fixture();
+    for redirect in ["</dev/null", "| cat"] {
+        let o = ask_typing(&f, vec![moves(&PDFS), says("Queued.")], redirect, "yes\n");
+        assert!(
+            out(&o).contains("approval needs a terminal"),
+            "{redirect}: {}",
+            out(&o)
+        );
+        assert!(unmoved(&f), "{redirect}");
+    }
+}
+
+#[test]
+fn a_model_claiming_it_is_done_is_contradicted() {
+    let f = actions_fixture();
+    let replies = vec![moves(&PDFS), says("Done, I moved them.")];
+    let o = ask_typing(&f, replies, "", "no\n");
+    let text = out(&o);
+    let claim = text.find("Done, I moved them.").expect(&text);
+    let truth = text.find("Nothing has changed yet.").expect(&text);
+    assert!(claim < truth, "{text}");
+    assert!(unmoved(&f));
+}
+
+#[test]
+fn changes_queued_before_a_limit_are_offered_after_what_was_not_run() {
+    let f = actions_fixture();
+    let mut replies = vec![moves(&PDFS)];
+    replies.resize(9, calls("git_diff", serde_json::json!({})));
+    let o = ask_typing(&f, replies, "", "no\n");
+    let text = out(&o);
+    let at = |s: &str| text.find(s).expect(&text);
+    assert!(
+        at("Stopped: round limit reached.") < at("Not run: git_diff"),
+        "{text}"
+    );
+    assert!(
+        at("Not run: git_diff") < at("Type yes to approve"),
+        "{text}"
+    );
+    assert!(unmoved(&f));
+}
+
+#[test]
+fn a_plan_the_broker_refuses_runs_nothing() {
+    let f = actions_fixture();
+    let replies = vec![
+        moves(&[("x.pdf", "b.pdf"), ("x.pdf", "c.pdf")]),
+        says("Queued."),
+    ];
+    let o = ask_typing(&f, replies, "", "yes\n");
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(
+        out(&o).contains("the same source is moved twice"),
+        "{}",
+        out(&o)
+    );
+    assert!(!out(&o).contains("Type yes"), "{}", out(&o));
+    assert!(unmoved(&f) && !f.repo.join("b.pdf").exists());
+}
+
+#[test]
+fn a_switch_with_uncommitted_files_fails_and_keeps_the_branch() {
+    let f = actions_fixture();
+    git(&f.repo, &["branch", "other"]);
+    let replies = vec![
+        calls("git_switch", serde_json::json!({"branch": "other"})),
+        says("Queued."),
+    ];
+    let o = ask_typing(&f, replies, "", "yes\n");
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(out(&o).contains("uncommitted"), "{}", out(&o));
+    assert_eq!(git(&f.repo, &["branch", "--show-current"]), "main");
 }

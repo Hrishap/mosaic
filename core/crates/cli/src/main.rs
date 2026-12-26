@@ -60,7 +60,7 @@ enum Cmd {
     /// Save or list what a Git project looked like
     #[command(subcommand)]
     Snapshot(snapshot::SnapshotCmd),
-    /// Answer a question about a folder. Reads only
+    /// Answer a question, or propose changes that need your yes
     Ask(ask::Ask),
     /// List recorded actions
     History,
@@ -168,20 +168,19 @@ fn run(cli: Cli) -> Outcome {
     ];
     let db = path_or(cli.ledger, DEFAULT_LEDGER)?;
     let grants = path_or(cli.grants, DEFAULT_GRANTS)?;
+    // For the undo hint of whatever runs changes.
+    let given: Vec<(&str, &Path)> = flags
+        .into_iter()
+        .zip([&db, &grants])
+        .filter(|((_, given), _)| *given)
+        .map(|((flag, _), p)| (flag, p.as_path()))
+        .collect();
     match cli.command {
         Cmd::Grants => show_grants(&grants),
         Cmd::Plan(job) => plan(&db, &grants, job),
-        Cmd::Apply(job) => {
-            let given: Vec<(&str, &Path)> = flags
-                .into_iter()
-                .zip([&db, &grants])
-                .filter(|((_, given), _)| *given)
-                .map(|((flag, _), p)| (flag, p.as_path()))
-                .collect();
-            apply(&db, &grants, job, &given)
-        }
+        Cmd::Apply(job) => apply(&db, &grants, job, &given),
         Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),
-        Cmd::Ask(a) => ask::run(&db, &grants, a),
+        Cmd::Ask(a) => ask::run(&db, &grants, a, &given),
         Cmd::History => history(&db),
         Cmd::Undo(t) => undo(&db, &grants, t),
     }
