@@ -50,7 +50,7 @@ pub enum Denied {
     ProtectedUnresolvable(PathBuf),
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Clone, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Roots {
     #[serde(default)]
@@ -74,7 +74,7 @@ struct File {
     grants: Roots,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Grants {
     roots: Roots,
     /// The flag: a missing parent folder is expected and denies nothing else.

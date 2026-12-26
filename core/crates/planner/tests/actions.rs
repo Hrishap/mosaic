@@ -425,3 +425,29 @@ fn new_names_cannot_mislead_the_prompt() {
         assert!(e.contains("mislead"), "{branch:?}: {e}");
     }
 }
+
+#[test]
+fn a_move_cannot_touch_a_user_exclusion() {
+    let f = Fx::new();
+    for name in ["dir/secret.txt", "dir/private/a", "dir/notes.txt"] {
+        f.write(name);
+    }
+    let mut s = f.scope();
+    s.exclude(vec![
+        f.dir().join("secret.txt"),
+        f.dir().join("private"),
+        f.dir().join("later"),
+    ]);
+    for (from, to) in [
+        ("secret.txt", "b"),
+        ("private/a", "b"),
+        ("notes.txt", "private/b"),
+        ("notes.txt", "private/new/b"),
+        ("notes.txt", "later"),
+        ("notes.txt", "later/b"),
+    ] {
+        let got = propose(&s, &mv(from, to));
+        assert!(matches!(got, Err(Refusal::Excluded)), "{from} -> {to}");
+    }
+    assert!(propose(&s, &mv("notes.txt", "b")).is_ok());
+}

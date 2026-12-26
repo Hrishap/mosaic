@@ -18,6 +18,7 @@ pub struct Scope {
     worktrees: Vec<PathBuf>,
     grants: Grants,
     db: PathBuf,
+    excluded: Vec<PathBuf>,
 }
 
 /// Why a path may not be read.
@@ -78,7 +79,20 @@ impl Scope {
             worktrees,
             grants,
             db: db.to_path_buf(),
+            excluded: Vec::new(),
         })
+    }
+
+    /// Also hides each of `paths`, and everything below it. They are matched by
+    /// name, so give them absolute and canonical.
+    pub fn exclude(&mut self, paths: Vec<PathBuf>) {
+        self.excluded.extend(paths);
+    }
+
+    /// Whether the user excluded `path`, an absolute path with no links in it
+    /// except perhaps its last name.
+    pub(crate) fn hides(&self, path: &Path) -> bool {
+        self.excluded.iter().any(|e| path.starts_with(e))
     }
 
     pub fn dir(&self) -> &Path {
@@ -182,6 +196,9 @@ impl Scope {
                 return Err(Refusal::Excluded);
             }
             let next = at.join(part); // "/" replaces, so an absolute target restarts.
+            if self.hides(&next) {
+                return Err(Refusal::Excluded);
+            }
             match fs::read_link(&next) {
                 // The kernel stops at 40 links too, so canonicalising then fails.
                 Ok(target) if links < 40 => {
