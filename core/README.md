@@ -4,7 +4,7 @@ Track B: a headless Rust core where file actions run only after typed approval,
 are recorded in a ledger, and can be undone. It can also save a snapshot of a Git
 project, report what has changed since and rebuild part of it. A local model can
 answer questions about a folder and propose changes, which run only after
-approval. No UI or daemon.
+approval. It can search the text of folders you choose. No UI or daemon.
 
 | Crate | Job |
 |---|---|
@@ -14,7 +14,7 @@ approval. No UI or daemon.
 | `ledger` | SQLite history of every action |
 | `workspace` | Project snapshots, the restore report and the restore steps; reads only |
 | `model` | The model interface and a loopback-only Ollama adapter |
-| `planner` | Answers questions: what may be read, the read tools, the changes asked for and a bounded model loop |
+| `planner` | Answers questions and searches the index: what may be read, the read tools, the changes asked for and a bounded model loop |
 | `cli` | The `mosaic` command |
 
 ## Not yet a security boundary
@@ -155,6 +155,44 @@ readable too, even outside `DIR`.
 - The target of a link with an excluded name is still readable under its own name.
 - `git log` may still name files of a virtual environment that has been removed.
 - The git tools need `--dir` to be the top of the main worktree.
+
+## Index and search
+
+    cargo run --release -p mosaic-cli -- index add DIR       # allow a folder and read it
+    cargo run --release -p mosaic-cli -- search rent receipt
+    cargo run --release -p mosaic-cli -- index               # folders and exclusions
+    cargo run --release -p mosaic-cli -- index remove DIR    # forget it and erase its text
+    cargo run --release -p mosaic-cli -- index exclude PATH  # also applies to `ask`
+    cargo run --release -p mosaic-cli -- index include PATH  # lift your own exclusion
+    cargo run --release -p mosaic-cli -- index rebuild       # read everything again
+    cargo run --release -p mosaic-cli -- index delete        # asks at a terminal
+
+`search` prints the files that hold every word, ignoring case, as
+`path:line: text`: at most 20 files and 3 lines each, and it says when there
+were more. It refreshes first, so changed files are found as they are now; there
+is no background process. It also says how many files could not be
+searched.
+
+- A folder must be inside a `read` grant. `/`, your home folder, any folder
+  holding it and excluded places are refused. Revoking the grant erases its
+  text at the next `search` or `index`.
+- Everything `ask` never reads (above) is never indexed, and you cannot lift
+  that. Your own exclusions add to it, and also stop `ask` reading or moving
+  them inside `--dir`. They match case exactly, also on case-insensitive mounts
+  such as `/mnt/c`.
+- `index remove` keeps text that another added folder also holds. `index delete`
+  keeps your exclusions.
+- Files over 1 MiB, or not UTF-8 text, are skipped and counted. Links are not
+  followed.
+- A copy of the indexed text is kept in `~/.local/share/mosaic/index.db`
+  (beside the ledger, so `--ledger` moves it), readable only by you (mode 0600)
+  and **not encrypted**. What is removed, excluded or deleted is erased from
+  that file; this does not reach backups or old disk blocks.
+- After any file changes, the next search rebuilds the whole index: about 9 to 15 s
+  at 200 MB of text. Meanwhile `ask` and `index exclude` wait for it.
+
+`bash tests/demo-index.sh` runs add, search, exclude and delete on a throwaway
+folder.
 
 ## Setup
 

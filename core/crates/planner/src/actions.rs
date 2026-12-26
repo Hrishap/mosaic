@@ -104,7 +104,7 @@ fn source(s: &Scope, from: &str) -> Result<PathBuf, Refusal> {
     if !path.starts_with(s.dir()) {
         return Err(Refusal::Outside);
     }
-    if excluded(Path::new(name)) {
+    if excluded(Path::new(name)) || s.hides(&path) {
         return Err(Refusal::Excluded);
     }
     let meta = fs::symlink_metadata(&path).map_err(missing)?;
@@ -149,7 +149,7 @@ fn destination(s: &Scope, to: &str, kept: Option<&OsStr>) -> Result<PathBuf, Ref
     if !path.starts_with(s.dir()) {
         return Err(Refusal::Outside);
     }
-    if names.iter().any(|n| barred(n)) {
+    if names.iter().any(|n| barred(n)) || s.hides(&path) {
         return Err(Refusal::Excluded);
     }
     let renamed = usize::from(kept == names.first().copied());

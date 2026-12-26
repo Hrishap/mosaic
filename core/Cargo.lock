@@ -801,6 +801,7 @@ dependencies = [
  "mosaic-executor",
  "mosaic-model",
  "mosaic-workspace",
+ "rusqlite",
  "serde_json",
  "tempfile",
  "thiserror",

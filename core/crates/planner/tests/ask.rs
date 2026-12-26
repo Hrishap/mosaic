@@ -608,3 +608,61 @@ fn no_action_after_the_time_limit() {
     assert_eq!((out.actions.len(), out.stopped), (1, Some(Stop::Time)));
     assert_eq!(out.not_read, ["files_move b.txt d.txt"]);
 }
+
+#[test]
+fn user_exclusions_hold_for_every_read_tool() {
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path().canonicalize().unwrap();
+    let dir = base.join("dir");
+    fs::create_dir_all(dir.join("private")).unwrap();
+    let write = |text: &str| {
+        for name in ["secret.txt", "private/a", "open.txt"] {
+            fs::write(dir.join(name), format!("{text} {name}\n")).unwrap();
+        }
+    };
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    };
+    write("before");
+    git(&["init", "-q"]);
+    git(&["add", "."]);
+    git(&["commit", "-qm", "one"]);
+    write("after");
+    let file = base.join("grants.toml");
+    fs::write(&file, format!("[grants]\nread = [{dir:?}]\n")).unwrap();
+    let grants = Grants::load(&file).unwrap();
+    let mut scope = Scope::new(grants.clone(), &dir, &base.join("l.db")).unwrap();
+    scope.exclude(vec![dir.join("secret.txt"), dir.join("private")]);
+
+    let mut model = fake(vec![
+        call("list_folder", json!({"path": "."})),
+        call("search_text", json!({"query": "after"})),
+        call("git_diff", json!({})),
+        call("git_status", json!({})),
+        text("done"),
+    ]);
+    ask_in(&scope, &mut model);
+    let results = model.results();
+    assert!(results[0].contains("private/ (excluded)"), "{}", results[0]);
+    assert!(
+        results[0].contains("secret.txt (excluded)"),
+        "{}",
+        results[0]
+    );
+    assert!(results[1].contains("after open.txt"), "{}", results[1]);
+    for result in &results[1..] {
+        assert!(!result.contains("after secret"), "{result}");
+        assert!(!result.contains("after private"), "{result}");
+    }
+    for result in &results[2..] {
+        assert!(result.contains("2 excluded files have changes"), "{result}");
+    }
+}

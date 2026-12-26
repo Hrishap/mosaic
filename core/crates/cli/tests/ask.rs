@@ -430,3 +430,82 @@ fn an_answer_cannot_forge_sources_or_a_prompt() {
          Nothing was changed.\n"
     );
 }
+
+/// Keeps `path` out, as `mosaic index exclude` does.
+fn exclude(f: &Fx, path: &Path) {
+    let o = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .args(["index", "exclude"])
+        .arg(path)
+        .env("HOME", &f.home)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", err(&o));
+}
+
+#[test]
+fn a_user_excluded_file_is_not_read() {
+    let f = fixture(true);
+    fs::write(f.repo.join("diary.txt"), "PRIVATE\n").unwrap();
+    exclude(&f, &f.repo.join("diary.txt"));
+    let (server, requests) = fake(vec![
+        calls("read_file", serde_json::json!({"path": "diary.txt"})),
+        says("done"),
+    ]);
+    let o = ask(&f, &server, &[]);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(out(&o).contains("excluded: diary.txt"), "{}", out(&o));
+    requests.recv().unwrap();
+    assert!(!requests.recv().unwrap().contains("PRIVATE"));
+}
+
+#[test]
+fn a_dir_inside_a_user_exclusion_is_refused() {
+    let f = fixture(true);
+    exclude(&f, &f.home);
+    let (server, requests) = fake(vec![says("done")]);
+    let o = ask(&f, &server, &[]);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(err(&o).contains("excluded"), "{}", err(&o));
+    assert!(requests.try_recv().is_err(), "nothing reaches the model");
+}
+
+#[test]
+fn unreadable_exclusions_stop_the_question() {
+    let f = fixture(true);
+    let data = f.home.join(".local/share/mosaic");
+    fs::create_dir_all(&data).unwrap();
+    fs::write(
+        data.join("index.db"),
+        "not a database, whatever it is\n".repeat(9),
+    )
+    .unwrap();
+    let (server, requests) = fake(vec![says("done")]);
+    let o = ask(&f, &server, &[]);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(err(&o).contains("index database"), "{}", err(&o));
+    assert!(requests.try_recv().is_err(), "nothing reaches the model");
+}
+
+#[test]
+fn another_ledger_keeps_the_default_exclusions() {
+    let f = fixture(true);
+    fs::write(f.repo.join("diary.txt"), "PRIVATE\n").unwrap();
+    exclude(&f, &f.repo.join("diary.txt"));
+    let other = f.home.join("other/ledger.db");
+    let flags = ["--ledger", other.to_str().unwrap()];
+    let (server, requests) = fake(vec![
+        calls("read_file", serde_json::json!({"path": "diary.txt"})),
+        says("done"),
+    ]);
+    let o = ask(&f, &server, &flags);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(out(&o).contains("excluded: diary.txt"), "{}", out(&o));
+    requests.recv().unwrap();
+    assert!(!requests.recv().unwrap().contains("PRIVATE"));
+
+    exclude(&f, &f.home);
+    let (server, requests) = fake(vec![says("done")]);
+    let o = ask(&f, &server, &flags);
+    assert_eq!(o.status.code(), Some(1), "{}", out(&o));
+    assert!(requests.try_recv().is_err(), "nothing reaches the model");
+}

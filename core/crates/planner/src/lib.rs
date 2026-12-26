@@ -3,6 +3,7 @@
 
 pub mod actions;
 mod files;
+pub mod index;
 mod repo;
 pub mod scope;
 

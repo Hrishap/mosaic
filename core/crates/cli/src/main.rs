@@ -1,5 +1,5 @@
-//! `mosaic`: plan, approve, run and undo file moves, save project snapshots
-//! and ask a local model about a folder.
+//! `mosaic`: plan, approve, run and undo file moves, save project snapshots,
+//! search allowed folders and ask a local model about a folder.
 //!
 //! Filenames are untrusted: every path and error goes through [`show`] or
 //! [`escape`] before it is printed.
@@ -34,6 +34,7 @@ macro_rules! complain {
 }
 
 mod ask;
+mod index;
 mod snapshot;
 
 /// Organise files, only after you approve, with history and undo.
@@ -63,6 +64,16 @@ enum Cmd {
     Snapshot(snapshot::SnapshotCmd),
     /// Answer a question, or propose changes that need your yes
     Ask(ask::Ask),
+    /// Choose the folders `search` reads; alone, list them
+    Index {
+        #[command(subcommand)]
+        command: Option<index::IndexCmd>,
+    },
+    /// Find words in the indexed folders
+    Search {
+        #[arg(required = true)]
+        words: Vec<String>,
+    },
     /// List recorded actions
     History,
     /// Reverse one action or a whole group
@@ -182,13 +193,15 @@ fn run(cli: Cli) -> Outcome {
         Cmd::Apply(job) => apply(&db, &grants, job, &given),
         Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),
         Cmd::Ask(a) => ask::run(&db, &grants, a, &given),
+        Cmd::Index { command } => index::run(&db, &grants, command, &given),
+        Cmd::Search { words } => index::search(&db, &grants, &words),
         Cmd::History => history(&db),
         Cmd::Undo(t) => undo(&db, &grants, t),
     }
 }
 
-/// Grants with the ledger, its SQLite sidecars and the grants file protected,
-/// both the ones in use and the default ones.
+/// Grants with the ledger, the index, their SQLite sidecars and the grants file
+/// protected, both the ones in use and the default ones.
 /// `None`, already explained, when there is no grants file.
 fn load_grants(path: &Path, db: &Path) -> Result<Option<Grants>, Box<dyn Error>> {
     if matches!(path.try_exists(), Ok(false)) {
@@ -206,13 +219,15 @@ fn load_grants(path: &Path, db: &Path) -> Result<Option<Grants>, Box<dyn Error>>
         .into_iter()
         .flatten()
     {
-        // SQLite puts the sidecars beside the file a symlinked ledger points to.
-        let real = fs::canonicalize(&db).unwrap_or_else(|_| db.clone());
-        for base in [db, real] {
-            for suffix in ["", "-wal", "-shm", "-journal"] {
-                let mut name = OsString::from(&base);
-                name.push(suffix);
-                g.protect_absent_ok(name.into());
+        for file in [mosaic_planner::index::path_beside(&db), db] {
+            // SQLite puts the sidecars beside the file a symlinked database points to.
+            let real = fs::canonicalize(&file).unwrap_or_else(|_| file.clone());
+            for base in [file, real] {
+                for suffix in ["", "-wal", "-shm", "-journal"] {
+                    let mut name = OsString::from(&base);
+                    name.push(suffix);
+                    g.protect_absent_ok(name.into());
+                }
             }
         }
     }
@@ -360,21 +375,32 @@ impl Approver for Terminal {
     }
 }
 
-/// The command that undoes `group`, repeating the file flags `apply` was given.
-fn undo_hint(group: u64, flags: &[(&str, &Path)]) -> String {
-    let mut hint = format!("Undo with: mosaic undo --group {group}");
+/// `p` quoted for a shell. `None`: it has to be escaped for display, so it
+/// cannot also be pasted back.
+fn quoted(p: &Path) -> Option<String> {
+    let p = p.to_str().filter(|p| escape(p.as_bytes()) == *p)?;
+    Some(format!("'{}'", p.replace('\'', r"'\''")))
+}
+
+/// `command`, repeating the file flags this run was given.
+fn with_flags(command: String, flags: &[(&str, &Path)]) -> String {
+    let mut hint = command.clone();
     for (flag, p) in flags {
-        // A path that has to be escaped for display cannot also be pasted back.
-        let Some(p) = p.to_str().filter(|p| escape(p.as_bytes()) == *p) else {
+        let Some(p) = quoted(p) else {
             let names: Vec<&str> = flags.iter().map(|f| f.0).collect();
             return format!(
-                "Undo with: mosaic undo --group {group}\nAlso repeat the same {} as this run.",
+                "{command}\nAlso repeat the same {} as this run.",
                 names.join(" and ")
             );
         };
-        hint.push_str(&format!(" {flag} '{}'", p.replace('\'', r"'\''")));
+        hint.push_str(&format!(" {flag} {p}"));
     }
     hint
+}
+
+/// The command that undoes `group`.
+fn undo_hint(group: u64, flags: &[(&str, &Path)]) -> String {
+    with_flags(format!("Undo with: mosaic undo --group {group}"), flags)
 }
 
 fn apply(db: &Path, grants: &Path, job: Job, flags: &[(&str, &Path)]) -> Outcome {
@@ -411,11 +437,17 @@ fn apply(db: &Path, grants: &Path, job: Job, flags: &[(&str, &Path)]) -> Outcome
     }
 }
 
-fn run_approved(ex: &Executor, plan: &Plan, flags: &[(&str, &Path)]) -> Outcome {
-    // A pipe is not a person. No flag or variable skips this.
-    if !(std::io::stdin().is_terminal() && std::io::stdout().is_terminal()) {
-        return Err("approval needs a terminal; run this yourself, not through a pipe".into());
+/// A pipe is not a person. No flag or variable skips this.
+fn at_terminal() -> Result<(), Box<dyn Error>> {
+    if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
+        Ok(())
+    } else {
+        Err("approval needs a terminal; run this yourself, not through a pipe".into())
     }
+}
+
+fn run_approved(ex: &Executor, plan: &Plan, flags: &[(&str, &Path)]) -> Outcome {
+    at_terminal()?;
     let report = ex.run_plan(plan, &mut Terminal)?;
     say!(
         "{} of {} change(s) done.",

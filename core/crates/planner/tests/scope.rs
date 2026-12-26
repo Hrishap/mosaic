@@ -287,3 +287,33 @@ fn a_repository_that_borrows_objects_is_not_one() {
         assert!(!fx.scope(dir).unwrap().is_repo(), "{dir}");
     }
 }
+
+#[test]
+fn user_exclusions_hide_a_path_and_everything_below() {
+    let fx = Fx::new();
+    for name in ["secret.txt", "private/a", "privately", "notes.txt"] {
+        fx.write(&format!("dir/{name}"));
+    }
+    let dir = fx.base.join("dir");
+    symlink("secret.txt", dir.join("to-secret")).unwrap();
+    symlink("private", dir.join("to-private")).unwrap();
+    let mut scope = fx.scope("dir").unwrap();
+    scope.exclude(vec![dir.join("secret.txt"), dir.join("private")]);
+
+    for name in [
+        "secret.txt",
+        "private",
+        "private/a",
+        "private/not-there",
+        "to-secret",
+        "to-private/a",
+    ] {
+        for path in [PathBuf::from(name), dir.join(name)] {
+            let got = scope.resolve(&path);
+            assert!(matches!(got, Err(Refusal::Excluded)), "{path:?}: {got:?}");
+        }
+    }
+    for name in ["notes.txt", "privately", "."] {
+        assert!(scope.resolve(name).is_ok(), "{name}");
+    }
+}

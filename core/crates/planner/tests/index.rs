@@ -1,0 +1,579 @@
+use mosaic_broker::grants::Grants;
+use mosaic_planner::index::{exclusions, path_beside, Folder, Index, Results, State};
+use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::fs;
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::{symlink, PermissionsExt};
+use std::path::{Path, PathBuf};
+use tempfile::TempDir;
+
+/// A temp home with `docs` in it, and the ledger's folder outside it.
+struct Fx {
+    _tmp: TempDir,
+    home: PathBuf,
+    docs: PathBuf,
+    ledger: PathBuf,
+}
+
+impl Fx {
+    fn new() -> Fx {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().canonicalize().unwrap();
+        let (home, data) = (base.join("home"), base.join("data"));
+        let docs = home.join("docs");
+        fs::create_dir_all(&docs).unwrap();
+        fs::create_dir(&data).unwrap();
+        Fx {
+            _tmp: tmp,
+            home,
+            docs,
+            ledger: data.join("ledger.db"),
+        }
+    }
+    fn write(&self, name: &str, body: impl AsRef<[u8]>) -> PathBuf {
+        let p = self.docs.join(name);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(&p, body).unwrap();
+        p
+    }
+    fn grants(&self, roots: &[&Path]) -> Grants {
+        let list: Vec<String> = roots.iter().map(|r| format!("{r:?}")).collect();
+        let file = self.ledger.with_file_name("grants.toml");
+        fs::write(&file, format!("[grants]\nread = [{}]\n", list.join(","))).unwrap();
+        Grants::load(&file).unwrap()
+    }
+    fn all(&self) -> Grants {
+        self.grants(&[self.home.parent().unwrap()])
+    }
+    fn index(&self) -> Index {
+        Index::open(&path_beside(&self.ledger)).unwrap()
+    }
+    fn add(&self, index: &mut Index) -> Folder {
+        index
+            .add(&self.all(), &self.ledger, &self.home, &self.docs)
+            .unwrap()
+    }
+    fn refresh(&self, index: &mut Index) -> Vec<Folder> {
+        index.refresh(&self.all(), &self.ledger).unwrap()
+    }
+    fn search(&self, index: &mut Index, query: &str) -> Results {
+        index.search(&self.all(), &self.ledger, query).unwrap()
+    }
+    /// Whether `word` is anywhere in the bytes of the index.
+    fn stored(&self, word: &str) -> bool {
+        let db = path_beside(&self.ledger);
+        assert!(!db.with_file_name("index.db-journal").exists());
+        let bytes = fs::read(db).unwrap();
+        bytes.windows(word.len()).any(|w| w == word.as_bytes())
+    }
+}
+
+#[test]
+fn counts_files_and_skips_binary_and_large_ones() {
+    let fx = Fx::new();
+    fx.write("a.txt", "alpha");
+    fx.write("sub/b.txt", "bravo");
+    fx.write("bin", [0u8, 1, 2]);
+    fx.write("big.txt", "x ".repeat(1 << 20));
+    let mut index = fx.index();
+    let folder = fx.add(&mut index);
+    assert_eq!(folder.path, fx.docs);
+    assert_eq!(folder.state, State::UpToDate);
+    assert_eq!((folder.files, folder.skipped), (2, 2));
+    assert!(fx.stored("alpha") && fx.stored("bravo"));
+    // Unchanged files count the same, and adding twice changes nothing.
+    assert_eq!(fx.add(&mut index), folder);
+    assert_eq!(fx.refresh(&mut index), [folder]);
+}
+
+#[test]
+fn a_folder_inside_another_is_counted_in_both() {
+    let fx = Fx::new();
+    fx.write("sub/a.txt", "alpha");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let sub = fx.docs.join("sub");
+    let inner = index.add(&fx.all(), &fx.ledger, &fx.home, &sub).unwrap();
+    assert_eq!(inner.files, 1);
+    assert!(fx.refresh(&mut index).iter().all(|f| f.files == 1));
+    assert!(index.remove(&fx.docs).unwrap());
+    assert_eq!(fx.refresh(&mut index)[0].files, 1);
+    assert!(fx.stored("alpha"));
+}
+
+#[test]
+fn excluded_and_linked_files_are_never_stored() {
+    let fx = Fx::new();
+    fx.write("a.txt", "alpha");
+    fx.write(".env", "qenvword");
+    fx.write("id_rsa", "qkeyword");
+    fx.write("venv/x", "qvenvword");
+    let outside = fx.home.join("outside.txt");
+    fs::write(&outside, "qoutsideword").unwrap();
+    symlink(&outside, fx.docs.join("link")).unwrap();
+    fs::write(fx.home.join("other.txt"), "qhardword").unwrap();
+    fs::hard_link(fx.home.join("other.txt"), fx.docs.join("hard")).unwrap();
+    let folder = fx.add(&mut fx.index());
+    assert_eq!((folder.files, folder.skipped), (1, 0));
+    for word in [
+        "qenvword",
+        "qkeyword",
+        "qvenvword",
+        "qoutsideword",
+        "qhardword",
+    ] {
+        assert!(!fx.stored(word), "{word}");
+    }
+}
+
+#[test]
+fn a_hard_link_or_venv_made_later_erases() {
+    let fx = Fx::new();
+    let a = fx.write("a.txt", "qhardword");
+    fx.write("env/b.txt", "qvenvword");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    fs::hard_link(a, fx.home.join("other")).unwrap();
+    fx.write("env/pyvenv.cfg", "");
+    assert_eq!(fx.refresh(&mut index)[0].files, 0);
+    assert!(!fx.stored("qhardword") && !fx.stored("qvenvword"));
+}
+
+#[test]
+fn removed_excluded_deleted_and_changed_text_is_erased() {
+    let fx = Fx::new();
+    fx.write("keep.txt", "alpha");
+    let gone = fx.write("gone.txt", "qgoneword");
+    let changed = fx.write("changed.txt", "qoldword");
+    fx.write("sub/x.txt", "qexcludedword");
+    let mut index = fx.index();
+    fx.add(&mut index);
+
+    fs::remove_file(gone).unwrap();
+    fs::write(changed, "qnewword and more").unwrap();
+    fx.refresh(&mut index);
+    assert!(!fx.stored("qgoneword") && !fx.stored("qoldword"));
+    assert!(fx.stored("qnewword"));
+
+    // Without a refresh.
+    index.exclude(&fx.docs.join("sub")).unwrap();
+    assert!(!fx.stored("qexcludedword"));
+    assert_eq!(fx.refresh(&mut index)[0].files, 2);
+    assert!(!fx.stored("qexcludedword"));
+
+    assert!(index.remove(&fx.docs).unwrap());
+    assert!(!index.remove(&fx.docs).unwrap());
+    assert!(!fx.stored("alpha") && !fx.stored("qnewword"));
+    assert!(fx.refresh(&mut index).is_empty());
+}
+
+/// Enough words for many index pages, whose first words are also kept as keys.
+/// Every other file is deleted, so that such pages lose their first word and
+/// keep others.
+#[test]
+fn a_large_index_keeps_no_part_of_erased_words() {
+    let fx = Fx::new();
+    let files: Vec<PathBuf> = (0..100)
+        .map(|f| {
+            let body: String = (0..900).map(|i| format!("qz{f:05}w{i:04} ")).collect();
+            fx.write(&format!("{f}.txt"), body)
+        })
+        .collect();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    for path in files.iter().step_by(2) {
+        fs::remove_file(path).unwrap();
+    }
+    fx.refresh(&mut index);
+    let bytes = fs::read(path_beside(&fx.ledger)).unwrap();
+    let found: HashSet<&[u8]> = bytes.windows(8).filter(|w| w.starts_with(b"qz")).collect();
+    let left: Vec<usize> = (0..100)
+        .step_by(2)
+        .filter(|f| found.contains(format!("qz{f:05}w").as_bytes()))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+    assert!(found.contains(&b"qz00001w"[..]));
+}
+
+/// What a changed file costs: its words and their starts go, the rest stay.
+#[test]
+fn a_rewrite_among_many_files_leaves_nothing_of_the_old_text() {
+    let fx = Fx::new();
+    // The index stores a term without the start it shares with the one before,
+    // so one word per file differs early: `m150qr150` is kept as `50qr150`.
+    let body = |tag: &str, f: usize| -> String {
+        let words: String = (0..100).map(|i| format!("{tag}{f:03}w{i:03} ")).collect();
+        words + &format!("m{f:03}{tag}{f:03}")
+    };
+    let files: Vec<PathBuf> = (0..300)
+        .map(|f| fx.write(&format!("{f}.txt"), body("qr", f)))
+        .collect();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    fs::write(&files[150], body("qn", 150)).unwrap();
+    fx.refresh(&mut index);
+    let bytes = fs::read(path_beside(&fx.ledger)).unwrap();
+    let holds = |word: &[u8]| bytes.windows(word.len()).any(|w| w == word);
+    assert!(!holds(b"qr150") && !holds(b"50qr150"));
+    assert!(holds(b"49qr149") && holds(b"50qn150"));
+}
+
+/// A long refresh holds the lock for minutes; `ask` and `index exclude` wait.
+#[test]
+fn another_writer_is_waited_for() {
+    let fx = Fx::new();
+    let db = path_beside(&fx.ledger);
+    let mut index = fx.index();
+    let other = rusqlite::Connection::open(&db).unwrap();
+    other.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    std::thread::scope(|s| {
+        let asked = s.spawn(|| exclusions(&db).map(|_| ()));
+        let excluded = s.spawn(|| index.exclude(&fx.docs.join("x")).map(|_| ()));
+        // Longer than the 5 s that rusqlite waits by default.
+        std::thread::sleep(std::time::Duration::from_secs(7));
+        other.execute_batch("COMMIT").unwrap();
+        asked.join().unwrap().unwrap();
+        excluded.join().unwrap().unwrap();
+    });
+}
+
+#[test]
+fn delete_keeps_exclusions_and_the_file_is_private() {
+    let fx = Fx::new();
+    let db = path_beside(&fx.ledger);
+    assert_eq!(db, fx.ledger.with_file_name("index.db"));
+    assert!(exclusions(&db).unwrap().is_empty());
+    assert!(!db.exists());
+    fx.write("a.txt", "qdeletedword");
+    let mut index = fx.index();
+    let mode = fs::metadata(&db).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    fx.add(&mut index);
+    let kept = index.exclude(&fx.docs.join("private")).unwrap();
+    index.delete().unwrap();
+    assert!(!fx.stored("qdeletedword"));
+    assert!(fx.refresh(&mut index).is_empty());
+    assert_eq!(index.excluded().unwrap(), std::slice::from_ref(&kept));
+    assert_eq!(exclusions(&db).unwrap(), [kept]);
+}
+
+#[test]
+fn exclude_stores_the_resolved_path_and_include_takes_either() {
+    let fx = Fx::new();
+    let real = fx.write("real/a.txt", "qlinkword");
+    let link = fx.home.join("alias");
+    symlink(fx.docs.join("real"), &link).unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    for spelling in [&link, &fx.docs.join("real")] {
+        assert_eq!(index.exclude(&link).unwrap(), fx.docs.join("real"));
+        assert!(!fx.stored("qlinkword"));
+        assert_eq!(fx.refresh(&mut index)[0].files, 0);
+        assert!(index.include(spelling).unwrap());
+        assert!(!index.include(spelling).unwrap());
+        assert_eq!(fx.refresh(&mut index)[0].files, 1);
+    }
+    // One file, and a path that is not there yet.
+    index.exclude(&real).unwrap();
+    assert_eq!(fx.refresh(&mut index)[0].files, 0);
+    let later = fx.docs.join("later");
+    assert_eq!(index.exclude(&later).unwrap(), later);
+    fx.write("later/b.txt", "qlaterword");
+    fx.refresh(&mut index);
+    assert!(!fx.stored("qlaterword"));
+}
+
+#[test]
+fn a_rewrite_keeping_size_and_time_is_reread() {
+    let fx = Fx::new();
+    let a = fx.write("a.txt", "qfirstword");
+    let time = fs::metadata(&a).unwrap().modified().unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    // ctime moves only once the clock has ticked.
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    fs::write(&a, "qotherword").unwrap();
+    let file = fs::File::options().write(true).open(&a).unwrap();
+    file.set_times(fs::FileTimes::new().set_modified(time))
+        .unwrap();
+    fx.refresh(&mut index);
+    assert!(fx.stored("qotherword") && !fx.stored("qfirstword"));
+}
+
+#[test]
+fn rebuild_reads_everything_again() {
+    let fx = Fx::new();
+    fx.write("a.txt", "alpha");
+    fx.write("bin", [0u8]);
+    let mut index = fx.index();
+    let folder = fx.add(&mut index);
+    assert_eq!(index.rebuild(&fx.all(), &fx.ledger).unwrap(), [folder]);
+    assert!(fx.stored("alpha"));
+    let none = index.rebuild(&fx.grants(&[]), &fx.ledger).unwrap();
+    assert_eq!(none[0].state, State::PermissionRequired);
+    assert!(!fx.stored("alpha"));
+}
+
+#[test]
+fn a_folder_that_cannot_be_read_is_reported_and_erased() {
+    let fx = Fx::new();
+    fx.write("a.txt", "qrevokedword");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let folder = index
+        .refresh(&fx.grants(&[]), &fx.ledger)
+        .unwrap()
+        .remove(0);
+    assert_eq!(folder.state, State::PermissionRequired);
+    assert_eq!((folder.files, folder.skipped), (0, 0));
+    assert!(!fx.stored("qrevokedword"));
+
+    assert_eq!(fx.refresh(&mut index)[0].files, 1);
+    let moved = fx.home.join("moved");
+    fs::rename(&fx.docs, &moved).unwrap();
+    assert_eq!(fx.refresh(&mut index)[0].state, State::Unavailable);
+    assert!(!fx.stored("qrevokedword"));
+    // A link in its place is not followed.
+    symlink(&moved, &fx.docs).unwrap();
+    assert_eq!(fx.refresh(&mut index)[0].state, State::Unavailable);
+    assert!(!fx.stored("qrevokedword"));
+    fs::remove_file(&fx.docs).unwrap();
+    assert!(index.remove(&fx.docs).unwrap());
+}
+
+#[test]
+fn add_refuses_what_may_not_be_indexed() {
+    let fx = Fx::new();
+    let file = fx.write("a.txt", "x");
+    fs::create_dir(fx.home.join(".ssh")).unwrap();
+    let mut index = fx.index();
+    let parent = fx.home.parent().unwrap().to_path_buf();
+    let grants = fx.grants(&[Path::new("/")]);
+    let ssh = fx.home.join(".ssh");
+    for folder in [Path::new("/"), &fx.home, &parent, &ssh, &file] {
+        let got = index.add(&grants, &fx.ledger, &fx.home, folder);
+        assert!(got.is_err(), "{folder:?}");
+    }
+    let ungranted = index.add(&fx.grants(&[]), &fx.ledger, &fx.home, &fx.docs);
+    assert!(ungranted.is_err());
+    index.exclude(&fx.docs).unwrap();
+    let excluded = index.add(&grants, &fx.ledger, &fx.home, &fx.docs);
+    assert!(excluded.is_err());
+    assert!(fx.refresh(&mut index).is_empty());
+}
+
+#[test]
+fn a_path_not_there_yet_is_excluded_through_a_link() {
+    let fx = Fx::new();
+    let link = fx.home.join("alias");
+    symlink(&fx.docs, &link).unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let real = fx.docs.join("later/deeper");
+    let spelled = link.join("later/deeper");
+    for spelling in [&spelled, &real] {
+        assert_eq!(index.exclude(&spelled).unwrap(), real);
+        assert!(index.include(spelling).unwrap());
+        assert!(!index.include(spelling).unwrap());
+    }
+    index.exclude(&spelled).unwrap();
+    fx.write("later/deeper/a.txt", "qlaterword");
+    fx.refresh(&mut index);
+    assert!(!fx.stored("qlaterword"));
+    // `..` after a missing name cannot be resolved, so it is refused.
+    assert!(index.exclude(&link.join("nothing/../x")).is_err());
+}
+
+#[test]
+fn what_cannot_be_looked_at_is_counted_as_skipped() {
+    let fx = Fx::new();
+    fx.write("sub/a.txt", "qsealedword");
+    fx.write("sub/.env", "x");
+    fx.write("sub/inner/b.txt", "x");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let sub = fx.docs.join("sub");
+    // Its names can be listed, but nothing in it reached.
+    fs::set_permissions(&sub, fs::Permissions::from_mode(0o444)).unwrap();
+    let folder = fx.refresh(&mut index).remove(0);
+    fs::set_permissions(&sub, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(folder.state, State::UpToDate);
+    assert_eq!((folder.files, folder.skipped), (0, 2));
+    assert!(!fx.stored("qsealedword"));
+}
+
+/// The hit paths below `docs`, in order.
+fn names(fx: &Fx, results: &Results) -> Vec<PathBuf> {
+    let hits = results.hits.iter();
+    hits.map(|h| h.path.strip_prefix(&fx.docs).unwrap().into())
+        .collect()
+}
+
+#[test]
+fn search_needs_all_words_and_shows_the_lines_holding_any() {
+    let fx = Fx::new();
+    fx.write(
+        "a.txt",
+        "Rent is due.\r\nnothing\nparent receipts\nthe RECEIPT, filed",
+    );
+    fx.write("b.txt", "rent only");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let got = fx.search(&mut index, "Rent RECEIPT");
+    assert_eq!(names(&fx, &got), [Path::new("a.txt")]);
+    let lines = [(1, "Rent is due.".into()), (4, "the RECEIPT, filed".into())];
+    assert_eq!(got.hits[0].lines, lines);
+    assert!(!got.more);
+    assert!(fx.search(&mut index, "rent missingword").hits.is_empty());
+}
+
+#[test]
+fn query_text_is_never_fts_syntax() {
+    let fx = Fx::new();
+    fx.write("a.txt", "a b x rent");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    for query in ["NEAR(", "a:b", "-x", "\"rent*", "body:rent"] {
+        let got = index.search(&fx.all(), &fx.ledger, query);
+        assert!(got.is_ok(), "{query}: {:?}", got.err());
+    }
+    // Words, not operators: there is no "or" in the file.
+    assert!(fx.search(&mut index, "rent OR").hits.is_empty());
+    assert_eq!(fx.search(&mut index, "-x").hits.len(), 1);
+    for query in ["", "\"", "*", " - "] {
+        let got = index.search(&fx.all(), &fx.ledger, query);
+        let error = got.err().unwrap().to_string();
+        assert_eq!(error, "nothing to search for", "{query}");
+    }
+}
+
+#[test]
+fn search_stops_at_20_files_3_lines_and_500_characters() {
+    let fx = Fx::new();
+    let long = format!("rent {}", "é".repeat(600));
+    fx.write("00.txt", [long.as_str(); 3].join("\n"));
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let got = fx.search(&mut index, "rent");
+    assert_eq!(got.hits[0].lines.len(), 3);
+    assert_eq!(got.hits[0].lines[0].1.chars().count(), 500);
+    assert!(!got.more);
+    // A fourth line is not shown, and that is said.
+    fx.write("00.txt", "rent\n".repeat(4));
+    fx.refresh(&mut index);
+    let got = fx.search(&mut index, "rent");
+    assert_eq!((got.hits[0].lines.len(), got.more), (3, true));
+
+    for i in 0..20 {
+        fx.write(&format!("{i:02}.txt"), "rent");
+    }
+    fx.refresh(&mut index);
+    let got = fx.search(&mut index, "rent");
+    assert_eq!((got.hits.len(), got.more), (20, false));
+    for i in 20..25 {
+        fx.write(&format!("{i}.txt"), "rent");
+    }
+    fx.refresh(&mut index);
+    let got = fx.search(&mut index, "rent");
+    assert_eq!((got.hits.len(), got.more), (20, true));
+}
+
+#[test]
+fn best_rank_comes_first_and_equal_ranks_go_by_path() {
+    let fx = Fx::new();
+    // Added out of path order, so that row order is not path order.
+    let mut index = fx.index();
+    fx.write("c.txt", "rent and other words");
+    fx.add(&mut index);
+    fx.write("a.txt", "rent and other words");
+    fx.write("z.txt", "rent rent rent");
+    fx.refresh(&mut index);
+    let got = fx.search(&mut index, "rent");
+    let order = ["z.txt", "a.txt", "c.txt"].map(PathBuf::from);
+    assert_eq!(names(&fx, &got), order);
+}
+
+/// FTS5 splits these words at their vowel signs and finds the same letters.
+#[test]
+fn a_file_must_hold_every_word_as_a_whole_token() {
+    let fx = Fx::new();
+    for i in 0..21 {
+        fx.write(&format!("{i:02}.txt"), "कोरिया");
+    }
+    fx.write("rent.txt", "किराया");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let got = fx.search(&mut index, "किराया");
+    assert_eq!(names(&fx, &got), [Path::new("rent.txt")]);
+    assert!(!got.more);
+    // Not the word asked for, but nothing is wrong with the file: it stays.
+    assert_eq!(fx.search(&mut index, "कोरिया").hits.len(), 20);
+}
+
+#[test]
+fn odd_file_names_are_returned_as_they_are() {
+    let fx = Fx::new();
+    let path = fx.docs.join(OsStr::from_bytes(b"a\nb\xff.txt"));
+    fs::write(&path, "rent").unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    assert_eq!(fx.search(&mut index, "rent").hits[0].path, path);
+}
+
+/// What happens to the file after indexing, with no refresh in between.
+#[test]
+fn a_hit_that_no_longer_passes_is_dropped_and_erased() {
+    type Change = fn(&Fx, &Path, &mut Index);
+    let changes: [(&str, Change); 9] = [
+        // Written past `Index::exclude`, which would erase the row itself.
+        ("excluded", |fx, file, _| {
+            let db = rusqlite::Connection::open(path_beside(&fx.ledger)).unwrap();
+            let folder = file.parent().unwrap().as_os_str().as_bytes();
+            db.execute("INSERT INTO excludes (path) VALUES (?1)", [folder])
+                .unwrap();
+        }),
+        ("hard link", |fx, file, _| {
+            fs::hard_link(file, fx.home.join("other")).unwrap();
+        }),
+        ("link", |fx, file, _| {
+            fs::rename(file, fx.home.join("moved")).unwrap();
+            symlink(fx.home.join("moved"), file).unwrap();
+        }),
+        ("linked folder", |fx, file, _| {
+            let sub = file.parent().unwrap();
+            fs::rename(sub, fx.home.join("moved")).unwrap();
+            symlink(fx.home.join("moved"), sub).unwrap();
+        }),
+        ("venv", |fx, _, _| {
+            fx.write("sub/pyvenv.cfg", "");
+        }),
+        ("changed", |_, file, _| {
+            fs::write(file, "qsecretword, rewritten").unwrap();
+        }),
+        ("deleted", |_, file, _| fs::remove_file(file).unwrap()),
+        ("folder a link", |fx, _, _| {
+            fs::rename(&fx.docs, fx.home.join("moved")).unwrap();
+            symlink(fx.home.join("moved"), &fx.docs).unwrap();
+        }),
+        ("revoked", |fx, _, _| {
+            fx.grants(&[]);
+        }),
+    ];
+    for (what, change) in changes {
+        let fx = Fx::new();
+        let file = fx.write("sub/a.txt", "qsecretword");
+        let mut index = fx.index();
+        fx.add(&mut index);
+        let grants = fx.all();
+        assert_eq!(fx.search(&mut index, "qsecretword").hits.len(), 1);
+        change(&fx, &file, &mut index);
+        let grants = match what {
+            "revoked" => fx.grants(&[]),
+            _ => grants,
+        };
+        let got = index.search(&grants, &fx.ledger, "qsecretword").unwrap();
+        assert!(got.hits.is_empty() && !got.more, "{what}");
+        assert!(!fx.stored("qsecretword"), "{what}");
+    }
+}
