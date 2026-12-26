@@ -1,5 +1,5 @@
-//! Answers questions about a folder with a local model. It reads and collects
-//! requested changes; it never writes.
+//! Answers questions about a folder with a local model. It reads, and collects
+//! the changes asked for as typed tool calls; it never runs them or writes.
 
 pub mod actions;
 mod files;

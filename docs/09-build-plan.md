@@ -22,7 +22,7 @@ A smaller first release is Phases 0 to 2 plus 7: it already shows the whole idea
 |---|---|---|
 | B0 | Spikes in docs/08 | Written result for each: works, works with limits, or rejected |
 | B1 | Theme, Spine, decoration, launcher in a VM | Daily-usable session; stock fallback |
-| B2 | Workspaces, broker, ledger, search | "Prepare my workspace" and "organise this folder" work on real files in a test account. Slice order: 1 trust core (done: broker, ledger, `files.move`, `git.worktree`, CLI, [core/](../core/README.md)), 2 workspace engine (done), 3 AI planner and local model, 4 indexer and search, 5 project bootstrap |
+| B2 | Workspaces, broker, ledger, search | "Prepare my workspace" and "organise this folder" work on real files in a test account. Slice order: 1 trust core (done: broker, ledger, `files.move`, `git.worktree`, CLI, [core/](../core/README.md)), 2 workspace engine (done), 3 AI planner and local model (done), 4 indexer and search, 5 project bootstrap |
 | B3 | Local model, privacy controls | AI-off and offline modes verified |
 | B4 | Image build, install guide | Someone else can boot it from your download and instructions |
 
