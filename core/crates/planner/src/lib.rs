@@ -32,6 +32,8 @@ const LIMIT_REACHED: &str =
 const PER_REPLY: usize = 16;
 /// Action requests taken, and tool calls queued, for one question.
 const ACTIONS: usize = 100;
+/// Characters of an action's refusal that go back to the model.
+const REASON: usize = 150;
 /// Characters of model-supplied text that are ever repeated.
 const ECHO: usize = 500;
 
@@ -102,6 +104,8 @@ pub fn ask(
     ];
     let mut out = Outcome::default();
     let (mut rounds, mut used, mut asked, mut got_any) = (0, 0, 0, false);
+    // Bytes the actions added to the conversation; `used` is the reads'.
+    let mut acted = 0;
     loop {
         if out.stopped.is_none() && rounds == limits.rounds {
             out.stopped = Some(Stop::Rounds);
@@ -155,23 +159,40 @@ pub fn ask(
             text: String::new(),
             calls: calls.iter().map(repeated).collect(),
         });
+        // The actions overfilled the context: no more model calls.
+        let mut full = false;
         for call in &calls {
+            if full {
+                out.not_read.push(label(call));
+                continue;
+            }
             if out.stopped.is_none() {
-                if used >= limits.total {
+                if used + acted >= limits.total {
                     out.stopped = Some(Stop::Bytes);
                 } else if Instant::now() >= deadline {
                     out.stopped = Some(Stop::Time);
                 }
             }
-            // Actions do not use the read limits, only the clock.
-            let content = if is_action(call) && Instant::now() < deadline {
-                let (content, queued) = queue(scope, call, limits, &mut out.actions, progress);
-                match queued {
-                    Some(true) => got_any = true,
-                    Some(false) => {}
-                    None => out.not_read.push(label(call)),
+            let content = if is_action(call) {
+                if out.stopped == Some(Stop::Time) || Instant::now() >= deadline {
+                    out.stopped = Some(Stop::Time);
+                    out.not_read.push(label(call));
+                    "not queued: a limit was reached".into()
+                } else {
+                    let (content, queued) = queue(scope, call, limits, &mut out.actions, progress);
+                    match queued {
+                        Some(true) => got_any = true,
+                        Some(false) => {}
+                        None => out.not_read.push(label(call)),
+                    }
+                    let sent = repeated(call);
+                    acted += sent.name.len() + sent.args.to_string().len() + content.len();
+                    if used + acted > limits.total {
+                        full = true;
+                        out.stopped.get_or_insert(Stop::Bytes);
+                    }
+                    content
                 }
-                content
             } else if out.stopped.is_some() {
                 out.not_read.push(label(call));
                 "not read: a limit was reached".into()
@@ -203,7 +224,7 @@ pub fn ask(
                     Err(bad_call) => failed(bad_call),
                 };
                 read.cap(limits.per_result);
-                let room = limits.total.saturating_sub(used);
+                let room = limits.total.saturating_sub(used + acted);
                 if read.content.len() > room {
                     out.stopped = Some(Stop::Bytes);
                     read.cap(room);
@@ -228,7 +249,7 @@ pub fn ask(
             });
         }
         out.not_read.extend(dropped);
-        if out.stopped == Some(Stop::Time) {
+        if full || out.stopped == Some(Stop::Time) {
             return Ok(out);
         }
     }
@@ -253,8 +274,20 @@ fn queue(
     let proposal = match proposal {
         Ok(proposal) => proposal,
         Err(why) => {
-            progress(&refused(call, &why));
-            return (short(&why), Some(false));
+            // Only a restore's own report is shown as lines: other reasons hold
+            // model text, which could forge lines.
+            let report = why
+                .strip_prefix("cannot be done: nothing can be rebuilt:\n")
+                .filter(|_| call.name == "snapshot_restore");
+            match report {
+                Some(report) => {
+                    progress(&refused(call, "nothing can be rebuilt"));
+                    let lines: Vec<String> = report.lines().map(|l| escape(l.as_bytes())).collect();
+                    progress(&capped(lines.join("\n"), limits));
+                }
+                None => progress(&refused(call, &why)),
+            }
+            return (why.chars().take(REASON).collect(), Some(false));
         }
     };
     let mut new = proposal.calls;
@@ -266,17 +299,22 @@ fn queue(
     actions.append(&mut new);
     progress(&format!("proposed: {}", label(call)));
     if let Some(note) = proposal.note {
-        let mut note = Read {
-            content: note,
-            ..Read::default()
-        };
-        note.cap(limits.per_result);
-        progress(&note.content);
+        progress(&capped(note, limits));
     }
     (
         "queued for approval; nothing has changed yet".into(),
         Some(true),
     )
+}
+
+/// A report for the terminal, cut to the result limit.
+fn capped(content: String, limits: &Limits) -> String {
+    let mut read = Read {
+        content,
+        ..Read::default()
+    };
+    read.cap(limits.per_result);
+    read.content
 }
 
 fn short(text: &str) -> String {

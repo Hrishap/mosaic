@@ -303,6 +303,8 @@ fn actions_have_their_own_cap() {
     };
     let (out, results) = many(40);
     assert_eq!((out.actions.len(), results), (40, 40));
+    assert_eq!(out.answer.as_deref(), Some("x"));
+    assert_eq!(out.stopped, None);
     assert!(out.not_read.is_empty());
     let (out, results) = many(120);
     assert_eq!((out.actions.len(), results), (100, 100));
@@ -538,4 +540,71 @@ fn a_refused_call_is_not_called_a_read() {
         assert!(line.starts_with(start) && line.ends_with(')'), "{line}");
         assert!(line.len() < 520 && !line.contains('\u{1b}'), "{line}");
     }
+}
+
+#[test]
+fn refused_actions_fill_the_history() {
+    let (_tmp, scope) = folder();
+    let long = "x".repeat(400);
+    let calls = (0..100).map(|_| mv(&long, "c.txt")).collect();
+    let mut model = fake(vec![Reply::Tools(calls), text("never asked")]);
+    let out = ask_in(&scope, &mut model).0;
+    assert_eq!(model.calls.len(), 1);
+    assert_eq!((out.stopped, out.answer), (Some(Stop::Bytes), None));
+    assert!(out.actions.is_empty() && !out.not_read.is_empty());
+    assert!(out.not_read.len() < 100);
+}
+
+#[test]
+fn a_refusal_sent_back_is_short() {
+    let (_tmp, scope) = folder();
+    let key = "x".repeat(400);
+    let mut model = fake(vec![
+        call(
+            "files_move",
+            json!({ "from": "a.txt", "to": "c.txt", key: 1 }),
+        ),
+        text("x"),
+    ]);
+    ask_in(&scope, &mut model);
+    assert!(model.results()[0].chars().count() <= 150);
+}
+
+#[test]
+fn reads_and_moves_share_the_total() {
+    let (_tmp, scope) = folder();
+    let calls = (0..40)
+        .map(|i| {
+            fs::write(scope.dir().join(format!("f{i}")), "").unwrap();
+            mv(&format!("f{i}"), &format!("g{i}"))
+        })
+        .collect();
+    let mut model = fake(vec![read("b.txt"), Reply::Tools(calls), text("never")]);
+    let limits = Limits {
+        total: 600,
+        ..Limits::default()
+    };
+    let out = ask(&mut model, &scope, "?", &limits, &mut |_| {}).unwrap();
+    assert_eq!(model.calls.len(), 2);
+    assert_eq!(out.stopped, Some(Stop::Bytes));
+    let queued = out.actions.len();
+    assert!(queued > 1 && queued < 40, "{queued}");
+    assert_eq!(out.not_read.len(), 40 - queued);
+}
+
+#[test]
+fn no_action_after_the_time_limit() {
+    let (_tmp, scope) = folder();
+    let calls = vec![mv("a.txt", "c.txt"), mv("b.txt", "d.txt")];
+    let mut model = fake(vec![Reply::Tools(calls), text("never")]);
+    let limits = Limits {
+        time: Duration::from_millis(500),
+        ..Limits::default()
+    };
+    let out = ask(&mut model, &scope, "?", &limits, &mut |_| {
+        std::thread::sleep(Duration::from_millis(600))
+    })
+    .unwrap();
+    assert_eq!((out.actions.len(), out.stopped), (1, Some(Stop::Time)));
+    assert_eq!(out.not_read, ["files_move b.txt d.txt"]);
 }

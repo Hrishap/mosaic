@@ -1,12 +1,15 @@
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::{ActionCall, ToolCall};
+use mosaic_model::{Message, Model, ModelError, Reply, ToolDef, ToolRequest};
 use mosaic_planner::actions::{propose, Proposal};
 use mosaic_planner::scope::{Refusal, Scope};
+use mosaic_planner::{ask, Limits};
 use mosaic_workspace::{capture, Store};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 use tempfile::TempDir;
 
 struct Fx {
@@ -326,4 +329,44 @@ fn a_restore_that_cannot_rebuild_says_why() {
         "{e}"
     );
     assert!(e.contains("commit or stash"), "{e}");
+}
+
+#[test]
+fn a_refused_restore_reaches_the_terminal_in_lines() {
+    struct Once(Option<Reply>);
+    impl Model for Once {
+        fn next(&mut self, _: &[Message], _: &[ToolDef], _: Duration) -> Result<Reply, ModelError> {
+            Ok(self.0.take().unwrap_or_else(|| Reply::Text("x".into())))
+        }
+    }
+    let f = Fx::new();
+    f.repo();
+    git(
+        &f.dir(),
+        &["worktree", "add", "-q", "../second", "-b", "b2"],
+    );
+    let snapshot = f.save(&f.dir());
+    fs::write(f.dir().join("../second/untracked"), "x").unwrap();
+    git(&f.dir(), &["switch", "-q", "other"]);
+    fs::write(f.dir().join("untracked"), "x").unwrap();
+    let mut model = Once(Some(Reply::Tools(vec![ToolRequest {
+        name: "snapshot_restore".into(),
+        args: serde_json::json!({ "snapshot": snapshot }),
+    }])));
+    let mut lines = Vec::new();
+    let out = ask(&mut model, &f.scope(), "?", &Limits::default(), &mut |l| {
+        lines.push(l.to_string())
+    })
+    .unwrap();
+    assert!(out.actions.is_empty());
+    assert!(
+        lines[0].starts_with("refused: snapshot_restore"),
+        "{lines:?}"
+    );
+    assert!(!lines.concat().contains("\\x0a"), "{lines:?}");
+    let report = &lines[1];
+    assert!(
+        report.contains('\n') && report.contains("commit or stash"),
+        "{report}"
+    );
 }
