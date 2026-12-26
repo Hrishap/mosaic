@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "files_move v1",
+  "description": "Move or rename one file.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "files_move" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "from": { "type": "string", "minLength": 1, "description": "Path relative to the working folder." },
+        "to": { "type": "string", "minLength": 1, "description": "New path of the file, including its file name." }
+      },
+      "required": ["from", "to"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "git_switch v1",
+  "description": "Switch the working folder to an existing branch.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "git_switch" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "branch": { "type": "string", "minLength": 1, "description": "Branch name." }
+      },
+      "required": ["branch"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}
