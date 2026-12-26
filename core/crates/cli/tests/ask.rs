@@ -188,10 +188,8 @@ fn the_ledger_is_never_read() {
 #[test]
 fn no_server_names_the_fix() {
     let f = fixture(true);
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let server = listener.local_addr().unwrap().to_string();
-    drop(listener);
-    let o = ask(&f, &server, &[]);
+    // Not a freed ephemeral port: another test's fake server could be given it.
+    let o = ask(&f, "127.0.0.1:1", &[]);
     assert_eq!(o.status.code(), Some(1));
     assert!(err(&o).contains("ollama serve"), "{}", err(&o));
 }
