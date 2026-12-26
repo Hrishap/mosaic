@@ -2,7 +2,7 @@
 //! text, so whatever leaves the index is erased from the file, not only unlisted.
 
 use crate::files::{self, SEARCH_FILE_CAP};
-use crate::scope::{Scope, ScopeError};
+use crate::scope::{Refusal, Scope, ScopeError};
 use mosaic_broker::escape;
 use mosaic_broker::grants::{Denied, Grants};
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
@@ -161,7 +161,7 @@ impl Index {
     /// Returns what was stored.
     pub fn exclude(&mut self, path: &Path) -> Result<PathBuf, IndexError> {
         // The resolved form, as `Scope` compares resolved paths.
-        let stored = spellings(path)?.remove(0);
+        let stored = resolved(path)?;
         let tx = write(&self.db)?;
         tx.execute(
             "INSERT OR IGNORE INTO excludes (path) VALUES (?1)",
@@ -275,11 +275,16 @@ fn walk(
     let mut todo = vec![scope.dir().to_path_buf()];
     while let Some(dir) = todo.pop() {
         // Excluded, a virtual environment or gone: nothing below it is seen.
-        if !scope.resolve(&dir).is_ok_and(|p| p == dir) {
-            if dir == scope.dir() {
-                folder.state = State::Failed("this folder is excluded".into());
+        match scope.resolve(&dir) {
+            Ok(p) if p == dir => {}
+            refused => {
+                if dir == scope.dir() {
+                    folder.state = State::Failed("this folder is excluded".into());
+                } else if matches!(refused, Err(Refusal::Missing(_))) {
+                    folder.skipped += 1;
+                }
+                continue;
             }
-            continue;
         }
         let entries = match files::entries(&dir) {
             Ok(entries) => entries,
@@ -298,8 +303,17 @@ fn walk(
                 todo.push(path);
                 continue;
             }
-            let Ok(meta) = fs::symlink_metadata(&path) else {
-                continue;
+            let meta = match fs::symlink_metadata(&path) {
+                Ok(meta) => meta,
+                Err(e) => {
+                    // Gone since it was listed, or excluded, is not skipped.
+                    if e.kind() != ErrorKind::NotFound
+                        && !matches!(scope.resolve(&path), Err(Refusal::Excluded))
+                    {
+                        folder.skipped += 1;
+                    }
+                    continue;
+                }
             };
             // Links, special files and files with another name are left out.
             if !meta.is_file() || meta.nlink() > 1 || scope.hides(&path) {
@@ -315,8 +329,14 @@ fn walk(
                 Some(row) if row.stamp == stamp => row.skipped,
                 _ => {
                     // A new or changed file passes every check of a direct read.
-                    if !scope.resolve(&path).is_ok_and(|p| p == path) {
-                        continue;
+                    match scope.resolve(&path) {
+                        Ok(p) if p == path => {}
+                        refused => {
+                            if matches!(refused, Err(Refusal::Missing(_))) {
+                                folder.skipped += 1;
+                            }
+                            continue;
+                        }
                     }
                     // Unreadable: no row, so it is tried again next time.
                     let Ok((text, cut)) = files::text(&path, SEARCH_FILE_CAP) else {
@@ -402,20 +422,47 @@ fn bytes(path: &Path) -> &[u8] {
     path.as_os_str().as_bytes()
 }
 
-/// The resolved form of `path` if it is there, then its absolute form as given.
-fn spellings(path: &Path) -> Result<Vec<PathBuf>, IndexError> {
+/// `path` as given, made absolute. Collected, so that a trailing slash does not
+/// change the stored bytes.
+fn absolute(path: &Path) -> Result<PathBuf, IndexError> {
     let bad = |e| IndexError::Io(path.into(), e);
-    // Collected, so that a trailing slash does not change the stored bytes.
-    let given: PathBuf = std::path::absolute(path)
+    Ok(std::path::absolute(path)
         .map_err(bad)?
         .components()
-        .collect();
-    match path.canonicalize() {
-        Ok(canon) if canon != given => Ok(vec![canon, given]),
-        Ok(_) => Ok(vec![given]),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(vec![given]),
-        Err(e) => Err(bad(e)),
+        .collect())
+}
+
+/// `path` with its nearest existing ancestor resolved and the names that are not
+/// there yet appended. `..` among those is refused.
+fn resolved(path: &Path) -> Result<PathBuf, IndexError> {
+    let bad = |e| IndexError::Io(path.into(), e);
+    let given = absolute(path)?;
+    let mut at = given.as_path();
+    let mut names = Vec::new();
+    loop {
+        match at.canonicalize() {
+            Ok(mut canon) => {
+                canon.extend(names.iter().rev());
+                return Ok(canon);
+            }
+            // A link that leads nowhere is there, and is not passed over.
+            Err(e) if e.kind() == ErrorKind::NotFound && fs::symlink_metadata(at).is_err() => {
+                let (Some(name), Some(parent)) = (at.file_name(), at.parent()) else {
+                    return Err(bad(e));
+                };
+                names.push(name);
+                at = parent;
+            }
+            Err(e) => return Err(bad(e)),
+        }
     }
+}
+
+/// Every form `path` may be stored in: as given, and resolved if it can be.
+fn spellings(path: &Path) -> Result<Vec<PathBuf>, IndexError> {
+    let mut all = vec![absolute(path)?];
+    all.extend(resolved(path).ok().filter(|r| *r != all[0]));
+    Ok(all)
 }
 
 fn state(e: ScopeError) -> State {

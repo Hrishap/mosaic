@@ -315,3 +315,43 @@ fn add_refuses_what_may_not_be_indexed() {
     assert!(excluded.is_err());
     assert!(fx.refresh(&mut index).is_empty());
 }
+
+#[test]
+fn a_path_not_there_yet_is_excluded_through_a_link() {
+    let fx = Fx::new();
+    let link = fx.home.join("alias");
+    symlink(&fx.docs, &link).unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let real = fx.docs.join("later/deeper");
+    let spelled = link.join("later/deeper");
+    for spelling in [&spelled, &real] {
+        assert_eq!(index.exclude(&spelled).unwrap(), real);
+        assert!(index.include(spelling).unwrap());
+        assert!(!index.include(spelling).unwrap());
+    }
+    index.exclude(&spelled).unwrap();
+    fx.write("later/deeper/a.txt", "qlaterword");
+    fx.refresh(&mut index);
+    assert!(!fx.stored("qlaterword"));
+    // `..` after a missing name cannot be resolved, so it is refused.
+    assert!(index.exclude(&link.join("nothing/../x")).is_err());
+}
+
+#[test]
+fn what_cannot_be_looked_at_is_counted_as_skipped() {
+    let fx = Fx::new();
+    fx.write("sub/a.txt", "qsealedword");
+    fx.write("sub/.env", "x");
+    fx.write("sub/inner/b.txt", "x");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let sub = fx.docs.join("sub");
+    // Its names can be listed, but nothing in it reached.
+    fs::set_permissions(&sub, fs::Permissions::from_mode(0o444)).unwrap();
+    let folder = fx.refresh(&mut index).remove(0);
+    fs::set_permissions(&sub, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(folder.state, State::UpToDate);
+    assert_eq!((folder.files, folder.skipped), (0, 2));
+    assert!(!fx.stored("qsealedword"));
+}
