@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 pub(crate) const CAP: usize = 64 * 1024;
-const SEARCH_FILE_CAP: usize = 1024 * 1024;
+pub(crate) const SEARCH_FILE_CAP: usize = 1024 * 1024;
 pub(crate) const CUT: &str = "[cut off]";
 
 /// What a tool gives the model, and the files or folders it came from.
@@ -207,7 +207,7 @@ fn handle(file: &File) -> String {
 }
 
 /// (name, is a real folder) of everything in `dir`, sorted.
-fn entries(dir: &Path) -> Result<Vec<(OsString, bool)>, Refusal> {
+pub(crate) fn entries(dir: &Path) -> Result<Vec<(OsString, bool)>, Refusal> {
     let (file, meta) = open(dir)?;
     if !meta.is_dir() {
         return Err(missing("not a folder"));
@@ -225,7 +225,7 @@ fn entries(dir: &Path) -> Result<Vec<(OsString, bool)>, Refusal> {
 
 /// The first `cap` bytes of a regular file, `None` if they are not text, and
 /// whether there was more.
-fn text(path: &Path, cap: usize) -> Result<(Option<String>, bool), Refusal> {
+pub(crate) fn text(path: &Path, cap: usize) -> Result<(Option<String>, bool), Refusal> {
     let (file, meta) = open(path)?;
     if !meta.is_file() {
         return Err(missing("not a regular file"));

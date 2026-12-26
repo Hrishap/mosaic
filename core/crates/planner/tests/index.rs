@@ -1,0 +1,317 @@
+use mosaic_broker::grants::Grants;
+use mosaic_planner::index::{exclusions, path_beside, Folder, Index, State};
+use std::collections::HashSet;
+use std::fs;
+use std::os::unix::fs::{symlink, PermissionsExt};
+use std::path::{Path, PathBuf};
+use tempfile::TempDir;
+
+/// A temp home with `docs` in it, and the ledger's folder outside it.
+struct Fx {
+    _tmp: TempDir,
+    home: PathBuf,
+    docs: PathBuf,
+    ledger: PathBuf,
+}
+
+impl Fx {
+    fn new() -> Fx {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().canonicalize().unwrap();
+        let (home, data) = (base.join("home"), base.join("data"));
+        let docs = home.join("docs");
+        fs::create_dir_all(&docs).unwrap();
+        fs::create_dir(&data).unwrap();
+        Fx {
+            _tmp: tmp,
+            home,
+            docs,
+            ledger: data.join("ledger.db"),
+        }
+    }
+    fn write(&self, name: &str, body: impl AsRef<[u8]>) -> PathBuf {
+        let p = self.docs.join(name);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(&p, body).unwrap();
+        p
+    }
+    fn grants(&self, roots: &[&Path]) -> Grants {
+        let list: Vec<String> = roots.iter().map(|r| format!("{r:?}")).collect();
+        let file = self.ledger.with_file_name("grants.toml");
+        fs::write(&file, format!("[grants]\nread = [{}]\n", list.join(","))).unwrap();
+        Grants::load(&file).unwrap()
+    }
+    fn all(&self) -> Grants {
+        self.grants(&[self.home.parent().unwrap()])
+    }
+    fn index(&self) -> Index {
+        Index::open(&path_beside(&self.ledger)).unwrap()
+    }
+    fn add(&self, index: &mut Index) -> Folder {
+        index
+            .add(&self.all(), &self.ledger, &self.home, &self.docs)
+            .unwrap()
+    }
+    fn refresh(&self, index: &mut Index) -> Vec<Folder> {
+        index.refresh(&self.all(), &self.ledger).unwrap()
+    }
+    /// Whether `word` is anywhere in the bytes of the index.
+    fn stored(&self, word: &str) -> bool {
+        let db = path_beside(&self.ledger);
+        assert!(!db.with_file_name("index.db-journal").exists());
+        let bytes = fs::read(db).unwrap();
+        bytes.windows(word.len()).any(|w| w == word.as_bytes())
+    }
+}
+
+#[test]
+fn counts_files_and_skips_binary_and_large_ones() {
+    let fx = Fx::new();
+    fx.write("a.txt", "alpha");
+    fx.write("sub/b.txt", "bravo");
+    fx.write("bin", [0u8, 1, 2]);
+    fx.write("big.txt", "x ".repeat(1 << 20));
+    let mut index = fx.index();
+    let folder = fx.add(&mut index);
+    assert_eq!(folder.path, fx.docs);
+    assert_eq!(folder.state, State::UpToDate);
+    assert_eq!((folder.files, folder.skipped), (2, 2));
+    assert!(fx.stored("alpha") && fx.stored("bravo"));
+    // Unchanged files count the same, and adding twice changes nothing.
+    assert_eq!(fx.add(&mut index), folder);
+    assert_eq!(fx.refresh(&mut index), [folder]);
+}
+
+#[test]
+fn a_folder_inside_another_is_counted_in_both() {
+    let fx = Fx::new();
+    fx.write("sub/a.txt", "alpha");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let sub = fx.docs.join("sub");
+    let inner = index.add(&fx.all(), &fx.ledger, &fx.home, &sub).unwrap();
+    assert_eq!(inner.files, 1);
+    assert!(fx.refresh(&mut index).iter().all(|f| f.files == 1));
+    assert!(index.remove(&fx.docs).unwrap());
+    assert_eq!(fx.refresh(&mut index)[0].files, 1);
+    assert!(fx.stored("alpha"));
+}
+
+#[test]
+fn excluded_and_linked_files_are_never_stored() {
+    let fx = Fx::new();
+    fx.write("a.txt", "alpha");
+    fx.write(".env", "qenvword");
+    fx.write("id_rsa", "qkeyword");
+    fx.write("venv/x", "qvenvword");
+    let outside = fx.home.join("outside.txt");
+    fs::write(&outside, "qoutsideword").unwrap();
+    symlink(&outside, fx.docs.join("link")).unwrap();
+    fs::write(fx.home.join("other.txt"), "qhardword").unwrap();
+    fs::hard_link(fx.home.join("other.txt"), fx.docs.join("hard")).unwrap();
+    let folder = fx.add(&mut fx.index());
+    assert_eq!((folder.files, folder.skipped), (1, 0));
+    for word in [
+        "qenvword",
+        "qkeyword",
+        "qvenvword",
+        "qoutsideword",
+        "qhardword",
+    ] {
+        assert!(!fx.stored(word), "{word}");
+    }
+}
+
+#[test]
+fn a_hard_link_or_venv_made_later_erases() {
+    let fx = Fx::new();
+    let a = fx.write("a.txt", "qhardword");
+    fx.write("env/b.txt", "qvenvword");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    fs::hard_link(a, fx.home.join("other")).unwrap();
+    fx.write("env/pyvenv.cfg", "");
+    assert_eq!(fx.refresh(&mut index)[0].files, 0);
+    assert!(!fx.stored("qhardword") && !fx.stored("qvenvword"));
+}
+
+#[test]
+fn removed_excluded_deleted_and_changed_text_is_erased() {
+    let fx = Fx::new();
+    fx.write("keep.txt", "alpha");
+    let gone = fx.write("gone.txt", "qgoneword");
+    let changed = fx.write("changed.txt", "qoldword");
+    fx.write("sub/x.txt", "qexcludedword");
+    let mut index = fx.index();
+    fx.add(&mut index);
+
+    fs::remove_file(gone).unwrap();
+    fs::write(changed, "qnewword and more").unwrap();
+    fx.refresh(&mut index);
+    assert!(!fx.stored("qgoneword") && !fx.stored("qoldword"));
+    assert!(fx.stored("qnewword"));
+
+    // Without a refresh.
+    index.exclude(&fx.docs.join("sub")).unwrap();
+    assert!(!fx.stored("qexcludedword"));
+    assert_eq!(fx.refresh(&mut index)[0].files, 2);
+    assert!(!fx.stored("qexcludedword"));
+
+    assert!(index.remove(&fx.docs).unwrap());
+    assert!(!index.remove(&fx.docs).unwrap());
+    assert!(!fx.stored("alpha") && !fx.stored("qnewword"));
+    assert!(fx.refresh(&mut index).is_empty());
+}
+
+/// Enough words for many index pages, whose first words are also kept as keys.
+/// Every other file is deleted, so that such pages lose their first word and
+/// keep others.
+#[test]
+fn a_large_index_keeps_no_part_of_erased_words() {
+    let fx = Fx::new();
+    let files: Vec<PathBuf> = (0..100)
+        .map(|f| {
+            let body: String = (0..900).map(|i| format!("qz{f:05}w{i:04} ")).collect();
+            fx.write(&format!("{f}.txt"), body)
+        })
+        .collect();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    for path in files.iter().step_by(2) {
+        fs::remove_file(path).unwrap();
+    }
+    fx.refresh(&mut index);
+    let bytes = fs::read(path_beside(&fx.ledger)).unwrap();
+    let found: HashSet<&[u8]> = bytes.windows(8).filter(|w| w.starts_with(b"qz")).collect();
+    let left: Vec<usize> = (0..100)
+        .step_by(2)
+        .filter(|f| found.contains(format!("qz{f:05}w").as_bytes()))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+    assert!(found.contains(&b"qz00001w"[..]));
+}
+
+#[test]
+fn delete_keeps_exclusions_and_the_file_is_private() {
+    let fx = Fx::new();
+    let db = path_beside(&fx.ledger);
+    assert_eq!(db, fx.ledger.with_file_name("index.db"));
+    assert!(exclusions(&db).unwrap().is_empty());
+    assert!(!db.exists());
+    fx.write("a.txt", "qdeletedword");
+    let mut index = fx.index();
+    let mode = fs::metadata(&db).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    fx.add(&mut index);
+    let kept = index.exclude(&fx.docs.join("private")).unwrap();
+    index.delete().unwrap();
+    assert!(!fx.stored("qdeletedword"));
+    assert!(fx.refresh(&mut index).is_empty());
+    assert_eq!(index.excluded().unwrap(), std::slice::from_ref(&kept));
+    assert_eq!(exclusions(&db).unwrap(), [kept]);
+}
+
+#[test]
+fn exclude_stores_the_resolved_path_and_include_takes_either() {
+    let fx = Fx::new();
+    let real = fx.write("real/a.txt", "qlinkword");
+    let link = fx.home.join("alias");
+    symlink(fx.docs.join("real"), &link).unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    for spelling in [&link, &fx.docs.join("real")] {
+        assert_eq!(index.exclude(&link).unwrap(), fx.docs.join("real"));
+        assert!(!fx.stored("qlinkword"));
+        assert_eq!(fx.refresh(&mut index)[0].files, 0);
+        assert!(index.include(spelling).unwrap());
+        assert!(!index.include(spelling).unwrap());
+        assert_eq!(fx.refresh(&mut index)[0].files, 1);
+    }
+    // One file, and a path that is not there yet.
+    index.exclude(&real).unwrap();
+    assert_eq!(fx.refresh(&mut index)[0].files, 0);
+    let later = fx.docs.join("later");
+    assert_eq!(index.exclude(&later).unwrap(), later);
+    fx.write("later/b.txt", "qlaterword");
+    fx.refresh(&mut index);
+    assert!(!fx.stored("qlaterword"));
+}
+
+#[test]
+fn a_rewrite_keeping_size_and_time_is_reread() {
+    let fx = Fx::new();
+    let a = fx.write("a.txt", "qfirstword");
+    let time = fs::metadata(&a).unwrap().modified().unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    // ctime moves only once the clock has ticked.
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    fs::write(&a, "qotherword").unwrap();
+    let file = fs::File::options().write(true).open(&a).unwrap();
+    file.set_times(fs::FileTimes::new().set_modified(time))
+        .unwrap();
+    fx.refresh(&mut index);
+    assert!(fx.stored("qotherword") && !fx.stored("qfirstword"));
+}
+
+#[test]
+fn rebuild_reads_everything_again() {
+    let fx = Fx::new();
+    fx.write("a.txt", "alpha");
+    fx.write("bin", [0u8]);
+    let mut index = fx.index();
+    let folder = fx.add(&mut index);
+    assert_eq!(index.rebuild(&fx.all(), &fx.ledger).unwrap(), [folder]);
+    assert!(fx.stored("alpha"));
+    let none = index.rebuild(&fx.grants(&[]), &fx.ledger).unwrap();
+    assert_eq!(none[0].state, State::PermissionRequired);
+    assert!(!fx.stored("alpha"));
+}
+
+#[test]
+fn a_folder_that_cannot_be_read_is_reported_and_erased() {
+    let fx = Fx::new();
+    fx.write("a.txt", "qrevokedword");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let folder = index
+        .refresh(&fx.grants(&[]), &fx.ledger)
+        .unwrap()
+        .remove(0);
+    assert_eq!(folder.state, State::PermissionRequired);
+    assert_eq!((folder.files, folder.skipped), (0, 0));
+    assert!(!fx.stored("qrevokedword"));
+
+    assert_eq!(fx.refresh(&mut index)[0].files, 1);
+    let moved = fx.home.join("moved");
+    fs::rename(&fx.docs, &moved).unwrap();
+    assert_eq!(fx.refresh(&mut index)[0].state, State::Unavailable);
+    assert!(!fx.stored("qrevokedword"));
+    // A link in its place is not followed.
+    symlink(&moved, &fx.docs).unwrap();
+    assert_eq!(fx.refresh(&mut index)[0].state, State::Unavailable);
+    assert!(!fx.stored("qrevokedword"));
+    fs::remove_file(&fx.docs).unwrap();
+    assert!(index.remove(&fx.docs).unwrap());
+}
+
+#[test]
+fn add_refuses_what_may_not_be_indexed() {
+    let fx = Fx::new();
+    let file = fx.write("a.txt", "x");
+    fs::create_dir(fx.home.join(".ssh")).unwrap();
+    let mut index = fx.index();
+    let parent = fx.home.parent().unwrap().to_path_buf();
+    let grants = fx.grants(&[Path::new("/")]);
+    let ssh = fx.home.join(".ssh");
+    for folder in [Path::new("/"), &fx.home, &parent, &ssh, &file] {
+        let got = index.add(&grants, &fx.ledger, &fx.home, folder);
+        assert!(got.is_err(), "{folder:?}");
+    }
+    let ungranted = index.add(&fx.grants(&[]), &fx.ledger, &fx.home, &fx.docs);
+    assert!(ungranted.is_err());
+    index.exclude(&fx.docs).unwrap();
+    let excluded = index.add(&grants, &fx.ledger, &fx.home, &fx.docs);
+    assert!(excluded.is_err());
+    assert!(fx.refresh(&mut index).is_empty());
+}
