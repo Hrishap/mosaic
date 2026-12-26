@@ -292,6 +292,12 @@ impl Index {
                 erased |= erase(&tx, id)?;
                 continue;
             };
+            // FTS5 also splits at combining marks, so it may match only parts
+            // of a word. Nothing is wrong with such a file: it is not erased.
+            let held: HashSet<String> = words(&body).collect();
+            if !wanted.iter().all(|w| held.contains(w)) {
+                continue;
+            }
             if results.hits.len() == HITS {
                 results.more = true;
                 break;

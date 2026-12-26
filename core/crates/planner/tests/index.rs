@@ -429,15 +429,44 @@ fn search_stops_at_20_files_3_lines_and_500_characters() {
     fx.refresh(&mut index);
     let got = fx.search(&mut index, "rent");
     assert_eq!((got.hits.len(), got.more), (20, false));
-    // Equal rank: by path.
-    let order = names(&fx, &got);
-    assert!(order.windows(2).all(|w| w[0] < w[1]), "{order:?}");
     for i in 20..25 {
         fx.write(&format!("{i}.txt"), "rent");
     }
     fx.refresh(&mut index);
     let got = fx.search(&mut index, "rent");
     assert_eq!((got.hits.len(), got.more), (20, true));
+}
+
+#[test]
+fn best_rank_comes_first_and_equal_ranks_go_by_path() {
+    let fx = Fx::new();
+    // Added out of path order, so that row order is not path order.
+    let mut index = fx.index();
+    fx.write("c.txt", "rent and other words");
+    fx.add(&mut index);
+    fx.write("a.txt", "rent and other words");
+    fx.write("z.txt", "rent rent rent");
+    fx.refresh(&mut index);
+    let got = fx.search(&mut index, "rent");
+    let order = ["z.txt", "a.txt", "c.txt"].map(PathBuf::from);
+    assert_eq!(names(&fx, &got), order);
+}
+
+/// FTS5 splits these words at their vowel signs and finds the same letters.
+#[test]
+fn a_file_must_hold_every_word_as_a_whole_token() {
+    let fx = Fx::new();
+    for i in 0..21 {
+        fx.write(&format!("{i:02}.txt"), "कोरिया");
+    }
+    fx.write("rent.txt", "किराया");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let got = fx.search(&mut index, "किराया");
+    assert_eq!(names(&fx, &got), [Path::new("rent.txt")]);
+    assert!(!got.more);
+    // Not the word asked for, but nothing is wrong with the file: it stays.
+    assert_eq!(fx.search(&mut index, "कोरिया").hits.len(), 20);
 }
 
 #[test]
@@ -455,8 +484,12 @@ fn odd_file_names_are_returned_as_they_are() {
 fn a_hit_that_no_longer_passes_is_dropped_and_erased() {
     type Change = fn(&Fx, &Path, &mut Index);
     let changes: [(&str, Change); 9] = [
-        ("excluded", |_, file, index| {
-            index.exclude(file.parent().unwrap()).unwrap();
+        // Written past `Index::exclude`, which would erase the row itself.
+        ("excluded", |fx, file, _| {
+            let db = rusqlite::Connection::open(path_beside(&fx.ledger)).unwrap();
+            let folder = file.parent().unwrap().as_os_str().as_bytes();
+            db.execute("INSERT INTO excludes (path) VALUES (?1)", [folder])
+                .unwrap();
         }),
         ("hard link", |fx, file, _| {
             fs::hard_link(file, fx.home.join("other")).unwrap();
