@@ -112,9 +112,10 @@ Removing a worktree is never offered. A new worktree goes beside the repository
 (a sibling folder), which `modify` must cover, so grant the folder that holds
 both.
 
-The changes are listed only after the answer, as one plan that runs in order if
-you type `yes` at a terminal, and stops at the first failure. No flag skips the
-question, and a pipe is refused. Every change needs `modify` in the grants file.
+The approval plan comes only after the answer (`proposed:` lines appear during
+it), as one plan that runs in order if you type `yes` at a terminal, and stops at
+the first failure. No flag skips the question, and a pipe is refused. Every change
+needs `modify` in the grants file.
 History and `undo --group N` work as with `apply`; undoing an added worktree
 also needs `destructive` on the repository and that worktree (see the rules
 under Snapshots).
@@ -143,8 +144,9 @@ hard-linked files, and MOSAIC's ledger and grants file.
 Linked worktrees of the repository that the grants file lets it read are
 readable too, even outside `DIR`.
 
-- One question may use 8 rounds of reads, 16 KiB per result, 32 KiB in total and
-  3 minutes. The model's context is 16384 tokens, so more would be cut silently.
+- One question may use 8 rounds, 16 KiB per result, 32 KiB in total and
+  3 minutes. Rounds that only request changes count toward the 8, and change
+  requests count toward the 32 KiB. The model's context is 16384 tokens, so more would be cut silently.
   Answers about large files see only part of them.
 - Names and commit messages are not filtered for secrets.
 - A secret copied into an ordinary file is readable.

@@ -73,6 +73,8 @@ pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome
         }
     }
     if out.actions.is_empty() {
+        // The model may claim a change after a refused call, or after none.
+        say!("Nothing was changed.");
         return Ok(out.answer.is_some());
     }
     // Said by code: the model's answer may claim the changes are done.

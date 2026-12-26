@@ -385,7 +385,7 @@ fn new_names_cannot_mislead_the_prompt() {
         "a\u{3000}b/a.txt".into(),
         long,
     ];
-    for c in "\u{ad}\u{200b}\u{200f}\u{2028}\u{202e}\u{202f}\u{2060}\u{2064}\u{2800}\u{3164}\u{feff}\u{e0000}\u{e007f}".chars() {
+    for c in "\u{ad}\u{200b}\u{200f}\u{2028}\u{202e}\u{202f}\u{2060}\u{2064}\u{2800}\u{3164}\u{feff}\u{e0000}\u{e007f}\u{34f}\u{115f}\u{1160}\u{180e}\u{206a}\u{206f}\u{ffa0}\u{fff9}\u{fffb}".chars() {
         bad.push(format!("a{c}b"));
     }
     for to in &bad {
@@ -415,5 +415,13 @@ fn new_names_cannot_mislead_the_prompt() {
             e.contains("mislead") || e.contains("too long"),
             "{folder:?}: {e}"
         );
+    }
+    for branch in ["a\u{a0}b", "a\u{3000}b", "a\u{200b}b", "a\u{115f}b"] {
+        let add = ActionCall::WorktreeAdd {
+            folder: "side".into(),
+            branch: branch.into(),
+        };
+        let e = why(propose(&s, &add));
+        assert!(e.contains("mislead"), "{branch:?}: {e}");
     }
 }

@@ -40,6 +40,7 @@ fn build(s: &Scope, call: &ActionCall) -> Result<Proposal, Refusal> {
             repo(s)?;
             let path = beside(s, short(folder)?)?;
             let branch = valid(s, short(branch)?)?;
+            plain(&branch)?;
             if tip(s, &branch).is_ok() {
                 return Err(refused("this branch already exists", &branch));
             }
@@ -186,22 +187,26 @@ fn readable(path: &Path, names: &[&OsStr]) -> Result<(), Refusal> {
         return Err(Refusal::Missing("the new path is too long".into()));
     }
     for name in names {
-        let name = name.to_string_lossy();
-        let mut run = 0;
-        let misleading = name.chars().any(|c| {
-            run = if c.is_whitespace() { run + 1 } else { 0 };
-            run >= 3
-                || (c.is_whitespace() && !c.is_ascii())
-                || matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202f}'
-                    | '\u{2060}'..='\u{2064}' | '\u{2800}' | '\u{3164}' | '\u{feff}'
-                    | '\u{e0000}'..='\u{e007f}')
-        });
-        if misleading {
-            return Err(refused(
-                "this name could mislead the approval prompt",
-                &name,
-            ));
-        }
+        plain(&name.to_string_lossy())?;
+    }
+    Ok(())
+}
+
+/// Refuses blank and invisible characters.
+fn plain(name: &str) -> Result<(), Refusal> {
+    let mut run = 0;
+    let misleading = name.chars().any(|c| {
+        run = if c.is_whitespace() { run + 1 } else { 0 };
+        run >= 3
+            || (c.is_whitespace() && !c.is_ascii())
+            || matches!(c, '\u{ad}' | '\u{34f}' | '\u{115f}' | '\u{1160}' | '\u{180e}'
+                | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202f}'
+                | '\u{2060}'..='\u{2064}' | '\u{206a}'..='\u{206f}' | '\u{2800}'
+                | '\u{3164}' | '\u{feff}' | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}'
+                | '\u{e0000}'..='\u{e007f}')
+    });
+    if misleading {
+        return Err(refused("this name could mislead the approval prompt", name));
     }
     Ok(())
 }

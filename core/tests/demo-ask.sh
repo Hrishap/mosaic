@@ -54,7 +54,8 @@ if ! grep -qx '3 of 3 change(s) done.' "$tmp/ask"; then
   exit 1
 fi
 for f in invoice report manual; do
-  [ -f "$dl/Documents/$f.pdf" ] && [ ! -e "$dl/$f.pdf" ]
+  [ -f "$dl/Documents/$f.pdf" ]
+  [ ! -e "$dl/$f.pdf" ]
 done
 [ -f "$dl/notes.txt" ]
 group=$(sed -n 's/^Undo with: mosaic undo --group //p' "$tmp/ask")

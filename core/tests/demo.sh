@@ -61,7 +61,8 @@ snapshot | cmp - "$tmp/before"
 echo '== apply (the script types "yes")'
 approve apply organise "$dl" --rules "$tmp/rules.json" | tee "$tmp/apply"
 grep -qx '16 of 16 change(s) done.' "$tmp/apply"
-[ -f "$dl/Documents/PDF/a.pdf" ] && [ ! -e "$dl/a.pdf" ]
+[ -f "$dl/Documents/PDF/a.pdf" ]
+[ ! -e "$dl/a.pdf" ]
 group=$(sed -n 's/^Undo with: mosaic undo --group //p' "$tmp/apply")
 
 echo '== history'

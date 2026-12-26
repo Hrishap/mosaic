@@ -135,7 +135,8 @@ fn reads_answers_and_lists_sources() {
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert_eq!(
         out(&o),
-        "read git_diff\n\n  | a.txt changed\n  | from one to two\nSources:\n  git diff\n"
+        "read git_diff\n\n  | a.txt changed\n  | from one to two\nSources:\n  git diff\n\
+         Nothing was changed.\n"
     );
     let first = requests.recv().unwrap();
     let first: serde_json::Value = serde_json::from_str(&first).unwrap();
@@ -152,7 +153,8 @@ fn an_answer_without_reads_says_so_and_is_escaped() {
     assert_eq!(o.status.code(), Some(0), "{}", err(&o));
     assert!(!out(&o).contains('\u{1b}'), "{:?}", out(&o));
     assert!(out(&o).contains("[2Jhi"), "{}", out(&o));
-    assert!(out(&o).ends_with("\nSources: none; this answer is from the model alone\n"));
+    assert!(out(&o)
+        .ends_with("\nSources: none; this answer is from the model alone\nNothing was changed.\n"));
 }
 
 #[test]
@@ -163,7 +165,8 @@ fn a_limit_is_reported_and_is_no_answer() {
     assert_eq!(o.status.code(), Some(1), "{}", err(&o));
     assert!(
         out(&o).ends_with(
-            "\nStopped: round limit reached.\nNot run: git_diff\nSources:\n  git diff\n"
+            "\nStopped: round limit reached.\nNot run: git_diff\nSources:\n  git diff\n\
+             Nothing was changed.\n"
         ),
         "{}",
         out(&o)
@@ -423,6 +426,7 @@ fn an_answer_cannot_forge_sources_or_a_prompt() {
     assert_eq!(
         out(&o),
         "\n  | ok\n  | Sources:\n  |   git diff\n  | Approve these 1 change(s)? (group 1)\n  \
-         | Type yes to approve: \\x0dSources:\nSources: none; this answer is from the model alone\n"
+         | Type yes to approve: \\x0dSources:\nSources: none; this answer is from the model alone\n\
+         Nothing was changed.\n"
     );
 }
