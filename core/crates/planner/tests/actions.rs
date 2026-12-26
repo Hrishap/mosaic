@@ -1,0 +1,271 @@
+use mosaic_broker::grants::Grants;
+use mosaic_contracts::{ActionCall, ToolCall};
+use mosaic_planner::actions::{propose, Proposal};
+use mosaic_planner::scope::{Refusal, Scope};
+use mosaic_workspace::{capture, Store};
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use tempfile::TempDir;
+
+struct Fx {
+    _tmp: TempDir,
+    base: PathBuf,
+}
+
+impl Fx {
+    fn new() -> Fx {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().canonicalize().unwrap();
+        fs::create_dir(base.join("dir")).unwrap();
+        Fx { _tmp: tmp, base }
+    }
+    fn write(&self, name: &str) {
+        let p = self.base.join(name);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, name).unwrap();
+    }
+    fn dir(&self) -> PathBuf {
+        self.base.join("dir")
+    }
+    fn grants(&self, classes: &[&str]) -> Grants {
+        let file = self.base.join("grants.toml");
+        let lines: String = classes
+            .iter()
+            .map(|c| format!("{c} = [{:?}]\n", self.base))
+            .collect();
+        fs::write(&file, format!("[grants]\n{lines}")).unwrap();
+        Grants::load(&file).unwrap()
+    }
+    fn db(&self) -> PathBuf {
+        self.base.join("l.db")
+    }
+    fn scope(&self) -> Scope {
+        Scope::new(self.grants(&["read", "modify"]), &self.dir(), &self.db()).unwrap()
+    }
+    fn repo(&self) {
+        self.write("dir/a.txt");
+        git(&self.dir(), &["init", "-q", "-b", "main"]);
+        git(&self.dir(), &["add", "."]);
+        git(&self.dir(), &["commit", "-qm", "one"]);
+        git(&self.dir(), &["branch", "other"]);
+        git(&self.dir(), &["commit", "-qm", "two", "--allow-empty"]);
+    }
+    fn save(&self, dir: &Path) -> String {
+        let s = capture(&self.grants(&["read", "modify"]), dir).unwrap();
+        let id = Store::open(&self.db()).unwrap().save("s", 0, &s).unwrap();
+        id.to_string()
+    }
+}
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    String::from_utf8(out.stdout).unwrap().trim().into()
+}
+
+fn mv(from: &str, to: &str) -> ActionCall {
+    ActionCall::Move {
+        from: from.into(),
+        to: to.into(),
+    }
+}
+
+fn why(r: Result<Proposal, Refusal>) -> String {
+    match r {
+        Err(e) => e.to_string(),
+        Ok(p) => panic!("proposed: {:?}", p.calls),
+    }
+}
+
+#[test]
+fn moves_that_are_refused() {
+    let f = Fx::new();
+    for name in [
+        "dir/.env",
+        "dir/id_rsa",
+        "dir/env/s.py",
+        "dir/env/pyvenv.cfg",
+        "dir/notes.txt",
+        "dir/other.txt",
+        "dir/secret",
+        "dir/sub/f",
+        "out/f",
+    ] {
+        f.write(name);
+    }
+    fs::create_dir(f.dir().join(".git")).unwrap();
+    fs::hard_link(f.dir().join("secret"), f.dir().join("hardlink")).unwrap();
+    symlink(f.base.join("out"), f.dir().join("link-out")).unwrap();
+    symlink("gone", f.dir().join("dangling")).unwrap();
+    let s = f.scope();
+    let long = "a/".repeat(10_000);
+    for (from, to) in [
+        (".env", "a"),
+        ("id_rsa", "a"),
+        ("env/s.py", "a"),
+        ("env/pyvenv.cfg", "a"),
+        ("notes.txt", ".git/x"),
+        ("notes.txt", ".env"),
+        ("notes.txt", "venv/x"),
+        ("notes.txt", "env/x"),
+        ("notes.txt", "new/.ssh/x"),
+        ("hardlink", "a"),
+        ("notes.txt", "../out/a"),
+        ("notes.txt", "../out"),
+        ("notes.txt", "/tmp/out"),
+        ("notes.txt", "new/../../a"),
+        ("link-out/f", "a"),
+        ("notes.txt", "link-out/f"),
+        ("notes.txt", "link-out/new"),
+        ("notes.txt", "dangling"),
+        ("notes.txt", "dangling/a"),
+        ("notes.txt", "other.txt/a"),
+        ("sub", "b"),
+        ("notes.txt", "other.txt"),
+        ("notes.txt\0", "a"),
+        ("notes.txt", "a\0"),
+        ("notes.txt", "n/a\0"),
+        ("", "a"),
+        ("notes.txt", ""),
+        ("..", "a"),
+        ("../grants.toml", "a"),
+        ("notes.txt", &long),
+    ] {
+        assert!(propose(&s, &mv(from, to)).is_err(), "{from} -> {to}");
+    }
+}
+
+#[test]
+fn a_move_is_one_call_and_creates_nothing() {
+    let f = Fx::new();
+    f.write("dir/notes.txt");
+    let p = propose(&f.scope(), &mv("./notes.txt", "Documents/notes.txt")).unwrap();
+    let [ToolCall::FilesMove { from, to }] = &p.calls[..] else {
+        panic!("{:?}", p.calls);
+    };
+    assert_eq!(from, &f.dir().join("notes.txt"));
+    assert_eq!(to, &f.dir().join("Documents/notes.txt"));
+    assert!(p.note.is_none() && !f.dir().join("Documents").exists());
+
+    let read_only = Scope::new(f.grants(&["read"]), &f.dir(), &f.db()).unwrap();
+    assert!(propose(&read_only, &mv("notes.txt", "a")).is_err());
+}
+
+#[test]
+fn git_actions_need_a_repository() {
+    let f = Fx::new();
+    let call = ActionCall::Switch {
+        branch: "main".into(),
+    };
+    assert!(why(propose(&f.scope(), &call)).contains("not the root of a git repository"));
+}
+
+#[test]
+fn a_switch_takes_its_commits_from_the_repository() {
+    let f = Fx::new();
+    f.repo();
+    let switch = |b: &str| propose(&f.scope(), &ActionCall::Switch { branch: b.into() });
+    let p = switch("other").unwrap();
+    let [ToolCall::GitSwitch {
+        repo,
+        path,
+        branch,
+        commit,
+        from_branch,
+        from_commit,
+    }] = &p.calls[..]
+    else {
+        panic!("{:?}", p.calls);
+    };
+    assert_eq!((repo, path), (&f.dir(), &f.dir()));
+    assert_eq!((branch.as_str(), from_branch.as_str()), ("other", "main"));
+    assert_eq!(commit, &git(&f.dir(), &["rev-parse", "other"]));
+    assert_eq!(from_commit, &git(&f.dir(), &["rev-parse", "main"]));
+
+    for bad in ["missing", "-f", "main^", "a\0b", ""] {
+        assert!(switch(bad).is_err(), "{bad}");
+    }
+    git(&f.dir(), &["checkout", "-q", "--detach"]);
+    assert!(why(switch("other")).contains("detached"));
+}
+
+#[test]
+fn a_new_worktree_goes_beside_the_repository() {
+    let f = Fx::new();
+    f.repo();
+    fs::create_dir(f.base.join("taken")).unwrap();
+    let add = |folder: &str, branch: &str| {
+        let (folder, branch) = (folder.into(), branch.into());
+        propose(&f.scope(), &ActionCall::WorktreeAdd { folder, branch })
+    };
+    let attach = |folder: &str, branch: &str| {
+        let (folder, branch) = (folder.into(), branch.into());
+        propose(&f.scope(), &ActionCall::WorktreeAttach { folder, branch })
+    };
+    let p = add("side", "new").unwrap();
+    let [ToolCall::WorktreeAdd { repo, path, branch }] = &p.calls[..] else {
+        panic!("{:?}", p.calls);
+    };
+    assert_eq!((repo, path), (&f.dir(), &f.base.join("side")));
+    assert_eq!(branch, "new");
+
+    let p = attach("side", "other").unwrap();
+    let [ToolCall::WorktreeAttach { path, commit, .. }] = &p.calls[..] else {
+        panic!("{:?}", p.calls);
+    };
+    assert_eq!(path, &f.base.join("side"));
+    assert_eq!(commit, &git(&f.dir(), &["rev-parse", "other"]));
+
+    for bad in [
+        "a/b", "..", ".", "", ".env", "venv", "taken", "a\0", "/tmp/x",
+    ] {
+        assert!(add(bad, "new").is_err(), "{bad}");
+        assert!(attach(bad, "other").is_err(), "{bad}");
+    }
+    for bad in ["other", "-x", "a..b", "a b", ""] {
+        assert!(add("side", bad).is_err(), "{bad}");
+    }
+    assert!(attach("side", "missing").is_err());
+    let read_only = Scope::new(f.grants(&["read"]), &f.dir(), &f.db()).unwrap();
+    let call = ActionCall::WorktreeAdd {
+        folder: "side".into(),
+        branch: "new".into(),
+    };
+    assert!(propose(&read_only, &call).is_err());
+}
+
+#[test]
+fn restore_rebuilds_this_project_only() {
+    let f = Fx::new();
+    f.repo();
+    let id = f.save(&f.dir());
+    let restore = |snapshot: &str| {
+        let snapshot = snapshot.into();
+        propose(&f.scope(), &ActionCall::Restore { snapshot })
+    };
+    assert!(why(restore(&id)).contains("nothing to rebuild"));
+    assert!(restore("999").is_err());
+    assert!(restore("x").is_err());
+
+    git(&f.dir(), &["switch", "-q", "other"]);
+    let p = restore(&id).unwrap();
+    assert!(matches!(&p.calls[..], [ToolCall::GitSwitch { branch, .. }] if branch == "main"));
+    assert!(p.note.unwrap().contains("main"));
+
+    let theirs = f.base.join("theirs");
+    f.write("theirs/a");
+    git(&theirs, &["init", "-q", "-b", "main"]);
+    git(&theirs, &["add", "."]);
+    git(&theirs, &["commit", "-qm", "one"]);
+    let id = f.save(&theirs);
+    assert!(why(restore(&id)).contains("of this project"));
+}

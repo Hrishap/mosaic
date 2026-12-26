@@ -1,5 +1,6 @@
 //! Answers questions about a folder with a local model. It reads; it never writes.
 
+pub mod actions;
 mod files;
 mod repo;
 pub mod scope;
