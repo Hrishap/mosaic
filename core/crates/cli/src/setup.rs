@@ -6,6 +6,7 @@ use mosaic_broker::escape;
 use mosaic_planner::setup::{detect, known, SetupPlan};
 use std::fs;
 use std::io::{self, Read, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -23,31 +24,41 @@ pub(crate) enum Installed {
     Found(Option<String>),
 }
 
-/// Looks for `tool` in the absolute entries of `PATH` outside `avoid`, and
-/// asks it for its version if the rules name it.
-pub(crate) fn installed(tool: &str, avoid: &Path) -> Installed {
+/// The absolute folders of `PATH` outside `avoid`, with links resolved. Tools
+/// are looked up here, and it is the only `PATH` they are given.
+pub(crate) fn search_path(avoid: &Path) -> Vec<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let found = std::env::split_paths(&path)
+    std::env::split_paths(&path)
         .filter(|dir| dir.is_absolute())
-        .map(|dir| dir.join(tool))
-        .find(|file| {
-            // Where links lead counts, so none reaches into the project.
-            let outside = |p: &Path| fs::canonicalize(p).is_ok_and(|p| !p.starts_with(avoid));
-            let runs = fs::metadata(file)
-                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
-            runs && file.parent().is_some_and(outside) && outside(file)
-        });
+        .filter_map(|dir| fs::canonicalize(dir).ok())
+        // A `:` cannot be written in `PATH`.
+        .filter(|dir| !dir.starts_with(avoid) && !dir.as_os_str().as_bytes().contains(&b':'))
+        .collect()
+}
+
+/// Looks for `tool` in `dirs`, from `search_path`, and asks it for its version
+/// if the rules name it.
+pub(crate) fn installed(tool: &str, dirs: &[PathBuf], avoid: &Path) -> Installed {
+    let found = dirs.iter().map(|dir| dir.join(tool)).find(|file| {
+        // Where links lead counts, so none reaches into the project.
+        let outside = fs::canonicalize(file).is_ok_and(|p| !p.starts_with(avoid));
+        let runs =
+            fs::metadata(file).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
+        runs && outside
+    });
     match found {
         None => Installed::Missing,
         // sbt may download and start a build just to say its version.
-        Some(file) if known(tool) && tool != "sbt" => Installed::Found(version(tool, file)),
+        Some(file) if known(tool) && tool != "sbt" => Installed::Found(version(tool, file, dirs)),
         Some(_) => Installed::Found(None),
     }
 }
 
-fn version(tool: &str, file: PathBuf) -> Option<String> {
+fn version(tool: &str, file: PathBuf, dirs: &[PathBuf]) -> Option<String> {
     let mut command = Command::new(file);
     command
+        // A script's `#!/usr/bin/env x` must not find `x` in the project.
+        .env("PATH", std::env::join_paths(dirs).ok()?)
         .arg(match tool {
             "go" | "zig" => "version",
             "java" => "-version",
@@ -127,6 +138,7 @@ fn render(plan: &SetupPlan, dir: &Path) -> Vec<String> {
     let row = |what: &str, how: &str, source: &str| format!("  {what:<18} {how:<32} ({source})");
     let mut needs = Vec::new();
     let mut for_you = Vec::new();
+    let dirs = search_path(dir);
     for tool in &plan.tools {
         let wanted = tool.wanted.as_deref();
         let exact = wanted.filter(|w| w.bytes().all(|b| b.is_ascii_digit() || b == b'.'));
@@ -135,7 +147,7 @@ fn render(plan: &SetupPlan, dir: &Path) -> Vec<String> {
             Some(version) => format!("{} {version}", tool.name),
             None => tool.name.to_string(),
         };
-        let found = installed(&tool.name, dir);
+        let found = installed(&tool.name, &dirs, dir);
         let mut install = matches!(found, Installed::Missing);
         let how = match &found {
             Installed::Missing => "missing".to_string(),

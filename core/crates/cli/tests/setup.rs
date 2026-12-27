@@ -255,3 +255,21 @@ fn needs_a_read_grant() {
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(err.contains("everything is denied"), "{err}");
 }
+
+#[test]
+fn a_tools_own_lookups_skip_the_project() {
+    let f = fixture(true);
+    put(&f, &[("Cargo.toml", "")]);
+    let ran = f.home.join("ran");
+    fake(&f.dir, "helper", &format!("echo > {ran:?}; echo 6.6.6"));
+    fake(&f.bin, "helper", "echo 1.80.0");
+    // Like a node script: `env` looks its interpreter up on PATH.
+    let tool = f.bin.join("cargo");
+    fs::write(&tool, "#!/usr/bin/env helper\n").unwrap();
+    fs::set_permissions(tool, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", f.dir.display(), f.bin.display());
+    let o = setup(&f, &path);
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(line(&out, "cargo").contains("installed: 1.80.0"), "{out}");
+    assert!(!ran.exists());
+}
