@@ -2,12 +2,13 @@
 //! text, so whatever leaves the index is erased from the file, not only unlisted.
 
 use crate::files::{self, Read, SEARCH_FILE_CAP};
+use crate::pdf::{self, Pdf};
 use crate::scope::{Refusal, Scope, ScopeError};
 use mosaic_broker::escape;
 use mosaic_broker::grants::{Denied, Grants};
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 use std::collections::{HashMap, HashSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, Permissions};
 use std::io::{self, ErrorKind};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
@@ -69,6 +70,8 @@ pub struct Folder {
     pub state: State,
     pub files: usize,
     pub skipped: usize,
+    /// Of `skipped`, the PDFs left unread because `pdftotext` is missing.
+    pub no_pdftotext: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,6 +127,7 @@ impl Index {
         // A long refresh holds the write lock; wait for it instead of failing.
         db.busy_timeout(Duration::from_secs(600))?;
         db.execute_batch(SCHEMA)?;
+        upgrade(&db)?;
         Ok(Index {
             db,
             also_excluded: Vec::new(),
@@ -282,6 +286,7 @@ impl Index {
                 state: State::UpToDate,
                 files: 0,
                 skipped: 0,
+                no_pdftotext: 0,
             };
             match Scope::new(grants.clone(), &folder.path, ledger) {
                 // A link put where the folder was is not followed.
@@ -333,7 +338,7 @@ impl Index {
         let mut results = Results::default();
         let mut erased = false;
         for (id, path, stamp) in found {
-            let Some(body) = current(&scopes, &path, stamp) else {
+            let Some(body) = current(&tx, &scopes, &path, id, stamp)? else {
                 erased |= erase(&tx, id)?;
                 continue;
             };
@@ -424,16 +429,50 @@ fn window(line: &str, wanted: &[String]) -> (String, bool) {
 }
 
 /// The text of `path`, if an added folder may still read it and it is as it
-/// was when indexed.
-fn current(scopes: &[Scope], path: &Path, indexed: Stamp) -> Option<String> {
+/// was when indexed. That of a PDF is the stored one, not extracted again.
+fn current(
+    db: &Connection,
+    scopes: &[Scope],
+    path: &Path,
+    id: i64,
+    indexed: Stamp,
+) -> rusqlite::Result<Option<String>> {
     let may = scopes
         .iter()
         .any(|s| path.starts_with(s.dir()) && s.resolve(path).is_ok_and(|p| p == path));
-    if !may || stamp(&fs::symlink_metadata(path).ok()?) != indexed {
-        return None;
+    if !may || !fs::symlink_metadata(path).is_ok_and(|m| stamp(&m) == indexed) {
+        return Ok(None);
     }
-    let (text, cut) = files::text(path, SEARCH_FILE_CAP).ok()?;
-    text.filter(|_| !cut)
+    match files::pdf(path) {
+        Ok(Some(_)) => {
+            let sql = "SELECT body FROM docs WHERE rowid = ?1";
+            db.query_row(sql, [id], |r| r.get(0)).map(Some)
+        }
+        Ok(None) => {
+            let text = files::text(path, SEARCH_FILE_CAP).ok();
+            Ok(text.and_then(|(text, cut)| text.filter(|_| !cut)))
+        }
+        Err(_) => Ok(None),
+    }
+}
+
+/// Before version 1, a PDF in plain ASCII was stored as its raw bytes: all
+/// text is erased, to be read again.
+fn upgrade(db: &Connection) -> Result<(), IndexError> {
+    let old = |db: &Connection| {
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .map(|v| v < 1)
+    };
+    if !old(db)? {
+        return Ok(());
+    }
+    let tx = write(db)?;
+    // Another process may have done it while this one waited for the lock.
+    if !old(&tx)? {
+        return Ok(());
+    }
+    tx.execute_batch("DELETE FROM docs; DELETE FROM files; PRAGMA user_version = 1;")?;
+    finish(db, tx, true)
 }
 
 fn stamp(meta: &fs::Metadata) -> Stamp {
@@ -535,15 +574,33 @@ fn walk(
                             continue;
                         }
                     }
-                    // Unreadable: no row, so it is tried again next time.
-                    let Ok((text, cut)) = files::text(&path, SEARCH_FILE_CAP) else {
+                    let text = match files::pdf(&path) {
+                        Ok(Some(file)) => {
+                            let program = OsStr::new("pdftotext");
+                            match pdf::extract(file, program, SEARCH_FILE_CAP, pdf::TIME) {
+                                Pdf::Text(text, false) => Ok(Some(text)),
+                                Pdf::Missing => {
+                                    folder.no_pdftotext += 1;
+                                    Err(())
+                                }
+                                _ => Ok(None),
+                            }
+                        }
+                        Ok(None) => files::text(&path, SEARCH_FILE_CAP)
+                            .map(|(text, cut)| text.filter(|_| !cut))
+                            .map_err(drop),
+                        Err(_) => Err(()),
+                    };
+                    // Unreadable, or no `pdftotext`: no row, so it is tried
+                    // again next time and an old row is erased.
+                    let Ok(text) = text else {
                         folder.skipped += 1;
                         continue;
                     };
                     if let Some(row) = old.get(&path) {
                         *erased |= erase(tx, row.id)?;
                     }
-                    let row = put(tx, &path, stamp, text.filter(|_| !cut))?;
+                    let row = put(tx, &path, stamp, text)?;
                     let skipped = row.skipped;
                     old.insert(path.clone(), row);
                     skipped

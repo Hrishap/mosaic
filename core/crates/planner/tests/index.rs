@@ -1,3 +1,6 @@
+mod common;
+
+use common::pdf;
 use mosaic_broker::escape;
 use mosaic_broker::grants::Grants;
 use mosaic_planner::index::{exclusions, path_beside, Folder, Index, Results, State};
@@ -681,4 +684,77 @@ fn also_excluded_paths_are_kept_out_for_this_handle_only() {
     assert!(other.excluded().unwrap().is_empty());
     fx.refresh(&mut index);
     assert!(fx.stored("qsecretword"));
+}
+
+#[test]
+fn a_word_in_a_pdf_is_found_and_read() {
+    let fx = Fx::new();
+    let file = fx.write("lease.bin", pdf(&["first page", "qpdfword here"]));
+    fx.write("scan.pdf", pdf(&[""]));
+    let mut index = fx.index();
+    let folder = fx.add(&mut index);
+    assert_eq!((folder.files, folder.skipped), (1, 1));
+    assert_eq!(folder.no_pdftotext, 0);
+    let got = fx.search(&mut index, "qpdfword");
+    assert_eq!(names(&fx, &got), [Path::new("lease.bin")]);
+    assert_eq!(got.hits[0].lines[0].1, "qpdfword here");
+    let read = index.read(&fx.all(), &fx.ledger, &file).unwrap();
+    assert!(read.content.contains("qpdfword here"), "{}", read.content);
+}
+
+#[test]
+fn a_pdf_hit_that_no_longer_passes_is_dropped_and_erased() {
+    for what in ["revoked", "hard link"] {
+        let fx = Fx::new();
+        let file = fx.write("a.pdf", pdf(&["qpdfword"]));
+        let mut index = fx.index();
+        fx.add(&mut index);
+        assert_eq!(fx.search(&mut index, "qpdfword").hits.len(), 1);
+        let grants = match what {
+            "revoked" => fx.grants(&[]),
+            _ => {
+                fs::hard_link(file, fx.home.join("other")).unwrap();
+                fx.all()
+            }
+        };
+        let got = index.search(&grants, &fx.ledger, "qpdfword").unwrap();
+        assert!(got.hits.is_empty(), "{what}");
+        assert!(!fx.stored("qpdfword"), "{what}");
+    }
+}
+
+/// 4a stored a PDF in plain ASCII as its raw bytes.
+#[test]
+fn an_old_index_is_emptied_once() {
+    let fx = Fx::new();
+    let raw = pdf(&["qpdfword"]);
+    fx.write("a.pdf", &raw);
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let excluded = index.exclude(&fx.docs.join("private")).unwrap();
+    drop(index);
+    let db = rusqlite::Connection::open(path_beside(&fx.ledger)).unwrap();
+    db.execute(
+        "UPDATE docs SET body = ?1",
+        [String::from_utf8(raw).unwrap()],
+    )
+    .unwrap();
+    db.execute_batch("PRAGMA user_version = 0").unwrap();
+    drop(db);
+    assert!(fx.stored("/Catalog"));
+
+    let mut index = fx.index();
+    assert!(!fx.stored("/Catalog") && !fx.stored("qpdfword"));
+    assert_eq!(index.excluded().unwrap(), [excluded]);
+    let folders = fx.refresh(&mut index);
+    assert_eq!(
+        (folders[0].path.as_path(), folders[0].files),
+        (fx.docs.as_path(), 1)
+    );
+    assert!(!fx.stored("/Catalog"));
+
+    // Only once.
+    drop(index);
+    fx.index();
+    assert!(fx.stored("qpdfword"));
 }
