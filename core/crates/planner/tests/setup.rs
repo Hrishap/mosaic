@@ -486,6 +486,14 @@ fn doubtful_lines_yield_no_keys() {
         "K=a\\\nMARKER=\n",
         "MARKER==\n",
         "K=\"never closed\nMARKER=\n",
+        "A=\x27\\\x27\nB=\"\\\"\n#\x27\nMARKER=\n\"\n",
+        "K=a\"\nMARKER=\n\"\n",
+        "K=$\x27a\nMARKER=\n\x27\n",
+        "K=\"a\"#\"\nMARKER=\n\"\n",
+        "K=a\\\n\"\nMARKER=\n\"\n",
+        "K=$(cat <<E\nMARKER=\nE\n)\n",
+        "# K=\"-----BEGIN\nMARKER=\n-----END\"\n",
+        "# c\rK=\"\nMARKER=\n\"\n",
     ] {
         let p = plan(&[(".env.example", body)]);
         assert!(!format!("{p:?}").contains("MARKER"), "{body:?} {p:?}");
@@ -497,8 +505,8 @@ fn keys_after_a_closed_value_are_kept() {
     let body = "\u{feff}A=\"say \\\"hi\\\"\" # c\nB=\x27x\x27\nC=ab\"cd\n# D=\"\nE=1\n";
     let p = plan(&[(".env.example", body)]);
     let keys: Vec<&str> = p.settings.iter().map(|s| s.key.as_str()).collect();
-    assert_eq!(keys, ["A", "B", "C", "E"], "{p:?}");
-    assert!(p.undetermined.iter().all(|n| !n.contains(".env")), "{p:?}");
+    assert_eq!(keys, ["A", "B"], "{p:?}");
+    assert!(noted(&p, ".env.example"), "{p:?}");
 }
 
 #[test]
@@ -531,4 +539,39 @@ fn linked_or_user_excluded_env_is_skipped() {
     let example = sc.dir().join(".env.example");
     sc.exclude(vec![example]);
     assert!(detect(&sc).settings.is_empty());
+}
+
+#[test]
+fn refused_env_is_noted() {
+    let files = [("real", "A=\n"), (".env.example", "A=\n")];
+    for hard in [false, true] {
+        let (_tmp, sc) = scope(&files);
+        let env = sc.dir().join(".env");
+        if hard {
+            fs::hard_link(sc.dir().join("real"), env).unwrap();
+        } else {
+            symlink("real", env).unwrap();
+        }
+        let p = detect(&sc);
+        assert_eq!(settings(&p), [("A", false)]);
+        assert!(noted(&p, "`.env` was not read"), "{p:?}");
+    }
+    // A protected file is one the grants do not let be read.
+    let (tmp, sc) = scope(&[(".env", "A=\n"), (".env.example", "A=\n")]);
+    let base = sc.dir().parent().unwrap();
+    let mut grants = Grants::load(&base.join("grants.toml")).unwrap();
+    grants.protect(sc.dir().join(".env"));
+    let sc = Scope::new(grants, sc.dir(), &tmp.path().join("l.db")).unwrap();
+    let p = detect(&sc);
+    assert_eq!(settings(&p), [("A", false)]);
+    assert!(noted(&p, "`.env` was not read"), "{p:?}");
+}
+
+#[test]
+fn lockfile_without_package_json_is_noted() {
+    for lock in ["yarn.lock", "package-lock.json"] {
+        let p = plan(&[(lock, "")]);
+        assert!(p.steps.is_empty() && p.tools.is_empty());
+        assert!(noted(&p, &format!("`{lock}`")), "{p:?}");
+    }
 }

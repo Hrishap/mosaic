@@ -383,6 +383,10 @@ impl Project<'_> {
     /// The key names of an env file. Its values go no further than this.
     fn keys(&mut self, name: &'static str) -> Vec<String> {
         let Some(path) = self.scope.env_file(name) else {
+            let there = std::fs::symlink_metadata(self.scope.dir().join(name));
+            if there.is_ok_and(|m| !m.is_dir()) {
+                self.note(name, "was not read");
+            }
             return Vec::new();
         };
         let (text, cut) = match files::text(&path, ENV_CAP) {
@@ -399,19 +403,15 @@ impl Project<'_> {
         if cut {
             self.note(name, "is too large to be read in full");
         }
-        // A line gives a key only if it is outside every value whether or not
-        // a backslash escapes a quote: dotenv dialects differ.
-        let (mut keys, unsure) = env_keys(&text, true);
-        let literal = env_keys(&text, false).0;
-        keys.retain(|key| literal.contains(key));
-        if unsure {
-            self.note(name, "has a value that could not be followed");
+        let (mut keys, followed) = env_keys(&text);
+        if !followed {
+            self.note(name, "has a line that could not be followed");
         }
         if keys.len() > KEYS {
             keys.truncate(KEYS);
             self.note(name, &format!("has more than {KEYS} keys"));
         }
-        keys.into_iter().map(|(_, key)| key.to_string()).collect()
+        keys.into_iter().map(String::from).collect()
     }
 
     /// The version `tool` is asked for, as written, and the file that asks.
@@ -484,84 +484,91 @@ impl Project<'_> {
     }
 }
 
-/// What follows the quote that closes `text`, if one does.
-fn after_quote(text: &str, quote: char, escapes: bool) -> Option<&str> {
-    let mut chars = text.char_indices();
-    while let Some((i, c)) = chars.next() {
-        if escapes && c == '\\' {
-            chars.next();
-        } else if c == quote {
-            return Some(&text[i + 1..]);
-        }
-    }
-    None
-}
-
 fn is_key(key: &str) -> bool {
     (1..=128).contains(&key.len())
         && !key.starts_with(|c: char| c.is_ascii_digit())
         && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
-/// The keys of an env file with their line numbers, and whether some of it
-/// could not be followed. When in doubt a line is part of a value.
-fn env_keys(text: &str, escapes: bool) -> (Vec<(usize, &str)>, bool) {
-    const QUOTES: [char; 3] = ['"', '\'', '`'];
-    let mut keys = Vec::new();
-    // What the earlier lines left open: a quote, a key block or a `\`.
-    let (mut open, mut block, mut joined) = (None, false, false);
-    for (n, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
-        let continued = line.bytes().rev().take_while(|&b| b == b'\\').count() % 2 == 1;
-        let closed = if let Some(quote) = open {
-            after_quote(line, quote, escapes).map(|rest| (quote, rest))
-        } else if block {
-            block = !line.contains("-----END");
-            continue;
-        } else if joined {
-            joined = continued;
-            continue;
-        } else {
-            let line = line.trim_start();
-            if line.starts_with('#') {
-                continue;
+/// What follows the quote that closes `text`, `None` if the value goes on.
+/// `Err` where dotenv dialects disagree on whether a quote closes.
+fn after_quote(text: &str, quote: u8) -> Result<Option<&str>, ()> {
+    let mut bytes = text.bytes().enumerate();
+    while let Some((i, b)) = bytes.next() {
+        if b == b'\\' && quote == b'"' {
+            if matches!(bytes.next(), Some((_, b'"'))) && i + 2 == text.len() {
+                return Err(());
             }
-            if let Some((key, value)) = line.split_once('=') {
-                let key = key.trim_end();
-                let key = key.strip_prefix("export ").unwrap_or(key).trim_start();
-                // `abc==` is more likely the end of some base64 than a key.
-                if is_key(key) && !value.starts_with('=') {
-                    keys.push((n, key));
-                }
-            }
-            // A value may also follow `: `, or stand on a line of its own.
-            let value = [
-                Some(line),
-                line.split_once('=').map(|(_, v)| v.trim_start()),
-                line.split_once(": ").map(|(_, v)| v.trim_start()),
-            ]
-            .into_iter()
-            .flatten()
-            .find(|v| v.starts_with(QUOTES));
-            let Some(value) = value else {
-                block = line.contains("-----BEGIN") && !line.contains("-----END");
-                joined = continued;
-                continue;
-            };
-            let quote = char::from(value.as_bytes()[0]);
-            open = Some(quote);
-            after_quote(&value[1..], quote, escapes).map(|rest| (quote, rest))
-        };
-        if let Some((_, rest)) = closed {
-            open = None;
-            let rest = rest.trim_start();
-            // Some dialects would open another value here. The literal reading
-            // goes on: an escaped quote ends its values early.
-            if escapes && !(rest.is_empty() || rest.starts_with('#')) {
-                return (keys, true);
-            }
+        } else if b == b'\\' && text[i + 1..].starts_with('\'') {
+            return Err(());
+        } else if b == quote {
+            return Ok(Some(&text[i + 1..]));
         }
     }
-    (keys, open.is_some() || block)
+    Ok(None)
+}
+
+/// The keys of an env file, and whether it was followed to its end. The first
+/// thing not fully understood ends the scan: it could begin a longer value, and
+/// a line of a value must never be taken for a key.
+fn env_keys(text: &str) -> (Vec<&str>, bool) {
+    let mut keys = Vec::new();
+    // The quote an earlier line left open.
+    let mut open = None;
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        // Some dialects end a line at a lone `\r`.
+        if line.contains('\r') {
+            return (keys, false);
+        }
+        let (quote, value) = match open {
+            Some(quote) => (quote, line),
+            None => {
+                let line = line.trim_start();
+                if line.is_empty() || (line.starts_with('#') && !line.contains("-----BEGIN")) {
+                    continue;
+                }
+                let Some((key, value)) = line.split_once('=') else {
+                    return (keys, false);
+                };
+                let key = key.trim_end();
+                let key = key.strip_prefix("export ").unwrap_or(key).trim_start();
+                let value = value.trim_start();
+                // `abc==` is more likely the end of some base64 than a key.
+                if !is_key(key) || value.starts_with('=') {
+                    return (keys, false);
+                }
+                match value.bytes().next() {
+                    Some(quote @ (b'"' | b'\'')) => {
+                        keys.push(key);
+                        (quote, &value[1..])
+                    }
+                    _ if value.contains(['"', '\'', '`', '\\'])
+                        || value.contains("$(")
+                        || value.contains("-----BEGIN") =>
+                    {
+                        return (keys, false);
+                    }
+                    _ => {
+                        keys.push(key);
+                        continue;
+                    }
+                }
+            }
+        };
+        match after_quote(value, quote) {
+            Ok(None) => open = Some(quote),
+            Ok(Some(rest))
+                if rest.trim().is_empty()
+                    || (rest.starts_with(char::is_whitespace)
+                        && rest.trim_start().starts_with('#')
+                        && !rest.contains("-----BEGIN")) =>
+            {
+                open = None
+            }
+            _ => return (keys, false),
+        }
+    }
+    (keys, open.is_none())
 }
 
 /// Name and first version of each usable line of `.tool-versions`.
@@ -677,10 +684,13 @@ pub fn detect(scope: &Scope) -> SetupPlan {
         let Some(source) = found.map(|f| escape(f.as_bytes())) else {
             continue;
         };
-        if (rule.group == JS && package.is_none())
-            || (rule.group == LAST && !plan.steps.is_empty())
-            || groups.contains(&rule.group)
-        {
+        if rule.group == JS && package.is_none() {
+            if !rule.markers.contains(&"package.json") {
+                p.note(&source, "was not used: no `package.json` could be read");
+            }
+            continue;
+        }
+        if (rule.group == LAST && !plan.steps.is_empty()) || groups.contains(&rule.group) {
             continue;
         }
         if !rule.group.is_empty() {
