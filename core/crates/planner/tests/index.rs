@@ -1,3 +1,6 @@
+mod common;
+
+use common::pdf;
 use mosaic_broker::escape;
 use mosaic_broker::grants::Grants;
 use mosaic_planner::index::{exclusions, path_beside, Folder, Index, Results, State};
@@ -8,6 +11,7 @@ use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use tempfile::TempDir;
 
 /// A temp home with `docs` in it, and the ledger's folder outside it.
@@ -681,4 +685,204 @@ fn also_excluded_paths_are_kept_out_for_this_handle_only() {
     assert!(other.excluded().unwrap().is_empty());
     fx.refresh(&mut index);
     assert!(fx.stored("qsecretword"));
+}
+
+#[test]
+fn a_word_in_a_pdf_is_found_and_read() {
+    let fx = Fx::new();
+    let file = fx.write("lease.bin", pdf(&["first page", "qpdfword here"]));
+    fx.write("scan.pdf", pdf(&[""]));
+    let mut index = fx.index();
+    let folder = fx.add(&mut index);
+    assert_eq!((folder.files, folder.skipped), (1, 1));
+    assert_eq!(folder.no_pdftotext, 0);
+    let got = fx.search(&mut index, "qpdfword");
+    assert_eq!(names(&fx, &got), [Path::new("lease.bin")]);
+    assert_eq!(got.hits[0].lines[0].1, "qpdfword here");
+    let read = index.read(&fx.all(), &fx.ledger, &file).unwrap();
+    assert!(read.content.contains("qpdfword here"), "{}", read.content);
+}
+
+#[test]
+fn a_pdf_hit_that_no_longer_passes_is_dropped_and_erased() {
+    for what in ["revoked", "hard link"] {
+        let fx = Fx::new();
+        let file = fx.write("a.pdf", pdf(&["qpdfword"]));
+        let mut index = fx.index();
+        fx.add(&mut index);
+        assert_eq!(fx.search(&mut index, "qpdfword").hits.len(), 1);
+        let grants = match what {
+            "revoked" => fx.grants(&[]),
+            _ => {
+                fs::hard_link(file, fx.home.join("other")).unwrap();
+                fx.all()
+            }
+        };
+        let got = index.search(&grants, &fx.ledger, "qpdfword").unwrap();
+        assert!(got.hits.is_empty(), "{what}");
+        assert!(!fx.stored("qpdfword"), "{what}");
+    }
+}
+
+/// 4a stored a PDF in plain ASCII as its raw bytes.
+#[test]
+fn an_old_index_is_emptied_once() {
+    let fx = Fx::new();
+    let raw = pdf(&["qpdfword"]);
+    fx.write("a.pdf", &raw);
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let excluded = index.exclude(&fx.docs.join("private")).unwrap();
+    drop(index);
+    let db = rusqlite::Connection::open(path_beside(&fx.ledger)).unwrap();
+    db.execute(
+        "UPDATE docs SET body = ?1",
+        [String::from_utf8(raw).unwrap()],
+    )
+    .unwrap();
+    db.execute_batch("PRAGMA user_version = 0").unwrap();
+    drop(db);
+    assert!(fx.stored("/Catalog"));
+
+    let mut index = fx.index();
+    assert!(!fx.stored("/Catalog") && !fx.stored("qpdfword"));
+    assert_eq!(index.excluded().unwrap(), [excluded]);
+    let folders = fx.refresh(&mut index);
+    assert_eq!(
+        (folders[0].path.as_path(), folders[0].files),
+        (fx.docs.as_path(), 1)
+    );
+    assert!(!fx.stored("/Catalog"));
+
+    // Only once.
+    drop(index);
+    fx.index();
+    assert!(fx.stored("qpdfword"));
+}
+
+#[test]
+fn pdfs_over_the_time_budget_are_erased_and_read_next_time() {
+    let fx = Fx::new();
+    let file = fx.write("a.pdf", pdf(&["qoldword"]));
+    let mut index = fx.index();
+    fx.add(&mut index);
+    assert!(fx.stored("qoldword"));
+    fs::write(&file, pdf(&["first", "qnewword"])).unwrap();
+    index.set_pdf_budget(Duration::ZERO);
+    let f = fx.refresh(&mut index).remove(0);
+    assert_eq!(
+        (f.files, f.skipped, f.no_pdftotext, f.not_read),
+        (0, 1, 0, 1)
+    );
+    assert!(!fx.stored("qoldword") && !fx.stored("qnewword"));
+    index.set_pdf_budget(Duration::from_secs(60));
+    let f = fx.refresh(&mut index).remove(0);
+    assert_eq!((f.files, f.skipped, f.not_read), (1, 0, 0));
+    assert!(fx.stored("qnewword"));
+}
+
+/// The first PDF spends it all, so the other folder's waits.
+#[test]
+fn the_pdf_time_budget_is_shared_by_all_folders() {
+    let fx = Fx::new();
+    let other = fx.home.join("more");
+    fs::create_dir(&other).unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    index.add(&fx.all(), &fx.ledger, &fx.home, &other).unwrap();
+    fx.write("a.pdf", pdf(&["alpha"]));
+    fs::write(other.join("b.pdf"), pdf(&["bravo"])).unwrap();
+    index.set_pdf_budget(Duration::from_nanos(1));
+    let folders = fx.refresh(&mut index);
+    assert_eq!(folders.iter().map(|f| f.files).sum::<usize>(), 1);
+    assert_eq!(folders.iter().map(|f| f.not_read).sum::<usize>(), 1);
+}
+
+#[test]
+fn an_excluded_pdf_is_never_extracted_or_stored() {
+    let fx = Fx::new();
+    fx.write("private/a.pdf", pdf(&["qprivateword"]));
+    fx.write(".env", pdf(&["qenvword"]));
+    let mut index = fx.index();
+    index.exclude(&fx.docs.join("private")).unwrap();
+    // With no time, any PDF that got as far as extraction is counted as not read.
+    index.set_pdf_budget(Duration::ZERO);
+    let f = fx.add(&mut index);
+    assert_eq!((f.files, f.skipped, f.not_read), (0, 0, 0));
+    index.set_pdf_budget(Duration::from_secs(60));
+    fx.refresh(&mut index);
+    assert!(!fx.stored("qprivateword") && !fx.stored("qenvword"));
+}
+
+#[test]
+fn partial_matches_put_more_words_first() {
+    let fx = Fx::new();
+    // The better bm25 hit for "rent", but it holds one word only.
+    let one = fx.write("a.txt", "rent rent rent\n");
+    let two = fx.write(
+        "b.txt",
+        "rent is due, among many other unrelated words here\n",
+    );
+    fx.write("c.txt", "nothing\n");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let query = "rent due date zebra date";
+    assert!(fx.search(&mut index, query).hits.is_empty());
+    let got = index
+        .search_or_partial(&fx.all(), &fx.ledger, query)
+        .unwrap();
+    let paths: Vec<&PathBuf> = got.hits.iter().map(|h| &h.path).collect();
+    assert_eq!(paths, [&two, &one]);
+    assert_eq!(got.missing, Some(vec!["date".into(), "zebra".into()]));
+    let got = index.search_or_partial(&fx.all(), &fx.ledger, "zebra date");
+    assert_eq!(got.unwrap(), Results::default());
+}
+
+#[test]
+fn partial_matches_are_not_used_when_a_file_holds_every_word() {
+    let fx = Fx::new();
+    fx.write("a.txt", "rent\n");
+    fx.write("b.txt", "rent due\n");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let strict = fx.search(&mut index, "rent due");
+    assert_eq!((strict.hits.len(), &strict.missing), (1, &None));
+    let got = index.search_or_partial(&fx.all(), &fx.ledger, "rent due");
+    assert_eq!(got.unwrap(), strict);
+    let got = index.search_or_partial(&fx.all(), &fx.ledger, "\"");
+    assert!(got.is_err());
+}
+
+#[test]
+fn partial_matches_hold_no_excluded_or_revoked_file() {
+    let fx = Fx::new();
+    let open = fx.write("open/a.txt", "rent\n");
+    fx.write("hidden/b.txt", "rent qsecretword\n");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let query = "rent qsecretword zebra";
+    index.also_exclude(vec![fx.docs.join("hidden")]);
+    let got = index
+        .search_or_partial(&fx.all(), &fx.ledger, query)
+        .unwrap();
+    assert_eq!(got.hits.len(), 1);
+    assert_eq!(got.hits[0].path, open);
+    assert!(!fx.stored("qsecretword"));
+
+    let grants = fx.grants(&[]);
+    let got = index.search_or_partial(&grants, &fx.ledger, query).unwrap();
+    assert_eq!(got, Results::default());
+}
+
+#[test]
+fn partial_matches_stop_at_20_files_and_say_so() {
+    let fx = Fx::new();
+    for i in 0..21 {
+        fx.write(&format!("{i}.txt"), "rent\n");
+    }
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let got = index.search_or_partial(&fx.all(), &fx.ledger, "rent zebra");
+    let got = got.unwrap();
+    assert_eq!((got.hits.len(), got.more), (20, true));
 }

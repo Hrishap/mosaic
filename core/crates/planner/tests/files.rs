@@ -1,3 +1,6 @@
+mod common;
+
+use common::pdf;
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::ReadCall;
 use mosaic_planner::scope::{Refusal, Scope};
@@ -187,4 +190,32 @@ fn search_stops_at_the_cap_and_the_deadline() {
     let late = run_read(&fx.scope, &call, Instant::now()).unwrap();
     assert_eq!(late.content, "[cut off]");
     assert!(late.sources.is_empty());
+}
+
+#[test]
+fn read_file_gives_the_text_of_a_pdf() {
+    let fx = Fx::new();
+    // Told by its first bytes, not its name.
+    fx.write("lease.bin", pdf(&["rent is due", "second page"]));
+    fx.write("scan.pdf", pdf(&[""]));
+    fx.write("notes.pdf", "plain text\n");
+    let read = fx.read("lease.bin").unwrap();
+    assert!(read.content.contains("rent is due"), "{}", read.content);
+    assert!(read.content.contains("second page"), "{}", read.content);
+    assert!(!read.content.contains('\x0c'));
+    assert_eq!(read.sources, ["lease.bin"]);
+    assert!(matches!(
+        fx.read("scan.pdf"),
+        Err(Refusal::Missing(why)) if why.contains("no text could be read")
+    ));
+    assert_eq!(fx.read("notes.pdf").unwrap().content, "plain text\n");
+}
+
+#[test]
+fn search_text_skips_a_pdf_even_an_ascii_one() {
+    let fx = Fx::new();
+    fx.write("a.pdf", pdf(&["needle"]));
+    let read = fx.search("needle");
+    assert!(read.sources.is_empty(), "{}", read.content);
+    assert!(read.content.contains("[1 skipped"), "{}", read.content);
 }

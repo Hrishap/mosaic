@@ -1,15 +1,16 @@
 //! The list, read and search tools. Nothing here follows a link: every path
 //! comes from [`Scope::resolve`] and is checked again on the open handle.
 
+use crate::pdf::{self, Pdf};
 use crate::scope::{Refusal, Scope};
 use mosaic_broker::escape;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io;
 use std::io::Read as _;
 use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -91,8 +92,18 @@ pub(crate) fn read_file(s: &Scope, path: &str) -> Result<Read, Refusal> {
 
 /// `read_file` of a path [`Scope::resolve`] has already returned.
 pub(crate) fn read_resolved(s: &Scope, file: &Path) -> Result<Read, Refusal> {
-    let (content, cut) = text(file, CAP)?;
-    let mut content = content.ok_or_else(|| missing("not a text file"))?;
+    let (mut content, cut) = match pdf(file)? {
+        Some(open) => match pdf::extract(open, OsStr::new("pdftotext"), CAP, pdf::TIME) {
+            Pdf::Text(content, cut) => (content, cut),
+            Pdf::Failed => return Err(missing("no text could be read from this PDF")),
+            Pdf::TooLarge => return Err(missing("this PDF is too large")),
+            Pdf::Missing => return Err(missing("install poppler-utils to read PDFs")),
+        },
+        None => {
+            let (content, cut) = text(file, CAP)?;
+            (content.ok_or_else(|| missing("not a text file"))?, cut)
+        }
+    };
     if cut {
         content.push('\n');
         content.push_str(CUT);
@@ -134,6 +145,11 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
             skipped += 1;
             continue;
         };
+        // A PDF in plain ASCII reads as text; its syntax is not searched.
+        if body.starts_with("%PDF-") {
+            skipped += 1;
+            continue;
+        }
         let name = source(s, &path);
         for (i, line) in body.lines().enumerate() {
             if !line.to_lowercase().contains(&query) {
@@ -232,24 +248,42 @@ pub(crate) fn entries(dir: &Path) -> Result<Vec<(OsString, bool)>, Refusal> {
 /// The first `cap` bytes of a regular file, `None` if they are not text, and
 /// whether there was more.
 pub(crate) fn text(path: &Path, cap: usize) -> Result<(Option<String>, bool), Refusal> {
-    let (file, meta) = open(path)?;
-    if !meta.is_file() {
-        return Err(missing("not a regular file"));
-    }
+    let file = regular(path)?;
     let mut bytes = Vec::new();
     file.take(cap as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(missing)?;
     let cut = bytes.len() > cap;
     bytes.truncate(cap);
+    Ok((utf8(bytes, cut), cut))
+}
+
+/// `bytes` as text, `None` if they are not.
+pub(crate) fn utf8(mut bytes: Vec<u8>, cut: bool) -> Option<String> {
     // The cap may split a character; that alone does not make it binary.
     if let Err(e) = std::str::from_utf8(&bytes) {
         if cut && e.error_len().is_none() {
             bytes.truncate(e.valid_up_to());
         }
     }
-    let text = String::from_utf8(bytes).ok().filter(|t| !t.contains('\0'));
-    Ok((text, cut))
+    String::from_utf8(bytes).ok().filter(|t| !t.contains('\0'))
+}
+
+fn regular(path: &Path) -> Result<File, Refusal> {
+    let (file, meta) = open(path)?;
+    if !meta.is_file() {
+        return Err(missing("not a regular file"));
+    }
+    Ok(file)
+}
+
+/// The open file, at its start, if `path` passes `open`'s checks and starts with `%PDF-`.
+pub(crate) fn pdf(path: &Path) -> Result<Option<File>, Refusal> {
+    let file = regular(path)?;
+    // Reading at an offset leaves the file at its start.
+    let mut magic = [0; 5];
+    let is_pdf = file.read_exact_at(&mut magic, 0).is_ok() && &magic == b"%PDF-";
+    Ok(is_pdf.then_some(file))
 }
 
 #[cfg(test)]

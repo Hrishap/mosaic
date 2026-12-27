@@ -2,18 +2,20 @@
 //! text, so whatever leaves the index is erased from the file, not only unlisted.
 
 use crate::files::{self, Read, SEARCH_FILE_CAP};
+use crate::pdf::{self, Pdf};
 use crate::scope::{Refusal, Scope, ScopeError};
 use mosaic_broker::escape;
 use mosaic_broker::grants::{Denied, Grants};
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
-use std::collections::{HashMap, HashSet};
-use std::ffi::OsString;
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, Permissions};
 use std::io::{self, ErrorKind};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The pragma zeroes what SQLite frees. FTS5 keeps deleted words until the
 /// `rebuild` in `finish`; its own `secure-delete` is too slow per row.
@@ -47,8 +49,11 @@ pub enum IndexError {
 const HITS: usize = 20;
 const LINES: usize = 3;
 const LINE_CHARS: usize = 500;
+/// No further PDF is started once one refresh has spent this long on them.
+const PDF_BUDGET: Duration = Duration::from_secs(60);
 
-/// A file that holds every word. Neither field is escaped.
+/// A file that matched: it holds every word of the query, or in a partial match
+/// some of them. Neither field is escaped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hit {
     pub path: PathBuf,
@@ -61,6 +66,8 @@ pub struct Results {
     pub hits: Vec<Hit>,
     /// Whether files, lines or parts of lines were left out.
     pub more: bool,
+    /// `Some`: these are partial matches, and the query words none of them holds.
+    pub missing: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +76,10 @@ pub struct Folder {
     pub state: State,
     pub files: usize,
     pub skipped: usize,
+    /// Of `skipped`, the PDFs left unread because `pdftotext` is missing.
+    pub no_pdftotext: usize,
+    /// Of `skipped`, the PDFs left for the next run: this one's time was spent.
+    pub not_read: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,6 +109,7 @@ pub fn exclusions(path: &Path) -> Result<Vec<PathBuf>, IndexError> {
 pub struct Index {
     db: Connection,
     also_excluded: Vec<PathBuf>,
+    pdf_budget: Duration,
 }
 
 /// What a file's row says about it; a change in any of these rereads it.
@@ -124,9 +136,11 @@ impl Index {
         // A long refresh holds the write lock; wait for it instead of failing.
         db.busy_timeout(Duration::from_secs(600))?;
         db.execute_batch(SCHEMA)?;
+        upgrade(&db)?;
         Ok(Index {
             db,
             also_excluded: Vec::new(),
+            pdf_budget: PDF_BUDGET,
         })
     }
 
@@ -224,6 +238,11 @@ impl Index {
         self.also_excluded.extend(paths);
     }
 
+    /// Replaces the time one `refresh` may spend reading PDFs.
+    pub fn set_pdf_budget(&mut self, budget: Duration) {
+        self.pdf_budget = budget;
+    }
+
     /// The user's exclusions and this handle's.
     fn hidden(&self, db: &Connection) -> rusqlite::Result<Vec<PathBuf>> {
         let mut hidden = paths(db, "excludes")?;
@@ -276,19 +295,30 @@ impl Index {
         let mut seen = HashSet::new();
         let mut erased = false;
         let mut folders = Vec::new();
+        let mut budget = self.pdf_budget;
         for path in paths(&tx, "folders")? {
             let mut folder = Folder {
                 path,
                 state: State::UpToDate,
                 files: 0,
                 skipped: 0,
+                no_pdftotext: 0,
+                not_read: 0,
             };
             match Scope::new(grants.clone(), &folder.path, ledger) {
                 // A link put where the folder was is not followed.
                 Ok(scope) if scope.dir() != folder.path => folder.state = State::Unavailable,
                 Ok(mut scope) => {
                     scope.exclude(excluded.clone());
-                    walk(&tx, &scope, &mut folder, &mut old, &mut seen, &mut erased)?;
+                    walk(
+                        &tx,
+                        &scope,
+                        &mut folder,
+                        &mut old,
+                        &mut seen,
+                        &mut erased,
+                        &mut budget,
+                    )?;
                 }
                 Err(e) => folder.state = state(e),
             }
@@ -311,36 +341,81 @@ impl Index {
         ledger: &Path,
         query: &str,
     ) -> Result<Results, IndexError> {
+        self.matches(grants, ledger, query, false)
+    }
+
+    /// `search`, but when no file holds every word, the files that hold any of
+    /// them: those holding more first.
+    pub fn search_or_partial(
+        &mut self,
+        grants: &Grants,
+        ledger: &Path,
+        query: &str,
+    ) -> Result<Results, IndexError> {
+        let results = self.search(grants, ledger, query)?;
+        if !results.hits.is_empty() {
+            return Ok(results);
+        }
+        self.matches(grants, ledger, query, true)
+    }
+
+    fn matches(
+        &mut self,
+        grants: &Grants,
+        ledger: &Path,
+        query: &str,
+        any: bool,
+    ) -> Result<Results, IndexError> {
         let wanted: Vec<String> = words(query).collect();
         if wanted.is_empty() {
             return Err(IndexError::NoWords);
         }
         // Words hold no quote, so each is a plain FTS5 string.
         let expr: Vec<String> = wanted.iter().map(|w| format!("\"{w}\"")).collect();
+        let distinct: BTreeSet<&str> = wanted.iter().map(String::as_str).collect();
         let tx = write(&self.db)?;
         let scopes = self.scopes(&tx, grants, ledger)?;
-        let found: Vec<(i64, PathBuf, Stamp)> = tx
+        let mut found: Vec<(usize, i64, PathBuf, Stamp)> = tx
             .prepare(
                 "SELECT f.id, f.path, f.size, f.mtime_ns, f.ctime_ns
                  FROM docs JOIN files f ON f.id = docs.rowid
                  WHERE docs MATCH ?1 ORDER BY bm25(docs), f.path",
             )?
-            .query_map([expr.join(" ")], |r| {
+            .query_map([expr.join(if any { " OR " } else { " " })], |r| {
                 let stamp = (r.get::<_, i64>(2)? as u64, r.get(3)?, r.get(4)?);
-                Ok((r.get(0)?, path(r.get(1)?), stamp))
+                Ok((0, r.get(0)?, path(r.get(1)?), stamp))
             })?
             .collect::<rusqlite::Result<_>>()?;
+        if any {
+            // How many of the words the stored text holds, to order by. One
+            // body at a time: all of them at once may not fit in memory.
+            let mut body = tx.prepare("SELECT body FROM docs WHERE rowid = ?1")?;
+            for (count, id, ..) in &mut found {
+                let held: HashSet<String> =
+                    words(&body.query_row([*id], |r| r.get::<_, String>(0))?).collect();
+                *count = distinct.iter().filter(|w| held.contains(**w)).count();
+            }
+            // Stable: equal counts keep the rank order.
+            found.sort_by_key(|f| Reverse(f.0));
+        }
+        let mut unheld = distinct.clone();
         let mut results = Results::default();
         let mut erased = false;
-        for (id, path, stamp) in found {
-            let Some(body) = current(&scopes, &path, stamp) else {
+        for (_, id, path, stamp) in found {
+            let Some(body) = current(&tx, &scopes, &path, id, stamp)? else {
                 erased |= erase(&tx, id)?;
                 continue;
             };
             // FTS5 also splits at combining marks, so it may match only parts
             // of a word. Nothing is wrong with such a file: it is not erased.
             let held: HashSet<String> = words(&body).collect();
-            if !wanted.iter().all(|w| held.contains(w)) {
+            let holds = |w: &&str| held.contains(*w);
+            let matched = if any {
+                distinct.iter().any(holds)
+            } else {
+                distinct.iter().all(holds)
+            };
+            if !matched {
                 continue;
             }
             if results.hits.len() == HITS {
@@ -364,7 +439,11 @@ impl Index {
                     (n, shown)
                 })
                 .collect();
+            unheld.retain(|w| !held.contains(*w));
             results.hits.push(Hit { path, lines });
+        }
+        if any && !results.hits.is_empty() {
+            results.missing = Some(unheld.into_iter().map(String::from).collect());
         }
         finish(&self.db, tx, erased)?;
         Ok(results)
@@ -424,16 +503,50 @@ fn window(line: &str, wanted: &[String]) -> (String, bool) {
 }
 
 /// The text of `path`, if an added folder may still read it and it is as it
-/// was when indexed.
-fn current(scopes: &[Scope], path: &Path, indexed: Stamp) -> Option<String> {
+/// was when indexed. That of a PDF is the stored one, not extracted again.
+fn current(
+    db: &Connection,
+    scopes: &[Scope],
+    path: &Path,
+    id: i64,
+    indexed: Stamp,
+) -> rusqlite::Result<Option<String>> {
     let may = scopes
         .iter()
         .any(|s| path.starts_with(s.dir()) && s.resolve(path).is_ok_and(|p| p == path));
-    if !may || stamp(&fs::symlink_metadata(path).ok()?) != indexed {
-        return None;
+    if !may || !fs::symlink_metadata(path).is_ok_and(|m| stamp(&m) == indexed) {
+        return Ok(None);
     }
-    let (text, cut) = files::text(path, SEARCH_FILE_CAP).ok()?;
-    text.filter(|_| !cut)
+    match files::pdf(path) {
+        Ok(Some(_)) => {
+            let sql = "SELECT body FROM docs WHERE rowid = ?1";
+            db.query_row(sql, [id], |r| r.get(0)).map(Some)
+        }
+        Ok(None) => {
+            let text = files::text(path, SEARCH_FILE_CAP).ok();
+            Ok(text.and_then(|(text, cut)| text.filter(|_| !cut)))
+        }
+        Err(_) => Ok(None),
+    }
+}
+
+/// Before version 1, a PDF in plain ASCII was stored as its raw bytes: all
+/// text is erased, to be read again.
+fn upgrade(db: &Connection) -> Result<(), IndexError> {
+    let old = |db: &Connection| {
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .map(|v| v < 1)
+    };
+    if !old(db)? {
+        return Ok(());
+    }
+    let tx = write(db)?;
+    // Another process may have done it while this one waited for the lock.
+    if !old(&tx)? {
+        return Ok(());
+    }
+    tx.execute_batch("DELETE FROM docs; DELETE FROM files; PRAGMA user_version = 1;")?;
+    finish(db, tx, true)
 }
 
 fn stamp(meta: &fs::Metadata) -> Stamp {
@@ -473,6 +586,7 @@ fn walk(
     old: &mut HashMap<PathBuf, Row>,
     seen: &mut HashSet<PathBuf>,
     erased: &mut bool,
+    pdf_budget: &mut Duration,
 ) -> Result<(), IndexError> {
     let mut todo = vec![scope.dir().to_path_buf()];
     while let Some(dir) = todo.pop() {
@@ -535,15 +649,46 @@ fn walk(
                             continue;
                         }
                     }
-                    // Unreadable: no row, so it is tried again next time.
-                    let Ok((text, cut)) = files::text(&path, SEARCH_FILE_CAP) else {
+                    // shortcut: PDFs are extracted inside the refresh write
+                    // transaction, which holds the lock for the PDF budget plus
+                    // one file's limit, and an interrupt loses the run; commit
+                    // in batches if that bites.
+                    let text = match files::pdf(&path) {
+                        Ok(Some(_)) if pdf_budget.is_zero() => {
+                            folder.not_read += 1;
+                            Err(())
+                        }
+                        Ok(Some(file)) => {
+                            let program = OsStr::new("pdftotext");
+                            let start = Instant::now();
+                            // Not cut to what is left of the budget: a timeout
+                            // is stored as unreadable and not tried again.
+                            let got = pdf::extract(file, program, SEARCH_FILE_CAP, pdf::TIME);
+                            *pdf_budget = pdf_budget.saturating_sub(start.elapsed());
+                            match got {
+                                Pdf::Text(text, false) => Ok(Some(text)),
+                                Pdf::Missing => {
+                                    folder.no_pdftotext += 1;
+                                    Err(())
+                                }
+                                _ => Ok(None),
+                            }
+                        }
+                        Ok(None) => files::text(&path, SEARCH_FILE_CAP)
+                            .map(|(text, cut)| text.filter(|_| !cut))
+                            .map_err(drop),
+                        Err(_) => Err(()),
+                    };
+                    // Unreadable, no `pdftotext` or no time left: no row, so it
+                    // is tried again next time and an old row is erased.
+                    let Ok(text) = text else {
                         folder.skipped += 1;
                         continue;
                     };
                     if let Some(row) = old.get(&path) {
                         *erased |= erase(tx, row.id)?;
                     }
-                    let row = put(tx, &path, stamp, text.filter(|_| !cut))?;
+                    let row = put(tx, &path, stamp, text)?;
                     let skipped = row.skipped;
                     old.insert(path.clone(), row);
                     skipped

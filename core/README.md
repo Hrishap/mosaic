@@ -100,11 +100,13 @@ the answer start with `|`, so they cannot pass for the program's own.
 
 It also searches the folders you added to the [index](#index-and-search), with
 the same matching and limits as `search`, and can read the files that search
-returned, even outside `DIR`. It refreshes the index first and says what could
-not be searched. The matching lines and the text of files it reads reach the
-model, and each such file is listed under `Sources:`. So a planted instruction in
-any indexed folder can now reach the model; it can still only propose changes
-inside `DIR`, which run only if you type `yes`.
+returned, even outside `DIR`. The one difference: when no file holds every word,
+the model gets the files that hold any of them, marked as partial matches, so
+lines from less related files can reach the local model. It refreshes the index
+first and says what could not be searched. The matching lines and the text of
+files it reads reach the model, and each such file is listed under `Sources:`.
+So a planted instruction in any indexed folder can now reach the model; it can
+still only propose changes inside `DIR`, which run only if you type `yes`.
 
 It can also propose five changes:
 
@@ -190,8 +192,21 @@ searched.
   such as `/mnt/c`.
 - `index remove` keeps text that another added folder also holds. `index delete`
   keeps your exclusions.
-- Files over 1 MiB, or not UTF-8 text, are skipped and counted. Links are not
-  followed.
+- Text files over 1 MiB, other files that are neither UTF-8 text nor PDF, and
+  PDFs that could not be read are skipped and counted. Links are not followed.
+- PDFs (files that start with `%PDF-`) are read with `pdftotext` from
+  poppler-utils (`sudo apt install poppler-utils`), run under `prlimit`
+  (util-linux). `ask` can read them too. `pdftotext` is **not sandboxed**: a
+  flaw in it that a hostile PDF exploits would run with your rights.
+- A PDF is skipped if it is over 20 MiB, takes more than 10 seconds or 1 GiB of
+  memory (10 s of processor time), holds more than 1 MiB of text, or has no
+  text, as a scanned one (there is no OCR). One that timed out is tried again by `index rebuild`. Without
+  `pdftotext` or `prlimit`, PDFs are counted apart and read once both are there.
+- One refresh starts no further PDF after 60 seconds spent reading them, across
+  all folders. The rest are counted apart, hold no text until read, and are read
+  by later runs: run `mosaic index` again.
+- The first run after upgrading from a version without PDF support erases the
+  stored text and reads every allowed folder again.
 - A copy of the indexed text is kept in `~/.local/share/mosaic/index.db`
   (beside the ledger, so `--ledger` moves it), readable only by you (mode 0600)
   and **not encrypted**. What is removed, excluded or deleted is erased from
@@ -206,7 +221,8 @@ folder.
 
 On Windows, use WSL2 with Ubuntu (`wsl --install`) and keep the checkout in the
 Linux filesystem, not under `/mnt/c`. Install a C compiler for the bundled SQLite
-(`sudo apt install build-essential`) and a current stable Rust with
+(`sudo apt install build-essential`), `poppler-utils` (PDFs; the tests need it)
+and a current stable Rust with
 [rustup](https://rustup.rs).
 
 ## Demo

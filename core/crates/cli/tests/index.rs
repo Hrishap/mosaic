@@ -1,4 +1,6 @@
 mod common;
+#[path = "../../planner/tests/common/mod.rs"]
+mod sample;
 
 use common::on_terminal;
 use std::ffi::{OsStr, OsString};
@@ -270,5 +272,59 @@ fn without_a_grants_file_the_text_is_erased() {
         )
         .unwrap();
         ok(&f, &["index"]);
+    }
+}
+
+/// Runs with only `path` as `PATH`.
+fn with_path(f: &Fx, path: &Path, args: &[&str]) -> Output {
+    let o = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .args(args)
+        .env("HOME", &f.home)
+        .env("PATH", path)
+        .current_dir(&f.home)
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{args:?}: {}", err(&o));
+    o
+}
+
+#[test]
+fn a_missing_pdftotext_is_named_and_the_old_text_erased() {
+    const INSTALL: &str = "mosaic: 1 PDF(s) not searched: install poppler-utils\n";
+    // Without `prlimit` as well, and with it alone.
+    for with_prlimit in [false, true] {
+        let f = fixture();
+        let bin = f.home.join("bin");
+        fs::create_dir(&bin).unwrap();
+        if with_prlimit {
+            let path = std::env::var_os("PATH").unwrap();
+            let mut dirs = std::env::split_paths(&path);
+            let prlimit = dirs.find_map(|d| d.join("prlimit").canonicalize().ok());
+            std::os::unix::fs::symlink(prlimit.unwrap(), bin.join("prlimit")).unwrap();
+        }
+        let file = f.docs.join("lease.pdf");
+        fs::write(&file, sample::pdf(&["qoldword"])).unwrap();
+        let o = with_path(&f, &bin, &["index", "add", "docs"]);
+        assert_eq!(err(&o), INSTALL, "{with_prlimit}");
+        assert!(out(&o).contains("1 file(s), 1 skipped"), "{}", out(&o));
+
+        assert!(ok(&f, &["search", "qoldword"]).contains("qoldword"));
+        fs::write(&file, sample::pdf(&["first", "qnewword"])).unwrap();
+        for args in [
+            &["search", "qoldword"][..],
+            &["index"],
+            &["index", "rebuild"],
+        ] {
+            let o = with_path(&f, &bin, args);
+            assert_eq!(err(&o), INSTALL, "{args:?}");
+            assert!(!out(&o).contains("qoldword"), "{}", out(&o));
+            let raw = fs::read(db(&f)).unwrap();
+            assert!(!raw.windows(8).any(|w| w == b"qoldword"), "{args:?}");
+        }
+        // Read once `pdftotext` is back, with no `rebuild`.
+        assert_eq!(
+            ok(&f, &["search", "qnewword"]),
+            format!("{}:3: qnewword\n", show(&file))
+        );
     }
 }
