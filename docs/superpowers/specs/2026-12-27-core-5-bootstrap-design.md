@@ -44,7 +44,11 @@ Four groups. Every line names its source file and whether it came from a rule or
 4. **Not determined:** what could not be worked out or was not read.
 
 ## Finding dependencies
-**Rules** read `package.json` and lock files, `.nvmrc`, `pyproject.toml`, `requirements.txt`, `Cargo.toml`, `rust-toolchain.toml`, `go.mod`, `pom.xml`, `build.gradle`. Other ecosystems are added by adding a rule.
+Detection is not limited to a few languages. It has three layers:
+
+1. **Rules:** one table, a row per ecosystem (marker file, tool, steps, start). A new ecosystem is a new row, not new code.
+2. **Catch-all:** version files that name any tool (`.tool-versions`), and when no row matches, the kinds of files found, so nothing is silently missed.
+3. **Model:** anything the table does not know.
 
 **Model** reads through the existing read tools, with the existing exclusions and caps: README, Dockerfile, compose and CI files, Makefile, scripts, and source code (imports, settings read, ports). It returns typed items only:
 - a dependency: kind, name, version if stated, file;

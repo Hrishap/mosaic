@@ -42,7 +42,7 @@
 - Produces:
 
 ```rust
-pub struct Tool { pub name: &'static str, pub wanted: Option<String>, pub source: String }
+pub struct Tool { pub name: Cow<'static, str>, pub wanted: Option<String>, pub source: String }
 pub struct Step { pub argv: Vec<&'static str>, pub network: bool, pub source: &'static str }
 pub struct Start { pub argv: Vec<&'static str>, pub source: &'static str }
 #[derive(Default)]
@@ -56,24 +56,48 @@ pub struct SetupPlan {
 pub fn detect(scope: &Scope) -> SetupPlan
 ```
 
-**Rules** (steps in this order):
+**Rules** are one `const RULES: &[Rule]` table (`marker`, `tool`, `steps`, `start`); `detect` has no per-language code except reading `wanted` and `package.json` scripts. A marker starting with `*` matches by suffix. Steps run in the order given; "net" means `network`.
 
-| File | Tool (`wanted` from) | Steps (`network`) | Start |
+| Marker | Tool | Steps | Start |
 |---|---|---|---|
-| `package.json` + `package-lock.json` | `node` (`.nvmrc`, else `engines.node`) | `npm ci` (yes); `npm run build` (no) if `scripts.build` | `npm start` if `scripts.start`, else `npm run dev` if `scripts.dev` |
-| `package.json`, no lock | same | `npm install` (yes), then as above | same |
-| `package.json` + `pnpm-lock.yaml` or `yarn.lock` | `node`, plus `pnpm` / `yarn` | none; "Not determined: steps for pnpm/yarn projects" | none |
-| `Cargo.toml` | `cargo` (`rust-toolchain.toml` `toolchain.channel`) | `cargo fetch` (yes); `cargo build` (no) | `cargo run` |
-| `go.mod` | `go` (`go` line) | `go mod download` (yes); `go build ./...` (no) | `go run .` if `main.go` |
-| `requirements.txt` | `python3` (`pyproject.toml` `project.requires-python`) | `python3 -m venv .venv` (no); `.venv/bin/pip install -r requirements.txt` (yes) | none |
-| `pyproject.toml` only | same | venv as above; `.venv/bin/pip install -e .` (yes) | none |
-| `pom.xml` / `build.gradle` | `java` (none) | none; "Not determined: steps for Java projects" | none |
+| `package.json` + `package-lock.json`, or no lock | `node` | `npm ci` / `npm install` (net); `npm run build` if `scripts.build` | `npm start`, else `npm run dev`, if scripted |
+| `pnpm-lock.yaml` | `node`, `pnpm` | `pnpm install --frozen-lockfile` (net); `pnpm run build` if scripted | `pnpm run dev` / `pnpm start` |
+| `yarn.lock` | `node`, `yarn` | `yarn install` (net); `yarn run build` if scripted | `yarn run dev` / `yarn start` |
+| `bun.lock`, `bun.lockb` | `bun` | `bun install` (net); `bun run build` if scripted | `bun run dev` |
+| `deno.json` | `deno` | `deno install` (net) | none |
+| `Cargo.toml` | `cargo` | `cargo fetch` (net); `cargo build` | `cargo run` |
+| `go.mod` | `go` | `go mod download` (net); `go build ./...` | `go run .` if `main.go` |
+| `requirements.txt` | `python3` | `python3 -m venv .venv`; `.venv/bin/pip install -r requirements.txt` (net) | none |
+| `pyproject.toml` without it | `python3` | venv; `.venv/bin/pip install -e .` (net) | none |
+| `pom.xml` | `java`, `mvn` | `mvn dependency:go-offline` (net); `mvn -o package` | none |
+| `build.gradle`, `build.gradle.kts` | `java`, `gradle` | `gradle dependencies` (net); `gradle build --offline` | none |
+| `build.sbt` | `java`, `sbt` | `sbt compile` (net) | `sbt run` |
+| `Gemfile` | `ruby`, `bundle` | `bundle install` (net) | none |
+| `composer.json` | `php`, `composer` | `composer install` (net) | none |
+| `*.sln`, `*.csproj`, `*.fsproj` | `dotnet` | `dotnet restore` (net); `dotnet build --no-restore` | `dotnet run` |
+| `pubspec.yaml` | `dart` | `dart pub get` (net) | none |
+| `mix.exs` | `mix` | `mix deps.get` (net); `mix compile` | none |
+| `Package.swift` | `swift` | `swift package resolve` (net); `swift build` | `swift run` |
+| `stack.yaml` | `stack` | `stack build` (net) | none |
+| `*.cabal` without it | `cabal` | `cabal build` (net) | `cabal run` |
+| `build.zig` | `zig` | `zig build` | none |
+| `CMakeLists.txt` | `cmake` | `cmake -S . -B build`; `cmake --build build` | none |
+| `meson.build` | `meson` | `meson setup build`; `meson compile -C build` | none |
+| `Makefile`, only if nothing else matched | `make` | `make` | none |
 
-`wanted` is kept only if it is 1 to 32 characters of `[A-Za-z0-9._<>=^~*|, -]` after trimming (a leading `v` is dropped); otherwise `None` plus a note. Files are read with a 256 KiB cap; a cut, unparsable or refused file gets a note naming it. A subfolder (not excluded) holding any file of the first column gets "Not determined: `<name>/` has its own project files".
+`.tool-versions` (`name version` per line) adds or versions a tool of any name matching `[a-z0-9._-]{1,32}`. A name not in the table is listed as "needs `<name>` (not checked)" and **is never run**.
+
+When no row matches, a note lists up to five most common file extensions at the top of `DIR` and its subfolders one level down: "no rule for this project; found `.ml`, `.mli` files".
+
+`wanted` comes from: `.tool-versions` first, then `.nvmrc` or `engines.node`, `rust-toolchain.toml`, the `go` line, `requires-python`, `.ruby-version`; other tools have none.
+
+Tool names are `Cow<'static, str>` (`Tool.name`), since `.tool-versions` can name any. `wanted` is kept only if it is 1 to 32 characters of `[A-Za-z0-9._<>=^~*|, -]` after trimming (a leading `v` is dropped); otherwise `None` plus a note. Files are read with a 256 KiB cap; a cut, unparsable or refused file gets a note naming it. A subfolder (not excluded) holding any file of the first column gets "Not determined: `<name>/` has its own project files".
 
 - [ ] **Step 1: Write the failing tests** in `tests/setup.rs`, with a helper `fn scope(files: &[(&str, &str)]) -> (TempDir, Scope)` that writes the files into `repo/` and a grants file with `read` over the temp dir.
   - `node_with_lock`: `package.json` with `scripts.build` and `scripts.dev`, `package-lock.json`, `.nvmrc` = `v20\n` → tools `[("node", Some("20"), ".nvmrc")]`; steps `["npm","ci"]` network, `["npm","run","build"]` not; start `["npm","run","dev"]`.
-  - `rust_go_python`: one test each, asserting the argv and `network` of the table.
+  - `every_row`: a loop over `(marker files, expected argv and network)` for every table row.
+  - `unknown_language_is_named`: only `main.ml` → no steps, a note contains `.ml`.
+  - `unknown_tool_is_listed`: `.tool-versions` = `erlang 27` → tool `erlang`, wanted `27`; a line `../x 1` is dropped.
   - `bad_package_json_keeps_other_rules`: `package.json` = `{` plus a `Cargo.toml` → cargo steps present, a note contains `package.json`.
   - `huge_package_json`: 300 KiB → no node steps, a note contains `package.json`.
   - `link_out_is_not_read`: `package.json` symlinked to a file outside `repo/` → no node tool, a note contains `package.json`.
@@ -116,7 +140,7 @@ Settings are the keys of `.env.example`, `.env.sample`, `.env.template` (first s
 - Consumes: `setup::detect`, `SetupPlan`.
 - Produces: `fn installed(tool: &str, avoid: &Path) -> Option<String>` (version text, `None` if not found); used again by 5b.
 
-**Version check:** find the tool in the absolute entries of `PATH` that are not under `DIR`; run it with `--version` (`go version`, `java -version` reads stderr) with working folder `/`, `RUSTUP_AUTO_INSTALL=0`, `GOTOOLCHAIN=local`, stdin null, killed after 5 s. The result is the first run of digits and dots. A tool is "differs" only when `wanted` is plain digits and dots and the installed version does not start with it on a `.` boundary; a range is shown as "wants …, has …" without a verdict.
+**Version check:** only for tool names in `RULES`. Find the tool in the absolute entries of `PATH` that are not under `DIR`; run it with `--version` (`go version`, `java -version` reads stderr) with working folder `/`, `RUSTUP_AUTO_INSTALL=0`, `GOTOOLCHAIN=local`, stdin null, killed after 5 s. The result is the first run of digits and dots. A tool is "differs" only when `wanted` is plain digits and dots and the installed version does not start with it on a `.` boundary; a range is shown as "wants …, has …" without a verdict.
 
 **Output**, groups in this order, an empty group omitted:
 
