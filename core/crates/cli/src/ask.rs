@@ -3,12 +3,14 @@
 
 use crate::index::{existing, warn_unsearched};
 use crate::{load_grants, open_ledger, run_approved, under_home, Outcome, BUSY, DEFAULT_LEDGER};
+use mosaic_broker::grants::Grants;
 use mosaic_broker::{escape, Broker};
 use mosaic_executor::Executor;
 use mosaic_model::Ollama;
 use mosaic_planner::index;
 use mosaic_planner::scope::{Scope, ScopeError};
 use mosaic_planner::{ask, Indexed, Limits, Stop};
+use std::error::Error;
 use std::io::Write;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -28,13 +30,21 @@ pub struct Ask {
     server: SocketAddr,
 }
 
-pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome {
+type Scoped = (Grants, Scope, Vec<PathBuf>);
+
+/// The grants, what may be read of `dir`, and the exclusions applied to it.
+/// `None`, already explained, when there is no grants file.
+pub(crate) fn scoped(
+    db: &Path,
+    grants: &Path,
+    dir: &Path,
+) -> Result<Option<Scoped>, Box<dyn Error>> {
     // Protects the ledger and the grants file before anything can be read.
     let Some(g) = load_grants(grants, db)? else {
-        return Ok(false);
+        return Ok(None);
     };
-    let mut scope = Scope::new(g.clone(), &a.dir, db)?;
-    // Unreadable exclusions stop the question: nothing may be read without them.
+    let mut scope = Scope::new(g.clone(), dir, db)?;
+    // Unreadable exclusions stop everything: nothing may be read without them.
     // The default ledger's too: a plain `mosaic index exclude` puts them there.
     let mut hidden = Vec::new();
     for db in [Some(db.to_path_buf()), under_home(DEFAULT_LEDGER)]
@@ -48,6 +58,13 @@ pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome
     if scope.resolve(scope.dir()).is_err() {
         return Err(ScopeError::Excluded(scope.dir().to_path_buf()).into());
     }
+    Ok(Some((g, scope, hidden)))
+}
+
+pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome {
+    let Some((g, scope, hidden)) = scoped(db, grants, &a.dir)? else {
+        return Ok(false);
+    };
     // Refreshed before the question, so it does not count against its time limit.
     let mut index = existing(db)?;
     let mut folders = Vec::new();

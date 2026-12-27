@@ -7,6 +7,7 @@ pub mod index;
 mod pdf;
 mod repo;
 pub mod scope;
+pub mod setup;
 
 pub use files::Read;
 use index::Index;

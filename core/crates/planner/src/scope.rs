@@ -95,6 +95,23 @@ impl Scope {
         self.excluded.iter().any(|e| path.starts_with(e))
     }
 
+    /// The path of an env file at the top of `dir` whose key names may be
+    /// listed. [`Scope::resolve`] still refuses it.
+    pub(crate) fn env_file(&self, name: &'static str) -> Option<PathBuf> {
+        if ![".env", ".env.example", ".env.sample", ".env.template"].contains(&name) {
+            return None;
+        }
+        let path = self.dir.join(name);
+        let meta = fs::symlink_metadata(&path).ok()?;
+        let plain = meta.is_file() && meta.nlink() == 1 && !self.hides(&path);
+        let granted = || {
+            self.grants
+                .check(Class::Read, &path)
+                .is_ok_and(|c| c == path)
+        };
+        (plain && granted()).then_some(path)
+    }
+
     pub fn dir(&self) -> &Path {
         &self.dir
     }

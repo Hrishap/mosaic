@@ -217,6 +217,26 @@ searched.
 `bash tests/demo-index.sh` runs add, search, exclude and delete on a throwaway
 folder.
 
+## Project setup
+
+    cargo run -p mosaic-cli -- setup [DIR]
+
+Prints what the project in `DIR` (default: the current folder) needs, the steps
+that would set it up and what is left for you. It changes nothing and runs none
+of the steps or anything from the project. It needs `read` on `DIR`.
+
+- It reads known files at the top of `DIR` (`package.json`, `Cargo.toml`,
+  `go.mod`, version files and the like) and the names in the folders one level
+  down. README, Dockerfile and code are not read.
+- One exception to what is never read: the key names, never the values, of
+  `.env`, `.env.example`, `.env.sample` and `.env.template`.
+- Installed tools named by its rules are asked for their version (`sbt` is not),
+  from `/`, never from a `PATH` entry inside `DIR`, with automatic toolchain
+  downloads turned off and a 5 second limit.
+
+An unquoted base64 value wrapped over lines in an example file can be listed
+as a key.
+
 ## Setup
 
 On Windows, use WSL2 with Ubuntu (`wsl --install`) and keep the checkout in the

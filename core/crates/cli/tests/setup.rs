@@ -1,0 +1,338 @@
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::time::{Duration, Instant};
+use tempfile::TempDir;
+
+struct Fx {
+    _t: TempDir,
+    home: PathBuf,
+    dir: PathBuf,
+    bin: PathBuf,
+}
+
+/// A temp HOME with an empty `project`, a `bin` for fake tools and, if
+/// `granted`, a read grant over all of HOME.
+fn fixture(granted: bool) -> Fx {
+    let t = tempfile::tempdir().unwrap();
+    let home = t.path().canonicalize().unwrap();
+    let (dir, bin) = (home.join("project"), home.join("bin"));
+    fs::create_dir(&dir).unwrap();
+    fs::create_dir(&bin).unwrap();
+    if granted {
+        let conf = home.join(".config/mosaic");
+        fs::create_dir_all(&conf).unwrap();
+        let text = format!("[grants]\nread = [{:?}]\n", home.to_str().unwrap());
+        fs::write(conf.join("grants.toml"), text).unwrap();
+    }
+    Fx {
+        _t: t,
+        home,
+        dir,
+        bin,
+    }
+}
+
+fn fake(dir: &Path, name: &str, body: &str) {
+    let path = dir.join(name);
+    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn put(f: &Fx, files: &[(&str, &str)]) {
+    for (name, body) in files {
+        fs::write(f.dir.join(name), body).unwrap();
+    }
+}
+
+/// `mosaic setup` on the project with only `path` as PATH.
+fn setup(f: &Fx, path: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .arg("setup")
+        .arg(&f.dir)
+        .env("HOME", &f.home)
+        .env("PATH", path)
+        .output()
+        .unwrap()
+}
+
+fn out(f: &Fx) -> String {
+    let o = setup(f, f.bin.to_str().unwrap());
+    assert!(o.status.success(), "{o:?}");
+    String::from_utf8(o.stdout).unwrap()
+}
+
+fn line<'a>(out: &'a str, start: &str) -> &'a str {
+    out.lines()
+        .find(|l| l.trim_start().starts_with(start))
+        .unwrap_or_else(|| panic!("no {start:?} in:\n{out}"))
+}
+
+fn listing(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut all: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .map(|p| (p.clone(), fs::read(p).unwrap()))
+        .collect();
+    all.sort();
+    all
+}
+
+#[test]
+fn prints_the_plan_and_changes_nothing() {
+    let f = fixture(true);
+    put(
+        &f,
+        &[
+            (
+                "package.json",
+                r#"{"scripts":{"build":"x","dev":"rm -rf /"}}"#,
+            ),
+            ("package-lock.json", "{}"),
+            (".nvmrc", "20\n"),
+            (".env.example", "DATABASE_URL=\nPORT=\n"),
+            (".env", "PORT=1\n"),
+        ],
+    );
+    fake(&f.bin, "node", "echo v18.19.1");
+    let before = listing(&f.dir);
+    let out = out(&f);
+    assert!(
+        line(&out, "node 20").contains("installed: 18.19.1, differs"),
+        "{out}"
+    );
+    assert!(line(&out, "node 20").ends_with("(.nvmrc)"), "{out}");
+    assert!(
+        line(&out, "1. npm ci").contains("network, cannot be undone"),
+        "{out}"
+    );
+    assert!(!line(&out, "2. npm run build").contains("network"), "{out}");
+    line(&out, "Install node 20");
+    assert!(line(&out, "Set in .env:").contains("DATABASE_URL"), "{out}");
+    assert!(!line(&out, "Set in .env:").contains("PORT"), "{out}");
+    line(&out, "Start with: npm run dev");
+    line(&out, "System software and services:");
+    assert!(!out.contains("rm -rf"), "{out}");
+    assert!(out.ends_with("Nothing was changed.\n"), "{out}");
+    assert_eq!(listing(&f.dir), before);
+    assert!(!f.home.join(".local/share/mosaic").exists());
+}
+
+#[test]
+fn secrets_never_printed() {
+    let f = fixture(true);
+    put(
+        &f,
+        &[
+            (".env", "TOKEN=MARKER123\n"),
+            (".env.example", "TOKEN=\nOTHER=\n"),
+        ],
+    );
+    let o = setup(&f, "");
+    let all = format!("{o:?}");
+    assert!(all.contains("OTHER") && !all.contains("MARKER123"), "{all}");
+}
+
+#[test]
+fn version_check_runs_outside_the_project() {
+    let f = fixture(true);
+    put(&f, &[("Cargo.toml", "")]);
+    let (seen, ran) = (f.home.join("seen"), f.home.join("ran"));
+    let script = format!(
+        "echo \"$PWD $RUSTUP_AUTO_INSTALL $GOTOOLCHAIN $COREPACK_ENABLE_NETWORK \
+         $DOTNET_CLI_TELEMETRY_OPTOUT\" > {seen:?}\necho cargo 1.80.0"
+    );
+    fake(&f.bin, "cargo", &script);
+    fake(&f.dir, "cargo", &format!("echo > {ran:?}"));
+    // The project, a link to it and a relative entry all come first.
+    let link = f.home.join("link");
+    std::os::unix::fs::symlink(&f.dir, &link).unwrap();
+    let path = format!(
+        "{}:{}:.:{}",
+        f.dir.display(),
+        link.display(),
+        f.bin.display()
+    );
+    let o = setup(&f, &path);
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(line(&out, "cargo").contains("installed: 1.80.0"), "{out}");
+    assert_eq!(fs::read_to_string(seen).unwrap(), "/ 0 local 0 1\n");
+    assert!(!ran.exists());
+}
+
+#[test]
+fn found_without_a_version_is_not_missing() {
+    let f = fixture(true);
+    let ran = f.home.join("ran");
+    put(
+        &f,
+        &[
+            ("build.sbt", ""),
+            ("build.zig", ""),
+            (".tool-versions", "terraform 1.5\nzig 0.11\n"),
+        ],
+    );
+    for name in ["sbt", "terraform"] {
+        fake(&f.bin, name, &format!("echo 9.9; echo >> {ran:?}"));
+    }
+    fake(&f.bin, "zig", "[ \"$1\" = version ] && echo 0.11.0");
+    fake(&f.bin, "java", "echo 'openjdk version \"17.0.9\"' >&2");
+    let out = out(&f);
+    for name in ["sbt", "terraform 1.5"] {
+        assert!(
+            line(&out, name).contains("installed: version not checked"),
+            "{out}"
+        );
+    }
+    assert!(
+        line(&out, "zig 0.11").contains("installed: 0.11.0"),
+        "{out}"
+    );
+    assert!(!line(&out, "zig 0.11").contains("differs"), "{out}");
+    assert!(line(&out, "java").contains("installed: 17.0.9"), "{out}");
+    assert!(!out.contains("Install "), "{out}");
+    assert!(!ran.exists());
+}
+
+#[test]
+fn a_range_gets_no_verdict_and_a_missing_tool_is_to_install() {
+    let f = fixture(true);
+    put(
+        &f,
+        &[
+            ("package.json", r#"{"engines":{"node":">=18"}}"#),
+            ("Gemfile", ""),
+        ],
+    );
+    fake(&f.bin, "node", "echo v20.1.0");
+    let out = out(&f);
+    assert!(
+        line(&out, "node").contains("wants >=18, has 20.1.0"),
+        "{out}"
+    );
+    assert!(line(&out, "ruby").contains("missing"), "{out}");
+    line(&out, "Install ruby");
+    assert!(!out.contains("Install node"), "{out}");
+}
+
+#[test]
+fn hung_chatty_and_failing_checks_end() {
+    let f = fixture(true);
+    put(&f, &[("Cargo.toml", ""), ("go.mod", ""), ("Gemfile", "")]);
+    fake(&f.bin, "cargo", "exec /bin/sleep 60");
+    fake(&f.bin, "go", "echo go1.22; while :; do echo more; done");
+    fake(&f.bin, "ruby", "echo 'error 3.1'; exit 1");
+    // Leaves a process holding the pipe open.
+    fake(&f.bin, "bundle", "/bin/sleep 20 & echo 2.4");
+    let began = Instant::now();
+    let out = out(&f);
+    assert!(began.elapsed() < Duration::from_secs(19), "{out}");
+    for name in ["cargo", "go", "ruby", "bundle"] {
+        assert!(
+            line(&out, name).contains("version not checked"),
+            "{name}: {out}"
+        );
+    }
+}
+
+#[test]
+fn unknown_folder_says_so() {
+    let f = fixture(true);
+    let out = out(&f);
+    line(
+        &out,
+        "No known project files here; I could not tell how to set this up",
+    );
+    assert!(!out.contains("Needs"), "{out}");
+}
+
+#[test]
+fn needs_a_read_grant() {
+    let f = fixture(false);
+    let o = setup(&f, "");
+    assert!(!o.status.success());
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("everything is denied"), "{err}");
+}
+
+#[test]
+fn a_tools_own_lookups_skip_the_project() {
+    let f = fixture(true);
+    put(&f, &[("Cargo.toml", "")]);
+    let ran = f.home.join("ran");
+    fake(&f.dir, "helper", &format!("echo > {ran:?}; echo 6.6.6"));
+    fake(&f.bin, "helper", "echo 1.80.0");
+    // Like a node script: `env` looks its interpreter up on PATH.
+    let tool = f.bin.join("cargo");
+    fs::write(&tool, "#!/usr/bin/env helper\n").unwrap();
+    fs::set_permissions(tool, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", f.dir.display(), f.bin.display());
+    let o = setup(&f, &path);
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(line(&out, "cargo").contains("installed: 1.80.0"), "{out}");
+    assert!(!ran.exists());
+}
+
+#[test]
+fn a_partly_read_env_is_not_called_unset() {
+    let f = fixture(true);
+    put(&f, &[(".env.example", "A=\nB=\n"), (".env", "junk\nA=1\n")]);
+    let out = out(&f);
+    assert!(
+        line(&out, "Check in .env (could not be fully read):").contains("A, B"),
+        "{out}"
+    );
+    assert!(!out.contains("Set in .env"), "{out}");
+}
+
+#[test]
+fn some_tools_are_never_run_and_unknown_ones_not_checked() {
+    let f = fixture(true);
+    let ran = f.home.join("ran");
+    put(
+        &f,
+        &[
+            ("pubspec.yaml", ""),
+            (".tool-versions", "erlang 27\nflutter 3\nmaven 3\n"),
+        ],
+    );
+    for name in ["dart", "flutter"] {
+        fake(&f.bin, name, &format!("echo 9.9; echo >> {ran:?}"));
+    }
+    let out = out(&f);
+    for name in ["dart", "flutter 3"] {
+        assert!(line(&out, name).contains("version not checked"), "{out}");
+    }
+    assert!(line(&out, "erl 27").contains("not checked"), "{out}");
+    assert!(!out.contains("Install erl"), "{out}");
+    line(&out, "Install mvn 3");
+    assert!(!ran.exists());
+}
+
+#[test]
+fn java_version_is_the_quoted_one() {
+    let f = fixture(true);
+    put(&f, &[("pom.xml", "")]);
+    fake(
+        &f.bin,
+        "java",
+        "echo 'Picked up JAVA_TOOL_OPTIONS: -Xmx512m' >&2; echo 'openjdk version \"17.0.9\"' >&2",
+    );
+    fake(
+        &f.bin,
+        "mvn",
+        "echo \"$MISE_AUTO_INSTALL.$MISE_EXEC_AUTO_INSTALL\"",
+    );
+    let out = out(&f);
+    assert!(line(&out, "java").contains("installed: 17.0.9"), "{out}");
+    assert!(line(&out, "mvn").contains("installed: 0.0"), "{out}");
+}
+
+#[test]
+fn a_subfolder_project_changes_the_wording() {
+    let f = fixture(true);
+    fs::create_dir(f.dir.join("api")).unwrap();
+    fs::write(f.dir.join("api/go.mod"), "").unwrap();
+    line(&out(&f), "No known project files at the top of this folder");
+}
