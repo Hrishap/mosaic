@@ -269,7 +269,7 @@ pub fn ask(
                 used += read.content.len();
                 // Only the sources the cuts left: the model never saw the others.
                 returned.extend(read.sources.iter().cloned().zip(found));
-                if read.content.ends_with(files::CUT) {
+                if read.partial || read.content.ends_with(files::CUT) {
                     let call = label(call);
                     if !out.cut.contains(&call) {
                         out.cut.push(call);
@@ -424,6 +424,7 @@ fn search_index(indexed: &mut Indexed, query: &str) -> Result<(Read, Vec<PathBuf
         read.content
             .push_str("no matches; excluded files are not searched\n");
     }
+    read.partial = results.more;
     if results.more {
         read.content.push_str("more results not shown\n");
     }

@@ -27,6 +27,8 @@ pub struct Read {
     pub(crate) ends: Vec<usize>,
     /// Excluded files with changes, for the user to be told of.
     pub(crate) excluded: usize,
+    /// Something was left out without the cut mark at the end.
+    pub(crate) partial: bool,
 }
 
 impl Read {

@@ -841,5 +841,6 @@ fn search_index_says_when_there_is_nothing_or_more() {
         "{}",
         results[2]
     );
+    assert_eq!(out.cut, ["search_index rent"]);
     assert_eq!(out.answer.as_deref(), Some("x"));
 }

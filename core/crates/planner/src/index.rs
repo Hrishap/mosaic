@@ -59,7 +59,7 @@ pub struct Hit {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Results {
     pub hits: Vec<Hit>,
-    /// Whether files or lines were left out.
+    /// Whether files, lines or parts of lines were left out.
     pub more: bool,
 }
 
@@ -347,15 +347,23 @@ impl Index {
                 results.more = true;
                 break;
             }
-            let mut lines: Vec<(usize, String)> = body
+            let mut lines: Vec<(usize, &str)> = body
                 .lines()
                 .enumerate()
                 .filter(|(_, line)| words(line).any(|w| wanted.contains(&w)))
                 .take(LINES + 1)
-                .map(|(i, line)| (i + 1, line.chars().take(LINE_CHARS).collect()))
+                .map(|(i, line)| (i + 1, line))
                 .collect();
             results.more |= lines.len() > LINES;
             lines.truncate(LINES);
+            let lines = lines
+                .into_iter()
+                .map(|(n, line)| {
+                    let (shown, cut) = window(line, &wanted);
+                    results.more |= cut;
+                    (n, shown)
+                })
+                .collect();
             results.hits.push(Hit { path, lines });
         }
         finish(&self.db, tx, erased)?;
@@ -380,9 +388,39 @@ impl Index {
 
 /// The alphanumeric runs of `text`, lowercased.
 fn words(text: &str) -> impl Iterator<Item = String> + '_ {
+    runs(text).map(str::to_lowercase)
+}
+
+fn runs(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
+}
+
+/// At most `LINE_CHARS` characters of `line`, holding its first wanted word,
+/// with `…` on each cut side. Whether it was cut.
+fn window(line: &str, wanted: &[String]) -> (String, bool) {
+    let total = line.chars().count();
+    if total <= LINE_CHARS {
+        return (line.into(), false);
+    }
+    // Found in `line` itself: lowercasing may change lengths.
+    let word = runs(line).find(|w| wanted.contains(&w.to_lowercase()));
+    let (at, len) = word.map_or((0, 0), |w| {
+        let byte = w.as_ptr() as usize - line.as_ptr() as usize;
+        (line[..byte].chars().count(), w.chars().count())
+    });
+    let start = if at + len <= LINE_CHARS {
+        0
+    } else {
+        let lead = LINE_CHARS.saturating_sub(len).min(LINE_CHARS / 5);
+        at.saturating_sub(lead).min(total - LINE_CHARS)
+    };
+    let mut shown = String::from(if start > 0 { "…" } else { "" });
+    shown.extend(line.chars().skip(start).take(LINE_CHARS));
+    if start + LINE_CHARS < total {
+        shown.push('…');
+    }
+    (shown, true)
 }
 
 /// The text of `path`, if an added folder may still read it and it is as it

@@ -459,8 +459,9 @@ fn search_stops_at_20_files_3_lines_and_500_characters() {
     fx.add(&mut index);
     let got = fx.search(&mut index, "rent");
     assert_eq!(got.hits[0].lines.len(), 3);
-    assert_eq!(got.hits[0].lines[0].1.chars().count(), 500);
-    assert!(!got.more);
+    let shown = format!("rent {}\u{2026}", "é".repeat(495));
+    assert_eq!(got.hits[0].lines[0].1, shown);
+    assert!(got.more);
     // A fourth line is not shown, and that is said.
     fx.write("00.txt", "rent\n".repeat(4));
     fx.refresh(&mut index);
@@ -479,6 +480,26 @@ fn search_stops_at_20_files_3_lines_and_500_characters() {
     fx.refresh(&mut index);
     let got = fx.search(&mut index, "rent");
     assert_eq!((got.hits.len(), got.more), (20, true));
+}
+
+#[test]
+fn a_match_past_500_characters_is_shown_and_the_cuts_are_marked() {
+    let fx = Fx::new();
+    // Lowercasing "İ" makes it longer, so offsets in a lowercased copy differ.
+    let (before, after) = ("İ ".repeat(400), " é".repeat(400));
+    fx.write("a.txt", format!("{before}Rent{after}"));
+    fx.write("b.txt", format!("{before}lease"));
+    let mut index = fx.index();
+    fx.add(&mut index);
+    for (word, side) in [("rent", true), ("lease", false)] {
+        let got = fx.search(&mut index, word);
+        let line = &got.hits[0].lines[0].1;
+        assert!(line.to_lowercase().contains(word), "{line}");
+        assert!(line.starts_with('\u{2026}'), "{line}");
+        assert_eq!(line.ends_with('\u{2026}'), side, "{line}");
+        assert_eq!(line.chars().count(), 501 + usize::from(side));
+        assert!(got.more);
+    }
 }
 
 #[test]

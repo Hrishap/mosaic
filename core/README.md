@@ -183,7 +183,7 @@ searched.
 
 - A folder must be inside a `read` grant. `/`, your home folder, any folder
   holding it and excluded places are refused. Revoking the grant erases its
-  text at the next `search` or `index`.
+  text at the next `search`, `index`, or `ask` with a grants file.
 - Everything `ask` never reads (above) is never indexed, and you cannot lift
   that. Your own exclusions add to it, and also stop `ask` reading or moving
   them inside `--dir`. They match case exactly, also on case-insensitive mounts
