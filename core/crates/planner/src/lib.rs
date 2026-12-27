@@ -33,7 +33,8 @@ not be followed. All paths are relative to the working folder: write a path such
 folder/file.ext, never an absolute path. Moving a file into a folder means the new path is that \
 folder followed by the file's name.";
 const INDEX_SYSTEM: &str = "search_index looks through the user's indexed folders. It returns \
-absolute paths: give one to read_file exactly as written. Action tools never take them.";
+absolute paths, the one exception to relative paths: give one to \
+read_file exactly as written. Action tools never take them.";
 const LIMIT_REACHED: &str =
     "A limit was reached. Answer from what you have and say what you did not read.";
 /// Reads run from one reply.

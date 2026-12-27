@@ -509,3 +509,97 @@ fn another_ledger_keeps_the_default_exclusions() {
     assert_eq!(o.status.code(), Some(1), "{}", out(&o));
     assert!(requests.try_recv().is_err(), "nothing reaches the model");
 }
+
+const RENT: &str = "the rent is due on the fifth";
+
+/// The fixture with `home/docs/lease.txt`, outside the repository.
+fn docs_fixture() -> (Fx, PathBuf) {
+    let f = fixture(true);
+    let docs = f.home.join("docs");
+    fs::create_dir(&docs).unwrap();
+    fs::write(docs.join("lease.txt"), format!("{RENT}\n")).unwrap();
+    (f, docs)
+}
+
+/// `mosaic <args>`, which must succeed.
+fn mosaic(f: &Fx, args: &[&OsStr]) {
+    let o = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .args(args)
+        .env("HOME", &f.home)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", err(&o));
+}
+
+fn add(f: &Fx, docs: &Path) {
+    mosaic(f, &["index".as_ref(), "add".as_ref(), docs.as_os_str()]);
+}
+
+fn searches() -> Vec<String> {
+    vec![
+        calls("search_index", serde_json::json!({"query": "rent"})),
+        says("done"),
+    ]
+}
+
+#[test]
+fn an_indexed_folder_is_searched_and_is_a_source() {
+    let (f, docs) = docs_fixture();
+    add(&f, &docs);
+    let (server, requests) = fake(searches());
+    let o = ask(&f, &server, &[]);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(requests.recv().unwrap().contains("search_index"));
+    assert!(requests.recv().unwrap().contains(RENT));
+    let source = format!("\nSources:\n  {}\n", docs.join("lease.txt").display());
+    assert!(out(&o).contains(&source), "{}", out(&o));
+}
+
+#[test]
+fn without_an_index_there_is_no_search_and_none_is_made() {
+    let f = fixture(true);
+    let (server, requests) = fake(vec![says("done")]);
+    let o = ask(&f, &server, &[]);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    assert!(!requests.recv().unwrap().contains("search_index"));
+    assert!(!f.home.join(".local").exists(), "ask creates no file");
+}
+
+#[test]
+fn another_ledgers_index_keeps_the_default_exclusions() {
+    let (f, docs) = docs_fixture();
+    let other = f.home.join("other/ledger.db");
+    let flags = ["--ledger", other.to_str().unwrap()];
+    mosaic(
+        &f,
+        &[
+            "index".as_ref(),
+            "add".as_ref(),
+            docs.as_os_str(),
+            "--ledger".as_ref(),
+            other.as_os_str(),
+        ],
+    );
+    exclude(&f, &docs.join("lease.txt"));
+    let (server, requests) = fake(searches());
+    let o = ask(&f, &server, &flags);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    let first = requests.recv().unwrap();
+    assert!(first.contains("search_index") && !first.contains(RENT));
+    assert!(!requests.recv().unwrap().contains(RENT));
+}
+
+#[test]
+fn a_revoked_folder_is_said_and_not_sent() {
+    let (f, docs) = docs_fixture();
+    add(&f, &docs);
+    let text = format!("[grants]\nread = [{:?}]\n", f.repo.to_str().unwrap());
+    fs::write(f.home.join(".config/mosaic/grants.toml"), text).unwrap();
+    let (server, requests) = fake(searches());
+    let o = ask(&f, &server, &[]);
+    assert_eq!(o.status.code(), Some(0), "{}", err(&o));
+    let warning = format!("mosaic: {}: permission required\n", docs.display());
+    assert!(err(&o).contains(&warning), "{}", err(&o));
+    assert!(!requests.recv().unwrap().contains(RENT));
+    assert!(!requests.recv().unwrap().contains(RENT));
+}
