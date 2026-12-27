@@ -1,6 +1,6 @@
 # Core slice 5: project setup
 
-2026-12-27. Track B, slice 5 of docs/09 ("project bootstrap"). Status: waiting for approval.
+2026-12-27. Track B, slice 5 of docs/09 ("project bootstrap"). Status: approved by the user, 2026-12-27.
 
 ## Intent
 A developer points MOSAIC at a project of any kind and sees everything it needs and the steps to set it up, each with where it came from. After one yes, MOSAIC does the safe parts. They no longer dig through the README and config files.
