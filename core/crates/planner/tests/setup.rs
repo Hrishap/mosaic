@@ -2,7 +2,7 @@ use mosaic_broker::grants::Grants;
 use mosaic_planner::scope::Scope;
 use mosaic_planner::setup::{detect, known, SetupPlan};
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{symlink, PermissionsExt};
 use tempfile::TempDir;
 
 fn scope(files: &[(&str, &str)]) -> (TempDir, Scope) {
@@ -378,4 +378,60 @@ fn subfolder_project_is_named() {
     assert!(p.steps.is_empty());
     assert!(noted(&p, "`api/`"), "{p:?}");
     assert!(!noted(&p, "node_modules"), "{p:?}");
+}
+
+#[test]
+fn asdf_names_reach_the_tool() {
+    let p = plan(&[
+        ("package.json", "{}"),
+        (
+            ".tool-versions",
+            "nodejs 20\ngolang 1.22\npython 3.12\nrust 1.80\n",
+        ),
+    ]);
+    assert_eq!(
+        tools(&p),
+        [
+            ("node", Some("20"), ".tool-versions"),
+            ("go", Some("1.22"), ".tool-versions"),
+            ("python3", Some("3.12"), ".tool-versions"),
+            ("cargo", Some("1.80"), ".tool-versions"),
+        ]
+    );
+}
+
+#[test]
+fn a_matched_marker_is_not_called_unknown() {
+    let p = plan(&[("package.json", "{")]);
+    assert!(!noted(&p, "no rule"), "{p:?}");
+    let (tmp, scope) = scope(&[]);
+    fs::write(tmp.path().join("out"), "").unwrap();
+    symlink("../out", scope.dir().join("Cargo.toml")).unwrap();
+    let p = detect(&scope);
+    assert!(!noted(&p, "no rule"), "{p:?}");
+}
+
+#[test]
+fn unreadable_folder_is_noted() {
+    let (_tmp, scope) = scope(&[("api/go.mod", ""), (".git/x", "")]);
+    let api = scope.dir().join("api");
+    fs::set_permissions(&api, fs::Permissions::from_mode(0o000)).unwrap();
+    let p = detect(&scope);
+    fs::set_permissions(&api, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(noted(&p, "`api/` was not read"), "{p:?}");
+    assert!(!noted(&p, ".git"), "{p:?}");
+}
+
+#[test]
+fn long_tool_versions_is_cut() {
+    let body: String = (0..70).map(|i| format!("t{i} 1\n")).collect();
+    let p = plan(&[(".tool-versions", &body)]);
+    assert_eq!(p.tools.len(), 64);
+    assert!(noted(&p, ".tool-versions"), "{p:?}");
+}
+
+#[test]
+fn go_line_comment_is_dropped() {
+    let p = plan(&[("go.mod", "go 1.22 // toolchain\n")]);
+    assert_eq!(p.tools[0].wanted.as_deref(), Some("1.22"));
 }

@@ -13,6 +13,8 @@ use std::path::Path;
 
 /// Bytes of a project file that are read.
 const CAP: usize = 256 * 1024;
+/// Lines of `.tool-versions` that are read.
+const LINES: usize = 64;
 
 #[derive(Debug)]
 pub struct Tool {
@@ -393,7 +395,9 @@ impl Project<'_> {
             "go" => {
                 let line = self.text("go.mod").and_then(|t| {
                     t.lines()
-                        .find_map(|l| l.strip_prefix("go ").map(String::from))
+                        .find_map(|l| l.strip_prefix("go "))
+                        .and_then(|l| l.split("//").next())
+                        .map(String::from)
                 });
                 (line, "go.mod")
             }
@@ -444,6 +448,7 @@ impl Project<'_> {
 /// Name and first version of each usable line of `.tool-versions`.
 fn tool_versions(text: &str) -> Vec<(&str, &str)> {
     text.lines()
+        .take(LINES)
         .filter_map(|line| {
             let mut words = line.split('#').next()?.split_whitespace();
             let (name, version) = (words.next()?, words.next()?);
@@ -451,6 +456,14 @@ fn tool_versions(text: &str) -> Vec<(&str, &str)> {
                 && name
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b));
+            // asdf calls these by its plugin names.
+            let name = match name {
+                "nodejs" => "node",
+                "golang" => "go",
+                "python" => "python3",
+                "rust" => "cargo",
+                other => other,
+            };
             plain.then_some((name, version))
         })
         .collect()
@@ -470,6 +483,7 @@ pub fn detect(scope: &Scope) -> SetupPlan {
     });
     let mut folders = Vec::new();
     let mut extensions: BTreeMap<String, usize> = BTreeMap::new();
+    let mut marked = false;
     let mut count = |name: &OsString| {
         if let Some(end) = Path::new(name).extension() {
             *extensions.entry(escape(end.as_bytes())).or_default() += 1;
@@ -478,11 +492,14 @@ pub fn detect(scope: &Scope) -> SetupPlan {
     for (name, is_dir) in top {
         let resolved = scope.resolve(&name);
         if is_dir {
-            if let Ok(dir) = resolved {
-                folders.push((name, dir));
+            match resolved {
+                Ok(dir) => folders.push((name, dir)),
+                Err(Refusal::Excluded) => {}
+                Err(_) => p.note(&format!("{}/", escape(name.as_bytes())), "was not read"),
             }
             continue;
         }
+        marked |= is_marker(name.as_bytes());
         match resolved {
             Ok(path) if path.is_file() => {
                 count(&name);
@@ -499,7 +516,15 @@ pub fn detect(scope: &Scope) -> SetupPlan {
     }
     for (folder, dir) in folders {
         let mut project = false;
-        for (name, is_dir) in files::entries(&dir).unwrap_or_default() {
+        let entries = match files::entries(&dir) {
+            Ok(entries) => entries,
+            Err(Refusal::Excluded) => continue,
+            Err(_) => {
+                p.note(&format!("{}/", escape(folder.as_bytes())), "was not read");
+                continue;
+            }
+        };
+        for (name, is_dir) in entries {
             if !is_dir && !matches!(scope.resolve(dir.join(&name)), Err(Refusal::Excluded)) {
                 count(&name);
                 project |= is_marker(name.as_bytes());
@@ -513,6 +538,9 @@ pub fn detect(scope: &Scope) -> SetupPlan {
 
     let package = p.package_json();
     let listed = p.text(".tool-versions").unwrap_or_default();
+    if listed.lines().nth(LINES).is_some() {
+        p.note(".tool-versions", &format!("was cut at {LINES} lines"));
+    }
     let listed = tool_versions(&listed);
     let asked = |name: &str| {
         listed
@@ -582,7 +610,7 @@ pub fn detect(scope: &Scope) -> SetupPlan {
             plan.tools.push(tool);
         }
     }
-    if plan.steps.is_empty() {
+    if !marked {
         let mut common: Vec<_> = extensions.into_iter().collect();
         common.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
         let names: Vec<String> = common
