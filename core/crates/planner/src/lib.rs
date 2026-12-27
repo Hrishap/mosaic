@@ -4,6 +4,7 @@
 pub mod actions;
 mod files;
 pub mod index;
+mod pdf;
 mod repo;
 pub mod scope;
 
