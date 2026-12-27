@@ -854,8 +854,7 @@ fn search_index_says_when_there_is_nothing_or_more() {
     );
     assert_eq!(
         results[1],
-        "no matches; every word must be in the file, so try fewer words; \
-         excluded files are not searched\n"
+        "no file holds any of these words; excluded files are not searched\n"
     );
     assert!(
         results[2].ends_with(":3: rent\nmore results not shown\n"),

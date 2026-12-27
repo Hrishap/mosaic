@@ -52,7 +52,8 @@ const LINE_CHARS: usize = 500;
 /// No further PDF is started once one refresh has spent this long on them.
 const PDF_BUDGET: Duration = Duration::from_secs(60);
 
-/// A file that holds every word. Neither field is escaped.
+/// A file that matched: it holds every word of the query, or in a partial match
+/// some of them. Neither field is escaped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hit {
     pub path: PathBuf,
@@ -376,24 +377,27 @@ impl Index {
         let scopes = self.scopes(&tx, grants, ledger)?;
         let mut found: Vec<(usize, i64, PathBuf, Stamp)> = tx
             .prepare(
-                "SELECT f.id, f.path, f.size, f.mtime_ns, f.ctime_ns, docs.body
+                "SELECT f.id, f.path, f.size, f.mtime_ns, f.ctime_ns
                  FROM docs JOIN files f ON f.id = docs.rowid
                  WHERE docs MATCH ?1 ORDER BY bm25(docs), f.path",
             )?
             .query_map([expr.join(if any { " OR " } else { " " })], |r| {
                 let stamp = (r.get::<_, i64>(2)? as u64, r.get(3)?, r.get(4)?);
-                // How many of the words the stored text holds, to order by.
-                let count = if any {
-                    let held: HashSet<String> = words(&r.get::<_, String>(5)?).collect();
-                    distinct.iter().filter(|w| held.contains(**w)).count()
-                } else {
-                    0
-                };
-                Ok((count, r.get(0)?, path(r.get(1)?), stamp))
+                Ok((0, r.get(0)?, path(r.get(1)?), stamp))
             })?
             .collect::<rusqlite::Result<_>>()?;
-        // Stable: equal counts keep the rank order.
-        found.sort_by_key(|f| Reverse(f.0));
+        if any {
+            // How many of the words the stored text holds, to order by. One
+            // body at a time: all of them at once may not fit in memory.
+            let mut body = tx.prepare("SELECT body FROM docs WHERE rowid = ?1")?;
+            for (count, id, ..) in &mut found {
+                let held: HashSet<String> =
+                    words(&body.query_row([*id], |r| r.get::<_, String>(0))?).collect();
+                *count = distinct.iter().filter(|w| held.contains(**w)).count();
+            }
+            // Stable: equal counts keep the rank order.
+            found.sort_by_key(|f| Reverse(f.0));
+        }
         let mut unheld = distinct.clone();
         let mut results = Results::default();
         let mut erased = false;

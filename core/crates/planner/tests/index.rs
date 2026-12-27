@@ -873,3 +873,16 @@ fn partial_matches_hold_no_excluded_or_revoked_file() {
     let got = index.search_or_partial(&grants, &fx.ledger, query).unwrap();
     assert_eq!(got, Results::default());
 }
+
+#[test]
+fn partial_matches_stop_at_20_files_and_say_so() {
+    let fx = Fx::new();
+    for i in 0..21 {
+        fx.write(&format!("{i}.txt"), "rent\n");
+    }
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let got = index.search_or_partial(&fx.all(), &fx.ledger, "rent zebra");
+    let got = got.unwrap();
+    assert_eq!((got.hits.len(), got.more), (20, true));
+}

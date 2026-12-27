@@ -433,10 +433,8 @@ fn search_index(indexed: &mut Indexed, query: &str) -> Result<(Read, Vec<PathBuf
         paths.push(hit.path);
     }
     if read.content.is_empty() {
-        read.content.push_str(
-            "no matches; every word must be in the file, so try fewer words; \
-             excluded files are not searched\n",
-        );
+        read.content
+            .push_str("no file holds any of these words; excluded files are not searched\n");
     }
     read.partial = results.more;
     if results.more {
