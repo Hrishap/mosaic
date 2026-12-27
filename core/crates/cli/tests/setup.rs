@@ -273,3 +273,66 @@ fn a_tools_own_lookups_skip_the_project() {
     assert!(line(&out, "cargo").contains("installed: 1.80.0"), "{out}");
     assert!(!ran.exists());
 }
+
+#[test]
+fn a_partly_read_env_is_not_called_unset() {
+    let f = fixture(true);
+    put(&f, &[(".env.example", "A=\nB=\n"), (".env", "junk\nA=1\n")]);
+    let out = out(&f);
+    assert!(
+        line(&out, "Check in .env (could not be fully read):").contains("A, B"),
+        "{out}"
+    );
+    assert!(!out.contains("Set in .env"), "{out}");
+}
+
+#[test]
+fn some_tools_are_never_run_and_unknown_ones_not_checked() {
+    let f = fixture(true);
+    let ran = f.home.join("ran");
+    put(
+        &f,
+        &[
+            ("pubspec.yaml", ""),
+            (".tool-versions", "erlang 27\nflutter 3\nmaven 3\n"),
+        ],
+    );
+    for name in ["dart", "flutter"] {
+        fake(&f.bin, name, &format!("echo 9.9; echo >> {ran:?}"));
+    }
+    let out = out(&f);
+    for name in ["dart", "flutter 3"] {
+        assert!(line(&out, name).contains("version not checked"), "{out}");
+    }
+    assert!(line(&out, "erl 27").contains("not checked"), "{out}");
+    assert!(!out.contains("Install erl"), "{out}");
+    line(&out, "Install mvn 3");
+    assert!(!ran.exists());
+}
+
+#[test]
+fn java_version_is_the_quoted_one() {
+    let f = fixture(true);
+    put(&f, &[("pom.xml", "")]);
+    fake(
+        &f.bin,
+        "java",
+        "echo 'Picked up JAVA_TOOL_OPTIONS: -Xmx512m' >&2; echo 'openjdk version \"17.0.9\"' >&2",
+    );
+    fake(
+        &f.bin,
+        "mvn",
+        "echo \"$MISE_AUTO_INSTALL.$MISE_EXEC_AUTO_INSTALL\"",
+    );
+    let out = out(&f);
+    assert!(line(&out, "java").contains("installed: 17.0.9"), "{out}");
+    assert!(line(&out, "mvn").contains("installed: 0.0"), "{out}");
+}
+
+#[test]
+fn a_subfolder_project_changes_the_wording() {
+    let f = fixture(true);
+    fs::create_dir(f.dir.join("api")).unwrap();
+    fs::write(f.dir.join("api/go.mod"), "").unwrap();
+    line(&out(&f), "No known project files at the top of this folder");
+}

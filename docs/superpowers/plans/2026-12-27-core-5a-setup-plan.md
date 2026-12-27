@@ -60,36 +60,41 @@ pub fn detect(scope: &Scope) -> SetupPlan
 
 | Marker | Tool | Steps | Start |
 |---|---|---|---|
-| `package.json` + `package-lock.json`, or no lock | `node` | `npm ci` / `npm install` (net); `npm run build` if `scripts.build` | `npm start`, else `npm run dev`, if scripted |
+| `package.json` + `package-lock.json`, or no lock | `node`, `npm` | `npm ci` / `npm install` (net); `npm run build` if `scripts.build` | `npm start`, else `npm run dev`, if scripted |
 | `pnpm-lock.yaml` | `node`, `pnpm` | `pnpm install --frozen-lockfile` (net); `pnpm run build` if scripted | `pnpm run dev` / `pnpm start` |
-| `yarn.lock` | `node`, `yarn` | `yarn install` (net); `yarn run build` if scripted | `yarn run dev` / `yarn start` |
-| `bun.lock`, `bun.lockb` | `bun` | `bun install` (net); `bun run build` if scripted | `bun run dev` |
-| `deno.json` | `deno` | `deno install` (net) | none |
-| `Cargo.toml` | `cargo` | `cargo fetch` (net); `cargo build` | `cargo run` |
+| `yarn.lock` | `node`, `yarn` | `yarn install --frozen-lockfile`, or `--immutable` with `.yarnrc.yml` (net); `yarn run build` if scripted | `yarn run dev` / `yarn start` |
+| `bun.lock`, `bun.lockb` | `bun` | `bun install --frozen-lockfile` (net); `bun run build` if scripted | `bun run dev` |
+| `deno.json`, `deno.jsonc` | `deno` | `deno install` (net) | none |
+| `Cargo.toml` | `cargo` | `cargo fetch` (net); `cargo build` | `cargo run` if `src/main.rs` or `[[bin]]` |
 | `go.mod` | `go` | `go mod download` (net); `go build ./...` | `go run .` if `main.go` |
 | `requirements.txt` | `python3` | `python3 -m venv .venv`; `.venv/bin/pip install -r requirements.txt` (net) | none |
-| `pyproject.toml` without it | `python3` | venv; `.venv/bin/pip install -e .` (net) | none |
-| `pom.xml` | `java`, `mvn` | `mvn dependency:go-offline` (net); `mvn -o package` | none |
-| `build.gradle`, `build.gradle.kts` | `java`, `gradle` | `gradle dependencies` (net); `gradle build --offline` | none |
+| `pyproject.toml` without it | `python3` | venv; `.venv/bin/pip install -e .` (net) only with `[build-system]` or `[project]`, else a note | none |
+| `Pipfile`, without the two above | `python3`, `pipenv` | none, noted | none |
+| `setup.py`, without the three above | `python3` | none, noted | none |
+| `environment.yml` | `conda` | none, noted | none |
+| `pom.xml` | `java`, `mvn` (no `mvn` with `mvnw`) | `mvn package -DskipTests` (net), `./mvnw` with the wrapper | none |
+| `build.gradle(.kts)`, `settings.gradle(.kts)` | `java`, `gradle` (no `gradle` with `gradlew`) | `gradle assemble` (net), `./gradlew` with the wrapper | none |
 | `build.sbt` | `java`, `sbt` | `sbt compile` (net) | `sbt run` |
 | `Gemfile` | `ruby`, `bundle` | `bundle install` (net) | none |
 | `composer.json` | `php`, `composer` | `composer install` (net) | none |
-| `*.sln`, `*.csproj`, `*.fsproj` | `dotnet` | `dotnet restore` (net); `dotnet build --no-restore` | `dotnet run` |
-| `pubspec.yaml` | `dart` | `dart pub get` (net) | none |
+| `*.sln`, `*.slnx`, `*.csproj`, `*.fsproj`, `*.vbproj` | `dotnet` | `dotnet restore` (net); `dotnet build --no-restore` | `dotnet run` if there is a project file |
+| `pubspec.yaml` | `dart`, or `flutter` if it uses `sdk: flutter` | `dart pub get` / `flutter pub get` (net) | none |
 | `mix.exs` | `mix` | `mix deps.get` (net); `mix compile` | none |
 | `Package.swift` | `swift` | `swift package resolve` (net); `swift build` | `swift run` |
 | `stack.yaml` | `stack` | `stack build` (net) | none |
-| `*.cabal` without it | `cabal` | `cabal build` (net) | `cabal run` |
-| `build.zig` | `zig` | `zig build` | none |
+| `*.cabal` without it | `cabal` | `cabal update` (net); `cabal build` (net) | `cabal run` |
+| `build.zig` | `zig` | `zig build` (net with `build.zig.zon`) | none |
 | `CMakeLists.txt` | `cmake` | `cmake -S . -B build`; `cmake --build build` | none |
 | `meson.build` | `meson` | `meson setup build`; `meson compile -C build` | none |
-| `Makefile`, only if nothing else matched | `make` | `make` | none |
+| `Makefile`, `GNUmakefile`, only if nothing else had steps | `make` | `make` | none |
 
-`.tool-versions` (`name version` per line) adds or versions a tool of any name matching `[a-z0-9._-]{1,32}`. A name not in the table is listed as "needs `<name>` (not checked)" and **is never run**.
+`global.json` and `mise.toml` are noted as "seen, not read". A script line (`run build`, the start command) names `package.json` as its source.
+
+`.tool-versions` (`name version` per line) adds or versions a tool of any name matching `[a-z0-9._-]{1,32}`. A name not in the table is never run; if not found it shows "not checked" and gets no Install line. asdf names `nodejs`, `golang`, `python`, `rust`, `erlang` and `maven` are mapped to their programs.
 
 When no row matches, a note lists up to five most common file extensions at the top of `DIR` and its subfolders one level down: "no rule for this project; found `.ml`, `.mli` files".
 
-`wanted` comes from: `.tool-versions` first, then `.nvmrc` or `engines.node`, `rust-toolchain.toml`, the `go` line, `requires-python`, `.ruby-version`; other tools have none.
+`wanted` comes from: `.tool-versions` first, then `.nvmrc`, `.node-version` or `engines.node`, `rust-toolchain.toml` or `rust-toolchain`, the `go` line (as `>=`), `.python-version` or `requires-python`, `.ruby-version`; other tools have none.
 
 Tool names are `Cow<'static, str>` (`Tool.name`), since `.tool-versions` can name any. `wanted` is kept only if it is 1 to 32 characters of `[A-Za-z0-9._<>=^~*|, -]` after trimming (a leading `v` is dropped); otherwise `None` plus a note. Files are read with a 256 KiB cap; a cut, unparsable or refused file gets a note naming it. A subfolder (not excluded) holding any file of the first column gets "Not determined: `<name>/` has its own project files".
 
@@ -140,7 +145,7 @@ Settings are the keys of `.env.example`, `.env.sample`, `.env.template` (first s
 - Consumes: `setup::detect`, `SetupPlan`.
 - Produces: `fn installed(tool: &str, avoid: &Path) -> Option<String>` (version text, `None` if not found); used again by 5c.
 
-**Version check:** only for tool names in `RULES`. Find the tool in the absolute entries of `PATH` that are not under `DIR`; run it with `--version` (`go version`, `java -version` reads stderr) with working folder `/`, `RUSTUP_AUTO_INSTALL=0`, `GOTOOLCHAIN=local`, stdin null, killed after 5 s. The result is the first run of digits and dots. A tool is "differs" only when `wanted` is plain digits and dots and the installed version does not start with it on a `.` boundary; a range is shown as "wants …, has …" without a verdict.
+**Version check:** only for tool names in `RULES`. Find the tool in the absolute entries of `PATH` that are not under `DIR`; run it with `--version` (`go version`, `java -version` reads stderr) with working folder `/`, `RUSTUP_AUTO_INSTALL=0`, `GOTOOLCHAIN=local`, `MISE_AUTO_INSTALL=0`, `MISE_EXEC_AUTO_INSTALL=0`, stdin null, killed after 5 s. The result is the first run of digits and dots (for `java`, after `version "`). The child's `PATH` is the same filtered list. `sbt`, `dart` and `flutter` are never asked. A tool is "differs" only when `wanted` is plain digits and dots and the installed version does not start with it on a `.` boundary; a range is shown as "wants …, has …" without a verdict.
 
 **Output**, groups in this order, an empty group omitted:
 
@@ -159,7 +164,7 @@ Not determined
 Nothing was changed.
 ```
 
-"Install X" appears for a tool that is missing or differs. The "were not read" line is always present in 5a. With no tools, steps or settings, "Not determined" starts with `No known project files here; I could not tell how to set this up`.
+"Install X" appears for a tool that is missing or differs. If `.env` was not read in full, the line is "Check in .env (could not be fully read): X". With project files only in a subfolder, the wording is "at the top of this folder". The "were not read" line is always present in 5a. With no tools, steps or settings, "Not determined" starts with `No known project files here; I could not tell how to set this up`.
 
 - [ ] **Step 1: Write the failing tests** (`tests/setup.rs`, temp HOME like `tests/cli.rs`)
   - `prints_the_plan_and_changes_nothing`: Node sample → stdout has `npm ci`, `network, cannot be undone`, `(.nvmrc)`, `Nothing was changed.`; the folder's file list and contents are unchanged; `~/.local/share/mosaic/ledger.db` does not exist.

@@ -57,7 +57,13 @@ fn node_with_lock() {
         ("package-lock.json", "{}"),
         (".nvmrc", "v20\n"),
     ]);
-    assert_eq!(tools(&p), [("node", Some("20"), ".nvmrc")]);
+    assert_eq!(
+        tools(&p),
+        [
+            ("node", Some("20"), ".nvmrc"),
+            ("npm", None, "package-lock.json")
+        ]
+    );
     assert_eq!(
         steps(&p),
         [("npm ci".into(), true), ("npm run build".into(), false)]
@@ -81,13 +87,13 @@ fn every_row() {
     let rows: &[Row] = &[
         (
             &[PKG],
-            &["node"],
+            &["node", "npm"],
             &[("npm install", true), ("npm run build", false)],
             &["npm start"],
         ),
         (
             &[PKG, "package-lock.json"],
-            &["node"],
+            &["node", "npm"],
             &[("npm ci", true), ("npm run build", false)],
             &["npm start"],
         ),
@@ -103,19 +109,28 @@ fn every_row() {
         (
             &[PKG, "yarn.lock"],
             &["node", "yarn"],
-            &[("yarn install", true), ("yarn run build", false)],
+            &[
+                ("yarn install --frozen-lockfile", true),
+                ("yarn run build", false),
+            ],
             &["yarn run dev"],
         ),
         (
             &[PKG, "bun.lock"],
             &["bun"],
-            &[("bun install", true), ("bun run build", false)],
+            &[
+                ("bun install --frozen-lockfile", true),
+                ("bun run build", false),
+            ],
             &["bun run dev"],
         ),
         (
             &[PKG, "bun.lockb"],
             &["bun"],
-            &[("bun install", true), ("bun run build", false)],
+            &[
+                ("bun install --frozen-lockfile", true),
+                ("bun run build", false),
+            ],
             &["bun run dev"],
         ),
         (&["deno.json"], &["deno"], &[("deno install", true)], &[]),
@@ -123,7 +138,7 @@ fn every_row() {
             &["Cargo.toml"],
             &["cargo"],
             &[("cargo fetch", true), ("cargo build", false)],
-            &["cargo run"],
+            &[],
         ),
         (
             &["go.mod"],
@@ -143,37 +158,23 @@ fn every_row() {
             &[VENV, (".venv/bin/pip install -r requirements.txt", true)],
             &[],
         ),
-        (
-            &["pyproject.toml"],
-            &["python3"],
-            &[VENV, (".venv/bin/pip install -e .", true)],
-            &[],
-        ),
+        (&["pyproject.toml"], &["python3"], &[VENV], &[]),
         (
             &["pom.xml"],
             &["java", "mvn"],
-            &[
-                ("mvn dependency:go-offline", true),
-                ("mvn -o package", false),
-            ],
+            &[("mvn package -DskipTests", true)],
             &[],
         ),
         (
             &["build.gradle"],
             &["java", "gradle"],
-            &[
-                ("gradle dependencies", true),
-                ("gradle build --offline", false),
-            ],
+            &[("gradle assemble", true)],
             &[],
         ),
         (
             &["build.gradle.kts"],
             &["java", "gradle"],
-            &[
-                ("gradle dependencies", true),
-                ("gradle build --offline", false),
-            ],
+            &[("gradle assemble", true)],
             &[],
         ),
         (
@@ -201,7 +202,7 @@ fn every_row() {
                 ("dotnet restore", true),
                 ("dotnet build --no-restore", false),
             ],
-            &["dotnet run"],
+            &[],
         ),
         (
             &["a.csproj"],
@@ -243,7 +244,7 @@ fn every_row() {
         (
             &["a.cabal"],
             &["cabal"],
-            &[("cabal build", true)],
+            &[("cabal update", true), ("cabal build", true)],
             &["cabal run"],
         ),
         (&["build.zig"], &["zig"], &[("zig build", false)], &[]),
@@ -306,7 +307,7 @@ fn versions_come_from_project_files() {
             ],
             "1.80",
         ),
-        ([("go.mod", "module a\n\ngo 1.22\n"), ("x", "")], "1.22"),
+        ([("go.mod", "module a\n\ngo 1.22\n"), ("x", "")], ">=1.22"),
         (
             [
                 ("pyproject.toml", "[project]\nrequires-python = \">=3.9\""),
@@ -335,8 +336,8 @@ fn unknown_language_is_named() {
 #[test]
 fn unknown_tool_is_listed() {
     let p = plan(&[(".tool-versions", "# c\nerlang 27\n../x 1\n")]);
-    assert_eq!(tools(&p), [("erlang", Some("27"), ".tool-versions")]);
-    assert!(!known("erlang"));
+    assert_eq!(tools(&p), [("erl", Some("27"), ".tool-versions")]);
+    assert!(!known("erl"));
 }
 
 #[test]
@@ -393,6 +394,7 @@ fn asdf_names_reach_the_tool() {
         tools(&p),
         [
             ("node", Some("20"), ".tool-versions"),
+            ("npm", None, "package.json"),
             ("go", Some("1.22"), ".tool-versions"),
             ("python3", Some("3.12"), ".tool-versions"),
             ("cargo", Some("1.80"), ".tool-versions"),
@@ -433,7 +435,7 @@ fn long_tool_versions_is_cut() {
 #[test]
 fn go_line_comment_is_dropped() {
     let p = plan(&[("go.mod", "go 1.22 // toolchain\n")]);
-    assert_eq!(p.tools[0].wanted.as_deref(), Some("1.22"));
+    assert_eq!(p.tools[0].wanted.as_deref(), Some(">=1.22"));
 }
 
 fn settings(p: &SetupPlan) -> Vec<(&str, bool)> {
@@ -579,4 +581,159 @@ fn lockfile_without_package_json_is_noted() {
         assert!(p.steps.is_empty() && p.tools.is_empty());
         assert!(noted(&p, &format!("`{lock}`")), "{p:?}");
     }
+}
+
+#[test]
+fn other_project_types_are_not_missed() {
+    for (file, tool) in [
+        ("Pipfile", "pipenv"),
+        ("setup.py", "python3"),
+        ("environment.yml", "conda"),
+    ] {
+        let p = plan(&[(file, ""), ("Cargo.toml", "")]);
+        assert!(p.tools.iter().any(|t| t.name == tool), "{file} {p:?}");
+        assert!(
+            noted(&p, &format!("`{file}`: steps not determined")),
+            "{p:?}"
+        );
+    }
+    for (file, step) in [
+        ("deno.jsonc", "deno install"),
+        ("a.slnx", "dotnet restore"),
+        ("a.vbproj", "dotnet restore"),
+        ("GNUmakefile", "make"),
+        ("settings.gradle", "gradle assemble"),
+        ("settings.gradle.kts", "gradle assemble"),
+    ] {
+        let p = plan(&[(file, "")]);
+        assert_eq!(steps(&p)[0].0, step, "{file}");
+    }
+    for file in ["global.json", "mise.toml"] {
+        let p = plan(&[(file, "")]);
+        assert!(noted(&p, &format!("`{file}` seen, not read")), "{p:?}");
+    }
+}
+
+#[test]
+fn more_version_files_are_read() {
+    for (files, want) in [
+        (
+            [
+                ("requirements.txt", ""),
+                (".python-version", "# c\n3.12.1\n3.11\n"),
+            ],
+            "3.12.1",
+        ),
+        ([("package.json", "{}"), (".node-version", "v22\n")], "22"),
+        (
+            [("Cargo.toml", ""), ("rust-toolchain", "nightly\n")],
+            "nightly",
+        ),
+        (
+            [
+                ("Cargo.toml", ""),
+                ("rust-toolchain", "[toolchain]\nchannel = \"1.79\""),
+            ],
+            "1.79",
+        ),
+    ] {
+        let p = plan(&files);
+        assert_eq!(p.tools[0].wanted.as_deref(), Some(want), "{files:?}");
+    }
+}
+
+#[test]
+fn wrappers_replace_the_build_tool() {
+    for (files, want) in [
+        (["build.gradle", "gradlew"], "./gradlew assemble"),
+        (["pom.xml", "mvnw"], "./mvnw package -DskipTests"),
+    ] {
+        let p = plan(&[(files[0], ""), (files[1], "")]);
+        assert_eq!(tools(&p), [("java", None, files[0])]);
+        assert_eq!(steps(&p), [(want.into(), true)]);
+    }
+}
+
+#[test]
+fn steps_follow_the_files_beside_them() {
+    let p = plan(&[(
+        "pubspec.yaml",
+        "dependencies:\n  flutter:\n    sdk: flutter # c\n",
+    )]);
+    assert_eq!(tools(&p), [("flutter", None, "pubspec.yaml")]);
+    assert_eq!(steps(&p), [("flutter pub get".into(), true)]);
+    let p = plan(&[("pyproject.toml", "[tool.ruff]\n")]);
+    assert!(noted(&p, "[build-system]"), "{p:?}");
+    assert_eq!(p.steps.len(), 1);
+    for table in ["[project]\n", "[build-system]\n"] {
+        let p = plan(&[("pyproject.toml", table)]);
+        assert_eq!(steps(&p)[1].0, ".venv/bin/pip install -e .");
+    }
+    let p = plan(&[
+        ("package.json", "{}"),
+        ("yarn.lock", ""),
+        (".yarnrc.yml", ""),
+    ]);
+    assert_eq!(steps(&p)[0].0, "yarn install --immutable");
+    let p = plan(&[("build.zig", ""), ("build.zig.zon", "")]);
+    assert_eq!(steps(&p), [("zig build".into(), true)]);
+}
+
+#[test]
+fn start_only_when_it_can_work() {
+    for files in [
+        &[("Cargo.toml", ""), ("src/main.rs", "")][..],
+        &[("Cargo.toml", "[[bin]]\nname = \"a\"\n")],
+    ] {
+        assert_eq!(starts(&plan(files)), ["cargo run"], "{files:?}");
+    }
+    for project in ["a.csproj", "a.fsproj", "a.vbproj"] {
+        assert_eq!(
+            starts(&plan(&[(project, ""), ("a.sln", "")])),
+            ["dotnet run"]
+        );
+    }
+    assert!(starts(&plan(&[("a.slnx", "")])).is_empty());
+}
+
+#[test]
+fn script_lines_name_package_json() {
+    let p = plan(&[
+        ("package.json", r#"{"scripts":{"build":"","dev":""}}"#),
+        ("package-lock.json", "{}"),
+    ]);
+    assert_eq!(p.steps[0].source, "package-lock.json");
+    assert_eq!(p.steps[1].source, "package.json");
+    assert_eq!(p.start[0].source, "package.json");
+}
+
+#[test]
+fn a_partly_read_env_is_marked() {
+    let example = (".env.example", "A=\nB=\n");
+    assert!(!plan(&[example]).env_partial);
+    assert!(!plan(&[example, (".env", "A=1\n")]).env_partial);
+    let many: String = (0..101).map(|i| format!("K{i}=\n")).collect();
+    let big = format!("A=\n#{}\n", "x".repeat(70 * 1024));
+    for body in ["junk\nA=1\n", &many, &big, "A=\0"] {
+        assert!(plan(&[example, (".env", body)]).env_partial, "{body:.20}");
+    }
+    let (_tmp, sc) = scope(&[("real", ""), example]);
+    symlink("real", sc.dir().join(".env")).unwrap();
+    assert!(detect(&sc).env_partial);
+}
+
+#[test]
+fn substitutions_in_double_quotes_end_the_scan() {
+    for body in [
+        "K=\"`echo \"\nMARKER=\n\"`\"\n",
+        "K=\"a\n`\"\nMARKER=\n",
+        "K=\"${V:-\"\nMARKER=\n\"}\"\n",
+        "K=\"${V:-\n\"\nMARKER=\n\"}\"\n",
+        "K=\"${V:-\\}\"\nMARKER=\n\"}\"\n",
+    ] {
+        let p = plan(&[(".env.example", body)]);
+        assert!(!format!("{p:?}").contains("MARKER"), "{body:?} {p:?}");
+    }
+    let p = plan(&[(".env.example", "A=\"${HOME}/x\"\nB=\"${C}-${D}\"\nE=\n")]);
+    assert_eq!(p.settings.len(), 3, "{p:?}");
 }

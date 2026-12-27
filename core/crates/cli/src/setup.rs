@@ -48,8 +48,10 @@ pub(crate) fn installed(tool: &str, dirs: &[PathBuf], avoid: &Path) -> Installed
     });
     match found {
         None => Installed::Missing,
-        // sbt may download and start a build just to say its version.
-        Some(file) if known(tool) && tool != "sbt" => Installed::Found(version(tool, file, dirs)),
+        // These may download, or start a build, just to say their version.
+        Some(file) if known(tool) && !["sbt", "dart", "flutter"].contains(&tool) => {
+            Installed::Found(version(tool, file, dirs))
+        }
         Some(_) => Installed::Found(None),
     }
 }
@@ -70,6 +72,9 @@ fn version(tool: &str, file: PathBuf, dirs: &[PathBuf]) -> Option<String> {
         .env("GOTOOLCHAIN", "local")
         .env("COREPACK_ENABLE_NETWORK", "0")
         .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+        .env("MISE_AUTO_INSTALL", "0")
+        .env("MISE_EXEC_AUTO_INSTALL", "0")
+        .env("npm_config_update_notifier", "false")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -116,6 +121,11 @@ fn version(tool: &str, file: PathBuf, dirs: &[PathBuf]) -> Option<String> {
         Some((_, rest)) if tool == "mix" => rest,
         _ => &text,
     };
+    // java may first repeat `JAVA_TOOL_OPTIONS`, which can hold numbers.
+    let text = match tool {
+        "java" => text.split_once("version \"")?.1,
+        _ => text,
+    };
     let from = &text[text.find(|c: char| c.is_ascii_digit())?..];
     let to = from
         .find(|c: char| !c.is_ascii_digit() && c != '.')
@@ -148,8 +158,11 @@ fn render(plan: &SetupPlan, dir: &Path) -> Vec<String> {
             None => tool.name.to_string(),
         };
         let found = installed(&tool.name, &dirs, dir);
-        let mut install = matches!(found, Installed::Missing);
+        // A name from `.tool-versions` may not be that of its program.
+        let guess = matches!(found, Installed::Missing) && !known(&tool.name);
+        let mut install = matches!(found, Installed::Missing) && !guess;
         let how = match &found {
+            Installed::Missing if guess => "not checked".to_string(),
             Installed::Missing => "missing".to_string(),
             Installed::Found(None) => "installed: version not checked".to_string(),
             Installed::Found(Some(has)) => {
@@ -190,7 +203,11 @@ fn render(plan: &SetupPlan, dir: &Path) -> Vec<String> {
     for group in unset.chunk_by(|a, b| a.source == b.source) {
         let keys: Vec<&str> = group.iter().map(|s| s.key.as_str()).collect();
         let source = group[0].source;
-        for_you.push(format!("  Set in .env: {}  ({source})", keys.join(", ")));
+        let what = match plan.env_partial {
+            true => "Check in .env (could not be fully read)",
+            false => "Set in .env",
+        };
+        for_you.push(format!("  {what}: {}  ({source})", keys.join(", ")));
     }
     for start in &plan.start {
         let argv = start.argv.join(" ");
@@ -198,7 +215,13 @@ fn render(plan: &SetupPlan, dir: &Path) -> Vec<String> {
     }
     let mut unknown = Vec::new();
     if plan.tools.is_empty() && plan.steps.is_empty() && plan.settings.is_empty() {
-        unknown.push("No known project files here; I could not tell how to set this up".into());
+        let here = match plan.nested {
+            true => "at the top of this folder",
+            false => "here",
+        };
+        unknown.push(format!(
+            "No known project files {here}; I could not tell how to set this up"
+        ));
     }
     unknown.extend(plan.undetermined.iter().cloned());
     unknown.push("System software and services: README, Dockerfile and code were not read".into());

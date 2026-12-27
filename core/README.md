@@ -234,6 +234,9 @@ of the steps or anything from the project. It needs `read` on `DIR`.
   from `/`, never from a `PATH` entry inside `DIR`, with automatic toolchain
   downloads turned off and a 5 second limit.
 
+An unquoted base64 value wrapped over lines in an example file can be listed
+as a key.
+
 ## Setup
 
 On Windows, use WSL2 with Ubuntu (`wsl --install`) and keep the checkout in the

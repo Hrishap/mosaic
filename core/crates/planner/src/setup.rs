@@ -54,6 +54,10 @@ pub struct SetupPlan {
     pub steps: Vec<Step>,
     pub start: Vec<Start>,
     pub settings: Vec<Setting>,
+    /// `.env` is there but not all of it was read, so `present` may be wrong.
+    pub env_partial: bool,
+    /// A folder below has project files of its own.
+    pub nested: bool,
     /// Already safe to print.
     pub undetermined: Vec<String>,
 }
@@ -68,8 +72,6 @@ struct Rule {
     steps: &'static [(&'static [&'static str], bool)],
     /// The first that may be used.
     start: &'static [&'static [&'static str]],
-    /// A file that must be there for `start`.
-    start_needs: &'static str,
 }
 
 const R: Rule = Rule {
@@ -78,7 +80,6 @@ const R: Rule = Rule {
     tools: &[],
     steps: &[],
     start: &[],
-    start_needs: "",
 };
 
 /// Rules of this group need a readable `package.json`, and use only the
@@ -97,51 +98,46 @@ const RULES: &[Rule] = &[
             (&["pnpm", "run", "build"], false),
         ],
         start: &[&["pnpm", "run", "dev"], &["pnpm", "start"]],
-        ..R
     },
     Rule {
         markers: &["yarn.lock"],
         group: JS,
         tools: &["node", "yarn"],
         steps: &[
-            (&["yarn", "install"], true),
+            (&["yarn", "install", "--frozen-lockfile"], true),
             (&["yarn", "run", "build"], false),
         ],
         start: &[&["yarn", "run", "dev"], &["yarn", "start"]],
-        ..R
     },
     Rule {
         markers: &["bun.lock", "bun.lockb"],
         group: JS,
         tools: &["bun"],
         steps: &[
-            (&["bun", "install"], true),
+            (&["bun", "install", "--frozen-lockfile"], true),
             (&["bun", "run", "build"], false),
         ],
         start: &[&["bun", "run", "dev"]],
-        ..R
     },
     Rule {
         markers: &["package-lock.json"],
         group: JS,
-        tools: &["node"],
+        tools: &["node", "npm"],
         steps: &[(&["npm", "ci"], true), (&["npm", "run", "build"], false)],
         start: &[&["npm", "start"], &["npm", "run", "dev"]],
-        ..R
     },
     Rule {
         markers: &["package.json"],
         group: JS,
-        tools: &["node"],
+        tools: &["node", "npm"],
         steps: &[
             (&["npm", "install"], true),
             (&["npm", "run", "build"], false),
         ],
         start: &[&["npm", "start"], &["npm", "run", "dev"]],
-        ..R
     },
     Rule {
-        markers: &["deno.json"],
+        markers: &["deno.json", "deno.jsonc"],
         tools: &["deno"],
         steps: &[(&["deno", "install"], true)],
         ..R
@@ -161,7 +157,6 @@ const RULES: &[Rule] = &[
             (&["go", "build", "./..."], false),
         ],
         start: &[&["go", "run", "."]],
-        start_needs: "main.go",
         ..R
     },
     Rule {
@@ -188,21 +183,37 @@ const RULES: &[Rule] = &[
         ..R
     },
     Rule {
-        markers: &["pom.xml"],
-        tools: &["java", "mvn"],
-        steps: &[
-            (&["mvn", "dependency:go-offline"], true),
-            (&["mvn", "-o", "package"], false),
-        ],
+        markers: &["Pipfile"],
+        group: "python",
+        tools: &["python3", "pipenv"],
         ..R
     },
     Rule {
-        markers: &["build.gradle", "build.gradle.kts"],
-        tools: &["java", "gradle"],
-        steps: &[
-            (&["gradle", "dependencies"], true),
-            (&["gradle", "build", "--offline"], false),
+        markers: &["setup.py"],
+        group: "python",
+        tools: &["python3"],
+        ..R
+    },
+    Rule {
+        markers: &["environment.yml"],
+        tools: &["conda"],
+        ..R
+    },
+    Rule {
+        markers: &["pom.xml"],
+        tools: &["java", "mvn"],
+        steps: &[(&["mvn", "package", "-DskipTests"], true)],
+        ..R
+    },
+    Rule {
+        markers: &[
+            "build.gradle",
+            "build.gradle.kts",
+            "settings.gradle",
+            "settings.gradle.kts",
         ],
+        tools: &["java", "gradle"],
+        steps: &[(&["gradle", "assemble"], true)],
         ..R
     },
     Rule {
@@ -225,7 +236,7 @@ const RULES: &[Rule] = &[
         ..R
     },
     Rule {
-        markers: &["*.sln", "*.csproj", "*.fsproj"],
+        markers: &["*.sln", "*.slnx", "*.csproj", "*.fsproj", "*.vbproj"],
         tools: &["dotnet"],
         steps: &[
             (&["dotnet", "restore"], true),
@@ -267,9 +278,8 @@ const RULES: &[Rule] = &[
         markers: &["*.cabal"],
         group: "haskell",
         tools: &["cabal"],
-        steps: &[(&["cabal", "build"], true)],
+        steps: &[(&["cabal", "update"], true), (&["cabal", "build"], true)],
         start: &[&["cabal", "run"]],
-        ..R
     },
     Rule {
         markers: &["build.zig"],
@@ -296,7 +306,7 @@ const RULES: &[Rule] = &[
         ..R
     },
     Rule {
-        markers: &["Makefile"],
+        markers: &["Makefile", "GNUmakefile"],
         group: LAST,
         tools: &["make"],
         steps: &[(&["make"], false)],
@@ -305,11 +315,21 @@ const RULES: &[Rule] = &[
 ];
 
 /// Files that only say which version is wanted.
-const VERSION_FILES: [&str; 4] = [
+const VERSION_FILES: [&str; 7] = [
     ".tool-versions",
     ".nvmrc",
+    ".node-version",
+    ".python-version",
+    "rust-toolchain",
     "rust-toolchain.toml",
     ".ruby-version",
+];
+/// Files that are named but not understood.
+const SEEN: [&str; 2] = ["global.json", "mise.toml"];
+/// A build tool, and the project's own script that stands in for it.
+const WRAPPERS: [(&str, &str, &str); 2] = [
+    ("gradle", "gradlew", "./gradlew"),
+    ("mvn", "mvnw", "./mvnw"),
 ];
 
 /// Whether `tool` is named in the rules; no other name is ever run.
@@ -343,7 +363,21 @@ impl Project<'_> {
     }
 
     fn note(&mut self, name: &str, what: &str) {
-        self.notes.push(format!("`{name}` {what}"));
+        let note = format!("`{name}` {what}");
+        // A file may be read for more than one reason.
+        if !self.notes.contains(&note) {
+            self.notes.push(note);
+        }
+    }
+
+    /// The first line of a file that says something.
+    fn line(&mut self, name: &str) -> Option<String> {
+        let text = self.text(name)?;
+        let line = text
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty() && !l.starts_with('#'));
+        Some(line.unwrap_or_default().to_string())
     }
 
     fn text(&mut self, name: &str) -> Option<String> {
@@ -381,23 +415,25 @@ impl Project<'_> {
     }
 
     /// The key names of an env file. Its values go no further than this.
-    fn keys(&mut self, name: &'static str) -> Vec<String> {
+    /// And whether the file, if there is one, was read in full.
+    fn keys(&mut self, name: &'static str) -> (Vec<String>, bool) {
         let Some(path) = self.scope.env_file(name) else {
             let there = std::fs::symlink_metadata(self.scope.dir().join(name));
             if there.is_ok_and(|m| !m.is_dir()) {
                 self.note(name, "was not read");
+                return (Vec::new(), false);
             }
-            return Vec::new();
+            return (Vec::new(), true);
         };
         let (text, cut) = match files::text(&path, ENV_CAP) {
             Ok((Some(text), cut)) => (text, cut),
             Ok((None, _)) => {
                 self.note(name, "is not text");
-                return Vec::new();
+                return (Vec::new(), false);
             }
             Err(why) => {
                 self.note(name, &format!("was not read: {why}"));
-                return Vec::new();
+                return (Vec::new(), false);
             }
         };
         if cut {
@@ -407,23 +443,38 @@ impl Project<'_> {
         if !followed {
             self.note(name, "has a line that could not be followed");
         }
-        if keys.len() > KEYS {
+        let many = keys.len() > KEYS;
+        if many {
             keys.truncate(KEYS);
             self.note(name, &format!("has more than {KEYS} keys"));
         }
-        keys.into_iter().map(String::from).collect()
+        let keys = keys.into_iter().map(String::from).collect();
+        (keys, followed && !cut && !many)
     }
 
     /// The version `tool` is asked for, as written, and the file that asks.
     fn wanted(&mut self, tool: &str, package: Option<&Value>) -> Option<(String, &'static str)> {
         let (text, file) = match tool {
             "node" if self.has(".nvmrc") => (self.text(".nvmrc"), ".nvmrc"),
+            "node" if self.has(".node-version") => (self.line(".node-version"), ".node-version"),
             "node" => (
                 package
                     .and_then(|p| p["engines"]["node"].as_str())
                     .map(String::from),
                 "package.json",
             ),
+            // The plain name may hold a channel or the same TOML.
+            "cargo" if !self.has("rust-toolchain.toml") && self.has("rust-toolchain") => {
+                let file = "rust-toolchain";
+                let channel = self.line(file).and_then(|line| {
+                    if !line.starts_with('[') {
+                        return Some(line);
+                    }
+                    let t = self.toml(file)?;
+                    Some(t.get("toolchain")?.get("channel")?.as_str()?.into())
+                });
+                (channel, file)
+            }
             "cargo" => {
                 let file = "rust-toolchain.toml";
                 let channel = self
@@ -436,9 +487,15 @@ impl Project<'_> {
                     t.lines()
                         .find_map(|l| l.strip_prefix("go "))
                         .and_then(|l| l.split("//").next())
-                        .map(String::from)
+                        .map(str::trim)
+                        .filter(|v| !v.is_empty())
+                        // The oldest that will do, not the one to have.
+                        .map(|v| format!(">={v}"))
                 });
                 (line, "go.mod")
+            }
+            "python3" if self.has(".python-version") => {
+                (self.line(".python-version"), ".python-version")
             }
             "python3" => {
                 let file = "pyproject.toml";
@@ -451,6 +508,41 @@ impl Project<'_> {
             _ => (None, ""),
         };
         Some((text?, file))
+    }
+
+    /// Whether `pip install -e .` has something to install.
+    fn installable(&mut self) -> bool {
+        let Some(table) = self.toml("pyproject.toml") else {
+            return false;
+        };
+        let found = table.contains_key("build-system") || table.contains_key("project");
+        if !found {
+            self.note(
+                "pyproject.toml",
+                "has no [build-system] or [project]; what to install was not determined",
+            );
+        }
+        found
+    }
+
+    /// Whether the start command of `tool` has what it needs.
+    fn can_start(&mut self, tool: &str) -> bool {
+        match tool {
+            "go" => self.has("main.go"),
+            "cargo" => {
+                let main = self.scope.resolve("src/main.rs");
+                main.is_ok_and(|p| p.is_file())
+                    || self
+                        .toml("Cargo.toml")
+                        .is_some_and(|t| t.contains_key("bin"))
+            }
+            "dotnet" => [".csproj", ".fsproj", ".vbproj"].iter().any(|end| {
+                self.files
+                    .iter()
+                    .any(|f| f.as_bytes().ends_with(end.as_bytes()))
+            }),
+            _ => true,
+        }
     }
 
     /// A tool to list, with its version if it is one that is safe to repeat.
@@ -514,6 +606,17 @@ fn goes_on(value: &str) -> bool {
     count(b"([{") != count(b")]}") || value.contains("<<")
 }
 
+/// `${` less the `}` that close them. Some dialects let a quote inside one stand.
+fn braces(value: &str) -> isize {
+    let value = value.replace("\\}", "");
+    value.matches("${").count() as isize - value.matches('}').count() as isize
+}
+
+/// A command substitution may hold quotes of its own.
+fn substitutes(value: &str) -> bool {
+    value.contains("$(") || value.contains('`')
+}
+
 /// The keys of an env file, and whether it was followed to its end. The first
 /// thing not fully understood ends the scan: it could begin a longer value, and
 /// a line of a value must never be taken for a key.
@@ -521,6 +624,7 @@ fn env_keys(text: &str) -> (Vec<&str>, bool) {
     let mut keys = Vec::new();
     // The quote an earlier line left open.
     let mut open = None;
+    let mut unclosed = 0;
     for line in text.trim_start_matches('\u{feff}').lines() {
         // Some dialects end a line at a lone `\r`.
         if line.contains('\r') {
@@ -544,8 +648,7 @@ fn env_keys(text: &str) -> (Vec<&str>, bool) {
                     return (keys, false);
                 }
                 match value.bytes().next() {
-                    // A command substitution may hold quotes of its own.
-                    Some(b'"') if value.contains("$(") => return (keys, false),
+                    Some(b'"') if substitutes(value) => return (keys, false),
                     Some(quote @ (b'"' | b'\'')) => {
                         keys.push(key);
                         (quote, &value[1..])
@@ -564,10 +667,21 @@ fn env_keys(text: &str) -> (Vec<&str>, bool) {
                 }
             }
         };
-        if quote == b'"' && value.contains("$(") {
+        if quote == b'"' && substitutes(value) {
             return (keys, false);
         }
-        match after_quote(value, quote) {
+        let closed = after_quote(value, quote);
+        if quote == b'"' {
+            let rest = match closed {
+                Ok(Some(rest)) => rest.len() + 1,
+                _ => 0,
+            };
+            unclosed = (unclosed + braces(&value[..value.len() - rest])).max(0);
+            if unclosed > 0 && matches!(closed, Ok(Some(_))) {
+                return (keys, false);
+            }
+        }
+        match closed {
             Ok(None) => open = Some(quote),
             Ok(Some(rest))
                 if rest.trim().is_empty()
@@ -581,6 +695,15 @@ fn env_keys(text: &str) -> (Vec<&str>, bool) {
         }
     }
     (keys, open.is_none())
+}
+
+/// Whether a `pubspec.yaml` depends on the Flutter SDK.
+// shortcut: no YAML parser; only `sdk: flutter` as written is seen.
+fn uses_flutter(text: &str) -> bool {
+    text.lines().any(|line| {
+        let line = line.split('#').next().unwrap_or_default();
+        line.replace([' ', '"', '\''], "").contains("sdk:flutter")
+    })
 }
 
 /// Name and first version of each usable line of `.tool-versions`.
@@ -600,6 +723,8 @@ fn tool_versions(text: &str) -> Vec<(&str, &str)> {
                 "golang" => "go",
                 "python" => "python3",
                 "rust" => "cargo",
+                "erlang" => "erl",
+                "maven" => "mvn",
                 other => other,
             };
             plain.then_some((name, version))
@@ -669,6 +794,7 @@ pub fn detect(scope: &Scope) -> SetupPlan {
             }
         }
         if project {
+            plan.nested = true;
             let folder = escape(folder.as_bytes());
             p.note(&format!("{folder}/"), "has its own project files");
         }
@@ -702,43 +828,80 @@ pub fn detect(scope: &Scope) -> SetupPlan {
             }
             continue;
         }
+        // The plain `dart` rule does not fit a Flutter project.
+        let flutter = rule.markers == ["pubspec.yaml"]
+            && p.text("pubspec.yaml").is_some_and(|t| uses_flutter(&t));
         if (rule.group == LAST && !plan.steps.is_empty()) || groups.contains(&rule.group) {
             continue;
         }
         if !rule.group.is_empty() {
             groups.push(rule.group);
         }
-        let scripted = |argv: &[&str]| {
-            rule.group != JS
-                || match argv.last() {
-                    Some(&script @ ("build" | "start" | "dev")) => package
-                        .as_ref()
-                        .is_some_and(|j| j["scripts"].get(script).is_some()),
-                    _ => true,
-                }
+        let is_script = |argv: &[&str]| {
+            rule.group == JS && matches!(argv.last(), Some(&("build" | "start" | "dev")))
         };
-        for &name in rule.tools {
-            if plan.tools.iter().any(|t| t.name == name) {
+        let scripted = |argv: &[&str]| {
+            !is_script(argv)
+                || argv.last().is_some_and(|&script| {
+                    package
+                        .as_ref()
+                        .is_some_and(|j| j["scripts"].get(script).is_some())
+                })
+        };
+        let from = |argv: &[&str]| match is_script(argv) {
+            true => "package.json".to_string(),
+            false => source.clone(),
+        };
+        let tools: &[&str] = if flutter { &["flutter"] } else { rule.tools };
+        for &name in tools {
+            let wrapped = WRAPPERS
+                .iter()
+                .any(|&(tool, file, _)| tool == name && p.has(file));
+            if wrapped || plan.tools.iter().any(|t| t.name == name) {
                 continue;
             }
             let wanted = asked(name).or_else(|| p.wanted(name, package.as_ref()));
             let tool = p.tool(name.into(), wanted, source.clone());
             plan.tools.push(tool);
         }
-        for &(argv, network) in rule.steps.iter().filter(|(argv, _)| scripted(argv)) {
+        if rule.steps.is_empty() {
+            p.notes.push(format!("`{source}`: steps not determined"));
+        }
+        for &(argv, mut network) in rule.steps.iter().filter(|(argv, _)| scripted(argv)) {
+            let mut argv = argv.to_vec();
+            if flutter {
+                argv[0] = "flutter";
+            }
+            for (tool, file, script) in WRAPPERS {
+                if argv[0] == tool && p.has(file) {
+                    argv[0] = script;
+                }
+            }
+            match argv[..] {
+                [_, "install", "-e", "."] if !p.installable() => continue,
+                ["yarn", "install", _] if p.has(".yarnrc.yml") => argv[2] = "--immutable",
+                // It fetches what the `.zon` file lists.
+                ["zig", "build"] => network = p.has("build.zig.zon"),
+                _ => {}
+            }
             plan.steps.push(Step {
-                argv: argv.to_vec(),
+                source: from(&argv),
+                argv,
                 network,
-                source: source.clone(),
             });
         }
-        if rule.start_needs.is_empty() || p.has(rule.start_needs) {
-            if let Some(argv) = rule.start.iter().find(|argv| scripted(argv)) {
+        if let Some(argv) = rule.start.iter().find(|argv| scripted(argv)) {
+            if p.can_start(argv[0]) {
                 plan.start.push(Start {
                     argv: argv.to_vec(),
-                    source,
+                    source: from(argv),
                 });
             }
+        }
+    }
+    for name in SEEN {
+        if p.has(name) {
+            p.note(name, "seen, not read");
         }
     }
     for &(name, _) in &listed {
@@ -751,9 +914,10 @@ pub fn detect(scope: &Scope) -> SetupPlan {
             plan.tools.push(tool);
         }
     }
-    let held = p.keys(".env");
+    let (held, full) = p.keys(".env");
+    plan.env_partial = !full;
     for source in EXAMPLES {
-        for key in p.keys(source) {
+        for key in p.keys(source).0 {
             if !plan.settings.iter().any(|s| s.key == key) {
                 let present = held.contains(&key);
                 plan.settings.push(Setting {
