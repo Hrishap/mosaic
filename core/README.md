@@ -100,11 +100,13 @@ the answer start with `|`, so they cannot pass for the program's own.
 
 It also searches the folders you added to the [index](#index-and-search), with
 the same matching and limits as `search`, and can read the files that search
-returned, even outside `DIR`. It refreshes the index first and says what could
-not be searched. The matching lines and the text of files it reads reach the
-model, and each such file is listed under `Sources:`. So a planted instruction in
-any indexed folder can now reach the model; it can still only propose changes
-inside `DIR`, which run only if you type `yes`.
+returned, even outside `DIR`. The one difference: when no file holds every word,
+the model gets the files that hold any of them, marked as partial matches, so
+lines from less related files can reach the local model. It refreshes the index
+first and says what could not be searched. The matching lines and the text of
+files it reads reach the model, and each such file is listed under `Sources:`.
+So a planted instruction in any indexed folder can now reach the model; it can
+still only propose changes inside `DIR`, which run only if you type `yes`.
 
 It can also propose five changes:
 

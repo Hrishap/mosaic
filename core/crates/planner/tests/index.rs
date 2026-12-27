@@ -813,3 +813,63 @@ fn an_excluded_pdf_is_never_extracted_or_stored() {
     fx.refresh(&mut index);
     assert!(!fx.stored("qprivateword") && !fx.stored("qenvword"));
 }
+
+#[test]
+fn partial_matches_put_more_words_first() {
+    let fx = Fx::new();
+    // The better bm25 hit for "rent", but it holds one word only.
+    let one = fx.write("a.txt", "rent rent rent\n");
+    let two = fx.write(
+        "b.txt",
+        "rent is due, among many other unrelated words here\n",
+    );
+    fx.write("c.txt", "nothing\n");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let query = "rent due date zebra date";
+    assert!(fx.search(&mut index, query).hits.is_empty());
+    let got = index
+        .search_or_partial(&fx.all(), &fx.ledger, query)
+        .unwrap();
+    let paths: Vec<&PathBuf> = got.hits.iter().map(|h| &h.path).collect();
+    assert_eq!(paths, [&two, &one]);
+    assert_eq!(got.missing, Some(vec!["date".into(), "zebra".into()]));
+    let got = index.search_or_partial(&fx.all(), &fx.ledger, "zebra date");
+    assert_eq!(got.unwrap(), Results::default());
+}
+
+#[test]
+fn partial_matches_are_not_used_when_a_file_holds_every_word() {
+    let fx = Fx::new();
+    fx.write("a.txt", "rent\n");
+    fx.write("b.txt", "rent due\n");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let strict = fx.search(&mut index, "rent due");
+    assert_eq!((strict.hits.len(), &strict.missing), (1, &None));
+    let got = index.search_or_partial(&fx.all(), &fx.ledger, "rent due");
+    assert_eq!(got.unwrap(), strict);
+    let got = index.search_or_partial(&fx.all(), &fx.ledger, "\"");
+    assert!(got.is_err());
+}
+
+#[test]
+fn partial_matches_hold_no_excluded_or_revoked_file() {
+    let fx = Fx::new();
+    let open = fx.write("open/a.txt", "rent\n");
+    fx.write("hidden/b.txt", "rent qsecretword\n");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let query = "rent qsecretword zebra";
+    index.also_exclude(vec![fx.docs.join("hidden")]);
+    let got = index
+        .search_or_partial(&fx.all(), &fx.ledger, query)
+        .unwrap();
+    assert_eq!(got.hits.len(), 1);
+    assert_eq!(got.hits[0].path, open);
+    assert!(!fx.stored("qsecretword"));
+
+    let grants = fx.grants(&[]);
+    let got = index.search_or_partial(&grants, &fx.ledger, query).unwrap();
+    assert_eq!(got, Results::default());
+}

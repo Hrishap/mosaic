@@ -405,10 +405,21 @@ fn repeated(call: &ToolRequest) -> ToolRequest {
 fn search_index(indexed: &mut Indexed, query: &str) -> Result<(Read, Vec<PathBuf>), Refusal> {
     let results = indexed
         .index
-        .search(indexed.grants, indexed.ledger, query)
+        .search_or_partial(indexed.grants, indexed.ledger, query)
         .map_err(|e| Refusal::Missing(e.to_string()))?;
     let mut read = Read::default();
     let mut paths = Vec::new();
+    if let Some(missing) = &results.missing {
+        read.content
+            .push_str("no file holds every word; these are partial matches.");
+        if !missing.is_empty() {
+            // The words are the model's own, so their length is bounded.
+            let missing = short(&missing.join(", "));
+            read.content
+                .push_str(&format!(" None of them holds: {missing}"));
+        }
+        read.content.push('\n');
+    }
     for hit in results.hits {
         let name = escape(hit.path.as_os_str().as_bytes());
         // As in `search_text`: a source counts once its first prefix survives.

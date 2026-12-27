@@ -65,7 +65,7 @@ Folder states: up to date, permission required, unavailable, failed (with the re
 
 ## `mosaic ask`
 
-- When at least one folder is indexed, the model gets one more read tool, `search_index {query}`, with the same results as `mosaic search`, inside the existing size limits.
+- When at least one folder is indexed, the model gets one more read tool, `search_index {query}`, with the same results as `mosaic search`, inside the existing size limits. One exception: when no file holds every word, `search_index` alone returns the files that hold any of them, those with more of the words first, and says that they are partial matches and which words none of them holds.
 - `read_file` also accepts a path that `search_index` returned, after the same checks.
 - Actions stay confined to `--dir`. Approval is unchanged.
 - The refresh runs before the question and does not count against its time limit.

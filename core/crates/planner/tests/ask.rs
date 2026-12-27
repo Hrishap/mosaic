@@ -865,3 +865,36 @@ fn search_index_says_when_there_is_nothing_or_more() {
     assert_eq!(out.cut, ["search_index rent"]);
     assert_eq!(out.answer.as_deref(), Some("x"));
 }
+
+#[test]
+fn search_index_gives_partial_matches_and_says_so() {
+    let mut ix = indexed(&[
+        ("rent.txt", "rent is due friday\n"),
+        ("other.txt", "milk\n"),
+    ]);
+    let (name, other) = (ix.name("rent.txt"), ix.name("other.txt"));
+    let script = vec![find("rent due date"), read(&other), read(&name), text("x")];
+    let (out, model) = ix.ask(script, Limits::default());
+    let results = model.results();
+    assert_eq!(
+        results[0],
+        format!(
+            "no file holds every word; these are partial matches. \
+             None of them holds: date\n{name}:1: rent is due friday\n"
+        )
+    );
+    assert_eq!(results[1], "outside the folder");
+    assert_eq!(results[2], "rent is due friday\n");
+    assert_eq!(out.sources, [name]);
+}
+
+#[test]
+fn partial_matches_name_no_word_when_each_is_in_some_file() {
+    let mut ix = indexed(&[("a.txt", "rent\n"), ("b.txt", "due\n")]);
+    let (_, model) = ix.ask(vec![find("rent due"), text("x")], Limits::default());
+    let first = model.results()[0].lines().next().unwrap().to_string();
+    assert_eq!(
+        first,
+        "no file holds every word; these are partial matches."
+    );
+}

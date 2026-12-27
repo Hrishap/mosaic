@@ -7,7 +7,8 @@ use crate::scope::{Refusal, Scope, ScopeError};
 use mosaic_broker::escape;
 use mosaic_broker::grants::{Denied, Grants};
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
-use std::collections::{HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, Permissions};
 use std::io::{self, ErrorKind};
@@ -64,6 +65,8 @@ pub struct Results {
     pub hits: Vec<Hit>,
     /// Whether files, lines or parts of lines were left out.
     pub more: bool,
+    /// `Some`: these are partial matches, and the query words none of them holds.
+    pub missing: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -337,28 +340,64 @@ impl Index {
         ledger: &Path,
         query: &str,
     ) -> Result<Results, IndexError> {
+        self.matches(grants, ledger, query, false)
+    }
+
+    /// `search`, but when no file holds every word, the files that hold any of
+    /// them: those holding more first.
+    pub fn search_or_partial(
+        &mut self,
+        grants: &Grants,
+        ledger: &Path,
+        query: &str,
+    ) -> Result<Results, IndexError> {
+        let results = self.search(grants, ledger, query)?;
+        if !results.hits.is_empty() {
+            return Ok(results);
+        }
+        self.matches(grants, ledger, query, true)
+    }
+
+    fn matches(
+        &mut self,
+        grants: &Grants,
+        ledger: &Path,
+        query: &str,
+        any: bool,
+    ) -> Result<Results, IndexError> {
         let wanted: Vec<String> = words(query).collect();
         if wanted.is_empty() {
             return Err(IndexError::NoWords);
         }
         // Words hold no quote, so each is a plain FTS5 string.
         let expr: Vec<String> = wanted.iter().map(|w| format!("\"{w}\"")).collect();
+        let distinct: BTreeSet<&str> = wanted.iter().map(String::as_str).collect();
         let tx = write(&self.db)?;
         let scopes = self.scopes(&tx, grants, ledger)?;
-        let found: Vec<(i64, PathBuf, Stamp)> = tx
+        let mut found: Vec<(usize, i64, PathBuf, Stamp)> = tx
             .prepare(
-                "SELECT f.id, f.path, f.size, f.mtime_ns, f.ctime_ns
+                "SELECT f.id, f.path, f.size, f.mtime_ns, f.ctime_ns, docs.body
                  FROM docs JOIN files f ON f.id = docs.rowid
                  WHERE docs MATCH ?1 ORDER BY bm25(docs), f.path",
             )?
-            .query_map([expr.join(" ")], |r| {
+            .query_map([expr.join(if any { " OR " } else { " " })], |r| {
                 let stamp = (r.get::<_, i64>(2)? as u64, r.get(3)?, r.get(4)?);
-                Ok((r.get(0)?, path(r.get(1)?), stamp))
+                // How many of the words the stored text holds, to order by.
+                let count = if any {
+                    let held: HashSet<String> = words(&r.get::<_, String>(5)?).collect();
+                    distinct.iter().filter(|w| held.contains(**w)).count()
+                } else {
+                    0
+                };
+                Ok((count, r.get(0)?, path(r.get(1)?), stamp))
             })?
             .collect::<rusqlite::Result<_>>()?;
+        // Stable: equal counts keep the rank order.
+        found.sort_by_key(|f| Reverse(f.0));
+        let mut unheld = distinct.clone();
         let mut results = Results::default();
         let mut erased = false;
-        for (id, path, stamp) in found {
+        for (_, id, path, stamp) in found {
             let Some(body) = current(&tx, &scopes, &path, id, stamp)? else {
                 erased |= erase(&tx, id)?;
                 continue;
@@ -366,7 +405,13 @@ impl Index {
             // FTS5 also splits at combining marks, so it may match only parts
             // of a word. Nothing is wrong with such a file: it is not erased.
             let held: HashSet<String> = words(&body).collect();
-            if !wanted.iter().all(|w| held.contains(w)) {
+            let holds = |w: &&str| held.contains(*w);
+            let matched = if any {
+                distinct.iter().any(holds)
+            } else {
+                distinct.iter().all(holds)
+            };
+            if !matched {
                 continue;
             }
             if results.hits.len() == HITS {
@@ -390,7 +435,11 @@ impl Index {
                     (n, shown)
                 })
                 .collect();
+            unheld.retain(|w| !held.contains(*w));
             results.hits.push(Hit { path, lines });
+        }
+        if any && !results.hits.is_empty() {
+            results.missing = Some(unheld.into_iter().map(String::from).collect());
         }
         finish(&self.db, tx, erased)?;
         Ok(results)
