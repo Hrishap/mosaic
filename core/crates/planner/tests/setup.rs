@@ -494,6 +494,11 @@ fn doubtful_lines_yield_no_keys() {
         "K=$(cat <<E\nMARKER=\nE\n)\n",
         "# K=\"-----BEGIN\nMARKER=\n-----END\"\n",
         "# c\rK=\"\nMARKER=\n\"\n",
+        "K=(\nMARKER=\n)\n",
+        "K=${V:-\nMARKER=\n}\n",
+        "K={\nMARKER=\n}\n",
+        "A=1 cat <<E\nMARKER=\nE\n",
+        "K=\"$(echo \"\nMARKER=\n\")\"\n",
     ] {
         let p = plan(&[(".env.example", body)]);
         assert!(!format!("{p:?}").contains("MARKER"), "{body:?} {p:?}");

@@ -508,6 +508,12 @@ fn after_quote(text: &str, quote: u8) -> Result<Option<&str>, ()> {
     Ok(None)
 }
 
+/// Whether an unquoted value may continue: an open bracket or a here-document.
+fn goes_on(value: &str) -> bool {
+    let count = |set: &[u8]| value.bytes().filter(|b| set.contains(b)).count();
+    count(b"([{") != count(b")]}") || value.contains("<<")
+}
+
 /// The keys of an env file, and whether it was followed to its end. The first
 /// thing not fully understood ends the scan: it could begin a longer value, and
 /// a line of a value must never be taken for a key.
@@ -538,13 +544,16 @@ fn env_keys(text: &str) -> (Vec<&str>, bool) {
                     return (keys, false);
                 }
                 match value.bytes().next() {
+                    // A command substitution may hold quotes of its own.
+                    Some(b'"') if value.contains("$(") => return (keys, false),
                     Some(quote @ (b'"' | b'\'')) => {
                         keys.push(key);
                         (quote, &value[1..])
                     }
                     _ if value.contains(['"', '\'', '`', '\\'])
                         || value.contains("$(")
-                        || value.contains("-----BEGIN") =>
+                        || value.contains("-----BEGIN")
+                        || goes_on(value) =>
                     {
                         return (keys, false);
                     }
@@ -555,6 +564,9 @@ fn env_keys(text: &str) -> (Vec<&str>, bool) {
                 }
             }
         };
+        if quote == b'"' && value.contains("$(") {
+            return (keys, false);
+        }
         match after_quote(value, quote) {
             Ok(None) => open = Some(quote),
             Ok(Some(rest))
