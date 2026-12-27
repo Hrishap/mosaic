@@ -574,6 +574,9 @@ fn walk(
                             continue;
                         }
                     }
+                    // shortcut: PDFs are extracted inside the refresh write
+                    // transaction, so many slow ones could make other writers
+                    // time out; extract outside it if that bites.
                     let text = match files::pdf(&path) {
                         Ok(Some(file)) => {
                             let program = OsStr::new("pdftotext");
