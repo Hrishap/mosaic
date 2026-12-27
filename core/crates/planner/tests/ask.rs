@@ -1,12 +1,15 @@
+use mosaic_broker::escape;
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::ToolCall;
 use mosaic_model::{Message, Model, ModelError, Reply, ToolDef, ToolRequest};
+use mosaic_planner::index::{path_beside, Index};
 use mosaic_planner::scope::Scope;
-use mosaic_planner::{ask, Limits, Outcome, Stop};
+use mosaic_planner::{ask, Indexed, Limits, Outcome, Stop};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::fs;
-use std::path::Path;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tempfile::TempDir;
 
@@ -89,7 +92,7 @@ fn folder() -> (TempDir, Scope) {
 fn run(model: &mut Fake, limits: Limits) -> (Result<Outcome, ModelError>, Vec<String>) {
     let (_tmp, scope) = folder();
     let mut lines = Vec::new();
-    let out = ask(model, &scope, "what is here?", &limits, &mut |l| {
+    let out = ask(model, &scope, None, "what is here?", &limits, &mut |l| {
         lines.push(l.to_string())
     });
     (out, lines)
@@ -228,9 +231,14 @@ fn removal_tools_do_not_exist() {
 
 fn ask_in(scope: &Scope, model: &mut Fake) -> (Outcome, Vec<String>) {
     let mut lines = Vec::new();
-    let out = ask(model, scope, "move it", &Limits::default(), &mut |l| {
-        lines.push(l.to_string())
-    })
+    let out = ask(
+        model,
+        scope,
+        None,
+        "move it",
+        &Limits::default(),
+        &mut |l| lines.push(l.to_string()),
+    )
     .unwrap();
     (out, lines)
 }
@@ -402,7 +410,7 @@ fn only_what_the_model_received_is_a_source() {
         let (_tmp, scope) = folder();
         fs::write(scope.dir().join("c.txt"), "port\n").unwrap();
         let mut model = fake(vec![search("port"), text("x")]);
-        let out = ask(&mut model, &scope, "?", &limits, &mut |_| {}).unwrap();
+        let out = ask(&mut model, &scope, None, "?", &limits, &mut |_| {}).unwrap();
         (out, model.results()[0].to_string())
     };
     let (out, _) = run(Limits::default());
@@ -486,7 +494,7 @@ fn default_limits_fit_the_model_context() {
     let (_tmp, scope) = folder();
     fs::write(scope.dir().join("big"), "y".repeat(20_000)).unwrap();
     let mut model = fake(vec![read("big"), text("x")]);
-    ask(&mut model, &scope, "?", &d, &mut |_| {}).unwrap();
+    ask(&mut model, &scope, None, "?", &d, &mut |_| {}).unwrap();
     assert_eq!(model.results()[0].len(), d.per_result);
     assert!(model.results()[0].ends_with("\n[cut off]"));
 }
@@ -516,7 +524,7 @@ fn cut_results_are_recorded() {
         total: 1 << 20,
         ..Limits::default()
     };
-    let out = ask(&mut model, &scope, "?", &limits, &mut |_| {}).unwrap();
+    let out = ask(&mut model, &scope, None, "?", &limits, &mut |_| {}).unwrap();
     assert_eq!(out.cut, ["read_file big"]);
 }
 
@@ -584,7 +592,7 @@ fn reads_and_moves_share_the_total() {
         total: 600,
         ..Limits::default()
     };
-    let out = ask(&mut model, &scope, "?", &limits, &mut |_| {}).unwrap();
+    let out = ask(&mut model, &scope, None, "?", &limits, &mut |_| {}).unwrap();
     assert_eq!(model.calls.len(), 2);
     assert_eq!(out.stopped, Some(Stop::Bytes));
     let queued = out.actions.len();
@@ -601,7 +609,7 @@ fn no_action_after_the_time_limit() {
         time: Duration::from_millis(500),
         ..Limits::default()
     };
-    let out = ask(&mut model, &scope, "?", &limits, &mut |_| {
+    let out = ask(&mut model, &scope, None, "?", &limits, &mut |_| {
         std::thread::sleep(Duration::from_millis(600))
     })
     .unwrap();
@@ -665,4 +673,174 @@ fn user_exclusions_hold_for_every_read_tool() {
     for result in &results[2..] {
         assert!(result.contains("2 excluded files have changes"), "{result}");
     }
+}
+
+/// `folder()`, and beside it an indexed folder outside `--dir`.
+struct Ix {
+    _tmp: TempDir,
+    scope: Scope,
+    docs: PathBuf,
+    ledger: PathBuf,
+    grants: Grants,
+    index: Index,
+}
+
+fn indexed(files: &[(&str, &str)]) -> Ix {
+    let (tmp, scope) = folder();
+    let base = tmp.path().canonicalize().unwrap();
+    let (docs, home) = (base.join("docs"), base.join("home"));
+    fs::create_dir(&docs).unwrap();
+    fs::create_dir(&home).unwrap();
+    for (name, body) in files {
+        fs::write(docs.join(name), body).unwrap();
+    }
+    let file = base.join("grants.toml");
+    let dirs = format!("[{:?}, {docs:?}]", scope.dir());
+    fs::write(&file, format!("[grants]\nread = {dirs}\nmodify = {dirs}\n")).unwrap();
+    let grants = Grants::load(&file).unwrap();
+    let ledger = base.join("l.db");
+    let mut index = Index::open(&path_beside(&ledger)).unwrap();
+    index.add(&grants, &ledger, &home, &docs).unwrap();
+    Ix {
+        _tmp: tmp,
+        scope,
+        docs,
+        ledger,
+        grants,
+        index,
+    }
+}
+
+impl Ix {
+    /// The path of an indexed file as the model is given it.
+    fn name(&self, file: &str) -> String {
+        escape(self.docs.join(file).as_os_str().as_bytes())
+    }
+
+    fn ask(&mut self, script: Vec<Reply>, limits: Limits) -> (Outcome, Fake) {
+        let mut model = fake(script);
+        let indexed = Indexed {
+            index: &mut self.index,
+            grants: &self.grants,
+            ledger: &self.ledger,
+        };
+        let out = ask(
+            &mut model,
+            &self.scope,
+            Some(indexed),
+            "?",
+            &limits,
+            &mut |_| {},
+        )
+        .unwrap();
+        (out, model)
+    }
+}
+
+fn find(query: &str) -> Reply {
+    call("search_index", json!({ "query": query }))
+}
+
+#[test]
+fn search_index_is_offered_only_with_an_index() {
+    let (_, model) = indexed(&[]).ask(vec![text("x")], Limits::default());
+    assert_eq!(model.calls, [14]);
+    assert!(format!("{:?}", model.seen[0]).contains("search_index"));
+
+    let mut model = fake(vec![find("rent"), text("x")]);
+    ok(&mut model, Limits::default());
+    assert_eq!(model.calls, [13, 13]);
+    assert!(!format!("{:?}", model.seen[0]).contains("search_index"));
+    assert!(model.results()[0].contains("no folder is indexed"));
+}
+
+#[test]
+fn a_file_the_search_returned_can_be_read() {
+    let mut ix = indexed(&[("rent.txt", "hello\nrent is due friday\n")]);
+    let name = ix.name("rent.txt");
+    let script = vec![find("rent"), read(&name), text("friday")];
+    let (out, model) = ix.ask(script, Limits::default());
+    let results = model.results();
+    assert_eq!(results[0], format!("{name}:2: rent is due friday\n"));
+    assert_eq!(results[1], "hello\nrent is due friday\n");
+    assert_eq!(out.sources, [name]);
+    assert_eq!(out.answer.as_deref(), Some("friday"));
+}
+
+#[test]
+fn only_returned_paths_are_read_and_no_action_takes_them() {
+    let mut ix = indexed(&[("rent.txt", "rent\n"), ("other.txt", "secret\n")]);
+    let (name, other) = (ix.name("rent.txt"), ix.name("other.txt"));
+    let script = vec![
+        // Indexed, but not asked for yet.
+        read(&name),
+        find("rent"),
+        read(&other),
+        call("files_move", json!({"from": name, "to": "c.txt"})),
+        text("x"),
+    ];
+    let (out, model) = ix.ask(script, Limits::default());
+    let results = model.results();
+    assert_eq!(results[0], "outside the folder");
+    assert_eq!(results[2], "outside the folder");
+    assert!(!results[3].starts_with("queued"), "{}", results[3]);
+    assert!(out.actions.is_empty());
+    assert_eq!(out.sources, [name]);
+}
+
+#[test]
+fn a_cut_hit_is_no_source_and_cannot_be_read() {
+    let mut ix = indexed(&[("a.txt", "rent one\n"), ("b.txt", "rent two\n")]);
+    let (a, b) = (ix.name("a.txt"), ix.name("b.txt"));
+    // The first line and the cut mark, with no room for the second path.
+    let limit = format!("{a}:1: rent one\n").len() + 10;
+    let limits = Limits {
+        total: limit,
+        ..Limits::default()
+    };
+    let (out, _) = ix.ask(vec![find("rent"), text("x")], limits);
+    assert_eq!(out.sources, std::slice::from_ref(&a));
+
+    let limits = Limits {
+        per_result: limit,
+        ..Limits::default()
+    };
+    let (out, model) = ix.ask(vec![find("rent"), read(&b), text("x")], limits);
+    assert_eq!(model.results()[1], "outside the folder");
+    assert_eq!(out.sources, [a]);
+}
+
+#[test]
+fn a_name_with_a_newline_stays_on_one_line() {
+    let mut ix = indexed(&[("two\nlines.txt", "rent\n")]);
+    let name = ix.name("two\nlines.txt");
+    assert!(!name.contains('\n'));
+    let script = vec![find("rent"), read(&name), text("x")];
+    let (out, model) = ix.ask(script, Limits::default());
+    assert_eq!(
+        model.results(),
+        [format!("{name}:1: rent\n").as_str(), "rent\n"]
+    );
+    assert_eq!(out.sources, [name]);
+}
+
+#[test]
+fn search_index_says_when_there_is_nothing_or_more() {
+    let mut ix = indexed(&[("a.txt", "rent\nrent\nrent\nrent\n")]);
+    let script = vec![find("\""), find("zebra"), find("rent"), text("x")];
+    let (out, model) = ix.ask(script, Limits::default());
+    let results = model.results();
+    assert!(
+        results[0].contains("nothing to search for"),
+        "{}",
+        results[0]
+    );
+    assert_eq!(results[1], "no matches; excluded files are not searched\n");
+    assert!(
+        results[2].ends_with(":3: rent\nmore results not shown\n"),
+        "{}",
+        results[2]
+    );
+    assert_eq!(out.cut, ["search_index rent"]);
+    assert_eq!(out.answer.as_deref(), Some("x"));
 }

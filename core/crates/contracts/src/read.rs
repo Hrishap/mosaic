@@ -13,9 +13,10 @@ pub enum ReadCall {
     GitDiff,
     SnapshotList,
     RestoreReport { snapshot: String },
+    SearchIndex { query: String },
 }
 
-pub const READ_TOOLS: [&str; 8] = [
+pub const READ_TOOLS: [&str; 9] = [
     "list_folder",
     "read_file",
     "search_text",
@@ -24,10 +25,11 @@ pub const READ_TOOLS: [&str; 8] = [
     "git_diff",
     "snapshot_list",
     "restore_report",
+    "search_index",
 ];
 
 /// In [`READ_TOOLS`] order.
-const SCHEMAS: [&str; 8] = [
+const SCHEMAS: [&str; 9] = [
     include_str!("../../../../contracts/list_folder.v1.schema.json"),
     include_str!("../../../../contracts/read_file.v1.schema.json"),
     include_str!("../../../../contracts/search_text.v1.schema.json"),
@@ -36,6 +38,7 @@ const SCHEMAS: [&str; 8] = [
     include_str!("../../../../contracts/git_diff.v1.schema.json"),
     include_str!("../../../../contracts/snapshot_list.v1.schema.json"),
     include_str!("../../../../contracts/restore_report.v1.schema.json"),
+    include_str!("../../../../contracts/search_index.v1.schema.json"),
 ];
 
 fn schema(name: &str) -> Option<&'static str> {
@@ -61,6 +64,9 @@ pub fn parse_read(name: &str, args: &Value) -> Result<ReadCall, ContractError> {
         "git_log" => ReadCall::GitLog,
         "git_diff" => ReadCall::GitDiff,
         "snapshot_list" => ReadCall::SnapshotList,
+        "search_index" => ReadCall::SearchIndex {
+            query: text("query"),
+        },
         _ => ReadCall::RestoreReport {
             snapshot: text("snapshot"),
         },

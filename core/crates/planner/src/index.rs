@@ -1,7 +1,7 @@
 //! A local full-text index of allowed folders. It keeps a copy of the user's
 //! text, so whatever leaves the index is erased from the file, not only unlisted.
 
-use crate::files::{self, SEARCH_FILE_CAP};
+use crate::files::{self, Read, SEARCH_FILE_CAP};
 use crate::scope::{Refusal, Scope, ScopeError};
 use mosaic_broker::escape;
 use mosaic_broker::grants::{Denied, Grants};
@@ -59,7 +59,7 @@ pub struct Hit {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Results {
     pub hits: Vec<Hit>,
-    /// Whether files or lines were left out.
+    /// Whether files, lines or parts of lines were left out.
     pub more: bool,
 }
 
@@ -97,6 +97,7 @@ pub fn exclusions(path: &Path) -> Result<Vec<PathBuf>, IndexError> {
 
 pub struct Index {
     db: Connection,
+    also_excluded: Vec<PathBuf>,
 }
 
 /// What a file's row says about it; a change in any of these rereads it.
@@ -123,7 +124,10 @@ impl Index {
         // A long refresh holds the write lock; wait for it instead of failing.
         db.busy_timeout(Duration::from_secs(600))?;
         db.execute_batch(SCHEMA)?;
-        Ok(Index { db })
+        Ok(Index {
+            db,
+            also_excluded: Vec::new(),
+        })
     }
 
     /// Allows `folder` and reads it.
@@ -215,11 +219,59 @@ impl Index {
         Ok(paths(&self.db, "excludes")?)
     }
 
+    /// Also keeps these out of `refresh`, `search` and `read`, for this handle only.
+    pub fn also_exclude(&mut self, paths: Vec<PathBuf>) {
+        self.also_excluded.extend(paths);
+    }
+
+    /// The user's exclusions and this handle's.
+    fn hidden(&self, db: &Connection) -> rusqlite::Result<Vec<PathBuf>> {
+        let mut hidden = paths(db, "excludes")?;
+        hidden.extend(self.also_excluded.iter().cloned());
+        Ok(hidden)
+    }
+
+    /// The scopes of the added folders that may be read now.
+    fn scopes(
+        &self,
+        db: &Connection,
+        grants: &Grants,
+        ledger: &Path,
+    ) -> rusqlite::Result<Vec<Scope>> {
+        let hidden = self.hidden(db)?;
+        let scopes = paths(db, "folders")?.into_iter().filter_map(|folder| {
+            let mut scope = Scope::new(grants.clone(), &folder, ledger).ok()?;
+            scope.exclude(hidden.clone());
+            // A link put where the folder was is not followed.
+            (scope.dir() == folder).then_some(scope)
+        });
+        Ok(scopes.collect())
+    }
+
+    /// The text of an indexed file, checked as a direct read is. The source is
+    /// its escaped absolute path.
+    pub fn read(&self, grants: &Grants, ledger: &Path, path: &Path) -> Result<Read, Refusal> {
+        let scopes = self
+            .scopes(&self.db, grants, ledger)
+            .map_err(|e| Refusal::Missing(e.to_string()))?;
+        let scope = scopes
+            .iter()
+            .find(|s| path.starts_with(s.dir()))
+            .ok_or(Refusal::Outside)?;
+        // As in `current`: a link put in the file's place is not followed.
+        if scope.resolve(path)? != path {
+            return Err(Refusal::Excluded);
+        }
+        let mut read = files::read_resolved(scope, path)?;
+        read.sources = vec![escape(bytes(path))];
+        Ok(read)
+    }
+
     /// Reads what is new or changed and erases all that is no longer there or
     /// may no longer be read.
     pub fn refresh(&mut self, grants: &Grants, ledger: &Path) -> Result<Vec<Folder>, IndexError> {
         let tx = write(&self.db)?;
-        let excluded = paths(&tx, "excludes")?;
+        let excluded = self.hidden(&tx)?;
         let mut old = rows(&tx)?;
         let mut seen = HashSet::new();
         let mut erased = false;
@@ -266,16 +318,7 @@ impl Index {
         // Words hold no quote, so each is a plain FTS5 string.
         let expr: Vec<String> = wanted.iter().map(|w| format!("\"{w}\"")).collect();
         let tx = write(&self.db)?;
-        let excluded = paths(&tx, "excludes")?;
-        let scopes: Vec<Scope> = paths(&tx, "folders")?
-            .iter()
-            .filter_map(|folder| {
-                let mut scope = Scope::new(grants.clone(), folder, ledger).ok()?;
-                scope.exclude(excluded.clone());
-                // A link put where the folder was is not followed.
-                (scope.dir() == folder).then_some(scope)
-            })
-            .collect();
+        let scopes = self.scopes(&tx, grants, ledger)?;
         let found: Vec<(i64, PathBuf, Stamp)> = tx
             .prepare(
                 "SELECT f.id, f.path, f.size, f.mtime_ns, f.ctime_ns
@@ -304,15 +347,23 @@ impl Index {
                 results.more = true;
                 break;
             }
-            let mut lines: Vec<(usize, String)> = body
+            let mut lines: Vec<(usize, &str)> = body
                 .lines()
                 .enumerate()
                 .filter(|(_, line)| words(line).any(|w| wanted.contains(&w)))
                 .take(LINES + 1)
-                .map(|(i, line)| (i + 1, line.chars().take(LINE_CHARS).collect()))
+                .map(|(i, line)| (i + 1, line))
                 .collect();
             results.more |= lines.len() > LINES;
             lines.truncate(LINES);
+            let lines = lines
+                .into_iter()
+                .map(|(n, line)| {
+                    let (shown, cut) = window(line, &wanted);
+                    results.more |= cut;
+                    (n, shown)
+                })
+                .collect();
             results.hits.push(Hit { path, lines });
         }
         finish(&self.db, tx, erased)?;
@@ -337,9 +388,39 @@ impl Index {
 
 /// The alphanumeric runs of `text`, lowercased.
 fn words(text: &str) -> impl Iterator<Item = String> + '_ {
+    runs(text).map(str::to_lowercase)
+}
+
+fn runs(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
+}
+
+/// At most `LINE_CHARS` characters of `line`, holding its first wanted word,
+/// with `…` on each cut side. Whether it was cut.
+fn window(line: &str, wanted: &[String]) -> (String, bool) {
+    let total = line.chars().count();
+    if total <= LINE_CHARS {
+        return (line.into(), false);
+    }
+    // Found in `line` itself: lowercasing may change lengths.
+    let word = runs(line).find(|w| wanted.contains(&w.to_lowercase()));
+    let (at, len) = word.map_or((0, 0), |w| {
+        let byte = w.as_ptr() as usize - line.as_ptr() as usize;
+        (line[..byte].chars().count(), w.chars().count())
+    });
+    let start = if at + len <= LINE_CHARS {
+        0
+    } else {
+        let lead = LINE_CHARS.saturating_sub(len).min(LINE_CHARS / 5);
+        at.saturating_sub(lead).min(total - LINE_CHARS)
+    };
+    let mut shown = String::from(if start > 0 { "…" } else { "" });
+    shown.extend(line.chars().skip(start).take(LINE_CHARS));
+    if start + LINE_CHARS < total {
+        shown.push('…');
+    }
+    (shown, true)
 }
 
 /// The text of `path`, if an added folder may still read it and it is as it

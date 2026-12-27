@@ -98,6 +98,14 @@ result was cut short and when excluded files have changes. When the model queues
 no change, nothing is created, and without an answer the exit code is 1. Lines of
 the answer start with `|`, so they cannot pass for the program's own.
 
+It also searches the folders you added to the [index](#index-and-search), with
+the same matching and limits as `search`, and can read the files that search
+returned, even outside `DIR`. It refreshes the index first and says what could
+not be searched. The matching lines and the text of files it reads reach the
+model, and each such file is listed under `Sources:`. So a planted instruction in
+any indexed folder can now reach the model; it can still only propose changes
+inside `DIR`, which run only if you type `yes`.
+
 It can also propose five changes:
 
 | Action | What it does |
@@ -175,7 +183,7 @@ searched.
 
 - A folder must be inside a `read` grant. `/`, your home folder, any folder
   holding it and excluded places are refused. Revoking the grant erases its
-  text at the next `search` or `index`.
+  text at the next `search`, `index`, or `ask` with a grants file.
 - Everything `ask` never reads (above) is never indexed, and you cannot lift
   that. Your own exclusions add to it, and also stop `ask` reading or moving
   them inside `--dir`. They match case exactly, also on case-insensitive mounts

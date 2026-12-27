@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "search_index v1",
+  "description": "Search the user's indexed folders for files holding every one of these words.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "search_index" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string", "minLength": 1, "description": "Words to look for." }
+      },
+      "required": ["query"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

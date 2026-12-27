@@ -29,7 +29,7 @@ pub enum IndexCmd {
 const NOTHING: &str = "no folder is indexed";
 
 /// The index beside `db`, or `None` without making one.
-fn existing(db: &Path) -> Result<Option<Index>, Box<dyn Error>> {
+pub(crate) fn existing(db: &Path) -> Result<Option<Index>, Box<dyn Error>> {
     let path = path_beside(db);
     Ok(match path.try_exists()? {
         true => Some(Index::open(&path)?),
@@ -184,6 +184,17 @@ fn delete(db: &Path) -> Outcome {
     Ok(true)
 }
 
+/// Says which folders are not up to date and how many files were not read.
+pub(crate) fn warn_unsearched(folders: &[Folder]) {
+    for f in folders.iter().filter(|f| f.state != State::UpToDate) {
+        complain!("mosaic: {}: {}", show(&f.path), state(&f.state));
+    }
+    let skipped: usize = folders.iter().map(|f| f.skipped).sum();
+    if skipped > 0 {
+        complain!("mosaic: {skipped} file(s) not searched (too large, not text or unreadable)");
+    }
+}
+
 pub fn search(db: &Path, grants: &Path, words: &[String]) -> Outcome {
     let Some(mut index) = existing(db)? else {
         say!("{NOTHING}");
@@ -197,13 +208,7 @@ pub fn search(db: &Path, grants: &Path, words: &[String]) -> Outcome {
         say!("{NOTHING}");
         return Ok(true);
     }
-    for f in folders.iter().filter(|f| f.state != State::UpToDate) {
-        complain!("mosaic: {}: {}", show(&f.path), state(&f.state));
-    }
-    let skipped: usize = folders.iter().map(|f| f.skipped).sum();
-    if skipped > 0 {
-        complain!("mosaic: {skipped} file(s) not searched (too large, not text or unreadable)");
-    }
+    warn_unsearched(&folders);
     let results = index.search(&g, db, &words.join(" "))?;
     for hit in &results.hits {
         for (n, text) in &hit.lines {

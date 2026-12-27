@@ -1,5 +1,7 @@
+use mosaic_broker::escape;
 use mosaic_broker::grants::Grants;
 use mosaic_planner::index::{exclusions, path_beside, Folder, Index, Results, State};
+use mosaic_planner::scope::Refusal;
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
@@ -457,8 +459,9 @@ fn search_stops_at_20_files_3_lines_and_500_characters() {
     fx.add(&mut index);
     let got = fx.search(&mut index, "rent");
     assert_eq!(got.hits[0].lines.len(), 3);
-    assert_eq!(got.hits[0].lines[0].1.chars().count(), 500);
-    assert!(!got.more);
+    let shown = format!("rent {}\u{2026}", "é".repeat(495));
+    assert_eq!(got.hits[0].lines[0].1, shown);
+    assert!(got.more);
     // A fourth line is not shown, and that is said.
     fx.write("00.txt", "rent\n".repeat(4));
     fx.refresh(&mut index);
@@ -477,6 +480,26 @@ fn search_stops_at_20_files_3_lines_and_500_characters() {
     fx.refresh(&mut index);
     let got = fx.search(&mut index, "rent");
     assert_eq!((got.hits.len(), got.more), (20, true));
+}
+
+#[test]
+fn a_match_past_500_characters_is_shown_and_the_cuts_are_marked() {
+    let fx = Fx::new();
+    // Lowercasing "İ" makes it longer, so offsets in a lowercased copy differ.
+    let (before, after) = ("İ ".repeat(400), " é".repeat(400));
+    fx.write("a.txt", format!("{before}Rent{after}"));
+    fx.write("b.txt", format!("{before}lease"));
+    let mut index = fx.index();
+    fx.add(&mut index);
+    for (word, side) in [("rent", true), ("lease", false)] {
+        let got = fx.search(&mut index, word);
+        let line = &got.hits[0].lines[0].1;
+        assert!(line.to_lowercase().contains(word), "{line}");
+        assert!(line.starts_with('\u{2026}'), "{line}");
+        assert_eq!(line.ends_with('\u{2026}'), side, "{line}");
+        assert_eq!(line.chars().count(), 501 + usize::from(side));
+        assert!(got.more);
+    }
 }
 
 #[test]
@@ -576,4 +599,86 @@ fn a_hit_that_no_longer_passes_is_dropped_and_erased() {
         assert!(got.hits.is_empty() && !got.more, "{what}");
         assert!(!fx.stored("qsecretword"), "{what}");
     }
+}
+
+#[test]
+fn read_gives_the_current_text_and_the_absolute_source() {
+    let fx = Fx::new();
+    let file = fx.write("sub/a\nb.txt", "old");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    fs::write(&file, "new text").unwrap();
+    let got = index.read(&fx.all(), &fx.ledger, &file).unwrap();
+    assert_eq!(got.content, "new text");
+    assert_eq!(got.sources, [escape(file.as_os_str().as_bytes())]);
+    let outside = fx.home.join("out.txt");
+    fs::write(&outside, "out").unwrap();
+    for path in [outside, fx.docs.join("../out.txt")] {
+        let got = index.read(&fx.all(), &fx.ledger, &path);
+        assert!(matches!(got, Err(Refusal::Outside)), "{path:?}");
+    }
+}
+
+#[test]
+fn read_refuses_what_may_no_longer_be_read() {
+    type Change = fn(&Fx, &Path, &mut Index);
+    let changes: [(&str, Change); 6] = [
+        ("excluded", |_, file, index| {
+            index.exclude(file).unwrap();
+        }),
+        ("revoked", |fx, _, _| {
+            fx.grants(&[]);
+        }),
+        ("removed", |fx, _, index| {
+            assert!(index.remove(&fx.docs).unwrap());
+        }),
+        ("link", |fx, file, _| {
+            fs::rename(file, fx.home.join("moved")).unwrap();
+            symlink(fx.home.join("moved"), file).unwrap();
+        }),
+        ("link inside", |fx, file, _| {
+            fs::rename(file, fx.docs.join("moved")).unwrap();
+            symlink(fx.docs.join("moved"), file).unwrap();
+        }),
+        ("hard link", |fx, file, _| {
+            fs::hard_link(file, fx.home.join("other")).unwrap();
+        }),
+    ];
+    for (what, change) in changes {
+        let fx = Fx::new();
+        let file = fx.write("a.txt", "qsecretword");
+        let mut index = fx.index();
+        fx.add(&mut index);
+        let grants = fx.all();
+        assert!(index.read(&grants, &fx.ledger, &file).is_ok());
+        change(&fx, &file, &mut index);
+        let grants = match what {
+            "revoked" => fx.grants(&[]),
+            _ => grants,
+        };
+        // An error holds no content and no source.
+        let got = index.read(&grants, &fx.ledger, &file);
+        let error = got.err().unwrap_or_else(|| panic!("{what}: read"));
+        assert!(
+            !format!("{error} {error:?}").contains("qsecretword"),
+            "{what}"
+        );
+    }
+}
+
+#[test]
+fn also_excluded_paths_are_kept_out_for_this_handle_only() {
+    let fx = Fx::new();
+    let file = fx.write("a.txt", "qsecretword");
+    let mut index = fx.index();
+    fx.add(&mut index);
+    let mut other = fx.index();
+    other.also_exclude(vec![file.clone()]);
+    assert!(fx.search(&mut other, "qsecretword").hits.is_empty());
+    assert!(other.read(&fx.all(), &fx.ledger, &file).is_err());
+    fx.refresh(&mut other);
+    assert!(!fx.stored("qsecretword"));
+    assert!(other.excluded().unwrap().is_empty());
+    fx.refresh(&mut index);
+    assert!(fx.stored("qsecretword"));
 }

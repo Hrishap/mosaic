@@ -354,9 +354,14 @@ fn a_refused_restore_reaches_the_terminal_in_lines() {
         args: serde_json::json!({ "snapshot": snapshot }),
     }])));
     let mut lines = Vec::new();
-    let out = ask(&mut model, &f.scope(), "?", &Limits::default(), &mut |l| {
-        lines.push(l.to_string())
-    })
+    let out = ask(
+        &mut model,
+        &f.scope(),
+        None,
+        "?",
+        &Limits::default(),
+        &mut |l| lines.push(l.to_string()),
+    )
     .unwrap();
     assert!(out.actions.is_empty());
     assert!(

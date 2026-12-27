@@ -27,6 +27,8 @@ pub struct Read {
     pub(crate) ends: Vec<usize>,
     /// Excluded files with changes, for the user to be told of.
     pub(crate) excluded: usize,
+    /// Something was left out without the cut mark at the end.
+    pub(crate) partial: bool,
 }
 
 impl Read {
@@ -84,14 +86,18 @@ pub(crate) fn list_folder(s: &Scope, path: &str) -> Result<Read, Refusal> {
 }
 
 pub(crate) fn read_file(s: &Scope, path: &str) -> Result<Read, Refusal> {
-    let file = s.resolve(path)?;
-    let (content, cut) = text(&file, CAP)?;
+    read_resolved(s, &s.resolve(path)?)
+}
+
+/// `read_file` of a path [`Scope::resolve`] has already returned.
+pub(crate) fn read_resolved(s: &Scope, file: &Path) -> Result<Read, Refusal> {
+    let (content, cut) = text(file, CAP)?;
     let mut content = content.ok_or_else(|| missing("not a text file"))?;
     if cut {
         content.push('\n');
         content.push_str(CUT);
     }
-    Ok(Read::new(content, source(s, &file)))
+    Ok(Read::new(content, source(s, file)))
 }
 
 pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<Read, Refusal> {
