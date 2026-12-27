@@ -89,7 +89,7 @@ pub fn run(db: &Path, grants: &Path, cmd: Option<IndexCmd>, flags: &[(&str, &Pat
             let home = under_home("").ok_or("HOME is not set")?;
             let added = created(db)?.add(&g, db, &home, &folder)?;
             say!("{}", line(&added));
-            warn_no_pdftotext(std::slice::from_ref(&added));
+            warn_unread_pdfs(std::slice::from_ref(&added));
             say!("{}", reverse("remove", &added.path, flags));
         }
         IndexCmd::Remove { folder } => {
@@ -162,7 +162,7 @@ fn list(db: &Path, grants: &Path, rebuild: bool) -> Outcome {
     for f in &folders {
         say!("{}", line(f));
     }
-    warn_no_pdftotext(&folders);
+    warn_unread_pdfs(&folders);
     for path in index.excluded()? {
         say!("excluded: {}", show(&path));
     }
@@ -191,17 +191,24 @@ pub(crate) fn warn_unsearched(folders: &[Folder]) {
     for f in folders.iter().filter(|f| f.state != State::UpToDate) {
         complain!("mosaic: {}: {}", show(&f.path), state(&f.state));
     }
-    let skipped: usize = folders.iter().map(|f| f.skipped - f.no_pdftotext).sum();
+    let skipped: usize = folders
+        .iter()
+        .map(|f| f.skipped - f.no_pdftotext - f.not_read)
+        .sum();
     if skipped > 0 {
         complain!("mosaic: {skipped} file(s) not searched (too large, not text or unreadable)");
     }
-    warn_no_pdftotext(folders);
+    warn_unread_pdfs(folders);
 }
 
-fn warn_no_pdftotext(folders: &[Folder]) {
+fn warn_unread_pdfs(folders: &[Folder]) {
     let pdfs: usize = folders.iter().map(|f| f.no_pdftotext).sum();
     if pdfs > 0 {
         complain!("mosaic: {pdfs} PDF(s) not searched: install poppler-utils");
+    }
+    let later: usize = folders.iter().map(|f| f.not_read).sum();
+    if later > 0 {
+        complain!("mosaic: {later} PDF(s) not read yet: run `mosaic index` again");
     }
 }
 

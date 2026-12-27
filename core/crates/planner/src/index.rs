@@ -14,7 +14,7 @@ use std::io::{self, ErrorKind};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The pragma zeroes what SQLite frees. FTS5 keeps deleted words until the
 /// `rebuild` in `finish`; its own `secure-delete` is too slow per row.
@@ -48,6 +48,8 @@ pub enum IndexError {
 const HITS: usize = 20;
 const LINES: usize = 3;
 const LINE_CHARS: usize = 500;
+/// No further PDF is started once one refresh has spent this long on them.
+const PDF_BUDGET: Duration = Duration::from_secs(60);
 
 /// A file that holds every word. Neither field is escaped.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,6 +74,8 @@ pub struct Folder {
     pub skipped: usize,
     /// Of `skipped`, the PDFs left unread because `pdftotext` is missing.
     pub no_pdftotext: usize,
+    /// Of `skipped`, the PDFs left for the next run: this one's time was spent.
+    pub not_read: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,6 +105,7 @@ pub fn exclusions(path: &Path) -> Result<Vec<PathBuf>, IndexError> {
 pub struct Index {
     db: Connection,
     also_excluded: Vec<PathBuf>,
+    pdf_budget: Duration,
 }
 
 /// What a file's row says about it; a change in any of these rereads it.
@@ -131,6 +136,7 @@ impl Index {
         Ok(Index {
             db,
             also_excluded: Vec::new(),
+            pdf_budget: PDF_BUDGET,
         })
     }
 
@@ -228,6 +234,11 @@ impl Index {
         self.also_excluded.extend(paths);
     }
 
+    /// Replaces the time one `refresh` may spend reading PDFs.
+    pub fn set_pdf_budget(&mut self, budget: Duration) {
+        self.pdf_budget = budget;
+    }
+
     /// The user's exclusions and this handle's.
     fn hidden(&self, db: &Connection) -> rusqlite::Result<Vec<PathBuf>> {
         let mut hidden = paths(db, "excludes")?;
@@ -280,6 +291,7 @@ impl Index {
         let mut seen = HashSet::new();
         let mut erased = false;
         let mut folders = Vec::new();
+        let mut budget = self.pdf_budget;
         for path in paths(&tx, "folders")? {
             let mut folder = Folder {
                 path,
@@ -287,13 +299,22 @@ impl Index {
                 files: 0,
                 skipped: 0,
                 no_pdftotext: 0,
+                not_read: 0,
             };
             match Scope::new(grants.clone(), &folder.path, ledger) {
                 // A link put where the folder was is not followed.
                 Ok(scope) if scope.dir() != folder.path => folder.state = State::Unavailable,
                 Ok(mut scope) => {
                     scope.exclude(excluded.clone());
-                    walk(&tx, &scope, &mut folder, &mut old, &mut seen, &mut erased)?;
+                    walk(
+                        &tx,
+                        &scope,
+                        &mut folder,
+                        &mut old,
+                        &mut seen,
+                        &mut erased,
+                        &mut budget,
+                    )?;
                 }
                 Err(e) => folder.state = state(e),
             }
@@ -512,6 +533,7 @@ fn walk(
     old: &mut HashMap<PathBuf, Row>,
     seen: &mut HashSet<PathBuf>,
     erased: &mut bool,
+    pdf_budget: &mut Duration,
 ) -> Result<(), IndexError> {
     let mut todo = vec![scope.dir().to_path_buf()];
     while let Some(dir) = todo.pop() {
@@ -575,12 +597,22 @@ fn walk(
                         }
                     }
                     // shortcut: PDFs are extracted inside the refresh write
-                    // transaction, so many slow ones could make other writers
-                    // time out; extract outside it if that bites.
+                    // transaction, which holds the lock for the PDF budget plus
+                    // one file's limit, and an interrupt loses the run; commit
+                    // in batches if that bites.
                     let text = match files::pdf(&path) {
+                        Ok(Some(_)) if pdf_budget.is_zero() => {
+                            folder.not_read += 1;
+                            Err(())
+                        }
                         Ok(Some(file)) => {
                             let program = OsStr::new("pdftotext");
-                            match pdf::extract(file, program, SEARCH_FILE_CAP, pdf::TIME) {
+                            let start = Instant::now();
+                            // Not cut to what is left of the budget: a timeout
+                            // is stored as unreadable and not tried again.
+                            let got = pdf::extract(file, program, SEARCH_FILE_CAP, pdf::TIME);
+                            *pdf_budget = pdf_budget.saturating_sub(start.elapsed());
+                            match got {
                                 Pdf::Text(text, false) => Ok(Some(text)),
                                 Pdf::Missing => {
                                     folder.no_pdftotext += 1;
@@ -594,8 +626,8 @@ fn walk(
                             .map_err(drop),
                         Err(_) => Err(()),
                     };
-                    // Unreadable, or no `pdftotext`: no row, so it is tried
-                    // again next time and an old row is erased.
+                    // Unreadable, no `pdftotext` or no time left: no row, so it
+                    // is tried again next time and an old row is erased.
                     let Ok(text) = text else {
                         folder.skipped += 1;
                         continue;

@@ -13,6 +13,8 @@ pub(crate) const PDF_CAP: u64 = 20 * 1024 * 1024;
 pub(crate) const TIME: Duration = Duration::from_secs(10);
 /// A small file of compressed text can otherwise take gigabytes.
 const MEMORY: &str = "--as=1073741824";
+/// Seconds. Ends the program if `mosaic` is killed and no longer times it.
+const CPU: &str = "--cpu=10";
 
 pub(crate) enum Pdf {
     /// The text, and whether it was cut at the cap.
@@ -33,7 +35,7 @@ pub(crate) fn extract(file: File, program: &OsStr, cap: usize, time: Duration) -
     // prlimit execs the program, so the child to kill is the program itself.
     let mut command = Command::new("prlimit");
     command
-        .args([MEMORY, "--"])
+        .args([MEMORY, CPU, "--"])
         .arg(program)
         .args(["-q", "-enc", "UTF-8", "-", "-"])
         .env_clear()
@@ -131,6 +133,12 @@ mod tests {
             ));
         }
         assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
+    /// So it ends even if `mosaic` is killed and no longer times it.
+    #[test]
+    fn the_program_has_a_cpu_limit() {
+        assert!(matches!(text("ulimit -t"), Pdf::Text(t, false) if t == "10\n"));
     }
 
     #[test]

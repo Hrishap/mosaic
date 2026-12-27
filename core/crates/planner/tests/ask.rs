@@ -1,3 +1,6 @@
+mod common;
+
+use common::pdf;
 use mosaic_broker::escape;
 use mosaic_broker::grants::Grants;
 use mosaic_contracts::ToolCall;
@@ -768,6 +771,20 @@ fn a_file_the_search_returned_can_be_read() {
 }
 
 #[test]
+fn a_pdf_the_search_returned_is_read_as_text() {
+    let raw = String::from_utf8(pdf(&["The rent is due friday"])).unwrap();
+    let mut ix = indexed(&[("lease.pdf", &raw)]);
+    let name = ix.name("lease.pdf");
+    let script = vec![find("rent"), read(&name), text("friday")];
+    let (out, model) = ix.ask(script, Limits::default());
+    let results = model.results();
+    assert_eq!(results[1].trim(), "The rent is due friday");
+    assert!(!format!("{:?}", model.seen).contains("/Catalog"));
+    assert_eq!(out.sources, [name]);
+    assert_eq!(out.answer.as_deref(), Some("friday"));
+}
+
+#[test]
 fn only_returned_paths_are_read_and_no_action_takes_them() {
     let mut ix = indexed(&[("rent.txt", "rent\n"), ("other.txt", "secret\n")]);
     let (name, other) = (ix.name("rent.txt"), ix.name("other.txt"));
@@ -835,7 +852,11 @@ fn search_index_says_when_there_is_nothing_or_more() {
         "{}",
         results[0]
     );
-    assert_eq!(results[1], "no matches; excluded files are not searched\n");
+    assert_eq!(
+        results[1],
+        "no matches; every word must be in the file, so try fewer words; \
+         excluded files are not searched\n"
+    );
     assert!(
         results[2].ends_with(":3: rent\nmore results not shown\n"),
         "{}",

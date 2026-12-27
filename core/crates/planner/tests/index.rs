@@ -11,6 +11,7 @@ use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use tempfile::TempDir;
 
 /// A temp home with `docs` in it, and the ledger's folder outside it.
@@ -757,4 +758,58 @@ fn an_old_index_is_emptied_once() {
     drop(index);
     fx.index();
     assert!(fx.stored("qpdfword"));
+}
+
+#[test]
+fn pdfs_over_the_time_budget_are_erased_and_read_next_time() {
+    let fx = Fx::new();
+    let file = fx.write("a.pdf", pdf(&["qoldword"]));
+    let mut index = fx.index();
+    fx.add(&mut index);
+    assert!(fx.stored("qoldword"));
+    fs::write(&file, pdf(&["first", "qnewword"])).unwrap();
+    index.set_pdf_budget(Duration::ZERO);
+    let f = fx.refresh(&mut index).remove(0);
+    assert_eq!(
+        (f.files, f.skipped, f.no_pdftotext, f.not_read),
+        (0, 1, 0, 1)
+    );
+    assert!(!fx.stored("qoldword") && !fx.stored("qnewword"));
+    index.set_pdf_budget(Duration::from_secs(60));
+    let f = fx.refresh(&mut index).remove(0);
+    assert_eq!((f.files, f.skipped, f.not_read), (1, 0, 0));
+    assert!(fx.stored("qnewword"));
+}
+
+/// The first PDF spends it all, so the other folder's waits.
+#[test]
+fn the_pdf_time_budget_is_shared_by_all_folders() {
+    let fx = Fx::new();
+    let other = fx.home.join("more");
+    fs::create_dir(&other).unwrap();
+    let mut index = fx.index();
+    fx.add(&mut index);
+    index.add(&fx.all(), &fx.ledger, &fx.home, &other).unwrap();
+    fx.write("a.pdf", pdf(&["alpha"]));
+    fs::write(other.join("b.pdf"), pdf(&["bravo"])).unwrap();
+    index.set_pdf_budget(Duration::from_nanos(1));
+    let folders = fx.refresh(&mut index);
+    assert_eq!(folders.iter().map(|f| f.files).sum::<usize>(), 1);
+    assert_eq!(folders.iter().map(|f| f.not_read).sum::<usize>(), 1);
+}
+
+#[test]
+fn an_excluded_pdf_is_never_extracted_or_stored() {
+    let fx = Fx::new();
+    fx.write("private/a.pdf", pdf(&["qprivateword"]));
+    fx.write(".env", pdf(&["qenvword"]));
+    let mut index = fx.index();
+    index.exclude(&fx.docs.join("private")).unwrap();
+    // With no time, any PDF that got as far as extraction is counted as not read.
+    index.set_pdf_budget(Duration::ZERO);
+    let f = fx.add(&mut index);
+    assert_eq!((f.files, f.skipped, f.not_read), (0, 0, 0));
+    index.set_pdf_budget(Duration::from_secs(60));
+    fx.refresh(&mut index);
+    assert!(!fx.stored("qprivateword") && !fx.stored("qenvword"));
 }

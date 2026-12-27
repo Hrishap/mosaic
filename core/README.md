@@ -197,9 +197,12 @@ searched.
   (util-linux). `ask` can read them too. `pdftotext` is **not sandboxed**: a
   flaw in it that a hostile PDF exploits would run with your rights.
 - A PDF is skipped if it is over 20 MiB, takes more than 10 seconds or 1 GiB of
-  memory, holds more than 1 MiB of text, or has no text, as a scanned one (there
-  is no OCR). One that timed out is tried again by `index rebuild`. Without
+  memory (10 s of processor time), holds more than 1 MiB of text, or has no
+  text, as a scanned one (there is no OCR). One that timed out is tried again by `index rebuild`. Without
   `pdftotext` or `prlimit`, PDFs are counted apart and read once both are there.
+- One refresh starts no further PDF after 60 seconds spent reading them, across
+  all folders. The rest are counted apart, hold no text until read, and are read
+  by later runs: run `mosaic index` again.
 - The first run after upgrading from a version without PDF support erases the
   stored text and reads every allowed folder again.
 - A copy of the indexed text is kept in `~/.local/share/mosaic/index.db`
