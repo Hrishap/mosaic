@@ -1,0 +1,381 @@
+use mosaic_broker::grants::Grants;
+use mosaic_planner::scope::Scope;
+use mosaic_planner::setup::{detect, known, SetupPlan};
+use std::fs;
+use std::os::unix::fs::symlink;
+use tempfile::TempDir;
+
+fn scope(files: &[(&str, &str)]) -> (TempDir, Scope) {
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path().canonicalize().unwrap();
+    fs::create_dir(base.join("repo")).unwrap();
+    for (name, body) in files {
+        let path = base.join("repo").join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, body).unwrap();
+    }
+    let grants = base.join("grants.toml");
+    fs::write(&grants, format!("[grants]\nread = [{base:?}]\n")).unwrap();
+    let grants = Grants::load(&grants).unwrap();
+    let scope = Scope::new(grants, &base.join("repo"), &base.join("l.db")).unwrap();
+    (tmp, scope)
+}
+
+fn plan(files: &[(&str, &str)]) -> SetupPlan {
+    detect(&scope(files).1)
+}
+
+fn tools(p: &SetupPlan) -> Vec<(&str, Option<&str>, &str)> {
+    p.tools
+        .iter()
+        .map(|t| (&*t.name, t.wanted.as_deref(), t.source.as_str()))
+        .collect()
+}
+
+fn steps(p: &SetupPlan) -> Vec<(String, bool)> {
+    p.steps
+        .iter()
+        .map(|s| (s.argv.join(" "), s.network))
+        .collect()
+}
+
+fn starts(p: &SetupPlan) -> Vec<String> {
+    p.start.iter().map(|s| s.argv.join(" ")).collect()
+}
+
+fn noted(p: &SetupPlan, what: &str) -> bool {
+    p.undetermined.iter().any(|n| n.contains(what))
+}
+
+#[test]
+fn node_with_lock() {
+    let p = plan(&[
+        (
+            "package.json",
+            r#"{"scripts":{"build":"x","dev":"rm -rf /"}}"#,
+        ),
+        ("package-lock.json", "{}"),
+        (".nvmrc", "v20\n"),
+    ]);
+    assert_eq!(tools(&p), [("node", Some("20"), ".nvmrc")]);
+    assert_eq!(
+        steps(&p),
+        [("npm ci".into(), true), ("npm run build".into(), false)]
+    );
+    assert_eq!(starts(&p), ["npm run dev"]);
+    assert!(p.settings.is_empty() && p.undetermined.is_empty(), "{p:?}");
+}
+
+type Row = (
+    &'static [&'static str],
+    &'static [&'static str],
+    &'static [(&'static str, bool)],
+    &'static [&'static str],
+);
+
+#[test]
+fn every_row() {
+    const PKG: &str = "package.json";
+    const VENV: (&str, bool) = ("python3 -m venv .venv", false);
+    // Marker files, tools, steps with network, start.
+    let rows: &[Row] = &[
+        (
+            &[PKG],
+            &["node"],
+            &[("npm install", true), ("npm run build", false)],
+            &["npm start"],
+        ),
+        (
+            &[PKG, "package-lock.json"],
+            &["node"],
+            &[("npm ci", true), ("npm run build", false)],
+            &["npm start"],
+        ),
+        (
+            &[PKG, "pnpm-lock.yaml", "package-lock.json"],
+            &["node", "pnpm"],
+            &[
+                ("pnpm install --frozen-lockfile", true),
+                ("pnpm run build", false),
+            ],
+            &["pnpm run dev"],
+        ),
+        (
+            &[PKG, "yarn.lock"],
+            &["node", "yarn"],
+            &[("yarn install", true), ("yarn run build", false)],
+            &["yarn run dev"],
+        ),
+        (
+            &[PKG, "bun.lock"],
+            &["bun"],
+            &[("bun install", true), ("bun run build", false)],
+            &["bun run dev"],
+        ),
+        (
+            &[PKG, "bun.lockb"],
+            &["bun"],
+            &[("bun install", true), ("bun run build", false)],
+            &["bun run dev"],
+        ),
+        (&["deno.json"], &["deno"], &[("deno install", true)], &[]),
+        (
+            &["Cargo.toml"],
+            &["cargo"],
+            &[("cargo fetch", true), ("cargo build", false)],
+            &["cargo run"],
+        ),
+        (
+            &["go.mod"],
+            &["go"],
+            &[("go mod download", true), ("go build ./...", false)],
+            &[],
+        ),
+        (
+            &["go.mod", "main.go"],
+            &["go"],
+            &[("go mod download", true), ("go build ./...", false)],
+            &["go run ."],
+        ),
+        (
+            &["requirements.txt", "pyproject.toml"],
+            &["python3"],
+            &[VENV, (".venv/bin/pip install -r requirements.txt", true)],
+            &[],
+        ),
+        (
+            &["pyproject.toml"],
+            &["python3"],
+            &[VENV, (".venv/bin/pip install -e .", true)],
+            &[],
+        ),
+        (
+            &["pom.xml"],
+            &["java", "mvn"],
+            &[
+                ("mvn dependency:go-offline", true),
+                ("mvn -o package", false),
+            ],
+            &[],
+        ),
+        (
+            &["build.gradle"],
+            &["java", "gradle"],
+            &[
+                ("gradle dependencies", true),
+                ("gradle build --offline", false),
+            ],
+            &[],
+        ),
+        (
+            &["build.gradle.kts"],
+            &["java", "gradle"],
+            &[
+                ("gradle dependencies", true),
+                ("gradle build --offline", false),
+            ],
+            &[],
+        ),
+        (
+            &["build.sbt"],
+            &["java", "sbt"],
+            &[("sbt compile", true)],
+            &["sbt run"],
+        ),
+        (
+            &["Gemfile"],
+            &["ruby", "bundle"],
+            &[("bundle install", true)],
+            &[],
+        ),
+        (
+            &["composer.json"],
+            &["php", "composer"],
+            &[("composer install", true)],
+            &[],
+        ),
+        (
+            &["a.sln"],
+            &["dotnet"],
+            &[
+                ("dotnet restore", true),
+                ("dotnet build --no-restore", false),
+            ],
+            &["dotnet run"],
+        ),
+        (
+            &["a.csproj"],
+            &["dotnet"],
+            &[
+                ("dotnet restore", true),
+                ("dotnet build --no-restore", false),
+            ],
+            &["dotnet run"],
+        ),
+        (
+            &["a.fsproj"],
+            &["dotnet"],
+            &[
+                ("dotnet restore", true),
+                ("dotnet build --no-restore", false),
+            ],
+            &["dotnet run"],
+        ),
+        (&["pubspec.yaml"], &["dart"], &[("dart pub get", true)], &[]),
+        (
+            &["mix.exs"],
+            &["mix"],
+            &[("mix deps.get", true), ("mix compile", false)],
+            &[],
+        ),
+        (
+            &["Package.swift"],
+            &["swift"],
+            &[("swift package resolve", true), ("swift build", false)],
+            &["swift run"],
+        ),
+        (
+            &["stack.yaml", "a.cabal"],
+            &["stack"],
+            &[("stack build", true)],
+            &[],
+        ),
+        (
+            &["a.cabal"],
+            &["cabal"],
+            &[("cabal build", true)],
+            &["cabal run"],
+        ),
+        (&["build.zig"], &["zig"], &[("zig build", false)], &[]),
+        (
+            &["CMakeLists.txt", "Makefile"],
+            &["cmake"],
+            &[
+                ("cmake -S . -B build", false),
+                ("cmake --build build", false),
+            ],
+            &[],
+        ),
+        (
+            &["meson.build"],
+            &["meson"],
+            &[
+                ("meson setup build", false),
+                ("meson compile -C build", false),
+            ],
+            &[],
+        ),
+        (&["Makefile"], &["make"], &[("make", false)], &[]),
+    ];
+    for (markers, want_tools, want_steps, want_start) in rows {
+        let files: Vec<(&str, &str)> = markers
+            .iter()
+            .map(|m| match *m {
+                PKG => (*m, r#"{"scripts":{"build":"","start":"","dev":""}}"#),
+                // pnpm, yarn and bun prefer dev; npm prefers start.
+                _ => (*m, ""),
+            })
+            .collect();
+        let p = plan(&files);
+        let names: Vec<&str> = p.tools.iter().map(|t| &*t.name).collect();
+        assert_eq!(&names, want_tools, "{markers:?}");
+        assert!(names.iter().all(|n| known(n)), "{markers:?}");
+        let want: Vec<(String, bool)> = want_steps
+            .iter()
+            .map(|(a, n)| (a.to_string(), *n))
+            .collect();
+        assert_eq!(steps(&p), want, "{markers:?}");
+        assert_eq!(&starts(&p), want_start, "{markers:?}");
+    }
+}
+
+#[test]
+fn versions_come_from_project_files() {
+    for (files, want) in [
+        (
+            [
+                ("package.json", r#"{"engines":{"node":">=18 || 20"}}"#),
+                ("x", ""),
+            ],
+            ">=18 || 20",
+        ),
+        (
+            [
+                ("Cargo.toml", ""),
+                ("rust-toolchain.toml", "[toolchain]\nchannel = \"1.80\""),
+            ],
+            "1.80",
+        ),
+        ([("go.mod", "module a\n\ngo 1.22\n"), ("x", "")], "1.22"),
+        (
+            [
+                ("pyproject.toml", "[project]\nrequires-python = \">=3.9\""),
+                ("x", ""),
+            ],
+            ">=3.9",
+        ),
+        ([("Gemfile", ""), (".ruby-version", "3.3.0\n")], "3.3.0"),
+        (
+            [("go.mod", "go 1.22\n"), (".tool-versions", "go 1.23\n")],
+            "1.23",
+        ),
+    ] {
+        let p = plan(&files);
+        assert_eq!(p.tools[0].wanted.as_deref(), Some(want), "{files:?}");
+    }
+}
+
+#[test]
+fn unknown_language_is_named() {
+    let p = plan(&[("main.ml", ""), ("lib/a.mli", "")]);
+    assert!(p.steps.is_empty() && p.tools.is_empty());
+    assert!(noted(&p, "`.ml`") && noted(&p, "`.mli`"), "{p:?}");
+}
+
+#[test]
+fn unknown_tool_is_listed() {
+    let p = plan(&[(".tool-versions", "# c\nerlang 27\n../x 1\n")]);
+    assert_eq!(tools(&p), [("erlang", Some("27"), ".tool-versions")]);
+    assert!(!known("erlang"));
+}
+
+#[test]
+fn bad_package_json_keeps_other_rules() {
+    let p = plan(&[("package.json", "{"), ("Cargo.toml", "")]);
+    assert_eq!(steps(&p)[0].0, "cargo fetch");
+    assert_eq!(p.steps.len(), 2);
+    assert!(noted(&p, "package.json"), "{p:?}");
+}
+
+#[test]
+fn huge_package_json() {
+    let body = format!("{{\"a\":\"{}\"}}", "x".repeat(300 * 1024));
+    let p = plan(&[("package.json", &body)]);
+    assert!(p.steps.is_empty() && p.tools.is_empty());
+    assert!(noted(&p, "package.json"), "{p:?}");
+}
+
+#[test]
+fn link_out_is_not_read() {
+    let (tmp, scope) = scope(&[]);
+    fs::write(tmp.path().join("out.json"), "{}").unwrap();
+    symlink("../out.json", scope.dir().join("package.json")).unwrap();
+    let p = detect(&scope);
+    assert!(p.tools.is_empty() && p.steps.is_empty());
+    assert!(noted(&p, "package.json"), "{p:?}");
+}
+
+#[test]
+fn hostile_version_is_dropped() {
+    let p = plan(&[("package.json", "{}"), (".nvmrc", "20; rm -rf /")]);
+    assert_eq!(p.tools[0].wanted, None);
+    assert!(noted(&p, ".nvmrc"), "{p:?}");
+}
+
+#[test]
+fn subfolder_project_is_named() {
+    let p = plan(&[("api/go.mod", ""), ("node_modules/package.json", "{}")]);
+    assert!(p.steps.is_empty());
+    assert!(noted(&p, "`api/`"), "{p:?}");
+    assert!(!noted(&p, "node_modules"), "{p:?}");
+}
