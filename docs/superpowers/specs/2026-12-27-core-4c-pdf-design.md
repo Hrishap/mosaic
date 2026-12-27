@@ -1,6 +1,6 @@
 # Core slice 4c: PDF text
 
-2026-12-27. Track B, part 4c of `2026-12-26-core-4-index-design.md`. Status: waiting for approval. Small change.
+2026-12-27. Track B, part 4c of `2026-12-26-core-4-index-design.md`. Status: approved. Small change.
 
 ## Why
 
