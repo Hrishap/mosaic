@@ -1,7 +1,7 @@
 //! A local full-text index of allowed folders. It keeps a copy of the user's
 //! text, so whatever leaves the index is erased from the file, not only unlisted.
 
-use crate::files::{self, SEARCH_FILE_CAP};
+use crate::files::{self, Read, SEARCH_FILE_CAP};
 use crate::scope::{Refusal, Scope, ScopeError};
 use mosaic_broker::escape;
 use mosaic_broker::grants::{Denied, Grants};
@@ -97,6 +97,7 @@ pub fn exclusions(path: &Path) -> Result<Vec<PathBuf>, IndexError> {
 
 pub struct Index {
     db: Connection,
+    also_excluded: Vec<PathBuf>,
 }
 
 /// What a file's row says about it; a change in any of these rereads it.
@@ -123,7 +124,10 @@ impl Index {
         // A long refresh holds the write lock; wait for it instead of failing.
         db.busy_timeout(Duration::from_secs(600))?;
         db.execute_batch(SCHEMA)?;
-        Ok(Index { db })
+        Ok(Index {
+            db,
+            also_excluded: Vec::new(),
+        })
     }
 
     /// Allows `folder` and reads it.
@@ -215,11 +219,59 @@ impl Index {
         Ok(paths(&self.db, "excludes")?)
     }
 
+    /// Also keeps these out of `refresh`, `search` and `read`, for this handle only.
+    pub fn also_exclude(&mut self, paths: Vec<PathBuf>) {
+        self.also_excluded.extend(paths);
+    }
+
+    /// The user's exclusions and this handle's.
+    fn hidden(&self, db: &Connection) -> rusqlite::Result<Vec<PathBuf>> {
+        let mut hidden = paths(db, "excludes")?;
+        hidden.extend(self.also_excluded.iter().cloned());
+        Ok(hidden)
+    }
+
+    /// The scopes of the added folders that may be read now.
+    fn scopes(
+        &self,
+        db: &Connection,
+        grants: &Grants,
+        ledger: &Path,
+    ) -> rusqlite::Result<Vec<Scope>> {
+        let hidden = self.hidden(db)?;
+        let scopes = paths(db, "folders")?.into_iter().filter_map(|folder| {
+            let mut scope = Scope::new(grants.clone(), &folder, ledger).ok()?;
+            scope.exclude(hidden.clone());
+            // A link put where the folder was is not followed.
+            (scope.dir() == folder).then_some(scope)
+        });
+        Ok(scopes.collect())
+    }
+
+    /// The text of an indexed file, checked as a direct read is. The source is
+    /// its escaped absolute path.
+    pub fn read(&self, grants: &Grants, ledger: &Path, path: &Path) -> Result<Read, Refusal> {
+        let scopes = self
+            .scopes(&self.db, grants, ledger)
+            .map_err(|e| Refusal::Missing(e.to_string()))?;
+        let scope = scopes
+            .iter()
+            .find(|s| path.starts_with(s.dir()))
+            .ok_or(Refusal::Outside)?;
+        // As in `current`: a link put in the file's place is not followed.
+        if scope.resolve(path)? != path {
+            return Err(Refusal::Excluded);
+        }
+        let mut read = files::read_resolved(scope, path)?;
+        read.sources = vec![escape(bytes(path))];
+        Ok(read)
+    }
+
     /// Reads what is new or changed and erases all that is no longer there or
     /// may no longer be read.
     pub fn refresh(&mut self, grants: &Grants, ledger: &Path) -> Result<Vec<Folder>, IndexError> {
         let tx = write(&self.db)?;
-        let excluded = paths(&tx, "excludes")?;
+        let excluded = self.hidden(&tx)?;
         let mut old = rows(&tx)?;
         let mut seen = HashSet::new();
         let mut erased = false;
@@ -266,16 +318,7 @@ impl Index {
         // Words hold no quote, so each is a plain FTS5 string.
         let expr: Vec<String> = wanted.iter().map(|w| format!("\"{w}\"")).collect();
         let tx = write(&self.db)?;
-        let excluded = paths(&tx, "excludes")?;
-        let scopes: Vec<Scope> = paths(&tx, "folders")?
-            .iter()
-            .filter_map(|folder| {
-                let mut scope = Scope::new(grants.clone(), folder, ledger).ok()?;
-                scope.exclude(excluded.clone());
-                // A link put where the folder was is not followed.
-                (scope.dir() == folder).then_some(scope)
-            })
-            .collect();
+        let scopes = self.scopes(&tx, grants, ledger)?;
         let found: Vec<(i64, PathBuf, Stamp)> = tx
             .prepare(
                 "SELECT f.id, f.path, f.size, f.mtime_ns, f.ctime_ns
