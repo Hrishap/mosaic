@@ -35,6 +35,7 @@ macro_rules! complain {
 
 mod ask;
 mod index;
+mod setup;
 mod snapshot;
 
 /// Organise files, only after you approve, with history and undo.
@@ -78,6 +79,11 @@ enum Cmd {
     History,
     /// Reverse one action or a whole group
     Undo(Target),
+    /// Show what a project needs and the steps to set it up. Changes nothing
+    Setup {
+        #[arg(default_value = ".")]
+        dir: PathBuf,
+    },
     /// Show the grants file
     Grants,
 }
@@ -189,6 +195,7 @@ fn run(cli: Cli) -> Outcome {
         .collect();
     match cli.command {
         Cmd::Grants => show_grants(&grants),
+        Cmd::Setup { dir } => setup::run(&db, &grants, &dir),
         Cmd::Plan(job) => plan(&db, &grants, job),
         Cmd::Apply(job) => apply(&db, &grants, job, &given),
         Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),
