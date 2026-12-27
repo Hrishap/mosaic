@@ -158,6 +158,13 @@ fn read_calls_parse() {
         parse_read("git_log", &Value::Null).unwrap(),
         ReadCall::GitLog
     );
+    assert_eq!(
+        parse_read("search_index", &json!({"query": "rent"})).unwrap(),
+        ReadCall::SearchIndex {
+            query: "rent".into()
+        }
+    );
+    assert_eq!(READ_TOOLS.last(), Some(&"search_index"));
     assert!(matches!(
         parse_read("files_move", &json!({})),
         Err(ContractError::UnknownTool(_))

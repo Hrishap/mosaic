@@ -49,6 +49,7 @@ pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome
     let out = ask(
         &mut model,
         &scope,
+        None,
         &a.request,
         &Limits::default(),
         &mut |line| say!("{line}"),
