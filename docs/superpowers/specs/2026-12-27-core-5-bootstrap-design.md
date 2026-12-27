@@ -86,8 +86,8 @@ The model gets the last part of the step's output, escaped and capped, and expla
 | Part | Builds | Done when |
 |---|---|---|
 | 5a Plan from rules | detection, the four groups, key names | on a Node, a Rust and a Python sample the plan is right and nothing changed |
-| 5b Run | sandbox, steps, tool install, ledger, approval | a Node sample with no libraries builds; a sample with a hostile install script cannot read the home folder or write `.git` |
-| 5c Model | model findings, marking, failure explanation | a sample that needs Redis, said only in its README or code, lists it as an AI suggestion |
+| 5b Model | model findings, marking | a sample that needs Redis, said only in its README or code, lists it as an AI suggestion |
+| 5c Run | sandbox, steps, tool install, ledger, approval, failure explanation | a Node sample with no libraries builds; a sample with a hostile install script cannot read the home folder or write `.git` |
 
 ## Testing
 - Sample projects as fixtures. A scripted fake model for every model test.

@@ -4,7 +4,7 @@
 
 **Goal:** `mosaic setup [DIR]` reads a project and prints what it needs and the steps to set it up, changing nothing.
 
-**Architecture:** A `setup` module in `mosaic-planner` turns known files at the top of `DIR` into a `SetupPlan`, reading only through `Scope`. The CLI checks installed tool versions and prints the four groups. No model, no sandbox, no running of project code (5b, 5c).
+**Architecture:** A `setup` module in `mosaic-planner` turns known files at the top of `DIR` into a `SetupPlan`, reading only through `Scope`. The CLI checks installed tool versions and prints the four groups. No model, no sandbox, no running of project code (5b adds the model, 5c runs steps).
 
 **Tech Stack:** Rust, `serde_json`, `toml` (already in the workspace via `mosaic-broker`; added to `mosaic-planner`). No new external crate.
 
@@ -138,7 +138,7 @@ Settings are the keys of `.env.example`, `.env.sample`, `.env.template` (first s
 
 **Interfaces:**
 - Consumes: `setup::detect`, `SetupPlan`.
-- Produces: `fn installed(tool: &str, avoid: &Path) -> Option<String>` (version text, `None` if not found); used again by 5b.
+- Produces: `fn installed(tool: &str, avoid: &Path) -> Option<String>` (version text, `None` if not found); used again by 5c.
 
 **Version check:** only for tool names in `RULES`. Find the tool in the absolute entries of `PATH` that are not under `DIR`; run it with `--version` (`go version`, `java -version` reads stderr) with working folder `/`, `RUSTUP_AUTO_INSTALL=0`, `GOTOOLCHAIN=local`, stdin null, killed after 5 s. The result is the first run of digits and dots. A tool is "differs" only when `wanted` is plain digits and dots and the installed version does not start with it on a `.` boundary; a range is shown as "wants …, has …" without a verdict.
 
