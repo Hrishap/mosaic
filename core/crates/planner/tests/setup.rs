@@ -730,6 +730,7 @@ fn substitutions_in_double_quotes_end_the_scan() {
         "K=\"${V:-\"\nMARKER=\n\"}\"\n",
         "K=\"${V:-\n\"\nMARKER=\n\"}\"\n",
         "K=\"${V:-\\}\"\nMARKER=\n\"}\"\n",
+        "K=\"a} ${V:-\"\nMARKER=\n\"}\"\n",
     ] {
         let p = plan(&[(".env.example", body)]);
         assert!(!format!("{p:?}").contains("MARKER"), "{body:?} {p:?}");

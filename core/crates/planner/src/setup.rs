@@ -606,10 +606,20 @@ fn goes_on(value: &str) -> bool {
     count(b"([{") != count(b")]}") || value.contains("<<")
 }
 
-/// `${` less the `}` that close them. Some dialects let a quote inside one stand.
-fn braces(value: &str) -> isize {
+/// How many `${` are open after `value`, `depth` being open before it. Some
+/// dialects let a quote inside one stand.
+fn braces(value: &str, mut depth: usize) -> usize {
     let value = value.replace("\\}", "");
-    value.matches("${").count() as isize - value.matches('}').count() as isize
+    let mut last = 0;
+    for b in value.bytes() {
+        match b {
+            b'{' if last == b'$' => depth += 1,
+            b'}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        last = b;
+    }
+    depth
 }
 
 /// A command substitution may hold quotes of its own.
@@ -676,7 +686,7 @@ fn env_keys(text: &str) -> (Vec<&str>, bool) {
                 Ok(Some(rest)) => rest.len() + 1,
                 _ => 0,
             };
-            unclosed = (unclosed + braces(&value[..value.len() - rest])).max(0);
+            unclosed = braces(&value[..value.len() - rest], unclosed);
             if unclosed > 0 && matches!(closed, Ok(Some(_))) {
                 return (keys, false);
             }
