@@ -210,3 +210,12 @@ fn read_file_gives_the_text_of_a_pdf() {
     ));
     assert_eq!(fx.read("notes.pdf").unwrap().content, "plain text\n");
 }
+
+#[test]
+fn search_text_skips_a_pdf_even_an_ascii_one() {
+    let fx = Fx::new();
+    fx.write("a.pdf", pdf(&["needle"]));
+    let read = fx.search("needle");
+    assert!(read.sources.is_empty(), "{}", read.content);
+    assert!(read.content.contains("[1 skipped"), "{}", read.content);
+}

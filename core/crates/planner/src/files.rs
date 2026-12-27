@@ -145,6 +145,11 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
             skipped += 1;
             continue;
         };
+        // A PDF in plain ASCII reads as text; its syntax is not searched.
+        if body.starts_with("%PDF-") {
+            skipped += 1;
+            continue;
+        }
         let name = source(s, &path);
         for (i, line) in body.lines().enumerate() {
             if !line.to_lowercase().contains(&query) {

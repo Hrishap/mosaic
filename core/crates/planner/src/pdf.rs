@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 pub(crate) const PDF_CAP: u64 = 20 * 1024 * 1024;
 pub(crate) const TIME: Duration = Duration::from_secs(10);
+/// A small file of compressed text can otherwise take gigabytes.
+const MEMORY: &str = "--as=1073741824";
 
 pub(crate) enum Pdf {
     /// The text, and whether it was cut at the cap.
@@ -28,8 +30,11 @@ pub(crate) fn extract(file: File, program: &OsStr, cap: usize, time: Duration) -
         Ok(_) => {}
         Err(_) => return Pdf::Failed,
     }
-    let mut command = Command::new(program);
+    // prlimit execs the program, so the child to kill is the program itself.
+    let mut command = Command::new("prlimit");
     command
+        .args([MEMORY, "--"])
+        .arg(program)
         .args(["-q", "-enc", "UTF-8", "-", "-"])
         .env_clear()
         .env("LC_ALL", "C")
@@ -48,8 +53,9 @@ pub(crate) fn extract(file: File, program: &OsStr, cap: usize, time: Duration) -
     // Does nothing to a child that has been waited for.
     let _ = child.kill();
     let _ = child.wait();
-    let Some(mut bytes) = got else {
-        return Pdf::Failed;
+    let mut bytes = match got {
+        Ok(bytes) => bytes,
+        Err(why) => return why,
     };
     let cut = bytes.len() > cap;
     bytes.truncate(cap);
@@ -59,11 +65,11 @@ pub(crate) fn extract(file: File, program: &OsStr, cap: usize, time: Duration) -
     }
 }
 
-/// Up to `cap + 1` bytes of the child's output; `None` if it failed or ran out
-/// of time. Output over `cap` is returned without waiting for the child.
-fn output(child: &mut Child, cap: usize, time: Duration) -> Option<Vec<u8>> {
+/// Up to `cap + 1` bytes of the child's output, or why there is none. Output
+/// over `cap` is returned without waiting for the child.
+fn output(child: &mut Child, cap: usize, time: Duration) -> Result<Vec<u8>, Pdf> {
     let deadline = Instant::now() + time;
-    let stdout = child.stdout.take()?;
+    let stdout = child.stdout.take().ok_or(Pdf::Failed)?;
     let (send, receive) = mpsc::channel();
     // Never joined: a process the child started may hold the pipe open.
     thread::spawn(move || {
@@ -71,14 +77,18 @@ fn output(child: &mut Child, cap: usize, time: Duration) -> Option<Vec<u8>> {
         let read = stdout.take(cap as u64 + 1).read_to_end(&mut bytes);
         let _ = send.send(read.map(|_| bytes));
     });
-    let bytes = receive.recv_timeout(time).ok()?.ok()?;
+    let got = receive.recv_timeout(time).ok().and_then(Result::ok);
+    let bytes = got.ok_or(Pdf::Failed)?;
     if bytes.len() > cap {
-        return Some(bytes);
+        return Ok(bytes);
     }
     loop {
-        match child.try_wait().ok()? {
-            Some(status) => return status.success().then_some(bytes),
-            None if Instant::now() >= deadline => return None,
+        match child.try_wait().map_err(|_| Pdf::Failed)? {
+            Some(status) if status.success() => return Ok(bytes),
+            // prlimit's status when it cannot find the program.
+            Some(status) if status.code() == Some(127) => return Err(Pdf::Missing),
+            Some(_) => return Err(Pdf::Failed),
+            None if Instant::now() >= deadline => return Err(Pdf::Failed),
             None => thread::sleep(Duration::from_millis(5)),
         }
     }
@@ -133,6 +143,13 @@ mod tests {
             TIME,
         );
         assert!(matches!(none, Pdf::Missing));
+    }
+
+    #[test]
+    fn the_program_runs_with_limited_memory_as_the_child_itself() {
+        // `ulimit -v` is in KiB. Our own child, so the time limit kills it.
+        let want = format!("1048576\n{}\n", std::process::id());
+        assert!(matches!(text("ulimit -v; echo $PPID"), Pdf::Text(t, false) if t == want));
     }
 
     #[test]
