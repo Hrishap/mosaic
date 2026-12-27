@@ -15,6 +15,11 @@ use std::path::Path;
 const CAP: usize = 256 * 1024;
 /// Lines of `.tool-versions` that are read.
 const LINES: usize = 64;
+/// Bytes and keys taken from one env file.
+const ENV_CAP: usize = 64 * 1024;
+const KEYS: usize = 100;
+/// The files that list the settings a project wants; `.env` holds them.
+const EXAMPLES: [&str; 3] = [".env.example", ".env.sample", ".env.template"];
 
 #[derive(Debug)]
 pub struct Tool {
@@ -375,6 +380,40 @@ impl Project<'_> {
         parsed.ok()
     }
 
+    /// The key names of an env file. Its values go no further than this.
+    fn keys(&mut self, name: &'static str) -> Vec<String> {
+        let Some(path) = self.scope.env_file(name) else {
+            return Vec::new();
+        };
+        let (text, cut) = match files::text(&path, ENV_CAP) {
+            Ok((Some(text), cut)) => (text, cut),
+            Ok((None, _)) => {
+                self.note(name, "is not text");
+                return Vec::new();
+            }
+            Err(why) => {
+                self.note(name, &format!("was not read: {why}"));
+                return Vec::new();
+            }
+        };
+        if cut {
+            self.note(name, "is too large to be read in full");
+        }
+        // A line gives a key only if it is outside every value whether or not
+        // a backslash escapes a quote: dotenv dialects differ.
+        let (mut keys, unsure) = env_keys(&text, true);
+        let literal = env_keys(&text, false).0;
+        keys.retain(|key| literal.contains(key));
+        if unsure {
+            self.note(name, "has a value that could not be followed");
+        }
+        if keys.len() > KEYS {
+            keys.truncate(KEYS);
+            self.note(name, &format!("has more than {KEYS} keys"));
+        }
+        keys.into_iter().map(|(_, key)| key.to_string()).collect()
+    }
+
     /// The version `tool` is asked for, as written, and the file that asks.
     fn wanted(&mut self, tool: &str, package: Option<&Value>) -> Option<(String, &'static str)> {
         let (text, file) = match tool {
@@ -443,6 +482,86 @@ impl Project<'_> {
             source: file.to_string(),
         }
     }
+}
+
+/// What follows the quote that closes `text`, if one does.
+fn after_quote(text: &str, quote: char, escapes: bool) -> Option<&str> {
+    let mut chars = text.char_indices();
+    while let Some((i, c)) = chars.next() {
+        if escapes && c == '\\' {
+            chars.next();
+        } else if c == quote {
+            return Some(&text[i + 1..]);
+        }
+    }
+    None
+}
+
+fn is_key(key: &str) -> bool {
+    (1..=128).contains(&key.len())
+        && !key.starts_with(|c: char| c.is_ascii_digit())
+        && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// The keys of an env file with their line numbers, and whether some of it
+/// could not be followed. When in doubt a line is part of a value.
+fn env_keys(text: &str, escapes: bool) -> (Vec<(usize, &str)>, bool) {
+    const QUOTES: [char; 3] = ['"', '\'', '`'];
+    let mut keys = Vec::new();
+    // What the earlier lines left open: a quote, a key block or a `\`.
+    let (mut open, mut block, mut joined) = (None, false, false);
+    for (n, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+        let continued = line.bytes().rev().take_while(|&b| b == b'\\').count() % 2 == 1;
+        let closed = if let Some(quote) = open {
+            after_quote(line, quote, escapes).map(|rest| (quote, rest))
+        } else if block {
+            block = !line.contains("-----END");
+            continue;
+        } else if joined {
+            joined = continued;
+            continue;
+        } else {
+            let line = line.trim_start();
+            if line.starts_with('#') {
+                continue;
+            }
+            if let Some((key, value)) = line.split_once('=') {
+                let key = key.trim_end();
+                let key = key.strip_prefix("export ").unwrap_or(key).trim_start();
+                // `abc==` is more likely the end of some base64 than a key.
+                if is_key(key) && !value.starts_with('=') {
+                    keys.push((n, key));
+                }
+            }
+            // A value may also follow `: `, or stand on a line of its own.
+            let value = [
+                Some(line),
+                line.split_once('=').map(|(_, v)| v.trim_start()),
+                line.split_once(": ").map(|(_, v)| v.trim_start()),
+            ]
+            .into_iter()
+            .flatten()
+            .find(|v| v.starts_with(QUOTES));
+            let Some(value) = value else {
+                block = line.contains("-----BEGIN") && !line.contains("-----END");
+                joined = continued;
+                continue;
+            };
+            let quote = char::from(value.as_bytes()[0]);
+            open = Some(quote);
+            after_quote(&value[1..], quote, escapes).map(|rest| (quote, rest))
+        };
+        if let Some((_, rest)) = closed {
+            open = None;
+            let rest = rest.trim_start();
+            // Some dialects would open another value here. The literal reading
+            // goes on: an escaped quote ends its values early.
+            if escapes && !(rest.is_empty() || rest.starts_with('#')) {
+                return (keys, true);
+            }
+        }
+    }
+    (keys, open.is_some() || block)
 }
 
 /// Name and first version of each usable line of `.tool-versions`.
@@ -608,6 +727,19 @@ pub fn detect(scope: &Scope) -> SetupPlan {
                 ".tool-versions".into(),
             );
             plan.tools.push(tool);
+        }
+    }
+    let held = p.keys(".env");
+    for source in EXAMPLES {
+        for key in p.keys(source) {
+            if !plan.settings.iter().any(|s| s.key == key) {
+                let present = held.contains(&key);
+                plan.settings.push(Setting {
+                    key,
+                    source,
+                    present,
+                });
+            }
         }
     }
     if !marked {

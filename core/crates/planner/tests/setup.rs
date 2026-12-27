@@ -1,5 +1,5 @@
 use mosaic_broker::grants::Grants;
-use mosaic_planner::scope::Scope;
+use mosaic_planner::scope::{Refusal, Scope};
 use mosaic_planner::setup::{detect, known, SetupPlan};
 use std::fs;
 use std::os::unix::fs::{symlink, PermissionsExt};
@@ -434,4 +434,101 @@ fn long_tool_versions_is_cut() {
 fn go_line_comment_is_dropped() {
     let p = plan(&[("go.mod", "go 1.22 // toolchain\n")]);
     assert_eq!(p.tools[0].wanted.as_deref(), Some("1.22"));
+}
+
+fn settings(p: &SetupPlan) -> Vec<(&str, bool)> {
+    p.settings
+        .iter()
+        .map(|s| (s.key.as_str(), s.present))
+        .collect()
+}
+
+#[test]
+fn keys_only() {
+    let p = plan(&[
+        (".env.example", "A=\nexport B=x\n# C=1\n"),
+        (".env.sample", "A=\nD = 2\n"),
+        (".env", "A=MARKER\n"),
+    ]);
+    assert_eq!(settings(&p), [("A", true), ("B", false), ("D", false)]);
+    assert_eq!(p.settings[0].source, ".env.example");
+    assert_eq!(p.settings[2].source, ".env.sample");
+    assert!(!format!("{p:?}").contains("MARKER"));
+}
+
+#[test]
+fn multiline_value_yields_no_keys() {
+    let text = "K=\"-----BEGIN\nMIIEMARKER=\n-----END\"\nZ=1\n";
+    let p = plan(&[(".env", text), (".env.example", "K=\nZ=\n")]);
+    assert_eq!(settings(&p), [("K", true), ("Z", true)]);
+    assert!(!format!("{p:?}").contains("MARKER"));
+    let p = plan(&[(".env.example", text)]);
+    assert_eq!(settings(&p), [("K", false), ("Z", false)]);
+}
+
+/// No line that any dotenv dialect could hold inside a value becomes a key.
+#[test]
+fn doubtful_lines_yield_no_keys() {
+    for body in [
+        "K=\x27\nMARKER=\n\x27\n",
+        "K=`\nMARKER=\n`\n",
+        "K = \"a\nMARKER=\n\"\n",
+        "export K=\"a \\\"\nMARKER=\n\"\n",
+        "K=\"{\\\"a\\\": 1,\nMARKER=\n}\"\n",
+        "K=\x27a\\\x27\nB=\x27\nMARKER=\n\x27\n",
+        "K=\"a\\\"\nB=\"\nMARKER=\n\"\n",
+        "K=\"a\" B=\"\nMARKER=\n\"\n",
+        "K=\"\"\"\nMARKER=\n\"\"\"\n",
+        "a.b-c=\"\nMARKER=\n\"\n",
+        "K: \"\nMARKER=\n\"\n",
+        "K=\n\"a\nMARKER=\n\"\n",
+        "K=-----BEGIN KEY-----\nMARKER=\n-----END KEY-----\n",
+        "K=a\\\nMARKER=\n",
+        "MARKER==\n",
+        "K=\"never closed\nMARKER=\n",
+    ] {
+        let p = plan(&[(".env.example", body)]);
+        assert!(!format!("{p:?}").contains("MARKER"), "{body:?} {p:?}");
+    }
+}
+
+#[test]
+fn keys_after_a_closed_value_are_kept() {
+    let body = "\u{feff}A=\"say \\\"hi\\\"\" # c\nB=\x27x\x27\nC=ab\"cd\n# D=\"\nE=1\n";
+    let p = plan(&[(".env.example", body)]);
+    let keys: Vec<&str> = p.settings.iter().map(|s| s.key.as_str()).collect();
+    assert_eq!(keys, ["A", "B", "C", "E"], "{p:?}");
+    assert!(p.undetermined.iter().all(|n| !n.contains(".env")), "{p:?}");
+}
+
+#[test]
+fn env_limits_are_noted() {
+    let many: String = (0..101).map(|i| format!("K{i}=\n")).collect();
+    let p = plan(&[(".env.example", &many)]);
+    assert_eq!(p.settings.len(), 100);
+    assert!(noted(&p, ".env.example"), "{p:?}");
+    let big = format!("A=\n#{}\n", "x".repeat(70 * 1024));
+    let p = plan(&[(".env.sample", &big)]);
+    assert_eq!(p.settings.len(), 1);
+    assert!(noted(&p, ".env.sample"), "{p:?}");
+    let long = format!("{}=\n{}=\n", "a".repeat(128), "b".repeat(129));
+    assert_eq!(plan(&[(".env.template", &long)]).settings.len(), 1);
+}
+
+#[test]
+fn env_stays_excluded_for_reads() {
+    let (_tmp, scope) = scope(&[(".env.example", "A=\n"), (".env", "")]);
+    for name in [".env", ".env.example"] {
+        assert!(matches!(scope.resolve(name), Err(Refusal::Excluded)));
+    }
+}
+
+#[test]
+fn linked_or_user_excluded_env_is_skipped() {
+    let (_tmp, mut sc) = scope(&[("real", "A=\n"), (".env.example", "B=\n")]);
+    symlink("real", sc.dir().join(".env.sample")).unwrap();
+    fs::hard_link(sc.dir().join("real"), sc.dir().join(".env.template")).unwrap();
+    let example = sc.dir().join(".env.example");
+    sc.exclude(vec![example]);
+    assert!(detect(&sc).settings.is_empty());
 }
