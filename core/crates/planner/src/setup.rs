@@ -54,6 +54,8 @@ pub struct SetupPlan {
     pub steps: Vec<Step>,
     pub start: Vec<Start>,
     pub settings: Vec<Setting>,
+    /// The key names `.env` holds.
+    pub env_keys: Vec<String>,
     /// `.env` is there but not all of it was read, so `present` may be wrong.
     pub env_partial: bool,
     /// A folder below has project files of its own.
@@ -561,10 +563,7 @@ impl Project<'_> {
         };
         let text = text.trim();
         let text = text.strip_prefix('v').unwrap_or(text);
-        let plain = (1..=32).contains(&text.len())
-            && text
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"._<>=^~*|, -".contains(&b));
+        let plain = plain_version(text);
         if !plain {
             self.note(file, "asks for a version that was not understood");
         }
@@ -576,7 +575,16 @@ impl Project<'_> {
     }
 }
 
-fn is_key(key: &str) -> bool {
+/// Whether a version a project or the model names is safe to repeat.
+pub fn plain_version(text: &str) -> bool {
+    (1..=32).contains(&text.len())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._<>=^~*|, -".contains(&b))
+}
+
+/// Whether `key` is the name of an environment variable.
+pub fn is_key(key: &str) -> bool {
     (1..=128).contains(&key.len())
         && !key.starts_with(|c: char| c.is_ascii_digit())
         && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
@@ -938,6 +946,7 @@ pub fn detect(scope: &Scope) -> SetupPlan {
             }
         }
     }
+    plan.env_keys = held;
     if !marked {
         let mut common: Vec<_> = extensions.into_iter().collect();
         common.sort_by_key(|(_, n)| std::cmp::Reverse(*n));

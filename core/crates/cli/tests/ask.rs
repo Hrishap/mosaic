@@ -1,12 +1,11 @@
 mod common;
 
+use common::{calls, fake, fake_held, says};
+
 use std::ffi::OsStr;
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::thread;
 use tempfile::TempDir;
 
 struct Fx {
@@ -46,63 +45,6 @@ fn fixture(granted: bool) -> Fx {
         fs::write(conf.join("grants.toml"), text).unwrap();
     }
     Fx { _t: t, home, repo }
-}
-
-/// A model server that answers each request with the next reply. It returns
-/// the address and the request bodies received so far.
-fn fake(replies: Vec<String>) -> (String, std::sync::mpsc::Receiver<String>) {
-    // The sender is dropped here, so nothing is held.
-    fake_held(replies, std::sync::mpsc::channel().1)
-}
-
-/// `fake`, holding the last reply until `release` hears something.
-fn fake_held(
-    replies: Vec<String>,
-    release: std::sync::mpsc::Receiver<()>,
-) -> (String, std::sync::mpsc::Receiver<String>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = listener.local_addr().unwrap().to_string();
-    let (sent, received) = std::sync::mpsc::channel();
-    thread::spawn(move || {
-        let last = replies.len() - 1;
-        for (i, body) in replies.into_iter().enumerate() {
-            let mut reader = BufReader::new(listener.accept().unwrap().0);
-            let mut length = 0;
-            loop {
-                let mut line = String::new();
-                reader.read_line(&mut line).unwrap();
-                let line = line.to_ascii_lowercase();
-                if let Some(v) = line.strip_prefix("content-length:") {
-                    length = v.trim().parse().unwrap();
-                }
-                if line == "\r\n" {
-                    break;
-                }
-            }
-            let mut request = vec![0; length];
-            reader.read_exact(&mut request).unwrap();
-            let _ = sent.send(String::from_utf8(request).unwrap());
-            if i == last {
-                let _ = release.recv();
-            }
-            write!(
-                reader.get_mut(),
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            )
-            .unwrap();
-        }
-    });
-    (addr, received)
-}
-
-fn says(text: &str) -> String {
-    serde_json::json!({"message": {"content": text}}).to_string()
-}
-
-fn calls(name: &str, args: serde_json::Value) -> String {
-    serde_json::json!({"message": {"tool_calls": [{"function": {"name": name, "arguments": args}}]}})
-        .to_string()
 }
 
 /// `mosaic ask`, run in the repository.

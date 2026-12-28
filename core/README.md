@@ -227,7 +227,14 @@ of the steps or anything from the project. It needs `read` on `DIR`.
 
 - It reads known files at the top of `DIR` (`package.json`, `Cargo.toml`,
   `go.mod`, version files and the like) and the names in the folders one level
-  down. README, Dockerfile and code are not read.
+  down.
+- A local model (`--model`, `--server`; it needs `ollama serve`) is also given
+  the README, Dockerfile, compose and CI files, matching lines from the whole
+  folder and the files it asks to read. What it finds is listed as
+  `suggested by AI, check this` and can be wrong or incomplete; it never adds a
+  step. `.env*` values are not given to it, but a password written in a compose
+  file or source would be read by the local model. Without it the rest of the
+  plan still prints.
 - One exception to what is never read: the key names, never the values, of
   `.env`, `.env.example`, `.env.sample` and `.env.template`.
 - Installed tools named by its rules are asked for their version (`sbt` is not),

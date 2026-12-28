@@ -15,6 +15,7 @@ use std::error::Error;
 use std::ffi::OsString;
 use std::fs::{self, File, TryLockError};
 use std::io::{BufRead, ErrorKind, IsTerminal, Read, Write};
+use std::net::SocketAddr;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -83,6 +84,12 @@ enum Cmd {
     Setup {
         #[arg(default_value = ".")]
         dir: PathBuf,
+        /// Local Ollama model
+        #[arg(long, default_value = "qwen3.5:4b")]
+        model: String,
+        /// Ollama address; loopback only
+        #[arg(long, default_value = "127.0.0.1:11434")]
+        server: SocketAddr,
     },
     /// Show the grants file
     Grants,
@@ -195,7 +202,7 @@ fn run(cli: Cli) -> Outcome {
         .collect();
     match cli.command {
         Cmd::Grants => show_grants(&grants),
-        Cmd::Setup { dir } => setup::run(&db, &grants, &dir),
+        Cmd::Setup { dir, model, server } => setup::run(&db, &grants, &dir, server, &model),
         Cmd::Plan(job) => plan(&db, &grants, job),
         Cmd::Apply(job) => apply(&db, &grants, job, &given),
         Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),
