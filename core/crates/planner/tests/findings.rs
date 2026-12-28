@@ -487,3 +487,20 @@ fn clients_of_a_server_are_asked_about() {
     run(&[], &mut model);
     assert!(model.sent().contains("also needs that server"));
 }
+
+#[test]
+fn a_name_inside_another_word_is_not_named() {
+    let named = |name: &str, text: &str| {
+        let mut model = fake(vec![system(name, "README.md")]);
+        run(&[("README.md", text)], &mut model).items[0].named
+    };
+    assert!(!named("go", "google django"));
+    assert!(!named("redis", "redis_url"));
+    assert!(named("go", "google, then go"));
+    assert!(named("redis", "r = redis.Redis()"));
+    assert!(named("redis", "redis://localhost"));
+
+    let mut model = fake(vec![setting("PORT", "README.md")]);
+    let found = run(&[("README.md", "support")], &mut model);
+    assert_eq!((found.items.len(), found.dropped), (0, 1));
+}

@@ -158,7 +158,8 @@ impl Findings {
     }
 }
 
-/// Whether the file at `path` holds `word`, ignoring case and runs of spaces.
+/// Whether the file at `path` holds `word`, not as part of a longer one,
+/// ignoring case and runs of spaces.
 fn mentions(scope: &Scope, path: &str, word: &str) -> bool {
     let plain = |s: &str| {
         let words: Vec<&str> = s.split_whitespace().collect();
@@ -173,7 +174,14 @@ fn mentions(scope: &Scope, path: &str, word: &str) -> bool {
         .filter(|t| !t.starts_with("%PDF-"));
     // A PDF is only text once `read_file` has converted it.
     let text = whole.or_else(|| files::read_file(scope, path).ok().map(|r| r.content));
-    text.is_some_and(|t| plain(&t).contains(&plain(word)))
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    let word = plain(word);
+    text.is_some_and(|t| {
+        let text = plain(&t);
+        text.match_indices(&word).any(|(at, _)| {
+            !text[..at].ends_with(part) && !text[at + word.len()..].starts_with(part)
+        })
+    })
 }
 
 fn same(a: &Report, b: &Report) -> bool {
