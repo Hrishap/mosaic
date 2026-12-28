@@ -6,7 +6,7 @@ use mosaic_broker::escape;
 use mosaic_contracts::{Kind, Report};
 use mosaic_model::Ollama;
 use mosaic_planner::findings::{scan, Findings};
-use mosaic_planner::setup::{detect, is_key, known, plain_version, SetupPlan};
+use mosaic_planner::setup::{alias, detect, is_key, known, plain_version, SetupPlan};
 use mosaic_planner::{Limits, Stop};
 use std::fs;
 use std::io::{self, Read, Write};
@@ -172,6 +172,8 @@ fn is_package(name: &str) -> bool {
     (1..=64).contains(&name.len())
         && name.bytes().next().is_some_and(plain)
         && name.bytes().all(|b| plain(b) || b"+.-".contains(&b))
+        // apt-get removes `x-`, and installs `x.deb` from the folder it is run in.
+        && !["-", ".deb", ".rpm"].iter().any(|end| name.ends_with(end))
 }
 
 /// Adds the model's items to the groups, each marked and with its file.
@@ -196,7 +198,7 @@ fn suggested(
                 ..
             } => {
                 let lower = name.to_lowercase();
-                if plan.tools.iter().any(|t| t.name == lower.as_str()) {
+                if plan.tools.iter().any(|t| t.name == alias(&lower)) {
                     continue;
                 }
                 let what = match version.as_deref().filter(|v| plain_version(v)) {
@@ -234,7 +236,8 @@ fn suggested(
 /// What the model did not look at, or could not finish.
 fn not_checked(found: &Findings) -> Vec<String> {
     let mut notes = Vec::new();
-    let used = !(found.failed.is_some() && found.read.is_empty());
+    let late = found.failed.is_none() && found.stopped == Some(Stop::Time);
+    let used = !(found.read.is_empty() && (late || found.failed.is_some()));
     match &found.failed {
         Some(why) if !used => notes.push(format!(
             "The local model was not used ({why}): README, Dockerfile and code were not checked"
@@ -242,6 +245,11 @@ fn not_checked(found: &Findings) -> Vec<String> {
         Some(why) => notes.push(format!(
             "The local model stopped ({why}): its findings are incomplete"
         )),
+        None if !used => notes.push(
+            "The local model was not used (time limit reached): README, Dockerfile and code \
+             were not checked"
+                .into(),
+        ),
         None => {
             let mut given = found.read[..found.read.len().min(NAMED)].join(", ");
             if found.read.len() > NAMED {
@@ -257,13 +265,18 @@ fn not_checked(found: &Findings) -> Vec<String> {
         }
     }
     if used {
+        let s = |n| if n == 1 { " was" } else { "s were" };
         notes.push(format!(
-            "{} files were searched for settings and services; {} could not be, \
-             and {} matching lines were not shown to the model",
-            found.scanned, found.unscanned, found.hidden
+            "{} file{} searched for settings and services; {} could not be, \
+             and {} matching line{} not shown to the model",
+            found.scanned,
+            s(found.scanned),
+            found.unscanned,
+            found.hidden,
+            s(found.hidden)
         ));
     }
-    if let Some(stop) = found.stopped {
+    if let Some(stop) = found.stopped.filter(|_| used) {
         let limit = match stop {
             Stop::Rounds => "round",
             Stop::Bytes => "size",
@@ -378,4 +391,23 @@ fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
     }
     lines.push("Nothing was changed.".to_string());
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The time limit is fixed, so the command line cannot reach this.
+    #[test]
+    fn out_of_time_before_the_first_call_is_not_used() {
+        let found = Findings {
+            stopped: Some(Stop::Time),
+            ..Findings::default()
+        };
+        assert_eq!(
+            not_checked(&found),
+            ["The local model was not used (time limit reached): \
+              README, Dockerfile and code were not checked"]
+        );
+    }
 }

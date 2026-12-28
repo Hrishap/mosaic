@@ -406,7 +406,7 @@ fn ai_suggestion_is_marked() {
     line(&out, "AI findings can miss things");
     line(
         &out,
-        "1 files were searched for settings and services; 0 could not be",
+        "1 file was searched for settings and services; 0 could not be",
     );
 }
 
@@ -447,4 +447,50 @@ fn known_setting_not_repeated() {
         "{out}"
     );
     assert_eq!(out.matches("Set in .env").count(), 1, "{out}");
+}
+
+#[test]
+fn a_name_that_means_something_else_to_apt_gets_no_line() {
+    let f = fixture(true);
+    put(&f, &[("README.md", "Needs things.")]);
+    fake(&f.bin, "apt-get", "exit 1");
+    let out = reported(&f, &["ufw-", "x.rpm", "x.deb", "g++"].map(system));
+    assert_eq!(out.matches("sudo").count(), 1, "{out}");
+    line(&out, "sudo apt-get install g++,");
+}
+
+#[test]
+fn other_names_of_a_rule_tool_are_not_repeated() {
+    let f = fixture(true);
+    put(&f, &NODE);
+    put(
+        &f,
+        &[
+            ("README.md", "x"),
+            ("setup.py", ""),
+            ("go.mod", ""),
+            ("Cargo.toml", ""),
+            ("pom.xml", ""),
+            (".tool-versions", "erlang 27\n"),
+        ],
+    );
+    let names = ["Python", "nodejs", "golang", "rust", "maven", "erlang"];
+    let out = reported(&f, &names.map(system));
+    assert!(!out.contains("suggested by AI"), "{out}");
+}
+
+#[test]
+fn a_model_that_stops_midway_says_so() {
+    let f = fixture(true);
+    put(&f, &[("README.md", "Needs redis.")]);
+    // One reply, then nothing listens.
+    let (name, args) = system("redis");
+    let (server, _requests) = model(vec![calls(name, args)]);
+    let o = setup_with(&f, f.bin.to_str().unwrap(), &server);
+    let out = String::from_utf8_lossy(&o.stdout);
+    line(&out, "redis");
+    let stopped = line(&out, "The local model stopped (");
+    assert!(stopped.ends_with("its findings are incomplete"), "{out}");
+    line(&out, "1 file was searched");
+    assert!(!out.contains("AI findings can miss"), "{out}");
 }

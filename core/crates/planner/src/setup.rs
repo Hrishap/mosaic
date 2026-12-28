@@ -724,6 +724,19 @@ fn uses_flutter(text: &str) -> bool {
     })
 }
 
+/// The rules' name for a tool; asdf and people use others.
+pub fn alias(name: &str) -> &str {
+    match name {
+        "nodejs" => "node",
+        "golang" => "go",
+        "python" => "python3",
+        "rust" => "cargo",
+        "erlang" => "erl",
+        "maven" => "mvn",
+        other => other,
+    }
+}
+
 /// Name and first version of each usable line of `.tool-versions`.
 fn tool_versions(text: &str) -> Vec<(&str, &str)> {
     text.lines()
@@ -735,17 +748,7 @@ fn tool_versions(text: &str) -> Vec<(&str, &str)> {
                 && name
                     .bytes()
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b));
-            // asdf calls these by its plugin names.
-            let name = match name {
-                "nodejs" => "node",
-                "golang" => "go",
-                "python" => "python3",
-                "rust" => "cargo",
-                "erlang" => "erl",
-                "maven" => "mvn",
-                other => other,
-            };
-            plain.then_some((name, version))
+            plain.then_some((alias(name), version))
         })
         .collect()
 }
