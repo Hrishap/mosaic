@@ -3,6 +3,7 @@
 
 pub mod actions;
 mod files;
+pub mod findings;
 pub mod index;
 mod pdf;
 mod repo;
@@ -239,29 +240,8 @@ pub fn ask(
                         }
                         _ => run_read(scope, &read, deadline),
                     });
-                progress(&match &result {
-                    Ok(Ok(_)) => format!("read {}", label(call)),
-                    Ok(Err(Refusal::Excluded)) => format!("excluded: {}", argument(&call.args)),
-                    Ok(Err(why)) => refused(call, &why.to_string()),
-                    Err(bad_call) => refused(call, bad_call),
-                });
-                let failed = |content| Read {
-                    content,
-                    ..Read::default()
-                };
-                let mut read = match result {
-                    Ok(Ok(read)) => {
-                        got_any = true;
-                        if read.excluded > 0 {
-                            progress(&repo::excluded_note(read.excluded));
-                        }
-                        read
-                    }
-                    Ok(Err(Refusal::Excluded)) => failed("excluded".into()),
-                    Ok(Err(Refusal::Outside)) => failed("outside the folder".into()),
-                    Ok(Err(missing)) => failed(short(&missing.to_string())),
-                    Err(bad_call) => failed(bad_call),
-                };
+                got_any |= matches!(result, Ok(Ok(_)));
+                let mut read = received(call, result, progress);
                 read.cap(limits.per_result);
                 let room = limits.total.saturating_sub(used + acted);
                 if read.content.len() > room {
@@ -346,6 +326,36 @@ fn queue(
         "queued for approval; nothing has changed yet".into(),
         Some(true),
     )
+}
+
+/// Reports one read on `progress` and gives what the model is told.
+fn received(
+    call: &ToolRequest,
+    result: Result<Result<Read, Refusal>, String>,
+    progress: &mut dyn FnMut(&str),
+) -> Read {
+    progress(&match &result {
+        Ok(Ok(_)) => format!("read {}", label(call)),
+        Ok(Err(Refusal::Excluded)) => format!("excluded: {}", argument(&call.args)),
+        Ok(Err(why)) => refused(call, &why.to_string()),
+        Err(bad_call) => refused(call, bad_call),
+    });
+    let failed = |content| Read {
+        content,
+        ..Read::default()
+    };
+    match result {
+        Ok(Ok(read)) => {
+            if read.excluded > 0 {
+                progress(&repo::excluded_note(read.excluded));
+            }
+            read
+        }
+        Ok(Err(Refusal::Excluded)) => failed("excluded".into()),
+        Ok(Err(Refusal::Outside)) => failed("outside the folder".into()),
+        Ok(Err(missing)) => failed(short(&missing.to_string())),
+        Err(bad_call) => failed(bad_call),
+    }
 }
 
 /// A report for the terminal, cut to the result limit.

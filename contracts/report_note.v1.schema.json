@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "report_note v1",
+  "description": "Report anything else a person should know to set the project up.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "report_note" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 200, "description": "One short sentence." },
+        "file": { "type": "string", "minLength": 1, "maxLength": 512, "description": "The file that says so, relative to the working folder." }
+      },
+      "required": ["text", "file"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "report_dependency v1",
+  "description": "Report something the project needs in order to build or run.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "report_dependency" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["tool", "library", "system"], "description": "tool, library, or system (system software or a service such as a database)." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Its name, such as redis." },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32, "description": "The version asked for, if the file gives one." },
+        "file": { "type": "string", "minLength": 1, "maxLength": 512, "description": "The file that says so, relative to the working folder." }
+      },
+      "required": ["kind", "name", "file"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

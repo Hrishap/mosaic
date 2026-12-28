@@ -241,7 +241,7 @@ fn excluded_name(name: &OsStr) -> bool {
     let name = name.as_bytes().to_ascii_lowercase();
     matches!(
         name.as_slice(),
-        b".env" | b".ssh" | b".gnupg" | b".aws" | b".netrc" | b"node_modules" | b".git"
+        b".env" | b".envrc" | b".ssh" | b".gnupg" | b".aws" | b".netrc" | b"node_modules" | b".git"
     ) || is_venv_name(&name)
         || name.starts_with(b".env.")
         || name.starts_with(b"id_")

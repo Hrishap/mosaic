@@ -727,37 +727,41 @@ fn a_pdf_hit_that_no_longer_passes_is_dropped_and_erased() {
 /// 4a stored a PDF in plain ASCII as its raw bytes.
 #[test]
 fn an_old_index_is_emptied_once() {
-    let fx = Fx::new();
-    let raw = pdf(&["qpdfword"]);
-    fx.write("a.pdf", &raw);
-    let mut index = fx.index();
-    fx.add(&mut index);
-    let excluded = index.exclude(&fx.docs.join("private")).unwrap();
-    drop(index);
-    let db = rusqlite::Connection::open(path_beside(&fx.ledger)).unwrap();
-    db.execute(
-        "UPDATE docs SET body = ?1",
-        [String::from_utf8(raw).unwrap()],
-    )
-    .unwrap();
-    db.execute_batch("PRAGMA user_version = 0").unwrap();
-    drop(db);
-    assert!(fx.stored("/Catalog"));
+    // Version 1 may hold `.envrc` text.
+    for version in [0, 1] {
+        let fx = Fx::new();
+        let raw = pdf(&["qpdfword"]);
+        fx.write("a.pdf", &raw);
+        let mut index = fx.index();
+        fx.add(&mut index);
+        let excluded = index.exclude(&fx.docs.join("private")).unwrap();
+        drop(index);
+        let db = rusqlite::Connection::open(path_beside(&fx.ledger)).unwrap();
+        db.execute(
+            "UPDATE docs SET body = ?1",
+            [String::from_utf8(raw).unwrap()],
+        )
+        .unwrap();
+        db.execute_batch(&format!("PRAGMA user_version = {version}"))
+            .unwrap();
+        drop(db);
+        assert!(fx.stored("/Catalog"));
 
-    let mut index = fx.index();
-    assert!(!fx.stored("/Catalog") && !fx.stored("qpdfword"));
-    assert_eq!(index.excluded().unwrap(), [excluded]);
-    let folders = fx.refresh(&mut index);
-    assert_eq!(
-        (folders[0].path.as_path(), folders[0].files),
-        (fx.docs.as_path(), 1)
-    );
-    assert!(!fx.stored("/Catalog"));
+        let mut index = fx.index();
+        assert!(!fx.stored("/Catalog") && !fx.stored("qpdfword"));
+        assert_eq!(index.excluded().unwrap(), [excluded]);
+        let folders = fx.refresh(&mut index);
+        assert_eq!(
+            (folders[0].path.as_path(), folders[0].files),
+            (fx.docs.as_path(), 1)
+        );
+        assert!(!fx.stored("/Catalog"));
 
-    // Only once.
-    drop(index);
-    fx.index();
-    assert!(fx.stored("qpdfword"));
+        // Only once.
+        drop(index);
+        fx.index();
+        assert!(fx.stored("qpdfword"));
+    }
 }
 
 #[test]

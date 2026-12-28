@@ -3,9 +3,14 @@
 
 use crate::{ask, Outcome};
 use mosaic_broker::escape;
-use mosaic_planner::setup::{detect, known, SetupPlan};
+use mosaic_contracts::{Kind, Report};
+use mosaic_model::Ollama;
+use mosaic_planner::findings::{scan, Findings, BUILT};
+use mosaic_planner::setup::{alias, detect, is_key, known, plain_version, SetupPlan};
+use mosaic_planner::{Limits, Stop};
 use std::fs;
 use std::io::{self, Read, Write};
+use std::net::SocketAddr;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -17,6 +22,15 @@ use std::time::{Duration, Instant};
 /// Time and output one version check may take.
 const WAIT: Duration = Duration::from_secs(5);
 const OUTPUT: u64 = 4096;
+const MARK: &str = "suggested by AI, check this";
+/// Files named in the line that says what the model was given.
+const NAMED: usize = 10;
+/// Package managers, and the words that install with each.
+const MANAGERS: [(&str, &str); 3] = [
+    ("apt-get", "apt-get install"),
+    ("dnf", "dnf install"),
+    ("pacman", "pacman -S"),
+];
 
 pub(crate) enum Installed {
     Missing,
@@ -133,18 +147,177 @@ fn version(tool: &str, file: PathBuf, dirs: &[PathBuf]) -> Option<String> {
     Some(from[..to].trim_end_matches('.').to_string())
 }
 
-pub fn run(db: &Path, grants: &Path, dir: &Path) -> Outcome {
+pub fn run(db: &Path, grants: &Path, dir: &Path, server: SocketAddr, model: &str) -> Outcome {
     let Some((_, scope, _)) = ask::scoped(db, grants, dir)? else {
         return Ok(false);
     };
-    for line in render(&detect(&scope), scope.dir()) {
+    let plan = detect(&scope);
+    let mut model = Ollama::new(server, model)?;
+    let limits = Limits {
+        rounds: 12,
+        time: Duration::from_secs(300),
+        ..Limits::default()
+    };
+    let found = scan(&mut model, &scope, &limits, &mut |line| say!("{line}"));
+    for line in render(&plan, &found, scope.dir()) {
         // Much of this is from the project's files.
         say!("{}", escape(line.as_bytes()));
     }
     Ok(true)
 }
 
-fn render(plan: &SetupPlan, dir: &Path) -> Vec<String> {
+/// Whether `name` can be nothing but one package in an install command.
+fn is_package(name: &str) -> bool {
+    let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    (1..=64).contains(&name.len())
+        && name.bytes().next().is_some_and(plain)
+        && name.bytes().all(|b| plain(b) || b"+.-".contains(&b))
+        // apt-get removes `x-`, and installs `x.deb` from the folder it is run in.
+        && !["-", ".deb", ".rpm"].iter().any(|end| name.ends_with(end))
+}
+
+/// Adds the model's items to the groups, each marked and with its file.
+fn suggested(
+    plan: &SetupPlan,
+    found: &Findings,
+    dir: &Path,
+    dirs: &[PathBuf],
+    needs: &mut Vec<String>,
+    for_you: &mut Vec<String>,
+) {
+    let install = MANAGERS
+        .iter()
+        .find(|(tool, _)| !matches!(installed(tool, dirs, dir), Installed::Missing));
+    for item in &found.items {
+        let mut file = item.file.clone();
+        if !item.named {
+            file.push_str(", which does not name it");
+        }
+        let line = match &item.report {
+            Report::Dependency {
+                kind,
+                name,
+                version,
+                ..
+            } => {
+                let name = &one_line(name);
+                let lower = name.to_lowercase();
+                if plan.tools.iter().any(|t| t.name == alias(&lower)) {
+                    continue;
+                }
+                let what = match version.as_deref().filter(|v| plain_version(v)) {
+                    Some(version) => format!("{name} {version}"),
+                    None => name.clone(),
+                };
+                let kind_name = match kind {
+                    Kind::Tool => "tool",
+                    Kind::Library => "library",
+                    Kind::System => "system or service",
+                };
+                needs.push(format!("  {what:<18} {kind_name}, {MARK}  ({file})"));
+                match install {
+                    Some((_, words)) if item.named && *kind == Kind::System && is_package(name) => {
+                        format!("sudo {words} {name}")
+                    }
+                    _ => continue,
+                }
+            }
+            Report::Setting { key, .. } => {
+                if !is_key(key)
+                    // Every shell has these.
+                    || ["HOME", "PATH"].contains(&key.as_str())
+                    || plan.env_keys.contains(key)
+                    || plan.settings.iter().any(|s| s.key == *key)
+                {
+                    continue;
+                }
+                format!("{}: {key}", env_action(plan))
+            }
+            Report::Note { text, .. } => format!("AI note: {}", one_line(text)),
+        };
+        for_you.push(format!("  {line}, {MARK}  ({file})"));
+    }
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn env_action(plan: &SetupPlan) -> &'static str {
+    match plan.env_partial {
+        true => "Check in .env (could not be fully read)",
+        false => "Set in .env",
+    }
+}
+
+/// What the model did not look at, or could not finish.
+fn not_checked(found: &Findings) -> Vec<String> {
+    let mut notes = Vec::new();
+    let late = found.failed.is_none() && found.stopped == Some(Stop::Time);
+    let used = !(found.read.is_empty() && (late || found.failed.is_some()));
+    match &found.failed {
+        Some(why) if !used => notes.push(format!(
+            "The local model was not used ({why}): README, Dockerfile and code were not checked"
+        )),
+        Some(why) => notes.push(format!(
+            "The local model stopped ({why}): its findings are incomplete"
+        )),
+        None if !used => notes.push(
+            "The local model was not used (time limit reached): README, Dockerfile and code \
+             were not checked"
+                .into(),
+        ),
+        None => {
+            let mut given = found.read[..found.read.len().min(NAMED)].join(", ");
+            if found.read.len() > NAMED {
+                given.push_str(&format!(" and {} more", found.read.len() - NAMED));
+            }
+            if given.is_empty() {
+                given.push_str("no files");
+            }
+            notes.push(format!(
+                "The local model was given all or part of: {given}; other files were not read"
+            ));
+            notes.push("AI findings can miss things".into());
+        }
+    }
+    if used && found.items.is_empty() && found.dropped == 0 {
+        notes.push("It reported nothing".into());
+    }
+    if used {
+        let s = |n| if n == 1 { " was" } else { "s were" };
+        let at_least = if found.cut { "at least " } else { "" };
+        let skipped = BUILT.join(", ");
+        notes.push(format!(
+            "{} file{} searched for settings and services; {at_least}{} could not be, \
+             and {} matching line{} not shown to the model; excluded files and folders \
+             named {skipped} were not searched",
+            found.scanned,
+            s(found.scanned),
+            found.unscanned,
+            found.hidden,
+            s(found.hidden)
+        ));
+    }
+    if let Some(stop) = found.stopped.filter(|_| used) {
+        let limit = match stop {
+            Stop::Rounds => "round",
+            Stop::Bytes => "size",
+            Stop::Time => "time",
+        };
+        notes.push(format!("The local model reached its {limit} limit"));
+    }
+    if found.dropped > 0 {
+        notes.push(format!(
+            "{} AI suggestion(s) were left out: they named a file that was not read, or a \
+             setting that the file does not name",
+            found.dropped
+        ));
+    }
+    notes
+}
+
+fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
     let row = |what: &str, how: &str, source: &str| format!("  {what:<18} {how:<32} ({source})");
     let mut needs = Vec::new();
     let mut for_you = Vec::new();
@@ -203,16 +376,14 @@ fn render(plan: &SetupPlan, dir: &Path) -> Vec<String> {
     for group in unset.chunk_by(|a, b| a.source == b.source) {
         let keys: Vec<&str> = group.iter().map(|s| s.key.as_str()).collect();
         let source = group[0].source;
-        let what = match plan.env_partial {
-            true => "Check in .env (could not be fully read)",
-            false => "Set in .env",
-        };
+        let what = env_action(plan);
         for_you.push(format!("  {what}: {}  ({source})", keys.join(", ")));
     }
     for start in &plan.start {
         let argv = start.argv.join(" ");
         for_you.push(format!("  Start with: {argv}  ({})", start.source));
     }
+    suggested(plan, found, dir, &dirs, &mut needs, &mut for_you);
     let mut unknown = Vec::new();
     if plan.tools.is_empty() && plan.steps.is_empty() && plan.settings.is_empty() {
         let here = match plan.nested {
@@ -224,7 +395,7 @@ fn render(plan: &SetupPlan, dir: &Path) -> Vec<String> {
         ));
     }
     unknown.extend(plan.undetermined.iter().cloned());
-    unknown.push("System software and services: README, Dockerfile and code were not read".into());
+    unknown.extend(not_checked(found));
     let unknown = unknown.iter().map(|note| format!("  {note}")).collect();
 
     let mut lines = Vec::new();
@@ -241,4 +412,46 @@ fn render(plan: &SetupPlan, dir: &Path) -> Vec<String> {
     }
     lines.push("Nothing was changed.".to_string());
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn limits_dropped_items_and_long_lists_are_worded() {
+        let found = Findings {
+            read: (0..12).map(|i| format!("f{i}")).collect(),
+            stopped: Some(Stop::Bytes),
+            dropped: 2,
+            unscanned: 3,
+            cut: true,
+            ..Findings::default()
+        };
+        let notes = not_checked(&found).join("\n");
+        for part in [
+            "f9 and 2 more;",
+            "at least 3 could not be",
+            "folders named target, vendor, dist, build were not searched",
+            "reached its size limit",
+            "2 AI suggestion(s) were left out",
+        ] {
+            assert!(notes.contains(part), "{part}: {notes}");
+        }
+        assert!(!notes.contains("It reported nothing"), "{notes}");
+    }
+
+    // The time limit is fixed, so the command line cannot reach this.
+    #[test]
+    fn out_of_time_before_the_first_call_is_not_used() {
+        let found = Findings {
+            stopped: Some(Stop::Time),
+            ..Findings::default()
+        };
+        assert_eq!(
+            not_checked(&found),
+            ["The local model was not used (time limit reached): \
+              README, Dockerfile and code were not checked"]
+        );
+    }
 }

@@ -1,6 +1,6 @@
 use mosaic_contracts::{
-    action_tool, parse, parse_action, parse_read, read_tool, ActionCall, Class, ContractError,
-    ReadCall, ToolCall, ACTION_TOOLS, READ_TOOLS,
+    action_tool, parse, parse_action, parse_read, parse_report, read_tool, report_tool, ActionCall,
+    Class, ContractError, Kind, ReadCall, Report, ToolCall, ACTION_TOOLS, READ_TOOLS, REPORT_TOOLS,
 };
 use serde_json::{json, Value};
 use std::ffi::OsString;
@@ -250,5 +250,74 @@ fn every_action_tool_parses_and_describes_itself() {
             .collect::<serde_json::Map<_, _>>()
             .into();
         parse_action(name, &call).unwrap();
+    }
+}
+
+#[test]
+fn report_calls() {
+    let dependency =
+        json!({"kind": "system", "name": "redis", "version": "7", "file": "README.md"});
+    assert_eq!(
+        parse_report("report_dependency", &dependency).unwrap(),
+        Report::Dependency {
+            kind: Kind::System,
+            name: "redis".into(),
+            version: Some("7".into()),
+            file: "README.md".into()
+        }
+    );
+    assert_eq!(
+        parse_report("report_setting", &json!({"key": "PORT", "file": "a"})).unwrap(),
+        Report::Setting {
+            key: "PORT".into(),
+            file: "a".into()
+        }
+    );
+    assert_eq!(
+        parse_report("report_note", &json!({"text": "t", "file": "a"})).unwrap(),
+        Report::Note {
+            text: "t".into(),
+            file: "a".into()
+        }
+    );
+    for (word, kind) in [("tool", Kind::Tool), ("library", Kind::Library)] {
+        assert_eq!(
+            parse_report(
+                "report_dependency",
+                &json!({"kind": word, "name": "n", "file": "a"})
+            )
+            .unwrap(),
+            Report::Dependency {
+                kind,
+                name: "n".into(),
+                version: None,
+                file: "a".into()
+            }
+        );
+    }
+    for (name, bad) in [
+        (
+            "report_dependency",
+            json!({"kind": "step", "name": "n", "file": "a"}),
+        ),
+        (
+            "report_dependency",
+            json!({"kind": "tool", "name": "n", "file": "a", "command": "x"}),
+        ),
+        ("report_note", json!({"text": "x".repeat(201), "file": "a"})),
+    ] {
+        assert!(matches!(
+            parse_report(name, &bad),
+            Err(ContractError::Invalid(_))
+        ));
+    }
+    assert!(matches!(
+        parse_report("report_step", &json!({})),
+        Err(ContractError::UnknownTool(_))
+    ));
+    for name in REPORT_TOOLS {
+        let (description, args) = report_tool(name);
+        assert!(!description.is_empty());
+        assert_eq!(args["type"], "object", "{name}");
     }
 }

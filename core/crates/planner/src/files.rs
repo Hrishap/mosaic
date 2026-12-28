@@ -111,15 +111,31 @@ pub(crate) fn read_resolved(s: &Scope, file: &Path) -> Result<Read, Refusal> {
     Ok(Read::new(content, source(s, file)))
 }
 
-pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<Read, Refusal> {
-    let query = query.to_lowercase();
-    let (mut content, mut sources, mut ends) = (String::new(), Vec::new(), Vec::new());
-    let (mut skipped, mut cut) = (0, false);
+/// What [`walk`] could not give its visitor.
+pub(crate) struct Walked {
+    /// Too large, not text or unreadable.
+    pub(crate) skipped: usize,
+    /// Entries still waiting when the deadline passed.
+    pub(crate) left: usize,
+}
+
+/// Gives `visit` the name and text of every file that may be read, in order,
+/// until it returns false. Folders named in `skip` are not entered.
+pub(crate) fn walk(
+    s: &Scope,
+    deadline: Instant,
+    skip: &[&str],
+    visit: &mut dyn FnMut(&str, &str) -> bool,
+) -> Walked {
+    let mut walked = Walked {
+        skipped: 0,
+        left: 0,
+    };
     // Popped from the end, so children go on in reverse to be read in order.
     let mut todo: Vec<(PathBuf, bool)> = vec![(s.dir().to_path_buf(), true)];
-    'walk: while let Some((path, is_dir)) = todo.pop() {
+    while let Some((path, is_dir)) = todo.pop() {
         if Instant::now() >= deadline {
-            cut = true;
+            walked.left = todo.len() + 1;
             break;
         }
         // Excluded or gone: not searched, and not told apart.
@@ -127,13 +143,17 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
             continue;
         }
         if is_dir {
+            let named = path.file_name();
+            if path != s.dir() && named.is_some_and(|n| skip.iter().any(|k| n == *k)) {
+                continue;
+            }
             match entries(&path) {
                 Ok(list) => todo.extend(
                     list.into_iter()
                         .rev()
                         .map(|(name, is_dir)| (path.join(name), is_dir)),
                 ),
-                Err(_) => skipped += 1,
+                Err(_) => walked.skipped += 1,
             }
             continue;
         }
@@ -142,15 +162,26 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
             continue;
         }
         let Ok((Some(body), false)) = text(&path, SEARCH_FILE_CAP) else {
-            skipped += 1;
+            walked.skipped += 1;
             continue;
         };
         // A PDF in plain ASCII reads as text; its syntax is not searched.
         if body.starts_with("%PDF-") {
-            skipped += 1;
+            walked.skipped += 1;
             continue;
         }
-        let name = source(s, &path);
+        if !visit(&source(s, &path), &body) {
+            break;
+        }
+    }
+    walked
+}
+
+pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<Read, Refusal> {
+    let query = query.to_lowercase();
+    let (mut content, mut sources, mut ends) = (String::new(), Vec::<String>::new(), Vec::new());
+    let mut full = false;
+    let walked = walk(s, deadline, &[], &mut |name, body| {
         for (i, line) in body.lines().enumerate() {
             if !line.to_lowercase().contains(&query) {
                 continue;
@@ -158,18 +189,20 @@ pub(crate) fn search_text(s: &Scope, query: &str, deadline: Instant) -> Result<R
             let prefix = format!("{name}:{}:", i + 1);
             let found = format!("{prefix} {line}\n");
             let room = CAP - content.len();
-            if sources.last() != Some(&name) && prefix.len() <= room {
-                sources.push(name.clone());
+            if sources.last().is_none_or(|last| last != name) && prefix.len() <= room {
+                sources.push(name.to_string());
                 ends.push(content.len() + prefix.len());
             }
             if found.len() > room {
                 content.push_str(&found[..found.floor_char_boundary(room)]);
-                cut = true;
-                break 'walk;
+                full = true;
+                return false;
             }
             content.push_str(&found);
         }
-    }
+        true
+    });
+    let (skipped, cut) = (walked.skipped, full || walked.left > 0);
     if !content.is_empty() && !content.ends_with('\n') {
         content.push('\n');
     }

@@ -147,7 +147,7 @@ and [Ollama](https://ollama.com) on this machine, with cloud models off:
 
 `--model` and `--server` (loopback only, default `127.0.0.1:11434`) change them.
 
-Never read: `.env`, `.env.*`, `id_*`, `*.pem`, `*.key`, `.ssh`, `.gnupg`,
+Never read: `.env`, `.env.*`, `.envrc`, `id_*`, `*.pem`, `*.key`, `.ssh`, `.gnupg`,
 `.aws`, `*.kdbx`, `.netrc`, `node_modules`, `.git`, virtual environments,
 hard-linked files, and MOSAIC's ledger and grants file.
 
@@ -160,7 +160,7 @@ readable too, even outside `DIR`.
   Answers about large files see only part of them.
 - Names and commit messages are not filtered for secrets.
 - A secret copied into an ordinary file is readable.
-- Files such as `.git-credentials`, `.npmrc`, `.pypirc`, `.envrc` and
+- Files such as `.git-credentials`, `.npmrc`, `.pypirc` and
   `prod.env` are NOT excluded.
 - The target of a link with an excluded name is still readable under its own name.
 - `git log` may still name files of a virtual environment that has been removed.
@@ -227,7 +227,19 @@ of the steps or anything from the project. It needs `read` on `DIR`.
 
 - It reads known files at the top of `DIR` (`package.json`, `Cargo.toml`,
   `go.mod`, version files and the like) and the names in the folders one level
-  down. README, Dockerfile and code are not read.
+  down.
+- A local model (`--model`, `--server`; it needs `ollama serve`) is also given
+  the README, Dockerfile, compose and CI files, matching lines from the whole
+  folder and the files it asks to read. What it finds is listed as
+  `suggested by AI, check this` and can be wrong or incomplete; it never adds a
+  step. A setting that the cited file does not name is left out. A dependency
+  it does not name is listed as such and gets no install line.
+- The search of the whole folder stops after 30 seconds and skips excluded
+  files, files ending in `.env` and folders named `target`, `vendor`, `dist` or
+  `build`.
+- `.env*` values are not given to it, but a password written in a compose
+  file or source would be read by the local model. Without it the rest of the
+  plan still prints.
 - One exception to what is never read: the key names, never the values, of
   `.env`, `.env.example`, `.env.sample` and `.env.template`.
 - Installed tools named by its rules are asked for their version (`sbt` is not),
