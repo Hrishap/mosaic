@@ -369,3 +369,67 @@ fn noisy_word_is_capped() {
     assert!(model.request().contains("zz/queue.py:1: kafka"));
     assert_eq!(found.hidden, 47);
 }
+
+#[test]
+fn a_read_counts_only_once_its_result_is_delivered() {
+    let both = Reply::Tools(
+        [
+            ("read_file", json!({"path": "a.py"})),
+            (
+                "report_dependency",
+                json!({"kind": "system", "name": "redis", "file": "a.py"}),
+            ),
+        ]
+        .map(|(name, args)| ToolRequest {
+            name: name.into(),
+            args,
+        })
+        .into(),
+    );
+    let mut model = fake(vec![both]);
+    let found = run(&[("a.py", "x")], &mut model);
+    assert!(found.items.is_empty());
+    assert_eq!(found.dropped, 1);
+    assert_eq!(found.read, ["a.py"]);
+
+    let mut model = fake(vec![read("a.py")]);
+    model.script.push_back(Err(ModelError::Timeout));
+    assert!(run(&[("a.py", "x")], &mut model).read.is_empty());
+}
+
+#[test]
+fn reports_over_the_total_end_the_calls() {
+    let calls = (0..40)
+        .map(|i| ToolRequest {
+            name: "report_setting".into(),
+            args: json!({"key": format!("K{i}"), "file": "README.md"}),
+        })
+        .collect();
+    let mut model = fake(vec![Reply::Tools(calls)]);
+    let limits = Limits {
+        total: 500,
+        ..Limits::default()
+    };
+    let (found, _) = run_with(&[("README.md", "x")], &mut model, limits);
+    assert_eq!(model.calls, [6]);
+    assert_eq!(found.items.len(), 40);
+    assert_eq!(found.stopped, Some(Stop::Bytes));
+}
+
+#[test]
+fn envrc_is_never_sent() {
+    let mut model = fake(vec![read(".envrc")]);
+    let found = run(&[(".envrc", "export REDIS=MARKER123")], &mut model);
+    assert!(!model.sent().contains("MARKER123"));
+    assert!(found.read.is_empty());
+}
+
+#[test]
+fn preload_name_linked_to_env_is_not_sent() {
+    let (_tmp, scope) = folder(&[(".env", "redis=MARKER123")]);
+    std::os::unix::fs::symlink(".env", scope.dir().join("README.md")).unwrap();
+    let mut model = fake(vec![read("README.md")]);
+    let found = scan(&mut model, &scope, &Limits::default(), &mut |_| {});
+    assert!(!model.sent().contains("MARKER123"));
+    assert!(found.read.is_empty());
+}

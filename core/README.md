@@ -147,7 +147,7 @@ and [Ollama](https://ollama.com) on this machine, with cloud models off:
 
 `--model` and `--server` (loopback only, default `127.0.0.1:11434`) change them.
 
-Never read: `.env`, `.env.*`, `id_*`, `*.pem`, `*.key`, `.ssh`, `.gnupg`,
+Never read: `.env`, `.env.*`, `.envrc`, `id_*`, `*.pem`, `*.key`, `.ssh`, `.gnupg`,
 `.aws`, `*.kdbx`, `.netrc`, `node_modules`, `.git`, virtual environments,
 hard-linked files, and MOSAIC's ledger and grants file.
 
@@ -160,7 +160,7 @@ readable too, even outside `DIR`.
   Answers about large files see only part of them.
 - Names and commit messages are not filtered for secrets.
 - A secret copied into an ordinary file is readable.
-- Files such as `.git-credentials`, `.npmrc`, `.pypirc`, `.envrc` and
+- Files such as `.git-credentials`, `.npmrc`, `.pypirc` and
   `prod.env` are NOT excluded.
 - The target of a link with an excluded name is still readable under its own name.
 - `git log` may still name files of a virtual environment that has been removed.

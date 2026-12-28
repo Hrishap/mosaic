@@ -164,6 +164,8 @@ pub fn scan(
         .collect();
     let mut messages = vec![Message::System(SYSTEM.into()), Message::User(request)];
     let (mut rounds, mut replied) = (0, false);
+    // Files in results the model has not been sent yet.
+    let mut pending: Vec<String> = Vec::new();
     loop {
         if out.stopped.is_none() {
             if rounds == limits.rounds {
@@ -183,18 +185,19 @@ pub fn scan(
             break;
         }
         let offered: &[ToolDef] = if last { &reports } else { &tools };
-        let calls = match model.next(&messages, offered, left) {
-            Ok(Reply::Tools(calls)) => calls,
-            Ok(Reply::Text(_)) => {
-                replied = true;
-                break;
-            }
+        let reply = match model.next(&messages, offered, left) {
+            Ok(reply) => reply,
             Err(e) => {
                 out.failed = Some(e);
                 break;
             }
         };
         replied = true;
+        pending.drain(..).for_each(|file| out.saw(file));
+        let calls = match reply {
+            Reply::Tools(calls) => calls,
+            Reply::Text(_) => break,
+        };
         rounds += 1;
         let (mut reading, mut reporting) = (0, 0);
         let calls: Vec<ToolRequest> = calls
@@ -219,6 +222,8 @@ pub fn scan(
             text: String::new(),
             calls: calls.iter().map(repeated).collect(),
         });
+        // The reports overfilled the context: no more model calls.
+        let mut full = false;
         for call in &calls {
             if out.stopped.is_none() {
                 if used >= limits.total {
@@ -231,6 +236,10 @@ pub fn scan(
                 let content = out.report(call);
                 let sent = repeated(call);
                 used += sent.name.len() + sent.args.to_string().len() + content.len();
+                if used > limits.total {
+                    full = true;
+                    out.stopped.get_or_insert(Stop::Bytes);
+                }
                 content
             } else if out.stopped.is_some() {
                 "not read: a limit was reached".into()
@@ -251,7 +260,7 @@ pub fn scan(
                 used += read.content.len();
                 // A listed folder is not a file the model was shown.
                 if call.name != "list_folder" {
-                    read.sources.into_iter().for_each(|s| out.saw(s));
+                    pending.extend(read.sources);
                 }
                 read.content
             };
@@ -259,6 +268,9 @@ pub fn scan(
                 name: short(&call.name),
                 content,
             });
+        }
+        if full {
+            break;
         }
     }
     if !replied {
@@ -330,31 +342,7 @@ fn digest(
     let (mut scanned, mut hidden) = (0, 0);
     let walked = files::walk(scope, deadline, &BUILT, &mut |name, body| {
         scanned += 1;
-        let mut claimed = [false; SIGNALS.len()];
-        let mut place = 0;
-        for (i, line) in body.lines().enumerate() {
-            let lower = line.to_lowercase();
-            let (mut matched, mut kept) = (false, false);
-            for (signal, (words, cap)) in SIGNALS.iter().enumerate() {
-                if !words.iter().any(|w| lower.contains(w)) {
-                    continue;
-                }
-                matched = true;
-                if !claimed[signal] && named[signal] < *cap {
-                    claimed[signal] = true;
-                    named[signal] += 1;
-                }
-                kept |= claimed[signal];
-            }
-            if kept {
-                let text: String = line.trim().chars().take(LINE).collect();
-                let line = format!("{name}:{}: {text}\n", i + 1);
-                lines.push((place, name.to_string(), line));
-                place += 1;
-            } else if matched {
-                hidden += 1;
-            }
-        }
+        hidden += matching(name, body, &mut named, &mut lines);
         true
     });
     out.scanned = scanned;
@@ -379,4 +367,64 @@ fn digest(
         out.saw(name);
     }
     out.hidden = hidden;
+}
+
+/// Adds `body`'s lines that carry a signal to `lines`; returns how many
+/// matching lines were left out.
+fn matching(
+    name: &str,
+    body: &str,
+    named: &mut [usize; SIGNALS.len()],
+    lines: &mut Vec<(usize, String, String)>,
+) -> usize {
+    let mut claimed = [false; SIGNALS.len()];
+    // No more of one file than the whole digest holds is kept.
+    let (mut place, mut hidden, mut bytes) = (0, 0, 0);
+    for (i, line) in body.lines().enumerate() {
+        let lower = line.to_lowercase();
+        let (mut matched, mut kept) = (false, false);
+        for (signal, (words, cap)) in SIGNALS.iter().enumerate() {
+            if !words.iter().any(|w| lower.contains(w)) {
+                continue;
+            }
+            matched = true;
+            if bytes >= DIGEST {
+                break;
+            }
+            if !claimed[signal] && named[signal] < *cap {
+                claimed[signal] = true;
+                named[signal] += 1;
+            }
+            kept |= claimed[signal];
+        }
+        if kept {
+            let text: String = line.trim().chars().take(LINE).collect();
+            let line = format!("{name}:{}: {text}\n", i + 1);
+            bytes += line.len();
+            if bytes > DIGEST {
+                hidden += 1;
+                continue;
+            }
+            lines.push((place, name.to_string(), line));
+            place += 1;
+        } else if matched {
+            hidden += 1;
+        }
+    }
+    hidden
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_file_keeps_no_more_than_the_digest_holds() {
+        let body = "redis\n".repeat(10_000);
+        let mut lines = Vec::new();
+        let hidden = matching("a", &body, &mut [0; SIGNALS.len()], &mut lines);
+        let bytes: usize = lines.iter().map(|(.., line)| line.len()).sum();
+        assert!(bytes <= DIGEST, "{bytes}");
+        assert_eq!(lines.len() + hidden, 10_000);
+    }
 }

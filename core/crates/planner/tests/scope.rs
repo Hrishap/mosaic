@@ -72,6 +72,7 @@ fn excluded_and_outside_files_are_refused() {
         ".aws/credentials",
         "v.kdbx",
         ".netrc",
+        ".envrc",
         "node_modules/a.js",
         ".git/config",
         ".venv/a",
@@ -134,7 +135,7 @@ fn names_are_matched_ignoring_case() {
     for name in ["ID_ED25519", "A.PEM", ".Ssh/x", "Node_Modules", "a/.GIT"] {
         assert!(excluded(Path::new(name)), "{name}");
     }
-    for name in ["env", ".envrc", "identity", "key", "a/b.txt", "../a", "."] {
+    for name in ["env", "envrc", "identity", "key", "a/b.txt", "../a", "."] {
         assert!(!excluded(Path::new(name)), "{name}");
     }
 }
