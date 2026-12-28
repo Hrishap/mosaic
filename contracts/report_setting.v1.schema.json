@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "report_setting v1",
+  "description": "Report a setting or environment variable the project needs.",
+  "type": "object",
+  "properties": {
+    "tool": { "const": "report_setting" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 128, "description": "The name of the setting, without its value." },
+        "file": { "type": "string", "minLength": 1, "maxLength": 512, "description": "The file that says so, relative to the working folder." }
+      },
+      "required": ["key", "file"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}
