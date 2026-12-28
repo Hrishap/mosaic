@@ -5,7 +5,7 @@ use crate::{ask, Outcome};
 use mosaic_broker::escape;
 use mosaic_contracts::{Kind, Report};
 use mosaic_model::Ollama;
-use mosaic_planner::findings::{scan, Findings};
+use mosaic_planner::findings::{scan, Findings, BUILT};
 use mosaic_planner::setup::{alias, detect, is_key, known, plain_version, SetupPlan};
 use mosaic_planner::{Limits, Stop};
 use std::fs;
@@ -189,7 +189,10 @@ fn suggested(
         .iter()
         .find(|(tool, _)| !matches!(installed(tool, dirs, dir), Installed::Missing));
     for item in &found.items {
-        let file = &item.file;
+        let mut file = item.file.clone();
+        if !item.named {
+            file.push_str(", which does not name it");
+        }
         let line = match &item.report {
             Report::Dependency {
                 kind,
@@ -197,6 +200,7 @@ fn suggested(
                 version,
                 ..
             } => {
+                let name = &one_line(name);
                 let lower = name.to_lowercase();
                 if plan.tools.iter().any(|t| t.name == alias(&lower)) {
                     continue;
@@ -212,7 +216,7 @@ fn suggested(
                 };
                 needs.push(format!("  {what:<18} {kind_name}, {MARK}  ({file})"));
                 match install {
-                    Some((_, words)) if *kind == Kind::System && is_package(name) => {
+                    Some((_, words)) if item.named && *kind == Kind::System && is_package(name) => {
                         format!("sudo {words} {name}")
                     }
                     _ => continue,
@@ -220,16 +224,29 @@ fn suggested(
             }
             Report::Setting { key, .. } => {
                 if !is_key(key)
+                    // Every shell has these.
+                    || ["HOME", "PATH"].contains(&key.as_str())
                     || plan.env_keys.contains(key)
                     || plan.settings.iter().any(|s| s.key == *key)
                 {
                     continue;
                 }
-                format!("Set in .env: {key}")
+                format!("{}: {key}", env_action(plan))
             }
-            Report::Note { text, .. } => format!("AI note: {text}"),
+            Report::Note { text, .. } => format!("AI note: {}", one_line(text)),
         };
         for_you.push(format!("  {line}, {MARK}  ({file})"));
+    }
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn env_action(plan: &SetupPlan) -> &'static str {
+    match plan.env_partial {
+        true => "Check in .env (could not be fully read)",
+        false => "Set in .env",
     }
 }
 
@@ -259,16 +276,22 @@ fn not_checked(found: &Findings) -> Vec<String> {
                 given.push_str("no files");
             }
             notes.push(format!(
-                "The local model was given: {given}; other files were not read"
+                "The local model was given all or part of: {given}; other files were not read"
             ));
             notes.push("AI findings can miss things".into());
         }
     }
+    if used && found.items.is_empty() && found.dropped == 0 {
+        notes.push("It reported nothing".into());
+    }
     if used {
         let s = |n| if n == 1 { " was" } else { "s were" };
+        let at_least = if found.cut { "at least " } else { "" };
+        let skipped = BUILT.join(", ");
         notes.push(format!(
-            "{} file{} searched for settings and services; {} could not be, \
-             and {} matching line{} not shown to the model",
+            "{} file{} searched for settings and services; {at_least}{} could not be, \
+             and {} matching line{} not shown to the model; excluded files and folders \
+             named {skipped} were not searched",
             found.scanned,
             s(found.scanned),
             found.unscanned,
@@ -286,7 +309,8 @@ fn not_checked(found: &Findings) -> Vec<String> {
     }
     if found.dropped > 0 {
         notes.push(format!(
-            "{} AI suggestion(s) named a file that was not read, and were left out",
+            "{} AI suggestion(s) were left out: they named a file that was not read, or a \
+             setting that the file does not name",
             found.dropped
         ));
     }
@@ -352,10 +376,7 @@ fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
     for group in unset.chunk_by(|a, b| a.source == b.source) {
         let keys: Vec<&str> = group.iter().map(|s| s.key.as_str()).collect();
         let source = group[0].source;
-        let what = match plan.env_partial {
-            true => "Check in .env (could not be fully read)",
-            false => "Set in .env",
-        };
+        let what = env_action(plan);
         for_you.push(format!("  {what}: {}  ({source})", keys.join(", ")));
     }
     for start in &plan.start {
@@ -396,6 +417,29 @@ fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limits_dropped_items_and_long_lists_are_worded() {
+        let found = Findings {
+            read: (0..12).map(|i| format!("f{i}")).collect(),
+            stopped: Some(Stop::Bytes),
+            dropped: 2,
+            unscanned: 3,
+            cut: true,
+            ..Findings::default()
+        };
+        let notes = not_checked(&found).join("\n");
+        for part in [
+            "f9 and 2 more;",
+            "at least 3 could not be",
+            "folders named target, vendor, dist, build were not searched",
+            "reached its size limit",
+            "2 AI suggestion(s) were left out",
+        ] {
+            assert!(notes.contains(part), "{part}: {notes}");
+        }
+        assert!(!notes.contains("It reported nothing"), "{notes}");
+    }
 
     // The time limit is fixed, so the command line cannot reach this.
     #[test]

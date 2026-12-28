@@ -10,6 +10,8 @@ use std::fs;
 use std::time::Duration;
 use tempfile::TempDir;
 
+const SEARCHING: &str = "searching the folder for settings and services";
+
 /// Plays back a script; when it runs out, says `done`.
 #[derive(Default)]
 struct Fake {
@@ -131,7 +133,7 @@ fn redis_in_readme() {
     assert_eq!(found.read, ["README.md"]);
     assert!(model.request().contains("Needs Redis running."));
     assert_eq!(model.calls, [6, 6]);
-    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(lines, [SEARCHING]);
 }
 
 #[test]
@@ -190,7 +192,7 @@ fn redis_in_code() {
     );
     assert_eq!(found.items.len(), 1);
     assert_eq!(found.read, ["src/app.py"]);
-    assert_eq!(lines, ["read read_file src/app.py"]);
+    assert_eq!(lines, [SEARCHING, "read read_file src/app.py"]);
 }
 
 #[test]
@@ -229,10 +231,10 @@ fn other_tools_are_refused() {
     let (_, lines) = run_with(&[], &mut model, Limits::default());
     assert!(model.sent().contains("no such tool"));
     assert!(
-        lines.iter().all(|l| l.starts_with("refused: ")),
+        lines[1..].iter().all(|l| l.starts_with("refused: ")),
         "{lines:?}"
     );
-    assert_eq!(lines.len(), 2);
+    assert_eq!(lines.len(), 3);
 }
 
 #[test]
@@ -281,7 +283,8 @@ fn at_most_fifty_items() {
         })
         .collect();
     let mut model = fake(vec![Reply::Tools(calls)]);
-    assert_eq!(run(&[("README.md", "x")], &mut model).items.len(), 50);
+    let keys: String = (0..60).map(|i| format!("K{i} ")).collect();
+    assert_eq!(run(&[("README.md", &keys)], &mut model).items.len(), 50);
 }
 
 #[test]
@@ -410,7 +413,8 @@ fn reports_over_the_total_end_the_calls() {
         total: 500,
         ..Limits::default()
     };
-    let (found, _) = run_with(&[("README.md", "x")], &mut model, limits);
+    let keys: String = (0..40).map(|i| format!("K{i} ")).collect();
+    let (found, _) = run_with(&[("README.md", &keys)], &mut model, limits);
     assert_eq!(model.calls, [6]);
     assert_eq!(found.items.len(), 40);
     assert_eq!(found.stopped, Some(Stop::Bytes));
@@ -432,4 +436,54 @@ fn preload_name_linked_to_env_is_not_sent() {
     let found = scan(&mut model, &scope, &Limits::default(), &mut |_| {});
     assert!(!model.sent().contains("MARKER123"));
     assert!(found.read.is_empty());
+}
+
+fn setting(key: &str, file: &str) -> Reply {
+    call("report_setting", json!({"key": key, "file": file}))
+}
+
+#[test]
+fn a_setting_its_file_does_not_name_is_dropped() {
+    let mut model = fake(vec![
+        setting("API_KEY", "README.md"),
+        setting("PORT", "README.md"),
+    ]);
+    let found = run(&[("README.md", "set port")], &mut model);
+    assert_eq!((found.items.len(), found.dropped), (1, 1));
+}
+
+#[test]
+fn one_name_of_two_kinds_is_two_items() {
+    let library = call(
+        "report_dependency",
+        json!({"kind": "library", "name": "redis", "file": "README.md"}),
+    );
+    let mut model = fake(vec![library, system("redis", "README.md")]);
+    assert_eq!(run(&[("README.md", "redis")], &mut model).items.len(), 2);
+}
+
+#[test]
+fn env_suffixed_files_are_not_searched() {
+    let mut model = fake(vec![]);
+    run(&[("prod.env", "REDIS=MARKER123")], &mut model);
+    assert!(!model.sent().contains("MARKER123"));
+}
+
+#[test]
+fn the_search_obeys_the_time_limit() {
+    let mut model = fake(vec![]);
+    let limits = Limits {
+        time: Duration::ZERO,
+        ..Limits::default()
+    };
+    let (found, _) = run_with(&[("a.py", "redis")], &mut model, limits);
+    assert_eq!(found.scanned, 0);
+    assert!(found.unscanned > 0 && found.cut);
+}
+
+#[test]
+fn clients_of_a_server_are_asked_about() {
+    let mut model = fake(vec![]);
+    run(&[], &mut model);
+    assert!(model.sent().contains("also needs that server"));
 }

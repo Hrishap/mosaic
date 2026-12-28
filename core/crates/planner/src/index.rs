@@ -530,12 +530,12 @@ fn current(
     }
 }
 
-/// Before version 1, a PDF in plain ASCII was stored as its raw bytes: all
-/// text is erased, to be read again.
+/// Before version 1, a PDF in plain ASCII was stored as its raw bytes, and
+/// before version 2 `.envrc` was indexed: all text is erased, to be read again.
 fn upgrade(db: &Connection) -> Result<(), IndexError> {
     let old = |db: &Connection| {
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
-            .map(|v| v < 1)
+            .map(|v| v < 2)
     };
     if !old(db)? {
         return Ok(());
@@ -545,7 +545,7 @@ fn upgrade(db: &Connection) -> Result<(), IndexError> {
     if !old(&tx)? {
         return Ok(());
     }
-    tx.execute_batch("DELETE FROM docs; DELETE FROM files; PRAGMA user_version = 1;")?;
+    tx.execute_batch("DELETE FROM docs; DELETE FROM files; PRAGMA user_version = 2;")?;
     finish(db, tx, true)
 }
 

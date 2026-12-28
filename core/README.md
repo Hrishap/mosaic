@@ -232,7 +232,12 @@ of the steps or anything from the project. It needs `read` on `DIR`.
   the README, Dockerfile, compose and CI files, matching lines from the whole
   folder and the files it asks to read. What it finds is listed as
   `suggested by AI, check this` and can be wrong or incomplete; it never adds a
-  step. `.env*` values are not given to it, but a password written in a compose
+  step. A setting that the cited file does not name is left out. A dependency
+  it does not name is listed as such and gets no install line.
+- The search of the whole folder stops after 30 seconds and skips excluded
+  files, files ending in `.env` and folders named `target`, `vendor`, `dist` or
+  `build`.
+- `.env*` values are not given to it, but a password written in a compose
   file or source would be read by the local model. Without it the rest of the
   plan still prints.
 - One exception to what is never read: the key names, never the values, of

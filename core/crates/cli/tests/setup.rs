@@ -402,7 +402,10 @@ fn ai_suggestion_is_marked() {
     assert!(install.contains("suggested by AI, check this"), "{out}");
     assert!(install.ends_with("(README.md)"), "{out}");
     assert!(steps(&out).is_empty(), "{out}");
-    line(&out, "The local model was given: README.md; other files");
+    line(
+        &out,
+        "The local model was given all or part of: README.md; other files",
+    );
     line(&out, "AI findings can miss things");
     line(
         &out,
@@ -452,7 +455,7 @@ fn known_setting_not_repeated() {
 #[test]
 fn a_name_that_means_something_else_to_apt_gets_no_line() {
     let f = fixture(true);
-    put(&f, &[("README.md", "Needs things.")]);
+    put(&f, &[("README.md", "Needs ufw- x.rpm x.deb g++.")]);
     fake(&f.bin, "apt-get", "exit 1");
     let out = reported(&f, &["ufw-", "x.rpm", "x.deb", "g++"].map(system));
     assert_eq!(out.matches("sudo").count(), 1, "{out}");
@@ -493,4 +496,48 @@ fn a_model_that_stops_midway_says_so() {
     assert!(stopped.ends_with("its findings are incomplete"), "{out}");
     line(&out, "1 file was searched");
     assert!(!out.contains("AI findings can miss"), "{out}");
+}
+
+#[test]
+fn a_name_the_file_lacks_gets_no_install_line() {
+    let f = fixture(true);
+    put(&f, &[("README.md", "Needs things.")]);
+    fake(&f.bin, "apt-get", "exit 1");
+    let out = reported(&f, &[system("redis")]);
+    assert!(
+        line(&out, "redis").ends_with("(README.md, which does not name it)"),
+        "{out}"
+    );
+    assert!(!out.contains("sudo"), "{out}");
+}
+
+#[test]
+fn ai_settings_are_filtered_and_hedged() {
+    let f = fixture(true);
+    put(
+        &f,
+        &[
+            (".env", "junk\n"),
+            ("README.md", "Set HOME, PATH and TOKEN. Do   the\nthing."),
+        ],
+    );
+    let setting = |key| ("report_setting", json!({"key": key, "file": "README.md"}));
+    let note = (
+        "report_note",
+        json!({"text": "Do   the\nthing.", "file": "README.md"}),
+    );
+    let out = reported(
+        &f,
+        &[setting("HOME"), setting("PATH"), setting("TOKEN"), note],
+    );
+    line(&out, "Check in .env (could not be fully read): TOKEN,");
+    assert!(!out.contains("HOME") && !out.contains("PATH,"), "{out}");
+    line(&out, "AI note: Do the thing.,");
+}
+
+#[test]
+fn a_silent_model_reported_nothing() {
+    let f = fixture(true);
+    let out = reported(&f, &[]);
+    line(&out, "It reported nothing");
 }
