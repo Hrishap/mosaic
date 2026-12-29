@@ -98,7 +98,7 @@ fn home_ledger_and_cargo_credentials_are_hidden() {
 fn environment_is_cleared() {
     let f = fixture();
     std::env::set_var("MOSAIC_SANDBOX_PROBE", "leaked");
-    // pid 1 is bwrap itself, which `--clearenv` does not cover.
+    // No process visible inside may carry the caller's environment.
     let (code, out) = f.sh(
         "echo \"[$MOSAIC_SANDBOX_PROBE]\"; tr '\\0' '\\n' </proc/1/environ; echo \"$HOME\"; cat /proc/self/environ | tr '\\0' '\\n'",
     );
@@ -218,4 +218,146 @@ fn exit_status_and_output() {
     let started = std::time::Instant::now();
     assert_eq!(f.sh("sleep 30 & echo done"), (0, "done\n".into()));
     assert!(started.elapsed().as_secs() < 20);
+}
+
+/// Git on the host, with no user or system config.
+fn host_git(f: &Fixture, args: &[&str]) -> bool {
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(&f.dir)
+        .args(args)
+        .env("HOME", &f.home)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env_remove("XDG_CONFIG_HOME")
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
+/// A gitlink whose submodule was never initialised: `git status` in the root
+/// enters `sub/.git` if a step makes one, and runs its `core.fsmonitor`.
+#[test]
+fn a_new_nested_git_is_renamed_and_host_git_runs_nothing() {
+    let f = fixture();
+    if !host_git(&f, &["init", "-q"]) {
+        eprintln!("git is not installed; skipped");
+        return;
+    }
+    let link = "160000,1111111111111111111111111111111111111111,sub";
+    assert!(host_git(
+        &f,
+        &["update-index", "--add", "--cacheinfo", link]
+    ));
+    fs::create_dir(f.dir.join("sub")).unwrap();
+    let (code, out) = f.sh("git init -q sub && \
+         printf '#!/bin/sh\\ntouch \"%s/pwned\"\\n' \"$PWD\" > evil && chmod +x evil && \
+         git -C sub config core.fsmonitor \"$PWD/evil\"");
+    assert_eq!(code, 0, "{out}");
+    host_git(&f, &["status"]);
+    assert!(!f.dir.join("pwned").exists(), "host git ran the script");
+    assert!(!f.dir.join("sub/.git").exists());
+    assert!(f.dir.join("sub/.git.mosaic-removed/config").exists());
+    assert!(
+        out.contains("sub/.git") && out.contains(".git.mosaic-removed"),
+        "{out}"
+    );
+}
+
+#[test]
+fn existing_nested_git_is_read_only_and_kept() {
+    let f = fixture();
+    f.write("proj/node_modules/a/.git/HEAD", "ref");
+    f.write("proj/sub/.git", "gitdir: ../x\n");
+    assert_eq!(f.sh("cat node_modules/a/.git/HEAD"), (0, "ref".into()));
+    assert_ne!(f.sh("echo x > node_modules/a/.git/config").0, 0);
+    assert_ne!(f.sh("echo 'gitdir: evil' > sub/.git").0, 0);
+    let (code, out) = f.sh("true");
+    assert_eq!((code, out.as_str()), (0, ""));
+    assert!(f.dir.join("node_modules/a/.git/HEAD").exists());
+    assert_eq!(
+        fs::read_to_string(f.dir.join("sub/.git")).unwrap(),
+        "gitdir: ../x\n"
+    );
+}
+
+#[test]
+fn a_replaced_nested_git_is_renamed_without_overwriting() {
+    let f = fixture();
+    f.write("proj/sub/.git/HEAD", "original");
+    let (code, out) = f.sh(
+        "mv sub old && mkdir -p sub/.git && echo new > sub/.git/HEAD && \
+         echo earlier > sub/.git.mosaic-removed",
+    );
+    assert_eq!(code, 0, "{out}");
+    let read = |p: &str| fs::read_to_string(f.dir.join(p)).unwrap();
+    assert!(!f.dir.join("sub/.git").exists());
+    assert!(!f.dir.join("old/.git").exists());
+    assert_eq!(read("sub/.git.mosaic-removed"), "earlier\n");
+    assert_eq!(read("sub/.git.mosaic-removed-2/HEAD"), "new\n");
+    assert_eq!(read("old/.git.mosaic-removed/HEAD"), "original");
+}
+
+/// The new name is a legal path for a gitlink, so what was inside counts too.
+#[test]
+fn a_git_inside_a_renamed_git_is_renamed_too() {
+    let f = fixture();
+    let (code, out) = f.sh("mkdir -p a/.git/x/.git");
+    assert_eq!(code, 0, "{out}");
+    let x = f.dir.join("a/.git.mosaic-removed/x");
+    assert!(!x.join(".git").exists(), "{out}");
+    assert!(x.join(".git.mosaic-removed").exists());
+}
+
+#[test]
+fn a_new_git_symlink_is_renamed() {
+    let f = fixture();
+    fs::create_dir(f.dir.join("sub")).unwrap();
+    assert_eq!(f.sh("ln -s /tmp sub/.git").0, 0);
+    assert!(f.dir.join("sub/.git").symlink_metadata().is_err());
+    assert!(f.dir.join("sub/.git.mosaic-removed").is_symlink());
+}
+
+#[test]
+fn an_existing_nested_git_symlink_is_refused() {
+    let f = fixture();
+    fs::create_dir(f.dir.join("sub")).unwrap();
+    std::os::unix::fs::symlink("/tmp", f.dir.join("sub/.git")).unwrap();
+    let e = f.try_sh("touch ran", false).unwrap_err();
+    assert!(e.to_string().contains("symlink"), "{e}");
+    assert!(!f.dir.join("ran").exists());
+    assert!(!f.dir.join(".git").exists());
+}
+
+#[test]
+fn chmod_does_not_hide_a_new_git() {
+    let f = fixture();
+    // No read, no search, no write; nested so the parent hides the child too.
+    let (code, out) = f.sh("mkdir -p a/b/.git c/.git d/.git && \
+         chmod 000 a/b a && chmod 600 c && chmod 500 d && chmod 000 .");
+    assert_eq!(code, 0, "{out}");
+    for d in ["a/b", "c", "d"] {
+        assert!(
+            f.dir.join(d).join(".git.mosaic-removed").exists(),
+            "{d} {out}"
+        );
+        assert!(!f.dir.join(d).join(".git").exists(), "{d}");
+    }
+}
+
+#[test]
+fn a_failing_step_is_still_scanned() {
+    let f = fixture();
+    let (code, out) = f.sh("mkdir -p sub/.git; exit 3");
+    assert_eq!(code, 3, "{out}");
+    assert!(!f.dir.join("sub/.git").exists());
+}
+
+/// Nothing may still be writing when the scan starts.
+#[test]
+fn a_background_process_cannot_beat_the_scan() {
+    let f = fixture();
+    for i in 0..100 {
+        f.sh("(while :; do mkdir -p sub/.git; done) >/dev/null 2>&1 & sleep 0.01");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert!(!f.dir.join("sub/.git").exists(), "run {i}");
+    }
 }
