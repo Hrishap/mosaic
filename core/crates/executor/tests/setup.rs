@@ -2,7 +2,7 @@
 //! are touched.
 
 use mosaic_broker::grants::Grants;
-use mosaic_broker::{Approver, Broker};
+use mosaic_broker::{Approver, Broker, Plan, TokenError};
 use mosaic_contracts::ToolCall;
 use mosaic_executor::sandbox::available;
 use mosaic_executor::{ExecError, Executor, PlanReport, StepEnv};
@@ -10,6 +10,8 @@ use mosaic_ledger::{Ledger, Status};
 use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
 use tempfile::TempDir;
 
 struct Fx {
@@ -17,6 +19,7 @@ struct Fx {
     dir: PathBuf,
     db: PathBuf,
     ex: Executor,
+    now: Arc<Mutex<SystemTime>>,
 }
 
 struct Yes;
@@ -27,6 +30,15 @@ impl Approver for Yes {
 }
 
 fn fixture() -> Fx {
+    let now = Arc::new(Mutex::new(SystemTime::now()));
+    let n = now.clone();
+    fixture_at(now, move || *n.lock().unwrap())
+}
+
+fn fixture_at(
+    now: Arc<Mutex<SystemTime>>,
+    clock: impl Fn() -> SystemTime + Send + Sync + 'static,
+) -> Fx {
     available().expect("these tests need bwrap");
     let t = tempfile::tempdir().unwrap();
     let root = t.path().canonicalize().unwrap();
@@ -41,18 +53,25 @@ fn fixture() -> Fx {
     let db = root.join("ledger.db");
     let mut g = Grants::load(&gf).unwrap();
     g.protect(db.clone());
-    let ex = Executor::new(Broker::new(g), Ledger::open(&db).unwrap()).with_steps(StepEnv {
-        cache: root.join("cache"),
-        home: root,
-        path: vec!["/usr/bin".into(), "/bin".into()],
-    });
-    Fx { _t: t, dir, db, ex }
+    let ex = Executor::new(Broker::with_clock(g, clock), Ledger::open(&db).unwrap()).with_steps(
+        StepEnv {
+            cache: root.join("cache"),
+            home: root,
+            path: vec!["/usr/bin".into(), "/bin".into()],
+        },
+    );
+    Fx {
+        _t: t,
+        dir,
+        db,
+        ex,
+        now,
+    }
 }
 
 impl Fx {
-    /// Plan and run one `sh -c` step per script; returns the report, the output
-    /// and the steps announced.
-    fn run(&self, scripts: &[&str]) -> (PlanReport, String, Vec<usize>) {
+    /// One `sh -c` step per script.
+    fn plan(&self, scripts: &[&str]) -> Plan {
         let calls = scripts
             .iter()
             .map(|s| ToolCall::SetupStep {
@@ -61,7 +80,13 @@ impl Fx {
                 network: false,
             })
             .collect();
-        let plan = self.ex.broker().plan(calls).unwrap();
+        self.ex.broker().plan(calls).unwrap()
+    }
+
+    /// Plan and run one `sh -c` step per script; returns the report, the output
+    /// and the steps announced.
+    fn run(&self, scripts: &[&str]) -> (PlanReport, String, Vec<usize>) {
+        let plan = self.plan(scripts);
         let mut out = Vec::new();
         let mut started = Vec::new();
         let report = self
@@ -130,4 +155,70 @@ fn output_is_not_stored() {
         row.contains("setup.step") && !row.contains("MARKER"),
         "{row}"
     );
+}
+
+#[test]
+fn a_long_step_does_not_expire_the_rest() {
+    let f = fixture();
+    let plan = f.plan(&["true", "echo 1 > second"]);
+    let report =
+        f.ex.run_plan_with(&plan, &mut Yes, &mut |_| {}, &mut |i| {
+            if i == 1 {
+                *f.now.lock().unwrap() += Duration::from_secs(700);
+            }
+        })
+        .unwrap();
+    assert!(report.failed.is_none(), "{:?}", report.failed);
+    assert_eq!(report.done.len(), 2);
+    assert!(f.dir.join("second").exists());
+}
+
+#[test]
+fn an_approval_expired_at_the_start_runs_nothing() {
+    let start = SystemTime::now();
+    let ticks = Mutex::new(0);
+    // The first reading stamps the approval; every later one is past its life.
+    let f = fixture_at(Arc::new(Mutex::new(start)), move || {
+        let mut n = ticks.lock().unwrap();
+        *n += 1;
+        start + Duration::from_secs(if *n == 1 { 0 } else { 700 })
+    });
+    let (report, _, started) = f.run(&["echo 1 > made"]);
+    assert!(
+        matches!(
+            report.failed,
+            Some((0, ExecError::Token(TokenError::Expired)))
+        ),
+        "{:?}",
+        report.failed
+    );
+    assert!(started.is_empty() && !f.dir.join("made").exists());
+    assert!(f.ex.ledger().list().unwrap().is_empty());
+}
+
+#[test]
+fn without_with_steps_a_step_is_unsupported_and_not_recorded() {
+    let mut f = fixture();
+    let root = f.dir.parent().unwrap().to_path_buf();
+    let grants = Grants::load(&root.join("grants.toml")).unwrap();
+    f.ex = Executor::new(Broker::new(grants), Ledger::open(&f.db).unwrap());
+    let (report, _, _) = f.run(&["echo 1 > made"]);
+    assert!(
+        matches!(
+            report.failed,
+            Some((0, ExecError::Unsupported("setup.step")))
+        ),
+        "{:?}",
+        report.failed
+    );
+    assert!(!f.dir.join("made").exists());
+    assert!(f.ex.ledger().list().unwrap().is_empty());
+}
+
+#[test]
+fn a_failed_step_still_reports_the_renamed_git_folder() {
+    let f = fixture();
+    let (report, out, _) = f.run(&["mkdir -p sub/.git; exit 1"]);
+    assert!(report.failed.is_some());
+    assert!(out.contains("mosaic: the step made"), "{out}");
 }

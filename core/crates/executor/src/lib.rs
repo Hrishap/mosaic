@@ -19,19 +19,19 @@ mod worktree;
 pub use organise::{organise_plan, OrganiseError, PlanReport, Rules};
 pub use undo::UndoReport;
 
+use mosaic_broker::grants::Denied;
+use mosaic_broker::{ApprovedCall, Broker, TokenError};
+use mosaic_contracts::{GroupId, ToolCall};
+use mosaic_ledger::{EntryId, Ledger, Outcome, Status};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+
 /// Where setup steps run; see [`sandbox::Spec`].
 pub struct StepEnv {
     pub cache: PathBuf,
     pub home: PathBuf,
     pub path: Vec<PathBuf>,
 }
-
-use mosaic_broker::grants::Denied;
-use mosaic_broker::{ApprovedCall, Broker, TokenError};
-use mosaic_contracts::ToolCall;
-use mosaic_ledger::{EntryId, Ledger, Outcome, Status};
-use serde_json::{json, Value};
-use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ExecError {
@@ -107,12 +107,17 @@ impl Executor {
     /// }
     /// ```
     pub fn run(&self, a: ApprovedCall) -> Result<EntryId, ExecError> {
-        self.run_with(a, &mut |_| {})
+        let call = self.broker.consume(&a)?;
+        self.execute(call, a.group(), &mut |_| {})
     }
 
-    /// [`Executor::run`], passing a step's output to `out`. It is never stored.
-    fn run_with(&self, a: ApprovedCall, out: &mut dyn FnMut(&[u8])) -> Result<EntryId, ExecError> {
-        let call = self.broker.consume(&a)?;
+    /// A consumed call. A step's output goes to `out` and is never stored.
+    fn execute(
+        &self,
+        call: &ToolCall,
+        group: GroupId,
+        out: &mut dyn FnMut(&[u8]),
+    ) -> Result<EntryId, ExecError> {
         // The world may have changed since approval: same grant check, same paths.
         if self.broker.canonicalise(call)? != *call {
             return Err(ExecError::PathsChanged);
@@ -121,7 +126,7 @@ impl Executor {
         if matches!(call, ToolCall::SetupStep { .. }) && self.steps.is_none() {
             return Err(ExecError::Unsupported("setup.step"));
         }
-        let id = self.ledger.begin(a.group(), call)?;
+        let id = self.ledger.begin(group, call)?;
         // From here the entry is always finished, done or failed.
         let wire = call.to_json();
         let args = &wire["args"];

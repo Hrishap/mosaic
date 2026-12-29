@@ -107,9 +107,21 @@ impl Executor {
             done: Vec::new(),
             failed: None,
         };
-        for (i, call) in self.broker().approve(plan, a)?.into_iter().enumerate() {
+        let approved = self.broker().approve(plan, a)?;
+        // Tokens expire: use them all now, so a long step cannot expire the next.
+        let mut calls = Vec::new();
+        for (i, a) in approved.iter().enumerate() {
+            match self.broker().consume(a) {
+                Ok(call) => calls.push((call, a.group())),
+                Err(e) => {
+                    report.failed = Some((i, e.into()));
+                    return Ok(report);
+                }
+            }
+        }
+        for (i, (call, group)) in calls.into_iter().enumerate() {
             starting(i);
-            match self.run_with(call, out) {
+            match self.execute(call, group, out) {
                 Ok(id) => report.done.push(id),
                 Err(e) => {
                     report.failed = Some((i, e));
