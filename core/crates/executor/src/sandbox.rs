@@ -5,6 +5,7 @@ use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Read};
 use std::os::fd::AsRawFd;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -62,15 +63,64 @@ fn refused(why: &str) -> io::Error {
     io::Error::other(why.to_string())
 }
 
+/// The refusals of [`run`] for the folder itself that can be told without
+/// running or changing anything. `dir` is canonical.
+pub fn check(dir: &Path, cache: &Path) -> io::Result<()> {
+    apart(cache, dir)?;
+    let git = OsStr::new(".git");
+    match dir.join(git).symlink_metadata() {
+        Ok(m) if m.is_symlink() => Err(refused(".git is a symlink; not run")),
+        Ok(m) if !m.is_dir() && !m.is_file() => {
+            Err(refused(".git is not a file or a folder; not run"))
+        }
+        Ok(_) => cased(dir, git),
+        // Any name with a letter shows how the folder compares names.
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            fs::read_dir(dir)?.try_for_each(|e| cased(dir, &e?.file_name()))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// A writable cache inside the project, or the reverse, could be swapped for a
+/// link that the next step would follow out of the sandbox.
+fn apart(cache: &Path, dir: &Path) -> io::Result<()> {
+    if cache.starts_with(dir) || dir.starts_with(cache) {
+        return Err(refused("the cache and the project folder overlap"));
+    }
+    Ok(())
+}
+
+/// Refuses if `name` in `dir` answers to another letter case: the mount that
+/// protects `.git` covers only that exact name.
+fn cased(dir: &Path, name: &OsStr) -> io::Result<()> {
+    let other: Vec<u8> = name
+        .as_bytes()
+        .iter()
+        .map(|b| match b.is_ascii_lowercase() {
+            true => b.to_ascii_uppercase(),
+            false => b.to_ascii_lowercase(),
+        })
+        .collect();
+    if other == name.as_bytes() {
+        return Ok(());
+    }
+    let real = dir.join(name).symlink_metadata()?;
+    if let Ok(m) = dir.join(OsStr::from_bytes(&other)).symlink_metadata() {
+        if id(&m) == id(&real) {
+            return Err(refused(
+                "this folder ignores letter case, so .git cannot be protected; not run",
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Run `spec.argv`, passing stdout and stderr to `out` in the order written.
 pub fn run(spec: &Spec, out: &mut dyn FnMut(&[u8])) -> io::Result<ExitStatus> {
     fs::create_dir_all(spec.cache)?;
-    // A writable cache inside the project, or the reverse, could be swapped
-    // for a link that the next step would follow out of the sandbox.
     let (cache, dir) = (spec.cache.canonicalize()?, spec.dir.canonicalize()?);
-    if cache.starts_with(&dir) || dir.starts_with(&cache) {
-        return Err(refused("the cache and the project folder overlap"));
-    }
+    apart(&cache, &dir)?;
     // Another run removing its empty `.git` would also remove the mount that
     // protects this one.
     let lock = fs::File::open(&dir)?;
@@ -277,15 +327,7 @@ fn sandboxed(
     nested: &[Repo],
     out: &mut dyn FnMut(&[u8]),
 ) -> io::Result<ExitStatus> {
-    // The mount covers `.git` only under that exact name.
-    let real = git.symlink_metadata()?;
-    if let Ok(other) = spec.dir.join(".GIT").symlink_metadata() {
-        if (other.dev(), other.ino()) == (real.dev(), real.ino()) {
-            return Err(refused(
-                "this folder ignores letter case, so .git cannot be protected; not run",
-            ));
-        }
-    }
+    cased(spec.dir, OsStr::new(".git"))?;
 
     let mut c = bwrap();
     c.args([

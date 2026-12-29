@@ -219,11 +219,12 @@ folder.
 
 ## Project setup
 
-    cargo run -p mosaic-cli -- setup [DIR]
+    cargo run -p mosaic-cli -- setup [DIR] [--run]
 
 Prints what the project in `DIR` (default: the current folder) needs, the steps
-that would set it up and what is left for you. It changes nothing and runs none
-of the steps or anything from the project. It needs `read` on `DIR`.
+that would set it up and what is left for you. Without `--run` it changes
+nothing and runs none of the steps or anything from the project. It needs `read`
+on `DIR`.
 
 - It reads known files at the top of `DIR` (`package.json`, `Cargo.toml`,
   `go.mod`, version files and the like) and the names in the folders one level
@@ -248,6 +249,26 @@ of the steps or anything from the project. It needs `read` on `DIR`.
 
 An unquoted base64 value wrapped over lines in an example file can be listed
 as a key.
+
+### Running the steps
+
+With `--run`, the plan is printed, you are asked once, and after `yes` typed at
+a terminal every step runs in order inside a `bwrap` sandbox (package
+`bubblewrap`). The first failure stops the rest. Each step is recorded in the
+history; its output is printed and not stored. A step cannot be undone.
+
+- It needs `modify` on `DIR`, plus `external` for network steps.
+- Only the project and a cache of its own
+  (`~/.cache/mosaic/setup/<hash>`, the steps' `HOME`) are writable; `.git` is
+  read-only and your home folder is hidden. Libraries for cargo and go land in
+  that cache, so a build outside MOSAIC fetches them again.
+- Network steps can send anything in this folder, `.env` included, anywhere.
+- A network step can also reach services on this machine, including the
+  desktop's local sockets, so a hostile one may escape the sandbox.
+- A step can edit hook scripts inside the project that git is configured to run
+  (`core.hooksPath`, husky).
+- Files the steps write run with your rights if you run them yourself later.
+- Only `cargo` steps have been tried for real; the others say `not tested yet`.
 
 ## Setup
 

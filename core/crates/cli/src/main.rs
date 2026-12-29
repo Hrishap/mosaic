@@ -81,9 +81,13 @@ enum Cmd {
     /// Reverse one action or a whole group
     Undo(Target),
     /// Show what a project needs and the steps to set it up. Changes nothing
+    /// without --run
     Setup {
         #[arg(default_value = ".")]
         dir: PathBuf,
+        /// Run the steps in a sandbox, after you type "yes"
+        #[arg(long)]
+        run: bool,
         /// Local Ollama model
         #[arg(long, default_value = "qwen3.5:4b")]
         model: String,
@@ -202,7 +206,12 @@ fn run(cli: Cli) -> Outcome {
         .collect();
     match cli.command {
         Cmd::Grants => show_grants(&grants),
-        Cmd::Setup { dir, model, server } => setup::run(&db, &grants, &dir, server, &model),
+        Cmd::Setup {
+            dir,
+            run,
+            model,
+            server,
+        } => setup::run(&db, &grants, &dir, server, &model, run),
         Cmd::Plan(job) => plan(&db, &grants, job),
         Cmd::Apply(job) => apply(&db, &grants, job, &given),
         Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),

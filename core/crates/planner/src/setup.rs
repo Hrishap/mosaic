@@ -228,7 +228,21 @@ const RULES: &[Rule] = &[
     Rule {
         markers: &["Gemfile"],
         tools: &["ruby", "bundle"],
-        steps: &[(&["bundle", "install"], true)],
+        // Gems go into the project, as nothing else outside it is kept.
+        steps: &[
+            (
+                &[
+                    "bundle",
+                    "config",
+                    "set",
+                    "--local",
+                    "path",
+                    "vendor/bundle",
+                ],
+                false,
+            ),
+            (&["bundle", "install"], true),
+        ],
         ..R
     },
     Rule {
