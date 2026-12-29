@@ -18,6 +18,7 @@ mosaic-model = { version = "0.1.0", path = "../model" }
 mosaic-planner = { version = "0.1.0", path = "../planner" }
 mosaic-workspace = { version = "0.1.0", path = "../workspace" }
 serde_json = "1.0.157"
+sha2 = "0.11.3"
 
 [dev-dependencies]
 tempfile = "3.27.0"

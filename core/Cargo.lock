@@ -742,6 +742,7 @@ dependencies = [
  "mosaic-planner",
  "mosaic-workspace",
  "serde_json",
+ "sha2",
  "tempfile",
 ]
 

@@ -297,9 +297,10 @@ pub fn scan(
                 let content = out.report(scope, call);
                 let sent = repeated(call);
                 used += sent.name.len() + sent.args.to_string().len() + content.len();
-                if used > limits.total {
+                // Not after a read hit the limit: the report-only call still happens.
+                if used > limits.total && out.stopped.is_none() {
                     full = true;
-                    out.stopped.get_or_insert(Stop::Bytes);
+                    out.stopped = Some(Stop::Bytes);
                 }
                 content
             } else if out.stopped.is_some() {

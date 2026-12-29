@@ -1,6 +1,6 @@
 mod common;
 
-use common::{calls, fake as model, says};
+use common::{calls, fake as model, on_terminal, says};
 use serde_json::json;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -65,6 +65,202 @@ fn setup_with(f: &Fx, path: &str, server: &str) -> Output {
         .env("PATH", path)
         .output()
         .unwrap()
+}
+
+/// `mosaic setup --run` through pipes, so nothing can approve it.
+fn run_piped(f: &Fx, dir: &Path, path: &str) -> (bool, String, String) {
+    let o = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .arg("setup")
+        .arg(dir)
+        .args(["--run", "--server", "127.0.0.1:1"])
+        .env("HOME", &f.home)
+        .env("PATH", path)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    let text = |b: Vec<u8>| String::from_utf8(b).unwrap();
+    (o.status.success(), text(o.stdout), text(o.stderr))
+}
+
+fn grant(f: &Fx, modify: &Path) {
+    let text = format!(
+        "[grants]\nread = [{:?}]\nmodify = [{:?}]\nexternal = [{:?}]\n",
+        f.home.to_str().unwrap(),
+        modify.to_str().unwrap(),
+        modify.to_str().unwrap()
+    );
+    fs::write(f.home.join(".config/mosaic/grants.toml"), text).unwrap();
+}
+
+/// Every path below `dir`, following no links.
+fn tree(dir: &Path) -> Vec<PathBuf> {
+    let mut all = Vec::new();
+    for e in fs::read_dir(dir).unwrap() {
+        let e = e.unwrap();
+        all.push(e.path());
+        if e.file_type().unwrap().is_dir() {
+            all.extend(tree(&e.path()));
+        }
+    }
+    all.sort();
+    all
+}
+
+const PATH: &str = "/usr/bin:/bin";
+
+#[test]
+fn run_without_modify_grant_is_refused() {
+    let f = fixture(true);
+    put(&f, &[("Makefile", "all:\n\techo hi\n")]);
+    let (ok, out, err) = run_piped(&f, &f.dir, PATH);
+    assert!(!ok && err.contains("not allowed"), "{out}{err}");
+    assert!(out.contains("Nothing was changed."), "{out}");
+    assert!(!f.home.join(".local/share/mosaic").exists());
+}
+
+#[test]
+fn run_in_home_is_refused() {
+    let f = fixture(true);
+    grant(&f, &f.home);
+    fs::write(f.home.join("Makefile"), "all:\n").unwrap();
+    let (ok, out, err) = run_piped(&f, &f.home, PATH);
+    assert!(!ok && err.contains("protected"), "{out}{err}");
+}
+
+#[test]
+fn run_with_missing_tool_names_it() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    put(&f, &[("Cargo.toml", ""), ("go.mod", "")]);
+    let (ok, out, err) = run_piped(&f, &f.dir, f.bin.to_str().unwrap());
+    assert!(
+        !ok && err.contains("not installed: cargo, go"),
+        "{out}{err}"
+    );
+}
+
+#[test]
+fn run_with_no_steps_says_so() {
+    let f = fixture(true);
+    let (ok, out, err) = run_piped(&f, &f.dir, PATH);
+    assert!(!ok && err.contains("nothing to run"), "{out}{err}");
+}
+
+#[test]
+fn run_through_a_pipe_runs_nothing() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    put(&f, &[("Cargo.toml", "")]);
+    // A toolchain folder, which the sandbox can see.
+    let bin = f.home.join(".cargo/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fake(&bin, "cargo", "echo cargo 1.80.0");
+    let before = tree(&f.home);
+    let (ok, out, err) = run_piped(&f, &f.dir, bin.to_str().unwrap());
+    assert!(
+        !ok && err.contains("approval needs a terminal"),
+        "{out}{err}"
+    );
+    assert!(line(&out, "Steps") == "Steps", "{out}");
+    for limit in [
+        "Network steps can send anything in this folder, the toolchain folders and MOSAIC's \
+         cache for it, .env included, anywhere.",
+        "On WSL or in a virtual machine, any step, even one marked no network, can reach \
+         services on the host.",
+        "can be read by every step and can hold tokens",
+        "Files the steps write run with your rights if you run them yourself later.",
+        "local sockets, so a hostile one may escape the sandbox",
+        "core.hooksPath",
+        ".cache/mosaic/setup/",
+        "Nothing was changed.",
+    ] {
+        assert!(out.contains(limit), "{limit}: {out}");
+    }
+    assert_eq!(tree(&f.home), before);
+}
+
+#[test]
+fn a_tool_the_sandbox_cannot_see_is_said_and_stops_the_run() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    put(&f, &[("Cargo.toml", "")]);
+    fake(&f.bin, "cargo", "echo cargo 9.9.9");
+    let path = f.bin.to_str().unwrap();
+    // Without `--run` it is installed like any other.
+    assert!(line(&out(&f), "cargo").contains("installed: 9.9.9"));
+    let before = tree(&f.home);
+    let hidden = "installed, but not visible in the sandbox";
+    let (ok, out, err) = run_piped(&f, &f.dir, path);
+    assert!(
+        !ok && err.contains(&format!("{hidden}: cargo")),
+        "{out}{err}"
+    );
+    assert!(line(&out, "cargo").contains(hidden), "{out}");
+    assert!(!out.contains("Install cargo"), "{out}");
+    assert!(!err.contains("approval"), "{err}");
+    assert!(out.contains("Nothing was changed."), "{out}");
+    assert_eq!(tree(&f.home), before);
+    // A link out of a folder the sandbox sees is no better.
+    let bin = f.home.join(".cargo/bin");
+    fs::create_dir_all(&bin).unwrap();
+    std::os::unix::fs::symlink(f.bin.join("cargo"), bin.join("cargo")).unwrap();
+    let (_, out, err) = run_piped(&f, &f.dir, bin.to_str().unwrap());
+    assert!(err.contains(&format!("{hidden}: cargo")), "{out}{err}");
+    // The version shown is that of the copy the sandbox runs.
+    fs::remove_file(bin.join("cargo")).unwrap();
+    fake(&bin, "cargo", "echo cargo 1.80.0");
+    let both = format!("{path}:{}", bin.display());
+    let (_, out, err) = run_piped(&f, &f.dir, &both);
+    assert!(line(&out, "cargo").contains("installed: 1.80.0"), "{out}");
+    assert!(err.contains("approval needs a terminal"), "{out}{err}");
+}
+
+/// The sandbox cannot protect `.git` on a case-insensitive folder; a hard link
+/// gives the same shape here.
+#[test]
+fn a_folder_the_sandbox_refuses_is_said_before_the_prompt() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    put(&f, &[("Makefile", "all:\n")]);
+    fs::write(f.dir.join(".git"), "gitdir: /x\n").unwrap();
+    fs::hard_link(f.dir.join(".git"), f.dir.join(".GIT")).unwrap();
+    let (ok, out, err) = run_piped(&f, &f.dir, PATH);
+    assert!(!ok && err.contains("ignores letter case"), "{out}{err}");
+    // And without a `.git`, told from any other name.
+    fs::remove_file(f.dir.join(".git")).unwrap();
+    fs::remove_file(f.dir.join(".GIT")).unwrap();
+    put(&f, &[("notes", "")]);
+    fs::hard_link(f.dir.join("notes"), f.dir.join("NOTES")).unwrap();
+    let (ok, out, err) = run_piped(&f, &f.dir, PATH);
+    assert!(!ok && err.contains("ignores letter case"), "{out}{err}");
+}
+
+#[test]
+fn untested_steps_are_marked() {
+    let f = fixture(true);
+    put(&f, &[("Makefile", "all:\n")]);
+    assert!(line(&out(&f), "1. make").ends_with("not tested yet"));
+    let f = fixture(true);
+    put(&f, &[("Cargo.toml", "")]);
+    let out = out(&f);
+    assert!(!out.contains("not tested yet"), "{out}");
+    line(&out, "Steps (not run; add --run)");
+}
+
+// Only the `requirements.txt` install has been run for real.
+#[test]
+fn python_is_tested_except_the_editable_install() {
+    let f = fixture(true);
+    put(&f, &[("requirements.txt", "")]);
+    let text = out(&f);
+    assert!(!text.contains("not tested yet"), "{text}");
+    let f = fixture(true);
+    put(&f, &[("pyproject.toml", "[project]\nname = \"x\"\n")]);
+    let text = out(&f);
+    assert!(
+        line(&text, "2. .venv/bin/pip").ends_with("not tested yet"),
+        "{text}"
+    );
 }
 
 fn out(f: &Fx) -> String {
@@ -540,4 +736,64 @@ fn a_silent_model_reported_nothing() {
     let f = fixture(true);
     let out = reported(&f, &[]);
     line(&out, "It reported nothing");
+}
+
+/// `mosaic setup --run` on a terminal, typing `yes`.
+fn run_approved(f: &Fx) -> Output {
+    let args = [
+        "setup".as_ref(),
+        f.dir.as_os_str(),
+        "--run".as_ref(),
+        "--server".as_ref(),
+        "127.0.0.1:1".as_ref(),
+    ];
+    on_terminal(&f.home, &args, "", "yes\n")
+}
+
+#[test]
+fn an_approved_run_runs_every_step_and_records_it() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    let make = "all:\n\t@printf 'a\\033b\\r\\nlast' && echo hi > built\n";
+    put(&f, &[("Makefile", make)]);
+    let o = run_approved(&f);
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(o.status.success(), "{out}");
+    // The terminal adds its own `\r`, taken out by the helper.
+    for part in [
+        "Step 1 of 1: make\n  | a\\x1bb\n  | last\n1 of 1 step(s) done.",
+        "network: no",
+    ] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    assert!(!out.contains("Nothing was changed."), "{out}");
+    assert_eq!(fs::read_to_string(f.dir.join("built")).unwrap(), "hi\n");
+    assert!(f.home.join(".cache/mosaic/setup").is_dir());
+    let history = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .arg("history")
+        .env("HOME", &f.home)
+        .output()
+        .unwrap();
+    let history = String::from_utf8(history.stdout).unwrap();
+    assert_eq!(history.lines().count(), 1, "{history}");
+    let entry = format!("done: setup.step make in {}", f.dir.display());
+    assert!(history.contains(&entry), "{history}");
+}
+
+#[test]
+fn the_first_failing_step_stops_the_rest() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    // `python3 -m venv .venv` fails on a file, so pip is never reached.
+    put(&f, &[("requirements.txt", ""), (".venv", "a file")]);
+    let o = run_approved(&f);
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(!o.status.success(), "{out}");
+    assert!(out.contains("0 of 2 step(s) done."), "{out}");
+    assert!(
+        out.contains("step 1 (python3 -m venv .venv) failed: exit 1;"),
+        "{out}"
+    );
+    assert!(out.contains("later steps were not run"), "{out}");
+    assert!(!out.contains("Step 2 of 2"), "{out}");
 }

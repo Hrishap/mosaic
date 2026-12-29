@@ -1,13 +1,17 @@
 //! `mosaic setup`: says what a project needs and how to set it up. Nothing in
-//! it is run; only installed tools are asked for their version.
+//! it is run without `--run`; only installed tools are asked for their version.
 
-use crate::{ask, Outcome};
-use mosaic_broker::escape;
-use mosaic_contracts::{Kind, Report};
+use crate::guard::Guard;
+use crate::{ask, at_terminal, load_grants, open_ledger, under_home, Outcome, Terminal, BUSY};
+use mosaic_broker::{escape, Approver, Broker};
+use mosaic_contracts::{Kind, Report, ToolCall};
+use mosaic_executor::{sandbox, Executor, StepEnv};
 use mosaic_model::Ollama;
 use mosaic_planner::findings::{scan, Findings, BUILT};
-use mosaic_planner::setup::{alias, detect, is_key, known, plain_version, SetupPlan};
+use mosaic_planner::setup::{alias, detect, is_key, known, plain_version, SetupPlan, Step};
 use mosaic_planner::{Limits, Stop};
+use sha2::{Digest, Sha256};
+use std::cell::RefCell;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::net::SocketAddr;
@@ -25,6 +29,25 @@ const OUTPUT: u64 = 4096;
 const MARK: &str = "suggested by AI, check this";
 /// Files named in the line that says what the model was given.
 const NAMED: usize = 10;
+/// Programs whose steps have been run in the sandbox for real.
+const TESTED: &[&str] = &["cargo", "python3", ".venv/bin/pip"];
+/// Said before the approval prompt: what the sandbox does not stop.
+const RUN_LIMITS: [&str; 6] = [
+    "Network steps can send anything in this folder, the toolchain folders and MOSAIC's \
+     cache for it, .env included, anywhere.",
+    "The toolchain folders in your home (such as ~/.nvm) can be read by every step and can \
+     hold tokens.",
+    "On WSL or in a virtual machine, any step, even one marked no network, can reach \
+     services on the host.",
+    "A network step can also reach services on this machine, including the desktop's \
+     local sockets, so a hostile one may escape the sandbox.",
+    "A step can edit hook scripts inside the project that git is configured to run \
+     (core.hooksPath, husky).",
+    "Files the steps write run with your rights if you run them yourself later.",
+];
+/// Output held while waiting for the end of a line.
+const LONGEST: usize = 64 * 1024;
+const HIDDEN: &str = "installed, but not visible in the sandbox";
 /// Package managers, and the words that install with each.
 const MANAGERS: [(&str, &str); 3] = [
     ("apt-get", "apt-get install"),
@@ -50,17 +73,28 @@ pub(crate) fn search_path(avoid: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Looks for `tool` in `dirs`, from `search_path`, and asks it for its version
-/// if the rules name it.
-pub(crate) fn installed(tool: &str, dirs: &[PathBuf], avoid: &Path) -> Installed {
-    let found = dirs.iter().map(|dir| dir.join(tool)).find(|file| {
+/// `tool` in `dirs`; with `sandbox`, the home folder, only where steps see it.
+fn find(tool: &str, dirs: &[PathBuf], avoid: &Path, sandbox: Option<&Path>) -> Option<PathBuf> {
+    dirs.iter().map(|dir| dir.join(tool)).find(|file| {
         // Where links lead counts, so none reaches into the project.
-        let outside = fs::canonicalize(file).is_ok_and(|p| !p.starts_with(avoid));
+        let reached = fs::canonicalize(file).is_ok_and(|p| {
+            !p.starts_with(avoid) && sandbox.is_none_or(|home| sandbox::visible(&p, home))
+        });
         let runs =
             fs::metadata(file).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0);
-        runs && outside
-    });
-    match found {
+        runs && reached
+    })
+}
+
+/// Looks for `tool` as [`find`] does, and asks it for its version if the rules
+/// name it.
+pub(crate) fn installed(
+    tool: &str,
+    dirs: &[PathBuf],
+    avoid: &Path,
+    sandbox: Option<&Path>,
+) -> Installed {
+    match find(tool, dirs, avoid, sandbox) {
         None => Installed::Missing,
         // These may download, or start a build, just to say their version.
         Some(file) if known(tool) && !["sbt", "dart", "flutter"].contains(&tool) => {
@@ -147,7 +181,14 @@ fn version(tool: &str, file: PathBuf, dirs: &[PathBuf]) -> Option<String> {
     Some(from[..to].trim_end_matches('.').to_string())
 }
 
-pub fn run(db: &Path, grants: &Path, dir: &Path, server: SocketAddr, model: &str) -> Outcome {
+pub fn run(
+    db: &Path,
+    grants: &Path,
+    dir: &Path,
+    server: SocketAddr,
+    model: &str,
+    run: bool,
+) -> Outcome {
     let Some((_, scope, _)) = ask::scoped(db, grants, dir)? else {
         return Ok(false);
     };
@@ -159,11 +200,210 @@ pub fn run(db: &Path, grants: &Path, dir: &Path, server: SocketAddr, model: &str
         ..Limits::default()
     };
     let found = scan(&mut model, &scope, &limits, &mut |line| say!("{line}"));
-    for line in render(&plan, &found, scope.dir()) {
+    // Without a usable HOME, `run_steps` refuses.
+    let home = match run {
+        true => under_home("").and_then(|home| fs::canonicalize(home).ok()),
+        false => None,
+    };
+    for line in render(&plan, &found, scope.dir(), run, home.as_deref()) {
         // Much of this is from the project's files.
         say!("{}", escape(line.as_bytes()));
     }
-    Ok(true)
+    if !run {
+        return Ok(true);
+    }
+    let mut approved = false;
+    let outcome = run_steps(db, grants, scope.dir(), &plan, &mut approved);
+    if !approved {
+        say!("Nothing was changed.");
+    }
+    outcome
+}
+
+/// Step output, printed a line at a time, marked and escaped.
+#[derive(Default)]
+struct Lines(Vec<u8>);
+
+impl Lines {
+    fn push(&mut self, bytes: &[u8]) {
+        self.0.extend_from_slice(bytes);
+        while let Some(end) = self.0.iter().position(|&b| b == b'\n') {
+            let line: Vec<u8> = self.0.drain(..=end).collect();
+            Self::print(&line);
+        }
+        if self.0.len() > LONGEST {
+            self.flush();
+        }
+    }
+
+    fn flush(&mut self) {
+        if !self.0.is_empty() {
+            Self::print(&std::mem::take(&mut self.0));
+        }
+    }
+
+    fn print(line: &[u8]) {
+        let line = line.strip_suffix(b"\n").unwrap_or(line);
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        say!("  | {}", escape(line));
+    }
+}
+
+/// Where this project's downloads and `HOME` are kept between runs.
+fn cache_for(home: &Path, dir: &Path) -> PathBuf {
+    let digest = Sha256::digest(dir.as_os_str().as_bytes());
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    home.join(".cache/mosaic/setup").join(hex)
+}
+
+/// Asks on the terminal, then starts the guard: what it lists as already there
+/// is taken after the yes, and nothing runs without it.
+struct Guarded<'a> {
+    dir: &'a Path,
+    guard: Option<Guard>,
+    failed: Option<io::Error>,
+}
+
+impl Approver for Guarded<'_> {
+    fn approve(&mut self, prompt: &str) -> bool {
+        if !Terminal.approve(prompt) {
+            return false;
+        }
+        match Guard::start(self.dir) {
+            Ok(guard) => self.guard = Some(guard),
+            Err(e) => self.failed = Some(e),
+        }
+        self.guard.is_some()
+    }
+}
+
+/// Every check that can fail comes before the prompt, and runs nothing.
+/// `approved` is set once the person has said yes.
+fn run_steps(
+    db: &Path,
+    grants: &Path,
+    dir: &Path,
+    plan: &SetupPlan,
+    approved: &mut bool,
+) -> Outcome {
+    let steps: &[Step] = &plan.steps;
+    if steps.is_empty() {
+        return Err("nothing to run".into());
+    }
+    sandbox::available().map_err(|why| format!("steps only run in a bubblewrap sandbox; {why}"))?;
+    let dir = &fs::canonicalize(dir)?;
+    let home = under_home("").ok_or("HOME is not set")?;
+    let home = fs::canonicalize(home)?;
+    let all = search_path(dir);
+    let dirs = sandbox_path(&all, &home);
+    let (mut missing, mut hidden) = (Vec::new(), Vec::new());
+    let programs = steps
+        .iter()
+        .map(|step| step.argv[0])
+        // Made in the project, by the project or an earlier step.
+        .filter(|p| !p.starts_with("./") && !p.starts_with(".venv/"))
+        .map(|p| (p, true));
+    let tools = plan.tools.iter().map(|t| (&*t.name, false));
+    for (name, needed) in programs.chain(tools) {
+        if find(name, &dirs, dir, Some(&home)).is_some() {
+            continue;
+        }
+        let list = match find(name, &all, dir, None) {
+            Some(_) => &mut hidden,
+            None if needed => &mut missing,
+            None => continue,
+        };
+        if !list.contains(&name) {
+            list.push(name);
+        }
+    }
+    let mut why = Vec::new();
+    if !missing.is_empty() {
+        why.push(format!("not installed: {}", missing.join(", ")));
+    }
+    if !hidden.is_empty() {
+        why.push(format!("{HIDDEN}: {}", hidden.join(", ")));
+    }
+    if !why.is_empty() {
+        return Err(why.join("; ").into());
+    }
+    let calls: Vec<ToolCall> = steps
+        .iter()
+        .map(|step| ToolCall::SetupStep {
+            dir: dir.clone(),
+            argv: step.argv.iter().map(|a| a.to_string()).collect(),
+            network: step.network,
+        })
+        .collect();
+    // Planned once before the ledger is made, so a refusal leaves no file.
+    let Some(g) = load_grants(grants, db)? else {
+        return Ok(false);
+    };
+    Broker::new(g).plan(calls.clone())?;
+    let cache = cache_for(&home, dir);
+    sandbox::check(dir, &cache)?;
+    for limit in RUN_LIMITS {
+        say!("{limit}");
+    }
+    say!(
+        "HOME for the steps, where cargo and go put libraries, is {}; a run outside \
+         MOSAIC fetches them again.",
+        escape(cache.as_os_str().as_bytes())
+    );
+    at_terminal()?;
+
+    let store = open_ledger(db)?;
+    if store.lock.is_none() {
+        return Err(BUSY.into());
+    }
+    // Loaded again now that the ledger exists and its real path is known.
+    let Some(g) = load_grants(grants, db)? else {
+        return Ok(false);
+    };
+    let ex = Executor::new(Broker::new(g), store.ledger).with_steps(StepEnv {
+        cache,
+        home,
+        path: dirs,
+    });
+    let plan = ex.broker().plan(calls)?;
+    let total = steps.len();
+    let lines = RefCell::new(Lines::default());
+    let mut approver = Guarded {
+        dir,
+        guard: None,
+        failed: None,
+    };
+    let report = ex.run_plan_with(
+        &plan,
+        &mut approver,
+        &mut |bytes| lines.borrow_mut().push(bytes),
+        &mut |i| {
+            *approved = true;
+            lines.borrow_mut().flush();
+            say!("Step {} of {total}: {}", i + 1, steps[i].argv.join(" "));
+        },
+    );
+    if let Some(e) = approver.failed {
+        return Err(e.into());
+    }
+    let report = report?;
+    if let Some(guard) = approver.guard {
+        guard.done();
+    }
+    lines.borrow_mut().flush();
+    say!("{} of {total} step(s) done.", report.done.len());
+    match report.failed {
+        None => Ok(true),
+        Some((i, e)) => {
+            complain!(
+                "mosaic: step {} ({}) failed: {}; later steps were not run",
+                i + 1,
+                steps[i].argv.join(" "),
+                escape(e.to_string().as_bytes())
+            );
+            Ok(false)
+        }
+    }
 }
 
 /// Whether `name` can be nothing but one package in an install command.
@@ -187,7 +427,8 @@ fn suggested(
 ) {
     let install = MANAGERS
         .iter()
-        .find(|(tool, _)| !matches!(installed(tool, dirs, dir), Installed::Missing));
+        // Run by the person, outside the sandbox.
+        .find(|(tool, _)| find(tool, dirs, dir, None).is_some());
     for item in &found.items {
         let mut file = item.file.clone();
         if !item.named {
@@ -317,11 +558,28 @@ fn not_checked(found: &Findings) -> Vec<String> {
     notes
 }
 
-fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
+/// The folders of `all` that the sandbox mounts.
+fn sandbox_path(all: &[PathBuf], home: &Path) -> Vec<PathBuf> {
+    let seen = |dir: &&PathBuf| sandbox::visible(dir, home);
+    all.iter().filter(seen).cloned().collect()
+}
+
+/// `sandbox` is the home folder when the steps are about to run.
+fn render(
+    plan: &SetupPlan,
+    found: &Findings,
+    dir: &Path,
+    run: bool,
+    sandbox: Option<&Path>,
+) -> Vec<String> {
     let row = |what: &str, how: &str, source: &str| format!("  {what:<18} {how:<32} ({source})");
     let mut needs = Vec::new();
     let mut for_you = Vec::new();
-    let dirs = search_path(dir);
+    let all = search_path(dir);
+    let dirs = match sandbox {
+        Some(home) => sandbox_path(&all, home),
+        None => all.clone(),
+    };
     for tool in &plan.tools {
         let wanted = tool.wanted.as_deref();
         let exact = wanted.filter(|w| w.bytes().all(|b| b.is_ascii_digit() || b == b'.'));
@@ -330,11 +588,15 @@ fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
             Some(version) => format!("{} {version}", tool.name),
             None => tool.name.to_string(),
         };
-        let found = installed(&tool.name, &dirs, dir);
+        let found = installed(&tool.name, &dirs, dir, sandbox);
+        let hidden = matches!(found, Installed::Missing)
+            && sandbox.is_some()
+            && find(&tool.name, &all, dir, None).is_some();
         // A name from `.tool-versions` may not be that of its program.
-        let guess = matches!(found, Installed::Missing) && !known(&tool.name);
-        let mut install = matches!(found, Installed::Missing) && !guess;
+        let guess = matches!(found, Installed::Missing) && !hidden && !known(&tool.name);
+        let mut install = matches!(found, Installed::Missing) && !hidden && !guess;
         let how = match &found {
+            Installed::Missing if hidden => HIDDEN.to_string(),
             Installed::Missing if guess => "not checked".to_string(),
             Installed::Missing => "missing".to_string(),
             Installed::Found(None) => "installed: version not checked".to_string(),
@@ -368,7 +630,12 @@ fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
             } else {
                 "cannot be undone"
             };
-            row(&what, how, &step.source)
+            let mut line = row(&what, how, &step.source);
+            // The editable install (`-e .`) has not been.
+            if !TESTED.contains(&step.argv[0]) || step.argv.contains(&"-e") {
+                line.push_str(" not tested yet");
+            }
+            line
         })
         .collect();
     // One line for each file that lists missing settings.
@@ -383,7 +650,7 @@ fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
         let argv = start.argv.join(" ");
         for_you.push(format!("  Start with: {argv}  ({})", start.source));
     }
-    suggested(plan, found, dir, &dirs, &mut needs, &mut for_you);
+    suggested(plan, found, dir, &all, &mut needs, &mut for_you);
     let mut unknown = Vec::new();
     if plan.tools.is_empty() && plan.steps.is_empty() && plan.settings.is_empty() {
         let here = match plan.nested {
@@ -401,7 +668,14 @@ fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
     let mut lines = Vec::new();
     for (title, group) in [
         ("Needs", needs),
-        ("Steps (not run; `--run` is not built yet)", steps),
+        (
+            if run {
+                "Steps"
+            } else {
+                "Steps (not run; add --run)"
+            },
+            steps,
+        ),
         ("For you", for_you),
         ("Not determined", unknown),
     ] {
@@ -410,7 +684,9 @@ fn render(plan: &SetupPlan, found: &Findings, dir: &Path) -> Vec<String> {
             lines.extend(group);
         }
     }
-    lines.push("Nothing was changed.".to_string());
+    if !run {
+        lines.push("Nothing was changed.".to_string());
+    }
     lines
 }
 

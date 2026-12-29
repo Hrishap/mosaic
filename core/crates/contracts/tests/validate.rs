@@ -321,3 +321,32 @@ fn report_calls() {
         assert_eq!(args["type"], "object", "{name}");
     }
 }
+
+#[test]
+fn setup_step_round_trips() {
+    for network in [false, true] {
+        let call = ToolCall::SetupStep {
+            dir: "/p".into(),
+            argv: vec!["npm".into(), "ci".into()],
+            network,
+        };
+        assert_eq!(parse(&call.to_json()).unwrap(), call);
+        assert_eq!(call.tool_name(), "setup.step");
+        let class = if network {
+            Class::External
+        } else {
+            Class::Modify
+        };
+        assert_eq!((call.class(), call.reversible()), (class, false));
+    }
+    for argv in [
+        json!([]),
+        json!([""]),
+        json!(["a".repeat(257)]),
+        json!(vec!["a"; 17]),
+    ] {
+        let r = json!({"tool":"setup.step","version":1,
+            "args":{"dir":"/p","argv":argv,"network":false}});
+        assert!(matches!(parse(&r), Err(ContractError::Invalid(_))), "{r}");
+    }
+}

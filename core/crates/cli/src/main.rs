@@ -35,6 +35,7 @@ macro_rules! complain {
 }
 
 mod ask;
+mod guard;
 mod index;
 mod setup;
 mod snapshot;
@@ -81,9 +82,13 @@ enum Cmd {
     /// Reverse one action or a whole group
     Undo(Target),
     /// Show what a project needs and the steps to set it up. Changes nothing
+    /// without --run
     Setup {
         #[arg(default_value = ".")]
         dir: PathBuf,
+        /// Run the steps in a sandbox, after you type "yes"
+        #[arg(long)]
+        run: bool,
         /// Local Ollama model
         #[arg(long, default_value = "qwen3.5:4b")]
         model: String,
@@ -93,6 +98,9 @@ enum Cmd {
     },
     /// Show the grants file
     Grants,
+    /// Started by `setup --run`; see `guard.rs`.
+    #[command(name = guard::COMMAND, hide = true)]
+    Guard { dir: PathBuf },
 }
 
 #[derive(Subcommand)]
@@ -202,7 +210,13 @@ fn run(cli: Cli) -> Outcome {
         .collect();
     match cli.command {
         Cmd::Grants => show_grants(&grants),
-        Cmd::Setup { dir, model, server } => setup::run(&db, &grants, &dir, server, &model),
+        Cmd::Guard { dir } => guard::watch(&dir),
+        Cmd::Setup {
+            dir,
+            run,
+            model,
+            server,
+        } => setup::run(&db, &grants, &dir, server, &model, run),
         Cmd::Plan(job) => plan(&db, &grants, job),
         Cmd::Apply(job) => apply(&db, &grants, job, &given),
         Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),
@@ -305,6 +319,13 @@ fn describe(args: &serde_json::Value) -> String {
                 "git.switch {} -> {}",
                 show(&path),
                 escape(branch.as_bytes())
+            )
+        }
+        Ok(ToolCall::SetupStep { dir, argv, .. }) => {
+            format!(
+                "setup.step {} in {}",
+                escape(argv.join(" ").as_bytes()),
+                show(&dir)
             )
         }
         Err(_) => escape(args.to_string().as_bytes()),

@@ -186,7 +186,10 @@ fn every_row() {
         (
             &["Gemfile"],
             &["ruby", "bundle"],
-            &[("bundle install", true)],
+            &[
+                ("bundle config set --local path vendor/bundle", false),
+                ("bundle install", true),
+            ],
             &[],
         ),
         (
