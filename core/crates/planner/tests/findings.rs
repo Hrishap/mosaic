@@ -421,6 +421,31 @@ fn reports_over_the_total_end_the_calls() {
 }
 
 #[test]
+fn read_then_report_overflow_still_gets_the_last_call() {
+    let first = [
+        ("read_file", json!({"path": "a.py"})),
+        (
+            "report_dependency",
+            json!({"kind": "system", "name": "redis", "file": "README.md"}),
+        ),
+    ]
+    .map(|(name, args)| ToolRequest {
+        name: name.into(),
+        args,
+    });
+    let mut model = fake(vec![Reply::Tools(first.into()), system("kafka", "a.py")]);
+    let limits = Limits {
+        total: 1000,
+        ..Limits::default()
+    };
+    let long = "x".repeat(2000);
+    let (found, _) = run_with(&[("README.md", "hi"), ("a.py", &long)], &mut model, limits);
+    assert_eq!(found.items.len(), 2);
+    assert_eq!(found.stopped, Some(Stop::Bytes));
+    assert_eq!(model.calls, [6, 3]);
+}
+
+#[test]
 fn envrc_is_never_sent() {
     let mut model = fake(vec![read(".envrc")]);
     let found = run(&[(".envrc", "export REDIS=MARKER123")], &mut model);
