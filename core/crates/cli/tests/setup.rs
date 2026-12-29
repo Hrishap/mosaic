@@ -247,6 +247,22 @@ fn untested_steps_are_marked() {
     line(&out, "Steps (not run; add --run)");
 }
 
+// Only the `requirements.txt` install has been run for real.
+#[test]
+fn python_is_tested_except_the_editable_install() {
+    let f = fixture(true);
+    put(&f, &[("requirements.txt", "")]);
+    let text = out(&f);
+    assert!(!text.contains("not tested yet"), "{text}");
+    let f = fixture(true);
+    put(&f, &[("pyproject.toml", "[project]\nname = \"x\"\n")]);
+    let text = out(&f);
+    assert!(
+        line(&text, "2. .venv/bin/pip").ends_with("not tested yet"),
+        "{text}"
+    );
+}
+
 fn out(f: &Fx) -> String {
     let o = setup(f, f.bin.to_str().unwrap());
     assert!(o.status.success(), "{o:?}");
