@@ -91,12 +91,25 @@ pub struct PlanReport {
 impl Executor {
     /// Ask once for the whole plan, then run it in order, stopping at the first failure.
     pub fn run_plan(&self, plan: &Plan, a: &mut dyn Approver) -> Result<PlanReport, Declined> {
+        self.run_plan_with(plan, a, &mut |_| {}, &mut |_| {})
+    }
+
+    /// [`Executor::run_plan`], telling `starting` each step's index before it
+    /// runs and passing its output to `out`.
+    pub fn run_plan_with(
+        &self,
+        plan: &Plan,
+        a: &mut dyn Approver,
+        out: &mut dyn FnMut(&[u8]),
+        starting: &mut dyn FnMut(usize),
+    ) -> Result<PlanReport, Declined> {
         let mut report = PlanReport {
             done: Vec::new(),
             failed: None,
         };
         for (i, call) in self.broker().approve(plan, a)?.into_iter().enumerate() {
-            match self.run(call) {
+            starting(i);
+            match self.run_with(call, out) {
                 Ok(id) => report.done.push(id),
                 Err(e) => {
                     report.failed = Some((i, e));

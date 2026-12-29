@@ -19,6 +19,13 @@ mod worktree;
 pub use organise::{organise_plan, OrganiseError, PlanReport, Rules};
 pub use undo::UndoReport;
 
+/// Where setup steps run; see [`sandbox::Spec`].
+pub struct StepEnv {
+    pub cache: PathBuf,
+    pub home: PathBuf,
+    pub path: Vec<PathBuf>,
+}
+
 use mosaic_broker::grants::Denied;
 use mosaic_broker::{ApprovedCall, Broker, TokenError};
 use mosaic_contracts::ToolCall;
@@ -54,6 +61,9 @@ pub enum ExecError {
     /// The action failed after changing something.
     #[error("{0}")]
     Partial(String),
+    /// A setup step ran and did not exit with 0.
+    #[error("{0}")]
+    StepFailed(String),
     #[error("{0}: {1}")]
     Io(PathBuf, std::io::Error),
 }
@@ -61,11 +71,22 @@ pub enum ExecError {
 pub struct Executor {
     broker: Broker,
     ledger: Ledger,
+    steps: Option<StepEnv>,
 }
 
 impl Executor {
     pub fn new(broker: Broker, ledger: Ledger) -> Executor {
-        Executor { broker, ledger }
+        Executor {
+            broker,
+            ledger,
+            steps: None,
+        }
+    }
+
+    /// Allow setup steps, which are otherwise unsupported.
+    pub fn with_steps(mut self, env: StepEnv) -> Executor {
+        self.steps = Some(env);
+        self
     }
 
     /// For planning and approval: the executor owns the only broker.
@@ -86,23 +107,28 @@ impl Executor {
     /// }
     /// ```
     pub fn run(&self, a: ApprovedCall) -> Result<EntryId, ExecError> {
+        self.run_with(a, &mut |_| {})
+    }
+
+    /// [`Executor::run`], passing a step's output to `out`. It is never stored.
+    fn run_with(&self, a: ApprovedCall, out: &mut dyn FnMut(&[u8])) -> Result<EntryId, ExecError> {
         let call = self.broker.consume(&a)?;
         // The world may have changed since approval: same grant check, same paths.
         if self.broker.canonicalise(call)? != *call {
             return Err(ExecError::PathsChanged);
         }
         // Refused before the ledger: nothing was attempted.
-        if matches!(call, ToolCall::SetupStep { .. }) {
+        if matches!(call, ToolCall::SetupStep { .. }) && self.steps.is_none() {
             return Err(ExecError::Unsupported("setup.step"));
         }
         let id = self.ledger.begin(a.group(), call)?;
         // From here the entry is always finished, done or failed.
         let wire = call.to_json();
         let args = &wire["args"];
-        let key = if matches!(call, ToolCall::FilesMove { .. }) {
-            "from"
-        } else {
-            "path"
+        let key = match call {
+            ToolCall::FilesMove { .. } => "from",
+            ToolCall::SetupStep { .. } => "dir",
+            _ => "path",
         };
         let result: Result<(Value, Value, bool, Option<&str>), ExecError> = match call {
             ToolCall::FilesMove { from, to } => files_move::run(from, to, None).map(|mut after| {
@@ -147,7 +173,29 @@ impl Executor {
                 let after = json!({"path": args["path"], "branch": branch, "commit": commit});
                 (before, after, true, None)
             }),
-            ToolCall::SetupStep { .. } => unreachable!("refused above"),
+            ToolCall::SetupStep { dir, argv, network } => {
+                let env = self.steps.as_ref().expect("refused above");
+                let spec = sandbox::Spec {
+                    dir,
+                    cache: &env.cache,
+                    home: &env.home,
+                    path: &env.path,
+                    argv,
+                    network: *network,
+                };
+                sandbox::run(&spec, out)
+                    .map_err(|e| ExecError::Io(dir.clone(), e))
+                    .and_then(|status| match status.code() {
+                        Some(0) => Ok((
+                            json!({"path": args["dir"]}),
+                            json!({"exit": 0}),
+                            false,
+                            Some("a setup step cannot be undone"),
+                        )),
+                        Some(n) => Err(ExecError::StepFailed(format!("exit {n}"))),
+                        None => Err(ExecError::StepFailed("stopped by a signal".into())),
+                    })
+            }
         };
         let outcome = match &result {
             Ok((before, after, can_undo, why_not)) => Outcome {
