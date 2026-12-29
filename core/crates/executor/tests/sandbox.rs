@@ -361,3 +361,75 @@ fn a_background_process_cannot_beat_the_scan() {
         assert!(!f.dir.join("sub/.git").exists(), "run {i}");
     }
 }
+
+/// Python that goes down to a folder whose path is `LEN` characters (or
+/// `DEPTH` folders of one letter) and makes `.git` there, one level at a time.
+const DIG: &str = "
+import os, sys
+kind, n = sys.argv[1], int(sys.argv[2])
+if kind == 'depth':
+    names = ['a'] * n
+else:
+    names, size = [], len(os.getcwd())
+    while size < n:
+        step = min(200, n - size - 1)
+        if n - size - step - 1 == 1:
+            step -= 1
+        names.append('d' * step)
+        size += step + 1
+for name in names:
+    os.mkdir(name)
+    os.chdir(name)
+os.mkdir('.git')
+";
+
+fn count(f: &Fixture, name: &str) -> usize {
+    // `find` walks by descriptor, so long paths do not stop it.
+    let out = std::process::Command::new("find")
+        .arg(&f.dir)
+        .args(["-name", name, "-printf", "x"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    out.stdout.len()
+}
+
+fn a_step_cannot_hide_a_git(kind: &str, n: usize) {
+    let f = fixture();
+    let (code, out) = f.sh(&format!("python3 -I -c \"{DIG}\" {kind} {n}"));
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(count(&f, ".git"), 0, "{out}");
+    assert_eq!(count(&f, ".git.mosaic-removed"), 1, "{out}");
+}
+
+/// `<folder>/.git` fits in `PATH_MAX` but the new name does not.
+#[test]
+fn a_git_near_the_path_limit_is_renamed() {
+    a_step_cannot_hide_a_git("len", 4078);
+}
+
+#[test]
+fn a_git_past_the_path_limit_is_renamed() {
+    a_step_cannot_hide_a_git("len", 4500);
+}
+
+/// Deeper than the usual 1024 open files.
+#[test]
+fn a_very_deep_git_is_renamed() {
+    a_step_cannot_hide_a_git("depth", 1500);
+}
+
+#[test]
+fn an_existing_git_too_deep_to_protect_is_refused() {
+    let f = fixture();
+    assert!(std::process::Command::new("python3")
+        .args(["-I", "-c", DIG, "len", "4200"])
+        .current_dir(&f.dir)
+        .status()
+        .unwrap()
+        .success());
+    let e = f.try_sh("touch ran", false).unwrap_err();
+    assert!(e.to_string().contains("too long to protect"), "{e}");
+    assert!(!f.dir.join("ran").exists());
+    assert_eq!(count(&f, ".git"), 1);
+}

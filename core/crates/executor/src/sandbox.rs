@@ -4,6 +4,7 @@
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Read};
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -116,70 +117,131 @@ type Repo = (PathBuf, u64, u64);
 /// Every `.git` below `dir` except the root's own, following no links. Without
 /// `known`, a `.git` symlink is an error. With it, any `.git` not in `known` is
 /// renamed, never deleted. A failure is returned after the rest is walked.
+///
+/// One folder is held open at a time and its entries are named through it, so
+/// neither the length of a path nor the depth of the tree limits the walk. Only
+/// call this while nothing is running in the sandbox.
 fn repos(dir: &Path, known: Option<&[Repo]>, out: &mut dyn FnMut(&[u8])) -> io::Result<Vec<Repo>> {
     let mut found = Vec::new();
     let mut failed = None;
-    let mut todo = vec![dir.to_path_buf()];
-    while let Some(folder) = todo.pop() {
-        let entries = match list(&folder) {
-            Ok(entries) => entries,
-            Err(e) => {
-                failed.get_or_insert_with(|| at(&folder, e));
-                continue;
-            }
-        };
-        for (name, meta) in entries {
-            let path = folder.join(&name);
-            if name != ".git" {
-                if meta.is_dir() {
-                    todo.push(path);
+    let root = fs::symlink_metadata(dir)?;
+    let mut here = enter(dir, id(&root)).map_err(|e| hidden(dir, e))?;
+    // The real path of `here`, for messages, `known` and the mounts.
+    let mut path = dir.to_path_buf();
+    // For `here` and each folder above it: its id and the folders still to walk.
+    let mut levels = vec![(id(&root), Vec::new())];
+    let mut entered = true;
+    while let Some((_, todo)) = levels.last_mut() {
+        if entered {
+            entered = false;
+            let entries = list(&through(&here)).unwrap_or_else(|e| {
+                failed.get_or_insert_with(|| hidden(&path, e));
+                Vec::new()
+            });
+            for (name, meta) in entries {
+                if name != ".git" {
+                    if meta.is_dir() {
+                        todo.push((name, id(&meta)));
+                    }
+                    continue;
                 }
-                continue;
-            }
-            if folder == dir {
-                continue;
-            }
-            let repo = (path, meta.dev(), meta.ino());
-            match known {
-                None if meta.is_symlink() => {
-                    failed
-                        .get_or_insert_with(|| at(&repo.0, refused(".git is a symlink; not run")));
+                if path == dir {
+                    continue;
                 }
-                Some(known) if !known.contains(&repo) => match set_aside(&repo.0) {
-                    Ok(new) => {
-                        out(
-                            format!("mosaic: the step made {:?}; renamed to {:?}\n", repo.0, new)
-                                .as_bytes(),
-                        );
-                        // The new name is a legal path, so look inside as well.
-                        if meta.is_dir() {
-                            todo.push(new);
+                let repo = (path.join(&name), meta.dev(), meta.ino());
+                match known {
+                    None if meta.is_symlink() => {
+                        failed.get_or_insert_with(|| {
+                            at(&repo.0, refused(".git is a symlink; not run"))
+                        });
+                    }
+                    Some(known) if !known.contains(&repo) => match set_aside(&through(&here)) {
+                        Ok(new) => {
+                            let renamed = path.join(&new);
+                            out(format!(
+                                "mosaic: the step made {:?}; renamed to {renamed:?}\n",
+                                repo.0
+                            )
+                            .as_bytes());
+                            // The new name is a legal path, so look inside as well.
+                            if meta.is_dir() {
+                                todo.push((new, id(&meta)));
+                            }
                         }
-                    }
-                    Err(e) => {
-                        failed.get_or_insert_with(|| at(&repo.0, e));
-                    }
-                },
-                _ => found.push(repo),
+                        Err(e) => {
+                            failed.get_or_insert_with(|| hidden(&repo.0, e));
+                        }
+                    },
+                    _ => found.push(repo),
+                }
+            }
+        }
+        if let Some((name, child)) = todo.pop() {
+            match enter(&through(&here).join(&name), child) {
+                Ok(folder) => {
+                    here = folder;
+                    path.push(name);
+                    levels.push((child, Vec::new()));
+                    entered = true;
+                }
+                Err(e) => {
+                    failed.get_or_insert_with(|| hidden(&path.join(name), e));
+                }
+            }
+        } else {
+            levels.pop();
+            if let Some((parent, _)) = levels.last() {
+                here = enter(&through(&here).join(".."), *parent).map_err(|e| hidden(&path, e))?;
+                path.pop();
             }
         }
     }
     failed.map_or(Ok(found), Err)
 }
 
+fn id(m: &fs::Metadata) -> (u64, u64) {
+    (m.dev(), m.ino())
+}
+
+/// A short name for an open folder, whatever the length of its real path.
+fn through(folder: &fs::File) -> PathBuf {
+    PathBuf::from(format!("/proc/self/fd/{}", folder.as_raw_fd()))
+}
+
+/// Open a folder and check it is the one expected, so no link was followed.
+fn enter(folder: &Path, expected: (u64, u64)) -> io::Result<fs::File> {
+    let file = fs::File::open(folder).or_else(|_| {
+        unlock(folder)?;
+        fs::File::open(folder)
+    })?;
+    let m = file.metadata()?;
+    if !m.is_dir() || id(&m) != expected {
+        return Err(refused("the folder changed while it was being checked"));
+    }
+    Ok(file)
+}
+
 fn at(path: &Path, e: io::Error) -> io::Error {
     io::Error::new(e.kind(), format!("{path:?}: {e}"))
 }
 
+fn hidden(path: &Path, e: io::Error) -> io::Error {
+    let why = "steps cannot run because a hidden .git could not be ruled out";
+    io::Error::new(e.kind(), format!("{why}: {path:?}: {e}"))
+}
+
 /// Give the owner back the rights a step may have taken away.
 fn unlock(folder: &Path) -> io::Result<()> {
-    let mut p = fs::symlink_metadata(folder)?.permissions();
+    let mut p = fs::metadata(folder)?.permissions();
     p.set_mode(p.mode() | 0o700);
     fs::set_permissions(folder, p)
 }
 
 fn list(folder: &Path) -> io::Result<Vec<(OsString, fs::Metadata)>> {
     let read = || {
+        // Fails without search permission, even when the folder is empty; the
+        // walk needs it to come back up.
+        fs::metadata(folder.join("."))?;
         fs::read_dir(folder)?
             .map(|e| {
                 let e = e?;
@@ -193,21 +255,20 @@ fn list(folder: &Path) -> io::Result<Vec<(OsString, fs::Metadata)>> {
     })
 }
 
-/// Rename a `.git` to the first free `.git.mosaic-removed` name.
-fn set_aside(git: &Path) -> io::Result<PathBuf> {
-    let mut new = git.with_file_name(".git.mosaic-removed");
+/// Rename `folder/.git` to the first free `.git.mosaic-removed` name.
+fn set_aside(folder: &Path) -> io::Result<OsString> {
+    let mut name = String::from(".git.mosaic-removed");
     let mut n = 1;
-    while new.symlink_metadata().is_ok() {
+    while folder.join(&name).symlink_metadata().is_ok() {
         n += 1;
-        new.set_file_name(format!(".git.mosaic-removed-{n}"));
+        name = format!(".git.mosaic-removed-{n}");
     }
-    if fs::rename(git, &new).is_err() {
-        if let Some(parent) = git.parent() {
-            unlock(parent)?;
-        }
-        fs::rename(git, &new)?;
-    }
-    Ok(new)
+    let rename = || fs::rename(folder.join(".git"), folder.join(&name));
+    rename().or_else(|_| {
+        unlock(folder)?;
+        rename()
+    })?;
+    Ok(name.into())
 }
 
 fn sandboxed(
@@ -261,6 +322,10 @@ fn sandboxed(
     bind("--bind", spec.cache);
     bind("--ro-bind", git);
     for (path, ..) in nested {
+        // `PATH_MAX`, less room for the prefix bwrap puts in front.
+        if path.as_os_str().len() > 4000 {
+            return Err(at(path, refused("path is too long to protect; not run")));
+        }
         bind("--ro-bind", path);
     }
 
