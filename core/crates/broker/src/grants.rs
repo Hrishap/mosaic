@@ -46,6 +46,8 @@ pub enum Denied {
     Io(PathBuf, std::io::Error),
     #[error("path is a symlink, which this tool will not follow: {0}")]
     Symlink(PathBuf),
+    #[error("not a folder: {0}")]
+    NotAFolder(PathBuf),
     #[error("a protected path cannot be resolved, so nothing can be allowed: {0}")]
     ProtectedUnresolvable(PathBuf),
 }
@@ -162,6 +164,18 @@ impl Grants {
             }
         }
         Ok(canon)
+    }
+
+    /// Whether a protected path, or a link on the way to one, is inside `dir`
+    /// (canonical), so writing to `dir` could reach it. Unresolvable counts.
+    pub fn holds_protected(&self, dir: &Path) -> bool {
+        self.protected.iter().any(|(prot, absent_ok)| {
+            forms(prot, *absent_ok).map_or(true, |(followed, leaf)| {
+                followed.starts_with(dir)
+                    || leaf.starts_with(dir)
+                    || links_on(prot).iter().any(|l| l.starts_with(dir))
+            })
+        })
     }
 
     /// Whether undo may rmdir `p`: modifiable, and not itself a grant root.

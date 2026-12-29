@@ -307,6 +307,13 @@ fn describe(args: &serde_json::Value) -> String {
                 escape(branch.as_bytes())
             )
         }
+        Ok(ToolCall::SetupStep { dir, argv, .. }) => {
+            format!(
+                "setup.step {} in {}",
+                escape(argv.join(" ").as_bytes()),
+                show(&dir)
+            )
+        }
         Err(_) => escape(args.to_string().as_bytes()),
     }
 }

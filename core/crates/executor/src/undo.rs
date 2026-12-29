@@ -94,6 +94,7 @@ impl Executor {
                 from_branch: branch,
                 from_commit: commit,
             },
+            ToolCall::SetupStep { .. } => return refuse("a setup step cannot be undone"),
         };
         if self.broker.canonicalise(&inverse)? != inverse {
             return Err(ExecError::PathsChanged);
@@ -132,9 +133,9 @@ impl Executor {
                     },
                 ),
             ),
-            ToolCall::WorktreeAdd { .. } | ToolCall::WorktreeAttach { .. } => {
-                ("path", Err(ExecError::Unsupported("redo")))
-            }
+            ToolCall::WorktreeAdd { .. }
+            | ToolCall::WorktreeAttach { .. }
+            | ToolCall::SetupStep { .. } => ("path", Err(ExecError::Unsupported("redo"))),
             ToolCall::GitSwitch {
                 repo,
                 path,

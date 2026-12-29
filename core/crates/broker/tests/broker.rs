@@ -517,3 +517,106 @@ fn attach_prompt_says_record_is_cleared() {
         "{text}"
     );
 }
+
+fn step(dir: &Path, network: bool) -> ToolCall {
+    ToolCall::SetupStep {
+        dir: dir.into(),
+        argv: vec!["npm".into(), "ci".into()],
+        network,
+    }
+}
+
+#[test]
+fn setup_step_needs_modify_and_external() {
+    let f = fixture();
+    let r = f.root.to_str().unwrap();
+    let file = f._t.path().join("g2.toml");
+    let broker = |classes: &[&str]| {
+        let text: String = classes.iter().map(|c| format!("{c} = [{r:?}]\n")).collect();
+        fs::write(&file, format!("[grants]\n{text}")).unwrap();
+        Broker::new(Grants::load(&file).unwrap())
+    };
+    let denied = |b: Broker| {
+        matches!(
+            b.plan(vec![step(&f.root, true)]),
+            Err(PlanError::Denied(0, Denied::OutsideGrants(_)))
+        )
+    };
+    assert!(denied(broker(&["modify"])));
+    assert!(denied(broker(&["external"])));
+    let plan = broker(&["modify", "external"])
+        .plan(vec![step(&f.root, true)])
+        .unwrap();
+    assert_eq!(plan.items()[0].class, Class::External);
+    let local = broker(&["modify"])
+        .plan(vec![step(&f.root, false)])
+        .unwrap();
+    assert_eq!(local.items()[0].class, Class::Modify);
+    assert!(local.items()[0].needs_approval);
+}
+
+#[test]
+fn setup_step_needs_a_folder() {
+    let f = fixture();
+    touch(&f.root.join("a"));
+    for dir in [f.root.join("a"), f.root.join("missing")] {
+        let r = f.broker.plan(vec![step(&dir, false)]);
+        assert!(
+            matches!(r, Err(PlanError::Denied(0, Denied::NotAFolder(_)))),
+            "{r:?}"
+        );
+    }
+}
+
+#[test]
+fn setup_step_refuses_a_folder_holding_protected_files() {
+    let f = fixture();
+    let dir = f.root.join("p");
+    fs::create_dir_all(dir.join("x")).unwrap();
+    let outside = f.root.join("outside");
+    fs::create_dir(&outside).unwrap();
+    // The file itself, one that does not exist yet, one behind a link out of
+    // the folder, and one reached from outside through a link into it.
+    std::os::unix::fs::symlink(&outside, dir.join("link")).unwrap();
+    std::os::unix::fs::symlink(&dir, outside.join("in")).unwrap();
+    touch(&dir.join("x/ledger.db"));
+    for protected in [
+        dir.join("x/ledger.db"),
+        dir.join("x/later.db"),
+        dir.join("link/ledger.db"),
+        outside.join("in/x/ledger.db"),
+    ] {
+        let file = f._t.path().join("g3.toml");
+        fs::write(&file, format!("[grants]\nmodify = [{:?}]\n", f.root)).unwrap();
+        let mut g = Grants::load(&file).unwrap();
+        g.protect(protected.clone());
+        let r = Broker::new(g).plan(vec![step(&dir, false)]);
+        assert!(
+            matches!(r, Err(PlanError::Denied(0, Denied::Protected(_)))),
+            "{protected:?} {r:?}"
+        );
+    }
+}
+
+#[test]
+fn setup_step_prompt() {
+    let f = fixture();
+    let dir = f.root.join("p\n");
+    fs::create_dir(&dir).unwrap();
+    let p = render_prompt(&f.broker.plan(vec![step(&dir, false)]).unwrap());
+    assert!(
+        p.contains(&format!("folder: {}/p\\x0a\n", f.root.display())),
+        "{p}"
+    );
+    assert!(p.contains("run: npm ci\n"), "{p}");
+    assert!(p.contains("network: no\n"), "{p}");
+    assert!(p.contains("WARNING: this cannot be undone."), "{p}");
+    fs::write(
+        f._t.path().join("g4.toml"),
+        format!("[grants]\nmodify = [{0:?}]\nexternal = [{0:?}]\n", f.root),
+    )
+    .unwrap();
+    let b = Broker::new(Grants::load(&f._t.path().join("g4.toml")).unwrap());
+    let p = render_prompt(&b.plan(vec![step(&dir, true)]).unwrap());
+    assert!(p.contains("network: yes\n"), "{p}");
+}

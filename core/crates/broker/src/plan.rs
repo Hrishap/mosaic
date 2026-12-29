@@ -122,6 +122,24 @@ pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall,
             from_branch: from_branch.clone(),
             from_commit: from_commit.clone(),
         },
+        ToolCall::SetupStep { dir, argv, network } => {
+            // A network step is class External, but it writes to the folder too.
+            let dir = grants.check(Class::Modify, dir)?;
+            if *network {
+                grants.check(Class::External, &dir)?;
+            }
+            if !dir.is_dir() {
+                return Err(Denied::NotAFolder(dir));
+            }
+            if grants.holds_protected(&dir) {
+                return Err(Denied::Protected(dir));
+            }
+            ToolCall::SetupStep {
+                dir,
+                argv: argv.clone(),
+                network: *network,
+            }
+        }
     })
 }
 
@@ -153,6 +171,7 @@ pub(crate) fn plan(grants: &Grants, calls: Vec<ToolCall>) -> Result<Plan, PlanEr
             | ToolCall::GitSwitch { repo, path, .. } => {
                 vec![("repo", repo.clone()), ("path", path.clone())]
             }
+            ToolCall::SetupStep { dir, .. } => vec![("folder", dir.clone())],
         };
         items.push(PlanItem {
             reversible: call.reversible(),
@@ -266,6 +285,14 @@ pub fn render_prompt(plan: &Plan) -> String {
                     escape(c.as_bytes())
                 ));
             }
+        }
+        if let ToolCall::SetupStep { argv, network, .. } = &it.call {
+            let run: Vec<String> = argv.iter().map(|a| escape(a.as_bytes())).collect();
+            s.push_str(&format!(
+                "   run: {}\n   network: {}\n",
+                run.join(" "),
+                if *network { "yes" } else { "no" }
+            ));
         }
         if !it.reversible {
             s.push_str("   WARNING: this cannot be undone.\n");

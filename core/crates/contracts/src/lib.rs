@@ -83,6 +83,12 @@ pub enum ToolCall {
         from_branch: String,
         from_commit: String,
     },
+    /// Run one setup command in `dir`; `network` lets it reach outside.
+    SetupStep {
+        dir: PathBuf,
+        argv: Vec<String>,
+        network: bool,
+    },
 }
 
 const MOVE: &str = include_str!("../../../../contracts/files.move.v1.schema.json");
@@ -90,6 +96,7 @@ const ADD: &str = include_str!("../../../../contracts/git.worktree.add.v1.schema
 const REMOVE: &str = include_str!("../../../../contracts/git.worktree.remove.v1.schema.json");
 const ATTACH: &str = include_str!("../../../../contracts/git.worktree.attach.v1.schema.json");
 const SWITCH: &str = include_str!("../../../../contracts/git.switch.v1.schema.json");
+const STEP: &str = include_str!("../../../../contracts/setup.step.v1.schema.json");
 
 impl ToolCall {
     pub fn tool_name(&self) -> &'static str {
@@ -99,18 +106,20 @@ impl ToolCall {
             Self::WorktreeRemove { .. } => "git.worktree.remove",
             Self::WorktreeAttach { .. } => "git.worktree.attach",
             Self::GitSwitch { .. } => "git.switch",
+            Self::SetupStep { .. } => "setup.step",
         }
     }
 
     pub fn class(&self) -> Class {
         match self {
             Self::WorktreeRemove { .. } => Class::Destructive,
+            Self::SetupStep { network: true, .. } => Class::External,
             _ => Class::Modify,
         }
     }
 
     pub fn reversible(&self) -> bool {
-        !matches!(self, Self::WorktreeRemove { .. })
+        !matches!(self, Self::WorktreeRemove { .. } | Self::SetupStep { .. })
     }
 
     /// The wire form accepted by [`parse`].
@@ -138,6 +147,9 @@ impl ToolCall {
                 from_commit,
             } => json!({"repo": enc(repo), "path": enc(path), "branch": branch, "commit": commit,
                 "from_branch": from_branch, "from_commit": from_commit}),
+            Self::SetupStep { dir, argv, network } => {
+                json!({"dir": enc(dir), "argv": argv, "network": network})
+            }
         };
         json!({"tool": self.tool_name(), "version": 1, "args": args})
     }
@@ -183,6 +195,7 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
         "git.worktree.remove" => REMOVE,
         "git.worktree.attach" => ATTACH,
         "git.switch" => SWITCH,
+        "setup.step" => STEP,
         other => return Err(ContractError::UnknownTool(other.to_string())),
     };
     if raw["version"] != json!(1) {
@@ -214,6 +227,16 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
             commit: text("commit"),
             from_branch: text("from_branch"),
             from_commit: text("from_commit"),
+        },
+        "setup.step" => ToolCall::SetupStep {
+            dir: dec(&a["dir"])?,
+            argv: a["argv"]
+                .as_array()
+                .expect("validated")
+                .iter()
+                .map(|s| s.as_str().expect("validated").to_string())
+                .collect(),
+            network: a["network"].as_bool().expect("validated"),
         },
         _ => ToolCall::WorktreeRemove {
             repo: dec(&a["repo"])?,

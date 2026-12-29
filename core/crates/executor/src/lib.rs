@@ -90,6 +90,10 @@ impl Executor {
         if self.broker.canonicalise(call)? != *call {
             return Err(ExecError::PathsChanged);
         }
+        // Refused before the ledger: nothing was attempted.
+        if matches!(call, ToolCall::SetupStep { .. }) {
+            return Err(ExecError::Unsupported("setup.step"));
+        }
         let id = self.ledger.begin(a.group(), call)?;
         // From here the entry is always finished, done or failed.
         let wire = call.to_json();
@@ -142,6 +146,7 @@ impl Executor {
                 let after = json!({"path": args["path"], "branch": branch, "commit": commit});
                 (before, after, true, None)
             }),
+            ToolCall::SetupStep { .. } => unreachable!("refused above"),
         };
         let outcome = match &result {
             Ok((before, after, can_undo, why_not)) => Outcome {
