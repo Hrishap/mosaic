@@ -408,7 +408,11 @@ fn sandboxed(
         c.arg("--setenv").arg(name).arg(value);
     }
     c.arg("--chdir").arg(spec.dir);
-    c.args(["--", PID1, "-c", WAIT, "sh"]).args(spec.argv);
+    // Ubuntu's AppArmor drops the `--die-with-parent` signal when pid 1 is
+    // started, so `setpriv` asks for it again before the step runs.
+    c.args(["--", "/usr/bin/setpriv", "--pdeathsig", "KILL", "--"])
+        .args([PID1, "-c", WAIT, "sh"])
+        .args(spec.argv);
 
     let (mut read, write) = io::pipe()?;
     c.stdin(fs::File::open("/bin/sh")?)
