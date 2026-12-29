@@ -11,6 +11,7 @@ mod files_move;
 pub mod git;
 pub mod inspect;
 mod organise;
+pub mod sandbox;
 mod switch;
 mod undo;
 mod worktree;
