@@ -162,7 +162,7 @@ fn locked(spec: &Spec, out: &mut dyn FnMut(&[u8])) -> io::Result<ExitStatus> {
 }
 
 /// A nested `.git` by path, device and inode.
-type Repo = (PathBuf, u64, u64);
+pub type Repo = (PathBuf, u64, u64);
 
 /// Every `.git` below `dir` except the root's own, following no links. Without
 /// `known`, a `.git` symlink is an error. With it, any `.git` not in `known` is
@@ -171,7 +171,11 @@ type Repo = (PathBuf, u64, u64);
 /// One folder is held open at a time and its entries are named through it, so
 /// neither the length of a path nor the depth of the tree limits the walk. Only
 /// call this while nothing is running in the sandbox.
-fn repos(dir: &Path, known: Option<&[Repo]>, out: &mut dyn FnMut(&[u8])) -> io::Result<Vec<Repo>> {
+pub fn repos(
+    dir: &Path,
+    known: Option<&[Repo]>,
+    out: &mut dyn FnMut(&[u8]),
+) -> io::Result<Vec<Repo>> {
     let mut found = Vec::new();
     let mut failed = None;
     let root = fs::symlink_metadata(dir)?;

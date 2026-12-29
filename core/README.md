@@ -268,6 +268,10 @@ history; its output is printed and not stored. A step cannot be undone.
 - A step can edit hook scripts inside the project that git is configured to run
   (`core.hooksPath`, husky).
 - Files the steps write run with your rights if you run them yourself later.
+- After each step, a new `.git` below the project is renamed
+  (`.git.mosaic-removed`), as your own `git` would otherwise run its hooks. A
+  second `mosaic` process does this if the run is cut off (Ctrl-C, `kill`, a
+  closed terminal). Nothing does if both are killed or the machine or WSL stops.
 - Only `cargo` steps have been tried for real; the others say `not tested yet`.
 
 ## Setup

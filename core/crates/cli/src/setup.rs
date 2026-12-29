@@ -1,8 +1,9 @@
 //! `mosaic setup`: says what a project needs and how to set it up. Nothing in
 //! it is run without `--run`; only installed tools are asked for their version.
 
+use crate::guard::Guard;
 use crate::{ask, at_terminal, load_grants, open_ledger, under_home, Outcome, Terminal, BUSY};
-use mosaic_broker::{escape, Broker};
+use mosaic_broker::{escape, Approver, Broker};
 use mosaic_contracts::{Kind, Report, ToolCall};
 use mosaic_executor::{sandbox, Executor, StepEnv};
 use mosaic_model::Ollama;
@@ -233,6 +234,27 @@ fn cache_for(home: &Path, dir: &Path) -> PathBuf {
     home.join(".cache/mosaic/setup").join(hex)
 }
 
+/// Asks on the terminal, then starts the guard: what it lists as already there
+/// is taken after the yes, and nothing runs without it.
+struct Guarded<'a> {
+    dir: &'a Path,
+    guard: Option<Guard>,
+    failed: Option<io::Error>,
+}
+
+impl Approver for Guarded<'_> {
+    fn approve(&mut self, prompt: &str) -> bool {
+        if !Terminal.approve(prompt) {
+            return false;
+        }
+        match Guard::start(self.dir) {
+            Ok(guard) => self.guard = Some(guard),
+            Err(e) => self.failed = Some(e),
+        }
+        self.guard.is_some()
+    }
+}
+
 /// Every check that can fail comes before the prompt, and runs nothing.
 /// `approved` is set once the person has said yes.
 fn run_steps(db: &Path, grants: &Path, dir: &Path, steps: &[Step], approved: &mut bool) -> Outcome {
@@ -300,16 +322,28 @@ fn run_steps(db: &Path, grants: &Path, dir: &Path, steps: &[Step], approved: &mu
     let plan = ex.broker().plan(calls)?;
     let total = steps.len();
     let lines = RefCell::new(Lines::default());
+    let mut approver = Guarded {
+        dir,
+        guard: None,
+        failed: None,
+    };
     let report = ex.run_plan_with(
         &plan,
-        &mut Terminal,
+        &mut approver,
         &mut |bytes| lines.borrow_mut().push(bytes),
         &mut |i| {
             *approved = true;
             lines.borrow_mut().flush();
             say!("Step {} of {total}: {}", i + 1, steps[i].argv.join(" "));
         },
-    )?;
+    );
+    if let Some(e) = approver.failed {
+        return Err(e.into());
+    }
+    let report = report?;
+    if let Some(guard) = approver.guard {
+        guard.done();
+    }
     lines.borrow_mut().flush();
     say!("{} of {total} step(s) done.", report.done.len());
     match report.failed {

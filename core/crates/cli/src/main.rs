@@ -35,6 +35,7 @@ macro_rules! complain {
 }
 
 mod ask;
+mod guard;
 mod index;
 mod setup;
 mod snapshot;
@@ -97,6 +98,9 @@ enum Cmd {
     },
     /// Show the grants file
     Grants,
+    /// Started by `setup --run`; see `guard.rs`.
+    #[command(name = guard::COMMAND, hide = true)]
+    Guard { dir: PathBuf },
 }
 
 #[derive(Subcommand)]
@@ -206,6 +210,7 @@ fn run(cli: Cli) -> Outcome {
         .collect();
     match cli.command {
         Cmd::Grants => show_grants(&grants),
+        Cmd::Guard { dir } => guard::watch(&dir),
         Cmd::Setup {
             dir,
             run,
