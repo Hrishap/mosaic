@@ -82,6 +82,12 @@ A downloaded tool is checked against the publisher's SHA-256 over HTTPS. This ca
 ## After a failure
 The model gets the last part of the step's output, escaped and capped, and explains it with what may be missing. It is text for the user: it runs nothing and adds no step. Run `setup` again after fixing.
 
+## 5c decisions (approved 2026-12-29)
+- Every step in the table runs. A step from a type not yet passed on a real project is marked "not tested yet" before approval.
+- Tools installed in the home folder: only known toolchain folders are shown, read-only (`~/.cargo/bin`, `~/.rustup`, `~/.nvm`, `~/.pyenv`, MOSAIC's tools). `~/.cargo` itself is not, as it holds credentials.
+- A folder that holds MOSAIC's ledger or grants (such as the home folder) is refused.
+- Three PRs: 5c-1 sandbox, approval, ledger; 5c-2 Node and Go install; 5c-3 failure explanation.
+
 ## Parts (one plan, branch and PR each)
 | Part | Builds | Done when |
 |---|---|---|
