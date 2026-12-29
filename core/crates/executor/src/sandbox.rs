@@ -36,6 +36,12 @@ const SYSTEM: [&str; 8] = [
     "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/opt",
 ];
 
+/// Whether `path`, with links resolved, is mounted for a user with `home`.
+pub fn visible(path: &Path, home: &Path) -> bool {
+    SYSTEM.iter().any(|p| path.starts_with(p))
+        || TOOL_HOMES.iter().any(|t| path.starts_with(home.join(t)))
+}
+
 /// Where the sandbox gets the shell that is its pid 1. The step runs under it,
 /// as whoever is pid 1 can clear the signal that ends the sandbox with `bwrap`.
 const PID1: &str = "/.mosaic-pid1/sh";

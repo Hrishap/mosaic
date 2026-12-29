@@ -151,16 +151,23 @@ fn run_through_a_pipe_runs_nothing() {
     let f = fixture(true);
     grant(&f, &f.dir);
     put(&f, &[("Cargo.toml", "")]);
-    fake(&f.bin, "cargo", "echo cargo 1.80.0");
+    // A toolchain folder, which the sandbox can see.
+    let bin = f.home.join(".cargo/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fake(&bin, "cargo", "echo cargo 1.80.0");
     let before = tree(&f.home);
-    let (ok, out, err) = run_piped(&f, &f.dir, f.bin.to_str().unwrap());
+    let (ok, out, err) = run_piped(&f, &f.dir, bin.to_str().unwrap());
     assert!(
         !ok && err.contains("approval needs a terminal"),
         "{out}{err}"
     );
     assert!(line(&out, "Steps") == "Steps", "{out}");
     for limit in [
-        "Network steps can send anything in this folder, .env included, anywhere.",
+        "Network steps can send anything in this folder, the toolchain folders and MOSAIC's \
+         cache for it, .env included, anywhere.",
+        "On WSL or in a virtual machine, any step, even one marked no network, can reach \
+         services on the host.",
+        "can be read by every step and can hold tokens",
         "Files the steps write run with your rights if you run them yourself later.",
         "local sockets, so a hostile one may escape the sandbox",
         "core.hooksPath",
@@ -170,6 +177,42 @@ fn run_through_a_pipe_runs_nothing() {
         assert!(out.contains(limit), "{limit}: {out}");
     }
     assert_eq!(tree(&f.home), before);
+}
+
+#[test]
+fn a_tool_the_sandbox_cannot_see_is_said_and_stops_the_run() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    put(&f, &[("Cargo.toml", "")]);
+    fake(&f.bin, "cargo", "echo cargo 9.9.9");
+    let path = f.bin.to_str().unwrap();
+    // Without `--run` it is installed like any other.
+    assert!(line(&out(&f), "cargo").contains("installed: 9.9.9"));
+    let before = tree(&f.home);
+    let hidden = "installed, but not visible in the sandbox";
+    let (ok, out, err) = run_piped(&f, &f.dir, path);
+    assert!(
+        !ok && err.contains(&format!("{hidden}: cargo")),
+        "{out}{err}"
+    );
+    assert!(line(&out, "cargo").contains(hidden), "{out}");
+    assert!(!out.contains("Install cargo"), "{out}");
+    assert!(!err.contains("approval"), "{err}");
+    assert!(out.contains("Nothing was changed."), "{out}");
+    assert_eq!(tree(&f.home), before);
+    // A link out of a folder the sandbox sees is no better.
+    let bin = f.home.join(".cargo/bin");
+    fs::create_dir_all(&bin).unwrap();
+    std::os::unix::fs::symlink(f.bin.join("cargo"), bin.join("cargo")).unwrap();
+    let (_, out, err) = run_piped(&f, &f.dir, bin.to_str().unwrap());
+    assert!(err.contains(&format!("{hidden}: cargo")), "{out}{err}");
+    // The version shown is that of the copy the sandbox runs.
+    fs::remove_file(bin.join("cargo")).unwrap();
+    fake(&bin, "cargo", "echo cargo 1.80.0");
+    let both = format!("{path}:{}", bin.display());
+    let (_, out, err) = run_piped(&f, &f.dir, &both);
+    assert!(line(&out, "cargo").contains("installed: 1.80.0"), "{out}");
+    assert!(err.contains("approval needs a terminal"), "{out}{err}");
 }
 
 /// The sandbox cannot protect `.git` on a case-insensitive folder; a hard link

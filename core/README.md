@@ -259,10 +259,19 @@ history; its output is printed and not stored. A step cannot be undone.
 
 - It needs `modify` on `DIR`, plus `external` for network steps.
 - Only the project and a cache of its own
-  (`~/.cache/mosaic/setup/<hash>`, the steps' `HOME`) are writable; `.git` is
-  read-only and your home folder is hidden. Libraries for cargo and go land in
-  that cache, so a build outside MOSAIC fetches them again.
-- Network steps can send anything in this folder, `.env` included, anywhere.
+  (`~/.cache/mosaic/setup/<hash>`, the steps' `HOME`) are writable and `.git` is
+  read-only. Libraries for cargo and go land in that cache, so a build outside
+  MOSAIC fetches them again.
+- Your home folder is hidden except the toolchain folders (`~/.cargo/bin`,
+  `~/.rustup`, `~/.nvm`, `~/.pyenv`, `~/.local/share/mosaic/tools`), which every
+  step can read and which can hold tokens (an `npmrc` under `.nvm`).
+- Steps see only tools in the system folders and those toolchain folders. One
+  found elsewhere (`~/.local/bin`, `/snap/bin`, `/mnt/c`) is reported as
+  `installed, but not visible in the sandbox`, and nothing is run.
+- Network steps can send anything in this folder, the toolchain folders and
+  MOSAIC's cache for it, `.env` included, anywhere.
+- On WSL or in a virtual machine, any step, even one marked no network, can
+  reach services on the host.
 - A network step can also reach services on this machine, including the
   desktop's local sockets, so a hostile one may escape the sandbox.
 - A step can edit hook scripts inside the project that git is configured to run
@@ -272,6 +281,9 @@ history; its output is printed and not stored. A step cannot be undone.
   (`.git.mosaic-removed`), as your own `git` would otherwise run its hooks. A
   second `mosaic` process does this if the run is cut off (Ctrl-C, `kill`, a
   closed terminal). Nothing does if both are killed or the machine or WSL stops.
+- That scan looks only for folders named `.git`, so a step can plant a bare
+  repository layout in a subfolder (a renamed `.git.mosaic-removed` is one). Do
+  not run git from inside such a folder.
 - Steps other than `cargo`'s say `not tested yet`.
 
 ## Setup
