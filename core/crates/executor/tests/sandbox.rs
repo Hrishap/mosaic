@@ -433,3 +433,69 @@ fn an_existing_git_too_deep_to_protect_is_refused() {
     assert!(!f.dir.join("ran").exists());
     assert_eq!(count(&f, ".git"), 1);
 }
+
+/// Clears its own parent-death signal, then keeps writing `alive` for a while.
+const UNDYING: &str = "
+import ctypes, time
+ctypes.CDLL(None).prctl(1, 0)  # PR_SET_PDEATHSIG
+end = time.time() + 15
+while time.time() < end:
+    open('alive', 'w').close()
+    time.sleep(0.02)
+";
+
+/// The `bwrap` processes outside the sandbox that were given `dir`.
+fn bwraps(dir: &std::path::Path) -> Vec<String> {
+    use std::os::unix::ffi::OsStrExt;
+    fs::read_dir("/proc")
+        .unwrap()
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|pid| {
+            let cmd = fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+            let mut args = cmd.split(|&b| b == 0);
+            args.next() == Some(b"bwrap".as_slice())
+                && args.any(|a| a == dir.as_os_str().as_bytes())
+        })
+        .collect()
+}
+
+#[test]
+fn a_step_that_clears_its_death_signal_still_dies_with_bwrap() {
+    let f = fixture();
+    f.write("proj/undying.py", UNDYING);
+    let alive = f.dir.join("alive");
+    std::thread::scope(|s| {
+        // As the step's first process, as `./gradlew` would be.
+        let run = s.spawn(|| f.try_sh("exec python3 -I undying.py", false));
+        while !alive.exists() {
+            assert!(!run.is_finished(), "the step ended early");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        for pid in bwraps(&f.dir) {
+            std::process::Command::new("kill")
+                .args(["-KILL", &pid])
+                .status()
+                .unwrap();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        fs::remove_file(&alive).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        assert!(!alive.exists(), "the step outlived bwrap");
+    });
+}
+
+/// Whoever can trace pid 1 can clear its death signal. Reading `maps` is the
+/// same kernel check as tracing, without Yama, so this holds on every host.
+#[test]
+fn a_step_cannot_trace_pid_1() {
+    let f = fixture();
+    let (code, out) = f.sh("cat /proc/self/maps >/dev/null && echo self && cat /proc/1/maps");
+    assert!(out.starts_with("self\n"), "{out}");
+    assert_ne!(code, 0, "{out}");
+}
+
+#[test]
+fn a_step_ended_by_a_signal_reports_it() {
+    let f = fixture();
+    assert_eq!(f.sh("kill -TERM $$").0, 128 + 15);
+}

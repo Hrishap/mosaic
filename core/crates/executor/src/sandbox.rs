@@ -36,6 +36,13 @@ const SYSTEM: [&str; 8] = [
     "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/opt",
 ];
 
+/// Where the sandbox gets the shell that is its pid 1. The step runs under it,
+/// as whoever is pid 1 can clear the signal that ends the sandbox with `bwrap`.
+const PID1: &str = "/.mosaic-pid1/sh";
+/// The `exit` keeps the shell from `exec`ing the step in its own place. The
+/// step's arguments are only ever `"$@"`.
+const WAIT: &str = r#"exec </dev/null; "$@"; exit $?"#;
+
 /// Cleared here as well as by `--clearenv`, which does not cover bwrap's own
 /// processes: their environment can be read from `/proc` if one is inside.
 fn bwrap() -> Command {
@@ -338,7 +345,8 @@ fn sandboxed(
         "--unshare-all",
         "--die-with-parent",
         // Without bwrap's own pid 1, `wait` returns only once every process in
-        // the sandbox is dead, so nothing can write behind the scan.
+        // the sandbox is dead, so nothing can write behind the scan. Our own
+        // pid 1 is `PID1`.
         "--as-pid-1",
         "--new-session",
         "--clearenv",
@@ -347,6 +355,9 @@ fn sandboxed(
         c.arg("--share-net");
     }
     c.args(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
+    // Execute-only, so the kernel lets nothing in the sandbox trace it, whatever
+    // the host's Yama setting. Copied from stdin.
+    c.args(["--perms", "0111", "--file", "0", PID1]);
     let mut bind = |flag: &str, p: &Path| {
         c.arg(flag).arg(p).arg(p);
     };
@@ -390,10 +401,11 @@ fn sandboxed(
     ] {
         c.arg("--setenv").arg(name).arg(value);
     }
-    c.arg("--chdir").arg(spec.dir).arg("--").args(spec.argv);
+    c.arg("--chdir").arg(spec.dir);
+    c.args(["--", PID1, "-c", WAIT, "sh"]).args(spec.argv);
 
     let (mut read, write) = io::pipe()?;
-    c.stdin(Stdio::null())
+    c.stdin(fs::File::open("/bin/sh")?)
         .stdout(write.try_clone()?)
         .stderr(write);
     let mut child = c.spawn()?;

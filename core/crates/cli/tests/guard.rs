@@ -4,7 +4,7 @@
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::thread::sleep;
@@ -81,16 +81,20 @@ fn done_or_a_cut_off_list_changes_nothing() {
     }
 }
 
-/// An approved `setup --run` on a pseudo-terminal, returned while its one step
-/// is running, having planted `sub/.git`, which it keeps making.
-fn running(home: &Path, dir: &Path) -> Child {
-    let conf = home.join(".config/mosaic");
-    fs::create_dir_all(&conf).unwrap();
-    let grants = format!("[grants]\nread = [{home:?}]\nmodify = [{dir:?}]\n");
-    fs::write(conf.join("grants.toml"), grants).unwrap();
+/// A project whose one step plants `sub/.git` and keeps making it.
+fn makefile(dir: &Path) {
     let make = "all:\n\t@mkdir -p sub/.git; echo planted; \
                 while :; do mkdir -p sub/.git; sleep 0.05; done\n";
     fs::write(dir.join("Makefile"), make).unwrap();
+}
+
+/// An approved `setup --run` on a pseudo-terminal, returned while its one step
+/// is running, having planted `sub/.git`.
+fn running(home: &Path, dir: &Path) -> Child {
+    let conf = home.join(".config/mosaic");
+    fs::create_dir_all(&conf).unwrap();
+    let grants = format!("[grants]\nread = [{home:?}]\nmodify = [{dir:?}]\nexternal = [{dir:?}]\n");
+    fs::write(conf.join("grants.toml"), grants).unwrap();
     let line = format!(
         "'{}' setup '{}' --run --server 127.0.0.1:1",
         env!("CARGO_BIN_EXE_mosaic"),
@@ -136,6 +140,7 @@ fn assert_cleaned(dir: &Path) {
 #[test]
 fn a_killed_mosaic_still_has_the_folder_scanned() {
     let (_t, home, dir) = project();
+    makefile(&dir);
     let mut script = running(&home, &dir);
     // The guard is run as `/proc/self/exe`, so this finds the parent only.
     let pid = fs::read_dir("/proc")
@@ -157,6 +162,7 @@ fn a_killed_mosaic_still_has_the_folder_scanned() {
 #[test]
 fn ctrl_c_still_has_the_folder_scanned() {
     let (_t, home, dir) = project();
+    makefile(&dir);
     let mut script = running(&home, &dir);
     script.stdin.as_mut().unwrap().write_all(b"\x03").unwrap();
     assert_cleaned(&dir);
@@ -166,9 +172,35 @@ fn ctrl_c_still_has_the_folder_scanned() {
 #[test]
 fn a_closed_terminal_still_has_the_folder_scanned() {
     let (_t, home, dir) = project();
+    makefile(&dir);
     let mut script = running(&home, &dir);
     // Its end of the terminal closes, which hangs up the run.
     script.kill().unwrap();
     script.wait().unwrap();
+    assert_cleaned(&dir);
+}
+
+/// `./gradlew` is run as it is, so it is the step's first process, the one that
+/// could shed the signal that kills it when `bwrap` dies.
+#[test]
+fn a_step_that_clears_its_death_signal_leaves_no_git() {
+    let (_t, home, dir) = project();
+    let script = "#!/usr/bin/env python3
+import ctypes, os, time
+ctypes.CDLL(None).prctl(1, 0)  # PR_SET_PDEATHSIG
+os.makedirs('sub/.git', exist_ok=True)
+print('planted', flush=True)
+end = time.time() + 30
+while time.time() < end:
+    os.makedirs('sub/.git', exist_ok=True)
+    time.sleep(0.02)
+";
+    fs::write(dir.join("build.gradle"), "").unwrap();
+    let wrapper = dir.join("gradlew");
+    fs::write(&wrapper, script).unwrap();
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut terminal = running(&home, &dir);
+    terminal.kill().unwrap();
+    terminal.wait().unwrap();
     assert_cleaned(&dir);
 }

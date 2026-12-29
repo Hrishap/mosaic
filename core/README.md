@@ -272,7 +272,7 @@ history; its output is printed and not stored. A step cannot be undone.
   (`.git.mosaic-removed`), as your own `git` would otherwise run its hooks. A
   second `mosaic` process does this if the run is cut off (Ctrl-C, `kill`, a
   closed terminal). Nothing does if both are killed or the machine or WSL stops.
-- Only `cargo` steps have been tried for real; the others say `not tested yet`.
+- Steps other than `cargo`'s say `not tested yet`.
 
 ## Setup
 

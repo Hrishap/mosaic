@@ -710,6 +710,15 @@ fn an_approved_run_runs_every_step_and_records_it() {
     assert!(!out.contains("Nothing was changed."), "{out}");
     assert_eq!(fs::read_to_string(f.dir.join("built")).unwrap(), "hi\n");
     assert!(f.home.join(".cache/mosaic/setup").is_dir());
+    let history = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .arg("history")
+        .env("HOME", &f.home)
+        .output()
+        .unwrap();
+    let history = String::from_utf8(history.stdout).unwrap();
+    assert_eq!(history.lines().count(), 1, "{history}");
+    let entry = format!("done: setup.step make in {}", f.dir.display());
+    assert!(history.contains(&entry), "{history}");
 }
 
 #[test]
