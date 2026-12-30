@@ -375,6 +375,18 @@ fn passwords_in_addresses_and_keys_are_hidden() {
         ),
         ("auth_token: Bearer abc123", "auth_token: [hidden] [hidden]"),
         ("KeyError: 'DATABASE_URL'", "KeyError: 'DATABASE_URL'"),
+        ("API_KEY = abc", "API_KEY = [hidden]"),
+        ("password\t= \"x y\"", "password\t= \"[hidden]\""),
+        (r#""password" : "x""#, r#""password" : "[hidden]""#),
+        ("syn::token::Brace key::x", "syn::token::Brace key::x"),
+        (
+            r#"\"password\": \"abc def\" x"#,
+            r#"\"password\": \"[hidden]\" x"#,
+        ),
+        (
+            r#"\"token\": \"a\\\"b c\" d"#,
+            r#"\"token\": \"[hidden]\" d"#,
+        ),
     ] {
         let user = sent(&[], line);
         assert_eq!(user.rsplit('\n').next(), Some(want), "{line}");
@@ -492,4 +504,52 @@ fn answers() {
     let address = "127.0.0.1:1".parse().unwrap();
     let why = reply(Err(ModelError::Unreachable(address))).unwrap_err();
     assert_eq!(why, ModelError::Unreachable(address).to_string());
+}
+
+#[test]
+fn every_common_form_of_a_value_is_hidden() {
+    for line in [
+        "K=\"secretvalue\"\t# note",
+        "K=\"secretvalue\"#note",
+        "export K=\"secretvalue\";",
+        "K=secretvalue#note",
+        "K=secretvalue;",
+        "K=`secretvalue`",
+        "K: secretvalue",
+        "K = secretvalue",
+        "K=\" secretvalue \"",
+    ] {
+        let user = sent(&[(".env", line)], "got <secretvalue>");
+        assert!(user.ends_with("got <[hidden]>"), "{line:?}: {user}");
+    }
+    for env in [r#"KEY="line-one\nline-two""#, r"KEY=line-one\r\nline-two"] {
+        let user = sent(&[(".env", env)], "<line-one>\n<line-two>");
+        assert!(user.ends_with("<[hidden]>\n<[hidden]>"), "{env}: {user}");
+    }
+    let user = sent(&[(".env", "K=\"    \"\n")], "    indented");
+    assert!(user.ends_with("\n    indented"), "{user}");
+}
+
+#[test]
+fn a_value_is_found_through_colours_and_redrawn_lines() {
+    let user = sent(
+        &[(".env", "A=marker-value\n")],
+        "<mark\x1b[31mer-value>\n10%\r<marker-value>",
+    );
+    assert!(user.ends_with("<[hidden]>\n<[hidden]>"), "{user}");
+}
+
+#[test]
+fn all_env_files_together_have_a_limit() {
+    let full = "A=x\n".repeat(16 * 1024);
+    let names = [".env", ".env.1", ".env.2", ".env.3"];
+    let (_tmp, repo, scope) = folder(&names.map(|name| (name, full.as_str())));
+    assert!(ask(&scope, &mut Fake::default(), "x").is_ok());
+    fs::write(repo.join(".env.4"), "B").unwrap();
+    let mut model = Fake::default();
+    assert_eq!(
+        ask(&scope, &mut model, "x").unwrap_err(),
+        ".env.4 could not be read in full, so secrets could not be hidden"
+    );
+    assert!(model.seen.is_empty());
 }

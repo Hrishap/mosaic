@@ -8,10 +8,14 @@ use mosaic_model::{Message, Model, Reply};
 use std::collections::HashSet;
 use std::time::Duration;
 
-/// How much of the end of a step's output a caller keeps.
+/// How much of the end of a step's output a caller keeps. A caller that cuts
+/// keeps exactly this many bytes, not trimmed to a character: a full length is
+/// how [`ask_why`] knows that the start may be half a secret.
 pub const KEEP: usize = 16 * 1024;
 /// How much of it the model is given.
 const ASKED: usize = 8 * 1024;
+/// Bytes of all env files together.
+const ENV_TOTAL: usize = 256 * 1024;
 const ANSWER: usize = 600;
 const TIME: Duration = Duration::from_secs(60);
 const HIDDEN: &str = "[hidden]";
@@ -349,29 +353,50 @@ pub fn ask_why(
 /// parser: hiding too much is fine.
 fn env_values(scope: &Scope) -> Result<HashSet<String>, String> {
     let mut values = HashSet::new();
+    let mut left = ENV_TOTAL;
     for path in scope.env_files()? {
-        let Ok((Some(text), false)) = files::text(&path, ENV_CAP) else {
+        let Ok((Some(text), false)) = files::text(&path, ENV_CAP.min(left)) else {
             return Err(unread_env(&path));
         };
+        left -= text.len();
         for line in text.lines() {
             let line = line.trim();
             // The whole line too: inside a quoted value `=` may be padding.
             let bare = line.strip_prefix("export ").unwrap_or(line);
-            let after = line.split_once('=').map_or(line, |(_, after)| after);
-            for value in [line, bare, after] {
-                let value = value.trim();
-                let cut = value.split_once(" #").map_or(value, |(v, _)| v.trim_end());
-                for value in [value, cut] {
-                    for value in [value, value.trim_matches(['"', '\''])] {
-                        if value.chars().count() >= 4 {
-                            values.insert(value.to_string());
-                        }
-                    }
-                }
+            let after = [line.split_once('='), line.split_once(": ")];
+            let after = after.into_iter().flatten().map(|(_, after)| after);
+            for value in [line, bare].into_iter().chain(after) {
+                candidates(value, &mut values);
             }
         }
     }
     Ok(values)
+}
+
+/// The forms in which a program may read and print `value`.
+fn candidates(value: &str, values: &mut HashSet<String>) {
+    let value = value.trim();
+    let before_hash = value.split_once('#').map_or(value, |(v, _)| v);
+    for value in [value, before_hash] {
+        let value = value.trim();
+        let value = value.strip_suffix(';').unwrap_or(value);
+        let mut chars = value.chars();
+        let quoted = chars
+            .next()
+            .filter(|c| "\"'`".contains(*c))
+            .and_then(|quote| chars.as_str().split_once(quote))
+            .map_or(value, |(inside, _)| inside);
+        for value in [value, value.trim_matches(['"', '\'', '`']), quoted] {
+            // A program that reads `\n` as a line break prints the pieces.
+            let pieces = value.split("\\n").map(|p| p.trim_end_matches("\\r"));
+            for value in std::iter::once(value).chain(pieces) {
+                let value = value.trim();
+                if value.chars().count() >= 4 {
+                    values.insert(value.to_string());
+                }
+            }
+        }
+    }
 }
 
 /// `text` from `head` on, with `[hidden]` for every run of bytes that is part of
@@ -414,7 +439,11 @@ fn patterns(text: &str, hide: &mut [bool]) {
     };
     let skip = |from: usize| until(from, &|c| c != ' ' && c != '\t');
     for (at, sign) in text.match_indices(['=', ':']) {
-        let before = &lower[..at];
+        // `a::b` is a path.
+        if sign == ":" && (text[..at].ends_with(':') || text[at + 1..].starts_with(':')) {
+            continue;
+        }
+        let before = lower[..at].trim_end_matches([' ', '\t']);
         let before = before.strip_suffix(['"', '\'']).unwrap_or(before);
         let before = before.trim_end_matches('\\');
         let part = |c: char| c.is_ascii_alphanumeric() || "_-.".contains(c);
@@ -428,14 +457,22 @@ fn patterns(text: &str, hide: &mut [bool]) {
             continue;
         }
         let from = skip(at + 1);
-        let quote = text[from..].chars().next().filter(|c| "\"'".contains(*c));
-        let (from, to) = match quote {
+        // Inside another string the quotes are themselves escaped: `\"`.
+        let slashes = text[from..].len() - text[from..].trim_start_matches('\\').len();
+        let quote = text[from + slashes..].chars().next();
+        let (from, to) = match quote.filter(|c| "\"'".contains(*c)) {
             Some(quote) => {
-                let from = from + 1;
+                let opener = &text[from..from + slashes + 1];
+                let from = from + opener.len();
                 let mut escaped = false;
-                let close = text[from..].char_indices().find(|(_, c)| {
-                    let closes = *c == quote && !escaped;
-                    escaped = *c == '\\' && !escaped;
+                let close = text[from..].char_indices().find(|&(n, c)| {
+                    let closes = if slashes == 0 {
+                        c == quote && !escaped
+                    } else {
+                        // A quote inside the value has more backslashes before it.
+                        text[from + n..].starts_with(opener) && !escaped
+                    };
+                    escaped = c == '\\' && (slashes > 0 || !escaped);
                     closes
                 });
                 let to = close.map_or_else(|| until(from, &|c| c == '\n'), |(n, _)| from + n);
