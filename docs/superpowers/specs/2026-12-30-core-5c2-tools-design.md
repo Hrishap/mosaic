@@ -1,6 +1,6 @@
 # Core 5c-2: install Node and Go
 
-2026-12-30. Part of slice 5 (`2026-12-27-core-5-bootstrap-design.md`, whose rules hold). Status: awaiting the user's approval.
+2026-12-30. Part of slice 5 (`2026-12-27-core-5-bootstrap-design.md`, whose rules hold). Status: approved by the user, 2026-12-30.
 
 ## Intent
 `mosaic setup --run` supplies Node or Go when a project needs it, so a fresh machine can set up a project without installing either by hand.
@@ -21,7 +21,7 @@ When the tool is absent, not visible in the sandbox, or older or different than 
 | Project asks | Installed version is wrong when | Release installed |
 |---|---|---|
 | nothing | never | latest Node LTS, latest stable Go |
-| `22`, `22.3`, `22.3.0` | it does not start with those parts | newest that does |
+| `22`, `22.3`, `22.3.0`, `22.x` | it does not start with those parts | newest that does |
 | `>=1.22` | it is lower | latest LTS or stable that meets it |
 | anything else | not judged; said in the plan | as for nothing |
 
@@ -59,4 +59,4 @@ Folder layout, how releases are parsed, wording, how tests point at the fixture.
 ## Calls I made (check these)
 - The lookup itself is not written to the ledger: it changes nothing.
 - A system tool is kept when the project's version rule is too complex to judge.
-- The release list fields were not checked against the live sites; the plan does that first.
+- The release list fields were checked against the live sites on 2026-12-30. go.dev redirects downloads to dl.google.com.
