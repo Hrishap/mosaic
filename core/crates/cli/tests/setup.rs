@@ -1239,6 +1239,16 @@ fn the_quoted_line_is_cut() {
 }
 
 #[test]
+fn padding_cannot_start_a_line_of_its_own() {
+    let pad = " ".repeat(300);
+    let (_f, _, out) = made(&format!("echo 'ENOSPC{pad}x'; exit 1"), "127.0.0.1:1");
+    assert!(out.ends_with("  From: ENOSPC x\n"), "{out}");
+    let (server, _requests) = asking(&format!("a{pad}\tb"));
+    let (_f, _, out) = made("echo odd; exit 1", &server);
+    assert!(out.ends_with("  | a b\n"), "{out}");
+}
+
+#[test]
 fn an_unknown_failure_is_asked_and_marked() {
     let (server, requests) = asking("\u{1b}[2Jfirst\n\nsecond");
     let (_f, code, out) = made("echo odd; exit 1", &server);
@@ -1468,6 +1478,7 @@ fn a_python_that_hangs_is_kept() {
     let row = python_line(&f, &bin);
     assert!(began.elapsed() < Duration::from_secs(10), "{row}");
     assert!(row.contains(" installed: 3.14.4  "), "{row}");
+    assert!(noted(&f).contains("ensurepip"));
 }
 
 #[test]

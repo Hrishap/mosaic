@@ -264,13 +264,18 @@ output with no model, with the line that shows it and, for some programs, a
 command you could run; MOSAIC never runs it. A failed tool install is explained
 this way only. For another failed step the local model is asked, and its answer
 is marked `suggested by AI, check this`. It is given the command, whether the
-step had network and the last 8 KiB of output, no project files. Values of 4
-characters or more from `.env` and `.env.*` at the top of the project, passwords
-in addresses and what follows a name such as TOKEN or PASSWORD become
-`[hidden]` first; if one of those files cannot be read whole, the model is not
-asked. These files are read after the failure, so if the step deleted or
-rewrote one, its old values are not hidden. A secret kept elsewhere, or one the step changed before printing it
-(encoded or split), is not caught. Neither the output nor the answer is stored.
+step had network and the last 8 KiB of output, no project files. First these
+become `[hidden]`: values of 4 characters or more from `.env` and `.env.*` at
+the top of the project, passwords in addresses, what follows a name such as
+TOKEN or PASSWORD and a sign (`=` or `:`), the rest of the line after
+`Authorization:`, and the word after `Bearer`. If one of those files cannot be
+read whole, the model is not asked. These files are read after the failure, so
+if the step deleted or rewrote one, its old values are not hidden. Not caught:
+a secret kept elsewhere, or one the step changed before printing it (encoded or
+split); a password holding `/` or a quote inside an address; a password from an
+address that is printed apart from it; and tokens with no such name and sign
+before them (`ghp_...`, `--password x`, private key blocks). Neither the output
+nor the answer is stored.
 
 - It needs `modify` on `DIR`, plus `external` for network steps.
 - Only the project and a cache of its own

@@ -29,6 +29,12 @@ pub(crate) fn keep(tail: &mut VecDeque<u8>, bytes: &[u8]) {
     tail.extend(bytes);
 }
 
+/// One space for each run of white space, so that padding cannot wrap text onto
+/// a line of its own.
+fn flat(line: &str) -> String {
+    line.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// A known cause, or else for a step the model's guess. `dirs` is where a
 /// package manager is looked for.
 pub(crate) fn explain(failure: &Failure, model: &mut dyn Model, scope: &Scope, dirs: &[PathBuf]) {
@@ -37,7 +43,7 @@ pub(crate) fn explain(failure: &Failure, model: &mut dyn Model, scope: &Scope, d
     if let Some(cause) = known(&output, failure.network, &failure.status) {
         say!("Why");
         say!("  {}", shown(&cause.text));
-        let line: String = cause.line.chars().take(QUOTED).collect();
+        let line: String = flat(&cause.line).chars().take(QUOTED).collect();
         say!("  From: {}", shown(&line));
         let install = cause.packages.and_then(|packages| {
             MANAGERS
@@ -58,8 +64,8 @@ pub(crate) fn explain(failure: &Failure, model: &mut dyn Model, scope: &Scope, d
     match ask_why(model, scope, argv, failure.network, &failure.output) {
         Ok(answer) => {
             say!("Why ({MARK})");
-            for line in answer.lines().filter(|line| !line.trim().is_empty()) {
-                say!("  | {}", shown(line));
+            for line in answer.lines().map(flat).filter(|line| !line.is_empty()) {
+                say!("  | {}", shown(&line));
             }
         }
         Err(why) => say!(

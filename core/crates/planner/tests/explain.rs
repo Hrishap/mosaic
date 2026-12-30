@@ -56,7 +56,7 @@ fn each_row_matches_the_real_text() {
         ],
     );
     check(
-        "The header openssl/ssl.h is missing. It comes with a library's development package.",
+        "The header openssl/ssl.h is missing. It usually comes with a library's development package.",
         &[
             "src/a.c:1:10: fatal error: openssl/ssl.h: No such file or directory",
             "src/a.c:1:10: fatal error: 'openssl/ssl.h' file not found",
@@ -369,10 +369,7 @@ fn passwords_in_addresses_and_keys_are_hidden() {
         (r#"{"api_key": "abc 123"}"#, r#"{"api_key": "[hidden]"}"#),
         (r#"token='a\'b c' d"#, "token='[hidden]' d"),
         ("secret: \"abc 123", "secret: \"[hidden]"),
-        (
-            "Authorization: bearer  abc.123 x",
-            "Authorization: bearer  [hidden] x",
-        ),
+        ("bearer  abc.123 x", "bearer  [hidden] x"),
         ("auth_token: Bearer abc123", "auth_token: [hidden] [hidden]"),
         ("KeyError: 'DATABASE_URL'", "KeyError: 'DATABASE_URL'"),
         ("API_KEY = abc", "API_KEY = [hidden]"),
@@ -532,11 +529,6 @@ fn every_common_form_of_a_value_is_hidden() {
         let user = sent(&[(".env", env)], "got <ab\"cdef>");
         assert!(user.ends_with("got <[hidden]>"), "{env}: {user}");
     }
-    // A program prints an escaped quote as a quote.
-    for env in [r#"K="ab\"cdef""#, r#"K="ab\"cdef" # note"#] {
-        let user = sent(&[(".env", env)], "got <ab\"cdef>");
-        assert!(user.ends_with("got <[hidden]>"), "{env}: {user}");
-    }
     let user = sent(&[(".env", "K=\"    \"\n")], "    indented");
     assert!(user.ends_with("\n    indented"), "{user}");
 }
@@ -563,4 +555,140 @@ fn all_env_files_together_have_a_limit() {
         ".env.4 could not be read in full, so secrets could not be hidden"
     );
     assert!(model.seen.is_empty());
+}
+
+/// The user message must show `want` for `line`, first in the output and last
+/// without a line break.
+fn shows(files: &[(&str, &str)], line: &str, want: &str) {
+    let first = sent(files, &format!("{line}\nafter"));
+    let first = first.split_once("Output:\n").unwrap().1;
+    assert_eq!(first, format!("{want}\nafter"), "{line}");
+    let last = sent(files, &format!("before\n{line}"));
+    let last = last.split_once("Output:\n").unwrap().1;
+    assert_eq!(last, format!("before\n{want}"), "{line}");
+}
+
+#[test]
+fn escaped_and_hashed_values_are_hidden() {
+    for (env, printed) in [
+        (r#"K="pa\$\$word1""#, "pa$$word1"),
+        (r#"K="pa\$\$word1" # note"#, "pa$$word1"),
+        (r#"K="pa\\word1""#, r"pa\word1"),
+        (r#"K="pa\\\"word1""#, r#"pa\"word1"#),
+        ("K=pa#ssword # note", "pa#ssword"),
+        ("K=pa#ss#word #a #b", "pa#ss#word"),
+    ] {
+        shows(&[(".env", env)], printed, "[hidden]");
+    }
+}
+
+#[test]
+fn the_secret_after_an_operator_is_hidden() {
+    for (line, want) in [
+        (r#""password" => "hunter22""#, r#""password" => "[hidden]""#),
+        ("TOKEN := x", "TOKEN := [hidden]"),
+        (r#"password := "x""#, r#"password := "[hidden]""#),
+        ("TOKEN ?= x", "TOKEN ?= [hidden]"),
+        ("TOKEN += x", "TOKEN += [hidden]"),
+        ("[password] => x", "[password] => [hidden]"),
+        (r#"["password"] => x"#, r#"["password"] => [hidden]"#),
+        (r#"token == "abc""#, r#"token == "[hidden]""#),
+        ("Authorization: Basic dXNlcjpw x", "Authorization: [hidden]"),
+        ("> authorization: token abc", "> authorization: [hidden]"),
+        ("AUTHORIZATION:abc def", "AUTHORIZATION:[hidden]"),
+        (
+            r#"{'Authorization': 'Basic dXNl'}"#,
+            r#"{'Authorization': [hidden]"#,
+        ),
+        ("KeyError: 'DATABASE_URL'", "KeyError: 'DATABASE_URL'"),
+        ("syn::token::Brace", "syn::token::Brace"),
+        ("a[i] => x, n += 1, n == 2", "a[i] => x, n += 1, n == 2"),
+    ] {
+        shows(&[], line, want);
+    }
+}
+
+#[test]
+fn a_false_cause_is_not_named() {
+    for text in [
+        "Error: ENOSPC: System limit for number of file watchers reached, watch '/x'",
+        // Node prints the code again, on a line of its own.
+        "Error: ENOSPC: System limit for number of file watchers reached\n  code: 'ENOSPC',",
+        "--   No package 'libsystemd' found",
+        "Error: FILENOTFOUND",
+        "warning: Could not resolve host: x. Will retry in 10 seconds",
+    ] {
+        assert_eq!(known(text, true, "exit 1"), None, "{text}");
+    }
+    let real = "--   No package 'libsystemd' found\nA required package was not found";
+    assert!(cause(real).text.starts_with("The library libsystemd "));
+    assert_eq!(
+        cause("x: No space left on device, file watchers").text,
+        DISK
+    );
+    assert!(cause("getaddrinfo:ENOTFOUND x")
+        .text
+        .starts_with("The network"));
+}
+
+#[test]
+fn more_forms_of_a_missing_program() {
+    let cmake = Some(["cmake"; 3]);
+    for (line, name, packages) in [
+        ("sh: line 1: tsc: command not found", "tsc", None),
+        ("bash: line 1: cmake: not found", "cmake", cmake),
+        ("gyp ERR! stack Error: not found: make", "make", BUILD),
+        (
+            "failed to find tool \"c++\": No such file or directory",
+            "c++",
+            BUILD,
+        ),
+        (
+            "The pkg-config command could not be found.",
+            "pkg-config",
+            Some(["pkg-config", "pkgconf-pkg-config", "pkgconf"]),
+        ),
+        ("No CMAKE_CXX_COMPILER could be found.", "c++", BUILD),
+        ("No CMAKE_C_COMPILER could be found.", "cc", BUILD),
+        (
+            "configure: error: no acceptable C compiler found in $PATH",
+            "cc",
+            BUILD,
+        ),
+        (
+            "error: unable to execute 'gcc': No such file or directory",
+            "gcc",
+            BUILD,
+        ),
+        (
+            "unable to execute gcc: No such file or directory",
+            "gcc",
+            BUILD,
+        ),
+    ] {
+        let found = cause(line);
+        let text = format!("The program {name} is needed and was not found.");
+        assert_eq!((found.text, found.packages), (text, packages), "{line}");
+    }
+    for text in [
+        "Error: not found: make",
+        "gyp ERR! stack Error: not found: a b",
+        "The requested command could not be found in the list",
+        "unable to execute './a b': No such file or directory",
+    ] {
+        assert_eq!(known(text, true, "exit 1"), None, "{text}");
+    }
+}
+
+#[test]
+fn other_network_words() {
+    check(
+        "The network or the server's name could not be reached.",
+        &[
+            "curl: Could not reach host",
+            "** (Mix) failed: {:failed_connect, :nxdomain}",
+            "All attempts to connect to repo.hex.pm failed",
+            "ssh: Unknown host 'x'",
+        ],
+    );
 }

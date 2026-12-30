@@ -85,12 +85,15 @@ fn unescaped(text: &str) -> String {
 /// The last line of `output` that names a common cause. `network` is whether
 /// the step had it; `status` is the text of the failure.
 pub fn known(output: &str, network: bool, status: &str) -> Option<Cause> {
+    // Looked for once: they change what another line means.
+    let watchers = output.contains("file watchers");
+    let required = output.contains("required package");
     let found = output.lines().rev().find_map(|line| {
         let line = line.trim();
         if passed(line) {
             return None;
         }
-        row(line, network).map(|(text, packages)| Cause {
+        row(line, network, watchers, required).map(|(text, packages)| Cause {
             text,
             line: line.into(),
             packages,
@@ -105,13 +108,15 @@ pub fn known(output: &str, network: bool, status: &str) -> Option<Cause> {
     })
 }
 
-/// A test that passed may be named after the very thing it checks for.
+/// A test that passed may be named after the very thing it checks for, and what
+/// is retried has not failed yet.
 fn passed(line: &str) -> bool {
     ["\u{2713}", "\u{2714}", "--- PASS"]
         .iter()
         .any(|start| line.starts_with(start))
         || line.ends_with(" PASSED")
         || line.ends_with("... ok")
+        || line.contains("Will retry in")
         // pytest puts how far it is after the word.
         || (line.ends_with("%]") && line.contains(" PASSED ["))
 }
@@ -119,28 +124,37 @@ fn passed(line: &str) -> bool {
 type Row = (String, Option<[&'static str; 3]>);
 
 /// The table, in order: the first row that matches `line`.
-fn row(line: &str, network: bool) -> Option<Row> {
+fn row(line: &str, network: bool, watchers: bool, required: bool) -> Option<Row> {
     let has = |any: &[&str]| any.iter().any(|p| line.contains(p));
     let say = |text: &str| Some((text.to_string(), None));
-    if has(&[
+    // Not `FILENOTFOUND`.
+    let not_found = line
+        .match_indices("ENOTFOUND")
+        .any(|(at, _)| !line[..at].ends_with(|c: char| c.is_ascii_alphabetic()));
+    let unresolved = has(&[
         "Temporary failure in name resolution",
         "Could not resolve host",
         "Name or service not known",
         "EAI_AGAIN",
-        "ENOTFOUND",
         "dns error",
         "no such host",
         "UnknownHostException",
         "Network is unreachable",
         "ENETUNREACH",
-    ]) {
+        "Could not reach host",
+        ":nxdomain",
+        "All attempts to connect to",
+        "Unknown host '",
+    ]);
+    if not_found || unresolved {
         return say(if network {
             "The network or the server's name could not be reached."
         } else {
             "This step tried to use the network. MOSAIC runs it without network on purpose."
         });
     }
-    if has(&["No space left on device", "ENOSPC"]) {
+    // Out of file watchers, `ENOSPC` is not about the disk.
+    if has(&["No space left on device"]) || (!watchers && has(&["ENOSPC"])) {
         return say("The disk is full.");
     }
     if has(&["Read-only file system", "EROFS"]) {
@@ -148,10 +162,12 @@ fn row(line: &str, network: bool) -> Option<Row> {
     }
     if let Some(x) = header(line) {
         return say(&format!(
-            "The header {x} is missing. It comes with a library's development package."
+            "The header {x} is missing. It usually comes with a library's development package."
         ));
     }
-    if let Some(x) = library(line) {
+    // CMake also notes, after `--`, a package it can do without.
+    let optional = !required && line.starts_with("--") && line.contains("No package '");
+    if let Some(x) = library(line).filter(|_| !optional) {
         return say(&format!(
             "The library {x} is missing. It needs its development package."
         ));
@@ -276,8 +292,23 @@ fn library(line: &str) -> Option<&str> {
 }
 
 fn program(line: &str) -> Option<&str> {
-    let sh = || name(unnumbered(said_by(line, "sh")?).strip_suffix(": not found")?);
-    let bash = || name(unnumbered(said_by(line, "bash")?).strip_suffix(": command not found")?);
+    let shell = |shell| {
+        let rest = unnumbered(said_by(line, shell)?);
+        let command = rest.strip_suffix(": command not found");
+        name(command.or_else(|| rest.strip_suffix(": not found"))?)
+    };
+    let gyp = || name(line.strip_prefix("gyp ERR! stack Error: not found: ")?);
+    // Sentences that always mean the same program.
+    let sentence = || {
+        [
+            ("No CMAKE_CXX_COMPILER could be found", "c++"),
+            ("No CMAKE_C_COMPILER could be found", "cc"),
+            ("no acceptable C compiler found in $PATH", "cc"),
+            ("The pkg-config command could not be found", "pkg-config"),
+        ]
+        .into_iter()
+        .find_map(|(said, program)| line.contains(said).then_some(program))
+    };
     let env = || {
         let rest = said_by(line, "env")?.strip_suffix(": No such file or directory")?;
         let quoted = rest.strip_prefix(['\'', '‘'])?;
@@ -287,7 +318,8 @@ fn program(line: &str) -> Option<&str> {
         let before = line.split_once(" ENOENT")?.0;
         name(before.rsplit_once("spawn ")?.1)
     };
-    sh().or_else(bash)
+    shell("sh")
+        .or_else(|| shell("bash"))
         .or_else(|| made(line))
         .or_else(|| script(line))
         .or_else(spawn)
@@ -296,6 +328,15 @@ fn program(line: &str) -> Option<&str> {
         .or_else(env)
         .or_else(|| between(line, "command '", "' failed: No such file or directory"))
         .or_else(|| between(line, "is `", "` not installed?"))
+        .or_else(gyp)
+        .or_else(sentence)
+        .or_else(|| {
+            let after = "\": No such file or directory";
+            between(line, "failed to find tool \"", after)
+        })
+        // setuptools, newer with quotes.
+        .or_else(|| between(line, "unable to execute '", "': No such file or directory"))
+        .or_else(|| between(line, "unable to execute ", ": No such file or directory"))
 }
 
 fn packages(program: &str) -> Option<[&'static str; 3]> {
@@ -380,8 +421,12 @@ fn env_values(scope: &Scope) -> Result<HashSet<String>, String> {
 /// The forms in which a program may read and print `value`.
 fn candidates(value: &str, values: &mut HashSet<String>) {
     let value = value.trim();
-    let before_hash = value.split_once('#').map_or(value, |(v, _)| v);
-    for value in [value, before_hash] {
+    // A `#` may start a comment or belong to the value: cut at each of the first few.
+    let cuts = value
+        .match_indices('#')
+        .take(16)
+        .map(|(at, _)| &value[..at]);
+    for value in std::iter::once(value).chain(cuts) {
         let value = value.trim();
         let value = value.strip_suffix(';').unwrap_or(value);
         let mut chars = value.chars();
@@ -390,10 +435,10 @@ fn candidates(value: &str, values: &mut HashSet<String>) {
             .filter(|c| "\"'`".contains(*c))
             .and_then(|quote| chars.as_str().split_once(quote))
             .map_or(value, |(inside, _)| inside);
-        // A program prints `\"` in a quoted value as `"`.
+        // A program prints `\"`, `\$` and `\\` in a quoted value without the backslash.
         let inner = value.strip_prefix('"').unwrap_or(value);
         let inner = inner.strip_suffix('"').unwrap_or(inner);
-        let unquoted = inner.replace("\\\"", "\"");
+        let unquoted = without_escapes(inner);
         for value in [
             value,
             value.trim_matches(['"', '\'', '`']),
@@ -410,6 +455,17 @@ fn candidates(value: &str, values: &mut HashSet<String>) {
             }
         }
     }
+}
+
+/// `value` without the backslash before `$`, `\` or `"`.
+fn without_escapes(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    let mut chars = value.chars().peekable();
+    while let Some(c) = chars.next() {
+        let next = chars.next_if(|n| c == '\\' && "$\\\"".contains(*n));
+        out.push(next.unwrap_or(c));
+    }
+    out
 }
 
 /// `text` from `head` on, with `[hidden]` for every run of bytes that is part of
@@ -439,8 +495,8 @@ fn hidden(text: &str, values: &HashSet<String>, head: usize) -> String {
     out
 }
 
-/// Marks what follows the name of a key or `Bearer`, and the user and password
-/// in an address.
+/// Marks what follows the name of a key, `Authorization` or `Bearer`, and the
+/// user and password in an address.
 fn patterns(text: &str, hide: &mut [bool]) {
     const NAMES: [&str; 5] = ["token", "secret", "password", "passwd", "key"];
     // The same length as `text`, so the positions are too.
@@ -456,7 +512,10 @@ fn patterns(text: &str, hide: &mut [bool]) {
         if sign == ":" && (text[..at].ends_with(':') || text[at + 1..].starts_with(':')) {
             continue;
         }
-        let before = lower[..at].trim_end_matches([' ', '\t']);
+        // `:=`, `?=`, `+=` and `[name] =>` hide what stands before the sign.
+        let before = lower[..at]
+            .trim_end_matches([' ', '\t', ':', '?', '+', ']'])
+            .trim_end_matches([' ', '\t']);
         let before = before.strip_suffix(['"', '\'']).unwrap_or(before);
         let before = before.trim_end_matches('\\');
         let part = |c: char| c.is_ascii_alphanumeric() || "_-.".contains(c);
@@ -466,10 +525,16 @@ fn patterns(text: &str, hide: &mut [bool]) {
             "=" => word.contains(name),
             _ => word.ends_with(name),
         });
+        // The second sign of `=>` or `==`.
+        let past = at + 1 + usize::from(text[at + 1..].starts_with(['>', '=']));
+        let from = skip(past);
+        // Its value has spaces: the whole rest of the line.
+        if word.ends_with("authorization") {
+            hide[from..until(from, &|c| c == '\n')].fill(true);
+        }
         if !named {
             continue;
         }
-        let from = skip(at + 1);
         // Inside another string the quotes are themselves escaped: `\"`.
         let slashes = text[from..].len() - text[from..].trim_start_matches('\\').len();
         let quote = text[from + slashes..].chars().next();
