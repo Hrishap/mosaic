@@ -2,6 +2,7 @@ use mosaic_executor::tools::*;
 use std::fs;
 use std::io::ErrorKind;
 use std::os::unix::fs::symlink;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 fn s(v: &[&str]) -> Vec<String> {
@@ -209,4 +210,27 @@ fn a_linked_installs_folder_is_not_followed() {
         assert!(fs::symlink_metadata(&link).is_err(), "{linked}");
         assert_eq!(fs::read_dir(&away).unwrap().count(), before, "{linked}");
     }
+}
+
+#[test]
+fn removal_copes_with_read_only_folders_and_follows_no_link() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (tools, outside) = (tmp.path().join("tools"), tmp.path().join("outside"));
+    let ro = tools.join("installs/node/1.0.0/ro");
+    let mode = |p: &std::path::Path, m| fs::set_permissions(p, fs::Permissions::from_mode(m));
+    for folder in [&ro, &outside] {
+        fs::create_dir_all(folder).unwrap();
+        fs::write(folder.join("f"), "").unwrap();
+    }
+    std::os::unix::fs::symlink(&outside, ro.join("link")).unwrap();
+    mode(&ro, 0o555).unwrap();
+    mode(&outside, 0o555).unwrap();
+    remove(&tools, "node", "1.0.0").unwrap();
+    assert!(!tools.join("installs/node/1.0.0").exists());
+    assert_eq!(
+        fs::metadata(&outside).unwrap().permissions().mode() & 0o777,
+        0o555
+    );
+    assert!(outside.join("f").exists());
+    mode(&outside, 0o755).unwrap();
 }

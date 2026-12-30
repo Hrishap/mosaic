@@ -317,7 +317,7 @@ fn hidden(path: &Path, e: io::Error) -> io::Error {
 }
 
 /// Give the owner back the rights a step may have taken away.
-fn unlock(folder: &Path) -> io::Result<()> {
+pub(crate) fn unlock(folder: &Path) -> io::Result<()> {
     let mut p = fs::metadata(folder)?.permissions();
     p.set_mode(p.mode() | 0o700);
     fs::set_permissions(folder, p)

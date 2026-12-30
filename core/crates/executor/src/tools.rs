@@ -2,6 +2,7 @@
 //! A copy is in `installs/<name>/<version>/`; only its record,
 //! `done/<name>@<version>`, says it is whole.
 
+use crate::sandbox::unlock;
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, Write};
@@ -230,6 +231,34 @@ fn gone(result: io::Result<()>) -> io::Result<()> {
     }
 }
 
+/// Gives the owner back `folder` and every real folder below it, following no links.
+fn open_up(folder: &Path) {
+    let mut todo = vec![folder.to_path_buf()];
+    while let Some(folder) = todo.pop() {
+        // What still cannot be opened is reported by the removal.
+        let _ = unlock(&folder);
+        let entries = fs::read_dir(&folder).into_iter().flatten().flatten();
+        todo.extend(
+            entries
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                .map(|e| e.path()),
+        );
+    }
+}
+
+/// Removes what is at `path`, read-only folders and all, never what a link there
+/// leads to.
+pub(crate) fn wipe(path: &Path) -> io::Result<()> {
+    gone(match fs::symlink_metadata(path) {
+        Ok(m) if m.is_dir() => fs::remove_dir_all(path).or_else(|_| {
+            open_up(path);
+            fs::remove_dir_all(path)
+        }),
+        Ok(_) => fs::remove_file(path),
+        Err(e) => Err(e),
+    })
+}
+
 /// Removes the record first, then links that lead to the version folder, then
 /// the folder. A link in place of `installs` or `installs/<name>` is removed
 /// itself, and nothing behind it.
@@ -241,6 +270,10 @@ pub fn remove(tools: &Path, name: &str, version: &str) -> io::Result<()> {
     }
     let folder = folder(tools, name, version);
     let beside = tools.join("installs").join(name);
+    // A file where the name's folder belongs holds no version.
+    if fs::symlink_metadata(&beside).is_ok_and(|m| !m.is_dir()) {
+        return gone(fs::remove_file(beside));
+    }
     // Found while the folder is there, so a link to a link is followed.
     let real = fs::canonicalize(&folder)
         .ok()
@@ -264,5 +297,5 @@ pub fn remove(tools: &Path, name: &str, version: &str) -> io::Result<()> {
         Err(e) => return Err(e),
     }
     links.iter().try_for_each(|l| gone(fs::remove_file(l)))?;
-    gone(fs::remove_dir_all(&folder))
+    wipe(&folder)
 }

@@ -76,16 +76,15 @@ fn keep(kept: &mut Vec<u8>, chunk: &[u8]) {
     kept.drain(..kept.len().saturating_sub(KEPT));
 }
 
-/// Removes what is at `path`, never what a link there leads to.
 fn wipe(path: &Path) -> Result<(), String> {
-    let removed = match fs::symlink_metadata(path) {
-        Ok(m) if m.is_dir() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
-        Err(e) => Err(e),
-    };
-    match removed {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(at(path)(e)),
-        _ => Ok(()),
+    tools::wipe(path).map_err(at(path))
+}
+
+/// A failed clean-up is added to what went wrong, never put in its place.
+fn tidied<T>(result: Result<T, String>, clean: Result<(), String>) -> Result<T, String> {
+    match (result, clean) {
+        (Err(e), Err(also)) => Err(format!("{e}; and clearing up failed: {also}")),
+        (result, clean) => result.and_then(|done| clean.map(|()| done)),
     }
 }
 
@@ -189,8 +188,7 @@ impl Mise {
             .map_err(|_| "another run is using mise".to_string())?;
         let result = run();
         // As in `sandbox::run`: closing alone may not release it.
-        lock.unlock().map_err(at(&beside))?;
-        result
+        tidied(result, lock.unlock().map_err(at(&beside)))
     }
 
     pub fn fetch(&self, out: &mut dyn FnMut(&[u8])) -> Result<(), String> {
@@ -199,8 +197,7 @@ impl Mise {
             wipe(&temp)?;
             fs::create_dir(&temp).map_err(at(&temp))?;
             let result = self.unpack(&temp, out);
-            wipe(&temp)?;
-            result
+            tidied(result, wipe(&temp))
         })
     }
 
@@ -228,6 +225,8 @@ impl Mise {
             Command::new("/usr/bin/curl")
                 .args(["-q", "-sS", "--fail", "--location"])
                 .args(["--proto", proto, "--proto-redir", proto])
+                .args(["--connect-timeout", "30"])
+                .args(["--speed-limit", "1000", "--speed-time", "60"])
                 .args(["--max-filesize", &size.to_string(), "-o"])
                 .arg(&archive)
                 .arg("--")
@@ -258,7 +257,8 @@ impl Mise {
     /// writes the only config mise sees.
     fn prepare(&self, config: &str) -> Result<(), String> {
         wipe(&self.cache)?;
-        for folder in [self.cache.join("work"), self.tools.join("done")] {
+        let [work, tmp] = ["work", "tmp"].map(|name| self.cache.join(name));
+        for folder in [work, tmp, self.tools.join("done")] {
             fs::create_dir_all(&folder).map_err(at(&folder))?;
         }
         let file = self.cache.join("work/mise.toml");
@@ -281,7 +281,7 @@ impl Mise {
         let mut path = OsString::from(folder.join("bin"));
         path.push(":/usr/bin:/bin");
         let at_cache = |name: &str| cache.join(name).into_os_string();
-        let env: [(&str, OsString); 16] = [
+        let env: [(&str, OsString); 17] = [
             ("HOME", at_cache("home")),
             ("PATH", path),
             ("LANG", "C.UTF-8".into()),
@@ -298,6 +298,8 @@ impl Mise {
             ("MISE_RUBY_COMPILE", "false".into()),
             ("MISE_LOCKFILE", "true".into()),
             ("MISE_YES", "1".into()),
+            // Staged downloads count towards the limit.
+            ("TMPDIR", at_cache("tmp")),
         ];
         let program = folder.join("bin/mise").into_os_string();
         let program = program
@@ -359,8 +361,8 @@ impl Mise {
                 &mut |_| {},
                 &mut Self::deadline(),
             );
-            wipe(&self.cache)?;
-            let answer = answer.map_err(|e| format!("no version of {asked}: {e}"))?;
+            let answer = answer.map_err(|e| format!("no version of {asked}: {e}"));
+            let answer = tidied(answer, wipe(&self.cache))?;
             let text = String::from_utf8_lossy(&answer);
             let last = text.trim_end().lines().last().unwrap_or_default().trim();
             match tools::is_version(last) && fits(want, last) {
@@ -386,11 +388,14 @@ impl Mise {
                 return Err(format!("{name} {version} is already installed"));
             }
             tools::remove(&self.tools, name, version).map_err(said)?;
-            let result = self
+            let mut result = self
                 .prepare(&format!("[tools]\n\"{name}\" = \"{version}\"\n"))
                 .and_then(|()| self.installed(name, version, platform, out));
             if result.is_err() {
-                tools::remove(&self.tools, name, version).map_err(said)?;
+                result = tidied(
+                    result,
+                    tools::remove(&self.tools, name, version).map_err(said),
+                );
             }
             // The downloads are not needed again; the next run empties it too.
             let _ = wipe(&self.cache);
@@ -462,5 +467,22 @@ impl Mise {
                 path.is_dir().then(|| folder.join(below))
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tidied;
+
+    #[test]
+    fn a_clean_up_error_keeps_the_first() {
+        let broke = || Err::<(), String>("broke".into());
+        let stuck = || Err::<(), String>("stuck".into());
+        assert_eq!(tidied(broke(), Ok(())), broke());
+        assert_eq!(tidied(Ok(()), stuck()), stuck());
+        assert_eq!(
+            tidied(broke(), stuck()).unwrap_err(),
+            "broke; and clearing up failed: stuck"
+        );
     }
 }

@@ -1,103 +1,12 @@
 //! `mise` driven with a fake shell script and `file://` archives. No internet.
 
 use mosaic_executor::mise::{Mise, VERSION};
-use mosaic_executor::sandbox::available;
+mod common;
+
+use common::*;
 use mosaic_executor::tools::{bins, installed_in, want};
-use sha2::{Digest, Sha256};
 use std::fs;
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
-use tempfile::TempDir;
-
-const V: &str = "3.12.16";
-
-fn home() -> (TempDir, PathBuf) {
-    available().expect("these tests need bwrap");
-    let tmp = tempfile::tempdir().unwrap();
-    let home = tmp.path().canonicalize().unwrap();
-    (tmp, home)
-}
-
-/// Written by a child, so no test thread holds it open for writing when it runs.
-fn script(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let mut child = Command::new("sh")
-        .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
-        .arg(path)
-        .stdin(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(text.as_bytes())
-        .unwrap();
-    assert!(child.wait().unwrap().success());
-}
-
-fn entry(version: &str, checksum: &str, url: &str) -> String {
-    format!(
-        "[[tools.python]]\nversion = \"{version}\"\nbackend = \"core:python\"\n\n\
-         [tools.python.\"platforms.linux-x64\"]\n{checksum}\nurl = \"{url}\"\n"
-    )
-}
-
-fn sum() -> String {
-    format!("checksum = \"sha256:{}\"", "a".repeat(64))
-}
-
-fn good() -> String {
-    entry(V, &sum(), "https://example.invalid/python.tar.gz")
-}
-
-fn lock(entry: &str) -> String {
-    format!("cat > mise.lock <<'END'\n{entry}END")
-}
-
-const INSTALL: &str = r#"d="$MISE_DATA_DIR/installs/python/3.12.16"
-mkdir -p "$d/bin"; touch "$MISE_DATA_DIR/ran"; echo installed"#;
-const BINS: &str = r#"echo "warning: noise"
-echo "$MISE_DATA_DIR/installs/python/3.12.16/bin"; echo /usr/bin"#;
-
-fn fake(home: &Path, latest: &str, lock: &str, install: &str) -> Mise {
-    let program = home.join(format!(".local/share/mosaic/mise/{VERSION}/bin/mise"));
-    script(
-        &program,
-        &format!(
-            "#!/bin/sh\ncase \"$1\" in\nlatest)\n{latest}\n;;\nlock)\n{lock}\n;;\n\
-             install)\n{install}\n;;\nbin-paths)\n{BINS}\n;;\nesac\n"
-        ),
-    );
-    Mise::new(home)
-}
-
-fn archive(home: &Path) -> (String, String, u64) {
-    let from = home.join("from");
-    script(&from.join("mise/bin/mise"), "#!/bin/sh\n");
-    let file = home.join("mise.tar.gz");
-    let status = Command::new("tar")
-        .arg("-czf")
-        .arg(&file)
-        .arg("-C")
-        .arg(&from)
-        .arg("mise")
-        .status()
-        .unwrap();
-    assert!(status.success());
-    let bytes = fs::read(&file).unwrap();
-    let sha = Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    (
-        format!("file://{}", file.display()),
-        sha,
-        bytes.len() as u64,
-    )
-}
 
 #[test]
 fn fetch_checks_size_and_checksum() {
@@ -190,6 +99,11 @@ fn over_the_limit_is_stopped() {
     assert!(e.contains("limit of 1000 bytes"), "{e}");
     assert!(start.elapsed() < Duration::from_secs(5));
     assert!(!home.join(".cache/mosaic/mise").exists());
+    // What is staged in TMPDIR counts too.
+    let staged = "head -c 5000 /dev/zero > \"$TMPDIR/part\" && sleep 30";
+    let mise = fake(&home, "", staged, INSTALL).with_limit(1000);
+    let e = mise.install("python", V, &mut |_| {}).unwrap_err();
+    assert!(e.contains("limit of 1000 bytes"), "{e}");
 }
 
 #[test]
@@ -239,4 +153,38 @@ fn mise_sees_no_project_or_home() {
     );
     let mise = fake(&home, &peek, "", "");
     assert_eq!(mise.latest("go", &want(None)).unwrap(), "1.0.0");
+}
+
+/// Leaves a folder that cannot be written to, holding a file.
+const LOCKED: &str = r#"mkdir -p "$d/ro"; touch "$d/ro/f"; chmod 555 "$d/ro""#;
+
+#[test]
+fn read_only_folders_left_behind_are_removed() {
+    let (_tmp, home) = home();
+    let fails =
+        format!("{INSTALL}\n{LOCKED}\nd=\"$MISE_CACHE_DIR\"\n{LOCKED}\necho broke here; exit 1");
+    let mise = fake(&home, "", &lock(&good()), &fails);
+    let e = mise.install("python", V, &mut |_| {}).unwrap_err();
+    assert!(
+        e.contains("broke here") && !e.contains("clearing up"),
+        "{e}"
+    );
+    assert!(!mise.tools().join("installs/python").join(V).exists());
+    assert!(!home.join(".cache/mosaic/mise").exists());
+}
+
+#[test]
+fn a_file_where_a_folder_belongs_is_replaced() {
+    for at in [
+        "installs/python".to_string(),
+        format!("installs/python/{V}"),
+    ] {
+        let (_tmp, home) = home();
+        let mise = fake(&home, "", &lock(&good()), INSTALL);
+        let file = mise.tools().join(at);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, "junk").unwrap();
+        mise.install("python", V, &mut |_| {}).unwrap();
+        assert_eq!(installed_in(mise.tools(), "python"), [V]);
+    }
 }
