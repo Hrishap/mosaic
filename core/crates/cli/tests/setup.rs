@@ -1393,3 +1393,93 @@ fn success_and_a_declined_run_explain_nothing() {
         assert_eq!(requests.try_iter().count(), 1, "{out}");
     }
 }
+
+/// A project with `files` and a `python3` 3.14.4, where the sandbox sees it,
+/// that does `on_ensurepip` when asked for that module. It notes its arguments.
+fn with_python(files: &[(&str, &str)], on_ensurepip: &str) -> (Fx, PathBuf) {
+    let f = project(files);
+    let bin = f.home.join(".cargo/bin");
+    fs::create_dir_all(&bin).unwrap();
+    let body = format!(
+        "echo \"$*\" >> \"$HOME/noted\"\n\
+         case \"$*\" in *ensurepip*) {on_ensurepip};; esac\necho Python 3.14.4"
+    );
+    fake(&bin, "python3", &body);
+    (f, bin)
+}
+
+fn python_line(f: &Fx, bin: &Path) -> String {
+    let o = setup(f, bin.to_str().unwrap());
+    assert!(o.status.success(), "{o:?}");
+    let out = String::from_utf8(o.stdout).unwrap();
+    assert!(!out.contains("Install python"), "{out}");
+    line(&out, "python3 ").to_string()
+}
+
+fn noted(f: &Fx) -> String {
+    fs::read_to_string(f.home.join("noted")).unwrap()
+}
+
+const REQUIREMENTS: (&str, &str) = ("requirements.txt", "");
+
+#[test]
+fn python_without_venv_is_installed() {
+    let (f, bin) = with_python(&[REQUIREMENTS], "exit 1");
+    let row = python_line(&f, &bin);
+    let how = " installed: 3.14.4, cannot make virtual environments; --run installs it ";
+    assert!(row.contains(how), "{row}");
+    assert!(noted(&f).contains("-I -c import ensurepip\n"));
+    let (ok, out) = answered_on(&f, bin.as_os_str(), &["no\n"]);
+    assert!(!ok && out.contains("To look up: python"), "{out}");
+
+    let range = (
+        "pyproject.toml",
+        "[project]\nname = \"x\"\nrequires-python = \">=3.9\"\n",
+    );
+    let (f, bin) = with_python(&[range], "exit 1");
+    let row = python_line(&f, &bin);
+    let how = "wants >=3.9, has 3.14.4, cannot make virtual environments; --run installs it";
+    assert!(row.contains(how), "{row}");
+}
+
+#[test]
+fn python_with_venv_is_kept() {
+    // Only exit code 1 says it is lacking.
+    for answer in ["exit 0", "exit 2", "kill -9 $$"] {
+        let (f, bin) = with_python(&[REQUIREMENTS], answer);
+        let row = python_line(&f, &bin);
+        assert!(row.contains(" installed: 3.14.4  "), "{answer}: {row}");
+        assert!(noted(&f).contains("ensurepip"), "{answer}");
+    }
+}
+
+#[test]
+fn python_is_not_asked_without_a_venv_step() {
+    let (f, bin) = with_python(&[(".tool-versions", "python 3.14.4\n")], "exit 1");
+    let row = python_line(&f, &bin);
+    assert!(row.contains(" installed: 3.14.4  "), "{row}");
+    assert_eq!(noted(&f), "--version\n");
+}
+
+#[test]
+fn a_python_that_hangs_is_kept() {
+    let (f, bin) = with_python(&[REQUIREMENTS], "exec /bin/sleep 20");
+    let began = Instant::now();
+    let row = python_line(&f, &bin);
+    assert!(began.elapsed() < Duration::from_secs(10), "{row}");
+    assert!(row.contains(" installed: 3.14.4  "), "{row}");
+}
+
+#[test]
+fn mosaics_copy_of_python_is_used_when_there() {
+    let (f, bin) = with_python(&[REQUIREMENTS], "exit 1");
+    let ours = installed(&f).join("installs/python/3.13.0/bin");
+    fs::create_dir_all(&ours).unwrap();
+    script(&ours.join("python3"), "#!/bin/sh\nexit 0\n");
+    tools::record(&installed(&f), "python", "3.13.0", &[ours]).unwrap();
+    let row = python_line(&f, &bin);
+    assert!(row.contains("installed by MOSAIC: 3.13.0"), "{row}");
+    let (_, out) = answered_on(&f, bin.as_os_str(), &["no\n"]);
+    assert!(!out.contains("To look up"), "{out}");
+    assert!(out.contains("installed by MOSAIC: 3.13.0"), "{out}");
+}

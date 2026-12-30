@@ -27,7 +27,7 @@ use std::net::SocketAddr;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -133,16 +133,27 @@ pub(crate) fn installed(
     }
 }
 
-fn version(tool: &str, file: PathBuf, dirs: &[PathBuf]) -> Option<String> {
+/// Whether the Python `file` cannot make virtual environments, as on Debian and
+/// Ubuntu without their `venv` package. Only exit code 1 says so.
+pub(crate) fn lacks_venv(file: &Path, dirs: &[PathBuf]) -> bool {
+    // `-I`: neither the folder nor the environment adds to what it imports.
+    let args = ["-I", "-c", "import ensurepip"];
+    probe(file, dirs, &args, false).is_some_and(|(status, _)| status.code() == Some(1))
+}
+
+/// Runs `file` in `/` with `dirs` as PATH, for at most [`WAIT`]. Its exit status,
+/// and the start of its standard output or, with `errors`, of its standard error.
+fn probe(
+    file: &Path,
+    dirs: &[PathBuf],
+    args: &[&str],
+    errors: bool,
+) -> Option<(ExitStatus, Option<Vec<u8>>)> {
     let mut command = Command::new(file);
     command
         // A script's `#!/usr/bin/env x` must not find `x` in the project.
         .env("PATH", std::env::join_paths(dirs).ok()?)
-        .arg(match tool {
-            "go" | "zig" => "version",
-            "java" => "-version",
-            _ => "--version",
-        })
+        .args(args)
         .current_dir("/")
         // None of these may download or switch a toolchain, or report home.
         .env("RUSTUP_AUTO_INSTALL", "0")
@@ -155,7 +166,7 @@ fn version(tool: &str, file: PathBuf, dirs: &[PathBuf]) -> Option<String> {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    if tool == "java" {
+    if errors {
         command.stdout(Stdio::null()).stderr(Stdio::piped());
     }
     let end = Instant::now() + WAIT;
@@ -187,8 +198,18 @@ fn version(tool: &str, file: PathBuf, dirs: &[PathBuf]) -> Option<String> {
         let _ = child.kill();
         let _ = child.wait();
     }
+    Some((status?, head))
+}
+
+fn version(tool: &str, file: PathBuf, dirs: &[PathBuf]) -> Option<String> {
+    let arg = match tool {
+        "go" | "zig" => "version",
+        "java" => "-version",
+        _ => "--version",
+    };
+    let (status, head) = probe(&file, dirs, &[arg], tool == "java")?;
     // A failing command's message may hold some other number.
-    if !status?.success() {
+    if !status.success() {
         return None;
     }
     let head = head?;
@@ -796,6 +817,7 @@ fn render(
             found,
             hidden,
             choice,
+            no_venv,
         } = need;
         let wanted = tool.wanted.as_deref();
         let exact = wanted.filter(|w| w.bytes().all(|b| b.is_ascii_digit() || b == b'.'));
@@ -841,6 +863,9 @@ fn render(
         } else {
             if choice.is_some() && own == Want::Unjudged {
                 how.push_str(", version not judged");
+            }
+            if no_venv {
+                how.push_str(", cannot make virtual environments");
             }
             if unseen {
                 how.push_str(", not visible in the sandbox");

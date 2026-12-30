@@ -2,7 +2,7 @@
 //! the lookup of their versions.
 
 use crate::quoted;
-use crate::setup::{find, installed, Installed};
+use crate::setup::{find, installed, lacks_venv, Installed};
 use mosaic_broker::escape;
 use mosaic_executor::mise::Mise;
 use mosaic_executor::tools::{bins, choose, installed_in, names, want, Choice, Want};
@@ -20,6 +20,8 @@ pub(crate) struct Need {
     pub hidden: bool,
     /// None: MOSAIC cannot install it.
     pub choice: Option<Choice>,
+    /// The system's Python would do, but cannot make the plan's environment.
+    pub no_venv: bool,
 }
 
 /// A version to look up.
@@ -58,18 +60,29 @@ pub(crate) fn assess(
     sandbox: Option<&Path>,
     tools: Option<&Path>,
 ) -> Vec<Need> {
+    let venv = plan
+        .steps
+        .iter()
+        .any(|s| s.argv.starts_with(&["python3", "-m", "venv"]));
     let one = |tool: &Tool| {
         let found = installed(&tool.name, dirs, dir, sandbox);
         let hidden = matches!(found, Installed::Missing)
             && sandbox.is_some()
             && find(&tool.name, all, dir, None).is_some();
+        let mut no_venv = false;
         let choice = names(&tool.name).map(|names| {
             let system = match &found {
                 Installed::Missing => None,
                 Installed::Found(version) => Some(version.as_deref()),
             };
             if choose(&own_want(tool), system, &[]) == Choice::System {
-                return Choice::System;
+                no_venv = venv
+                    && tool.name == "python3"
+                    && find(&tool.name, dirs, dir, sandbox)
+                        .is_some_and(|file| lacks_venv(&file, dirs));
+                if !no_venv {
+                    return Choice::System;
+                }
             }
             let mut last = Choice::Install;
             for name in names {
@@ -85,6 +98,7 @@ pub(crate) fn assess(
             found,
             hidden,
             choice,
+            no_venv,
         }
     };
     plan.tools.iter().map(one).collect()

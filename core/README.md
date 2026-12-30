@@ -311,6 +311,8 @@ needs no admin rights. The system's copy is not touched.
 
 - It can install the tools MOSAIC's rules name, and any other that
   `.tool-versions` names and mise's registry knows.
+- A system Python that cannot make virtual environments (Debian and Ubuntu
+  without `python3-venv`) counts as missing when a step needs one.
 - These stay manual: pipenv, meson, Rust, .NET, PHP, Composer and Conda. So does
   system software (databases, libraries, compilers).
 - A version is judged for `22`, `22.3`, `22.x` and `>=1.22`. Anything else is
