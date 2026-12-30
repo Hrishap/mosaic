@@ -1,7 +1,7 @@
 //! Plans: grant-checked, conflict-free batches, and the prompt shown for approval.
 
 use crate::grants::{Denied, Grants};
-use mosaic_contracts::{mise_download, Class, GroupId, ToolCall, MISE_VERSION};
+use mosaic_contracts::{mise_download, Class, GroupId, ToolCall, MISE_VERSION, TOOL_LIMIT};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -313,7 +313,10 @@ pub fn render_prompt(plan: &Plan) -> String {
                     "   from: {url}\n   size: {} MB\n",
                     (size + 500_000) / 1_000_000
                 )),
-                None => s.push_str("   limit: 1 GB\n   The size and address are not known yet.\n"),
+                None => s.push_str(&format!(
+                    "   limit: {} GB\n   The size and address are not known yet.\n",
+                    TOOL_LIMIT / 1_000_000_000
+                )),
             }
         }
         if !it.reversible {

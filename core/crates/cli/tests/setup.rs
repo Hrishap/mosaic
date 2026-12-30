@@ -1,6 +1,11 @@
 mod common;
+#[path = "../../executor/tests/common/mod.rs"]
+mod mise_fake;
 
-use common::{calls, fake as model, on_terminal, says};
+use common::{answering, calls, fake as model, on_terminal, says};
+use mise_fake::{script, sum};
+use mosaic_executor::mise::VERSION;
+use mosaic_executor::tools;
 use serde_json::json;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -132,11 +137,9 @@ fn run_with_missing_tool_names_it() {
     let f = fixture(true);
     grant(&f, &f.dir);
     put(&f, &[("Cargo.toml", ""), ("go.mod", "")]);
+    // `go` can be installed, so only `cargo` stops the run.
     let (ok, out, err) = run_piped(&f, &f.dir, f.bin.to_str().unwrap());
-    assert!(
-        !ok && err.contains("not installed: cargo, go"),
-        "{out}{err}"
-    );
+    assert!(!ok && err.contains("not installed: cargo\n"), "{out}{err}");
 }
 
 #[test]
@@ -314,7 +317,11 @@ fn prints_the_plan_and_changes_nothing() {
         "{out}"
     );
     assert!(!line(&out, "2. npm run build").contains("network"), "{out}");
-    line(&out, "Install node 20");
+    assert!(
+        line(&out, "node 20").contains("differs; --run installs it"),
+        "{out}"
+    );
+    assert!(!out.contains("Install node"), "{out}");
     assert!(line(&out, "Set in .env:").contains("DATABASE_URL"), "{out}");
     assert!(!line(&out, "Set in .env:").contains("PORT"), "{out}");
     line(&out, "Start with: npm run dev");
@@ -402,7 +409,7 @@ fn found_without_a_version_is_not_missing() {
 }
 
 #[test]
-fn a_range_gets_no_verdict_and_a_missing_tool_is_to_install() {
+fn a_range_is_judged_and_a_missing_tool_is_to_install() {
     let f = fixture(true);
     put(
         &f,
@@ -418,7 +425,7 @@ fn a_range_gets_no_verdict_and_a_missing_tool_is_to_install() {
         "{out}"
     );
     assert!(line(&out, "ruby").contains("missing"), "{out}");
-    line(&out, "Install ruby");
+    assert!(line(&out, "ruby").contains("--run installs it"), "{out}");
     assert!(!out.contains("Install node"), "{out}");
 }
 
@@ -510,9 +517,15 @@ fn some_tools_are_never_run_and_unknown_ones_not_checked() {
     for name in ["dart", "flutter 3"] {
         assert!(line(&out, name).contains("version not checked"), "{out}");
     }
-    assert!(line(&out, "erl 27").contains("not checked"), "{out}");
-    assert!(!out.contains("Install erl"), "{out}");
-    line(&out, "Install mvn 3");
+    assert!(
+        line(&out, "erl 27").contains("not checked; --run installs it"),
+        "{out}"
+    );
+    assert!(
+        line(&out, "mvn 3").contains("missing; --run installs it"),
+        "{out}"
+    );
+    assert!(!out.contains("Install "), "{out}");
     assert!(!ran.exists());
 }
 
@@ -796,4 +809,226 @@ fn the_first_failing_step_stops_the_rest() {
     );
     assert!(out.contains("later steps were not run"), "{out}");
     assert!(!out.contains("Step 2 of 2"), "{out}");
+}
+
+/// A mise that installs any tool as a script that notes its arguments in `went`,
+/// and notes its own in `tools/asked`.
+fn fake_mise(f: &Fx) {
+    let program = f
+        .home
+        .join(format!(".local/share/mosaic/mise/{VERSION}/bin/mise"));
+    let text = r#"#!/bin/sh
+echo "$*" >> "$MISE_DATA_DIR/asked"
+[ -f mise.toml ] && set -- "$@" $(sed -n 's/^"\(.*\)" = "\(.*\)"$/\1 \2/p' mise.toml)
+case "$1" in
+latest)
+  case "$2" in go) echo 1.27.5 ;; node@lts) echo 22.1.0 ;; *) echo unknown; exit 1 ;; esac ;;
+lock)
+  printf '[[tools.%s]]\nversion = "%s"\n[tools.%s."platforms.linux-x64"]\n' "$4" "$5" "$4" > mise.lock
+  printf '%s\nurl = "https://example.invalid/a"\n' 'SUM' >> mise.lock ;;
+install | bin-paths)
+  d="$MISE_DATA_DIR/installs/$3/$4/bin"
+  [ "$1" = bin-paths ] && d="$MISE_DATA_DIR/installs/$2/$3/bin"
+  if [ "$1" = install ]; then
+    mkdir -p "$d"
+    for p in "$3" $([ "$3" = node ] && echo npm); do
+      printf '#!/bin/sh\necho "$@" >> went\n[ ! -e fail ]\n' > "$d/$p"
+      chmod 755 "$d/$p"
+    done
+  else
+    echo "$d"
+  fi ;;
+esac
+"#;
+    script(&program, &text.replace("SUM", &sum()));
+}
+
+/// A granted project with `files`, and the fake mise.
+fn project(files: &[(&str, &str)]) -> Fx {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    put(&f, files);
+    fake_mise(&f);
+    f
+}
+
+/// `setup --run` on a terminal with an empty PATH, answering each prompt.
+fn answered(f: &Fx, answers: &[&str]) -> (bool, String) {
+    let args = [
+        "setup".as_ref(),
+        f.dir.as_os_str(),
+        "--run".as_ref(),
+        "--server".as_ref(),
+        "127.0.0.1:1".as_ref(),
+    ];
+    let o = answering(&f.home, &args, f.bin.as_os_str(), answers);
+    (
+        o.status.success(),
+        String::from_utf8_lossy(&o.stdout).into_owned(),
+    )
+}
+
+fn history(f: &Fx) -> String {
+    let o = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+        .arg("history")
+        .env("HOME", &f.home)
+        .output()
+        .unwrap();
+    String::from_utf8(o.stdout).unwrap()
+}
+
+fn installed(f: &Fx) -> PathBuf {
+    f.home.join(".local/share/mosaic/tools")
+}
+
+fn asked(f: &Fx) -> String {
+    fs::read_to_string(installed(f).join("asked")).unwrap_or_default()
+}
+
+const BOTH: [&str; 2] = ["yes\n", "yes\n"];
+
+#[test]
+fn plan_says_run_installs_a_missing_tool() {
+    let f = project(&[("go.mod", "")]);
+    let before = tree(&f.home);
+    let out = out(&f);
+    assert!(
+        line(&out, "go  ").contains("missing; --run installs it"),
+        "{out}"
+    );
+    assert!(!out.contains("Install go"), "{out}");
+    assert_eq!(tree(&f.home), before);
+}
+
+#[test]
+fn both_prompts_then_steps_use_the_tool() {
+    let f = project(&[("go.mod", "")]);
+    let (ok, out) = answered(&f, &BOTH);
+    assert!(ok, "{out}");
+    for part in [
+        "To look up: go, at the tools' publishers and mise's version server.",
+        "Look up these versions now? Nothing is installed yet.",
+        "code in one tool can change other tools MOSAIC installed",
+        "install: go 1.27.5",
+        "Remove it with: mosaic undo AH-0001",
+        "2 of 2 step(s) done.",
+    ] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    assert_eq!(
+        fs::read_to_string(f.dir.join("went")).unwrap(),
+        "mod download\nbuild ./...\n"
+    );
+    assert!(history(&f).contains("tool.install go 1.27.5"), "{out}");
+}
+
+#[test]
+fn node_and_npm_are_one_install() {
+    let f = project(&[("package.json", "{}")]);
+    let (ok, out) = answered(&f, &BOTH);
+    assert!(ok, "{out}");
+    assert!(out.contains("To look up: node@lts, at"), "{out}");
+    assert_eq!(out.matches("install: node 22.1.0").count(), 1, "{out}");
+    assert_eq!(fs::read_to_string(f.dir.join("went")).unwrap(), "install\n");
+}
+
+#[test]
+fn a_failed_step_still_says_how_to_remove_the_tool() {
+    let f = project(&[("go.mod", ""), ("fail", "")]);
+    let (ok, out) = answered(&f, &BOTH);
+    assert!(!ok, "{out}");
+    assert!(out.contains("step 1 (go mod download) failed"), "{out}");
+    assert!(out.contains("Remove it with: mosaic undo AH-0001"), "{out}");
+}
+
+#[test]
+fn no_at_the_first_prompt_changes_nothing() {
+    let f = project(&[("go.mod", "")]);
+    let (ok, out) = answered(&f, &["no\n"]);
+    assert!(!ok && out.contains("Nothing was changed."), "{out}");
+    assert!(!f.home.join(".local/share/mosaic/ledger.db").exists());
+    assert!(!installed(&f).exists());
+}
+
+#[test]
+fn an_absent_mise_is_asked_for_with_the_brokers_prompt() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    put(&f, &[("go.mod", "")]);
+    // Saying no, so nothing is fetched.
+    let (ok, out) = answered(&f, &["no\n"]);
+    assert!(!ok && out.contains("Nothing was changed."), "{out}");
+    for part in ["To look up: go", "from: https://github.com/jdx/mise/"] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    assert!(!f
+        .home
+        .join(".local/share/mosaic/mise")
+        .join(VERSION)
+        .exists());
+}
+
+#[test]
+fn no_at_the_second_prompt_installs_nothing() {
+    let f = project(&[("go.mod", "")]);
+    let (ok, out) = answered(&f, &["yes\n", "no\n"]);
+    assert!(!ok && out.contains("Nothing was changed."), "{out}");
+    assert!(!installed(&f).join("installs").exists(), "{out}");
+    assert!(!f.dir.join("went").exists());
+}
+
+#[test]
+fn an_installed_copy_needs_one_prompt() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    put(&f, &[("go.mod", "")]);
+    let bin = installed(&f).join("installs/go/1.27.5/bin");
+    fs::create_dir_all(&bin).unwrap();
+    script(&bin.join("go"), "#!/bin/sh\necho \"$@\" >> went\n");
+    tools::record(&installed(&f), "go", "1.27.5", &[bin]).unwrap();
+    assert!(line(&out(&f), "go  ").contains("installed by MOSAIC: 1.27.5"));
+    let (ok, out) = answered(&f, &["yes\n"]);
+    assert!(ok, "{out}");
+    assert!(!out.contains("To look up"), "{out}");
+    assert!(f.dir.join("went").exists());
+}
+
+#[test]
+fn php_stops_before_any_prompt() {
+    let f = project(&[("package.json", "{}"), ("composer.json", "{}")]);
+    let (ok, out, err) = run_piped(&f, &f.dir, f.bin.to_str().unwrap());
+    assert!(!ok && err.contains("not installed: composer"), "{out}{err}");
+    assert!(!out.contains("To look up"), "{out}");
+    assert_eq!(asked(&f), "");
+}
+
+#[test]
+fn a_failed_lookup_runs_nothing() {
+    let f = project(&[("build.zig", "")]);
+    let (ok, out) = answered(&f, &["yes\n"]);
+    assert!(!ok && out.contains("no version of zig"), "{out}");
+    assert!(!installed(&f).join("installs").exists(), "{out}");
+    assert!(!history(&f).contains("setup.step"), "{out}");
+}
+
+#[test]
+fn an_unknown_tool_versions_name_is_skipped() {
+    let f = project(&[("go.mod", ""), (".tool-versions", "nosuchtool 1.0\n")]);
+    let (ok, out) = answered(&f, &BOTH);
+    assert!(ok, "{out}");
+    assert!(out.contains("nosuchtool is left out:"), "{out}");
+    assert!(f.dir.join("went").exists());
+}
+
+#[test]
+fn a_hostile_tool_versions_name_never_reaches_mise() {
+    let list = "vfox.x 1\n-flag 1\nx_y 1\n";
+    let f = project(&[("go.mod", ""), (".tool-versions", list)]);
+    let (ok, out) = answered(&f, &BOTH);
+    assert!(ok, "{out}");
+    let asked = asked(&f);
+    assert!(asked.contains("latest go"), "{asked}");
+    for name in ["vfox", "-flag", "x_y"] {
+        assert!(!asked.contains(name), "{name}: {asked}");
+    }
 }

@@ -394,6 +394,21 @@ fn a_step_finds_a_tool_installed_before_it() {
 }
 
 #[test]
+fn a_tools_programs_come_before_the_path() {
+    let mut f = fixture().with_fake(&hello());
+    let root = f.root();
+    let system = root.join(".cargo/bin");
+    common::script(&system.join("hello"), "#!/bin/sh\necho system\n");
+    let mut with = env(&root, &[("python", V)]);
+    with.path.insert(0, system);
+    f.ex = f.ex.with_steps(with);
+    let step = f.plan(&["hello > made"]).items()[0].call.clone();
+    let (report, out) = f.go(vec![f.tool("python", V), step]);
+    assert!(report.failed.is_none(), "{:?} {out}", report.failed);
+    assert_eq!(fs::read_to_string(f.dir.join("made")).unwrap(), "hi\n");
+}
+
+#[test]
 fn without_mise_it_is_unsupported() {
     let f = fixture();
     let (report, _) = f.go(vec![f.tool("python", V)]);

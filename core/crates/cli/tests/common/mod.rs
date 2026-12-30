@@ -31,6 +31,22 @@ pub fn terminal(
     early: Option<Early>,
     input: &str,
 ) -> Output {
+    talk(home, args, redirect, early, &[input], None)
+}
+
+/// [`on_terminal`] with only `path` as PATH, typing one answer at each prompt.
+pub fn answering(home: &Path, args: &[&OsStr], path: &OsStr, answers: &[&str]) -> Output {
+    talk(home, args, "", None, answers, Some(path))
+}
+
+fn talk(
+    home: &Path,
+    args: &[&OsStr],
+    redirect: &str,
+    early: Option<Early>,
+    answers: &[&str],
+    path: Option<&OsStr>,
+) -> Output {
     let mut line = Vec::new();
     for a in std::iter::once(OsStr::new(env!("CARGO_BIN_EXE_mosaic"))).chain(args.iter().copied()) {
         line.push(b'\'');
@@ -43,7 +59,11 @@ pub fn terminal(
         line.extend_from_slice(b"' ");
     }
     line.extend_from_slice(redirect.as_bytes());
-    let mut child = Command::new("script")
+    let mut command = Command::new("/usr/bin/script");
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
+    let mut child = command
         .arg("-qec")
         .arg(OsString::from_vec(line))
         .arg("/dev/null")
@@ -60,12 +80,15 @@ pub fn terminal(
     if let Some((text, typed)) = early {
         stdin.write_all(text.as_bytes()).unwrap();
         // The echo shows that the terminal holds the text.
-        assert!(read_until(&mut stdout, &mut seen, text.trim_end()));
+        assert!(read_until(&mut stdout, &mut seen, text.trim_end(), 1));
         typed();
     }
     // Without a prompt the child ends by itself, and there is nothing to type.
-    if read_until(&mut stdout, &mut seen, PROMPT) {
-        let _ = stdin.write_all(input.as_bytes());
+    for (i, answer) in answers.iter().enumerate() {
+        if !read_until(&mut stdout, &mut seen, PROMPT, i + 1) {
+            break;
+        }
+        let _ = stdin.write_all(answer.as_bytes());
     }
     drop(stdin);
     stdout.read_to_end(&mut seen).unwrap();
@@ -76,10 +99,10 @@ pub fn terminal(
     o
 }
 
-/// `false` if the output ended first.
-fn read_until(from: &mut ChildStdout, seen: &mut Vec<u8>, text: &str) -> bool {
+/// Until `text` was seen `times` times; `false` if the output ended first.
+fn read_until(from: &mut ChildStdout, seen: &mut Vec<u8>, text: &str, times: usize) -> bool {
     let mut buf = [0; 4096];
-    while !String::from_utf8_lossy(seen).contains(text) {
+    while String::from_utf8_lossy(seen).matches(text).count() < times {
         match from.read(&mut buf).unwrap() {
             0 => return false,
             n => seen.extend_from_slice(&buf[..n]),

@@ -2,9 +2,14 @@
 //! it is run without `--run`; only installed tools are asked for their version.
 
 use crate::guard::Guard;
-use crate::{ask, at_terminal, load_grants, open_ledger, under_home, Outcome, Terminal, BUSY};
-use mosaic_broker::{escape, Approver, Broker};
-use mosaic_contracts::{Kind, Report, ToolCall};
+use crate::install::{self, Need};
+use crate::{
+    ask, at_terminal, load_grants, open_ledger, under_home, with_flags, Outcome, Terminal, BUSY,
+};
+use mosaic_broker::{escape, Approver, Broker, Declined};
+use mosaic_contracts::{Kind, Report, ToolCall, MISE_VERSION};
+use mosaic_executor::mise::Mise;
+use mosaic_executor::tools::{fits, request, want, Choice, Want};
 use mosaic_executor::{sandbox, Executor, StepEnv};
 use mosaic_model::Ollama;
 use mosaic_planner::findings::{scan, Findings, BUILT};
@@ -12,6 +17,8 @@ use mosaic_planner::setup::{alias, detect, is_key, known, plain_version, SetupPl
 use mosaic_planner::{Limits, Stop};
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
+use std::error::Error;
+use std::fmt::Display;
 use std::fs;
 use std::io::{self, Read, Write};
 use std::net::SocketAddr;
@@ -45,6 +52,9 @@ const RUN_LIMITS: [&str; 6] = [
      (core.hooksPath, husky).",
     "Files the steps write run with your rights if you run them yourself later.",
 ];
+/// Said too when something is installed.
+const INSTALL_LIMIT: &str = "Installed tools come from their publishers through mise, and code \
+     in one tool can change other tools MOSAIC installed.";
 /// Output held while waiting for the end of a line.
 const LONGEST: usize = 64 * 1024;
 const HIDDEN: &str = "installed, but not visible in the sandbox";
@@ -74,7 +84,12 @@ pub(crate) fn search_path(avoid: &Path) -> Vec<PathBuf> {
 }
 
 /// `tool` in `dirs`; with `sandbox`, the home folder, only where steps see it.
-fn find(tool: &str, dirs: &[PathBuf], avoid: &Path, sandbox: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn find(
+    tool: &str,
+    dirs: &[PathBuf],
+    avoid: &Path,
+    sandbox: Option<&Path>,
+) -> Option<PathBuf> {
     dirs.iter().map(|dir| dir.join(tool)).find(|file| {
         // Where links lead counts, so none reaches into the project.
         let reached = fs::canonicalize(file).is_ok_and(|p| {
@@ -188,6 +203,7 @@ pub fn run(
     server: SocketAddr,
     model: &str,
     run: bool,
+    flags: &[(&str, &Path)],
 ) -> Outcome {
     let Some((_, scope, _)) = ask::scoped(db, grants, dir)? else {
         return Ok(false);
@@ -201,10 +217,7 @@ pub fn run(
     };
     let found = scan(&mut model, &scope, &limits, &mut |line| say!("{line}"));
     // Without a usable HOME, `run_steps` refuses.
-    let home = match run {
-        true => under_home("").and_then(|home| fs::canonicalize(home).ok()),
-        false => None,
-    };
+    let home = under_home("").and_then(|home| fs::canonicalize(home).ok());
     for line in render(&plan, &found, scope.dir(), run, home.as_deref()) {
         // Much of this is from the project's files.
         say!("{}", escape(line.as_bytes()));
@@ -213,7 +226,7 @@ pub fn run(
         return Ok(true);
     }
     let mut approved = false;
-    let outcome = run_steps(db, grants, scope.dir(), &plan, &mut approved);
+    let outcome = run_steps(db, grants, scope.dir(), &plan, flags, &mut approved);
     if !approved {
         say!("Nothing was changed.");
     }
@@ -277,13 +290,62 @@ impl Approver for Guarded<'_> {
     }
 }
 
-/// Every check that can fail comes before the prompt, and runs nothing.
-/// `approved` is set once the person has said yes.
+/// The ledger, opened for writing, and what runs calls. `None` as `load_grants`.
+fn executor(db: &Path, grants: &Path, home: &Path) -> Result<Option<Executor>, Box<dyn Error>> {
+    let store = open_ledger(db)?;
+    if store.lock.is_none() {
+        return Err(BUSY.into());
+    }
+    // Loaded again now that the ledger exists and its real path is known.
+    let Some(g) = load_grants(grants, db)? else {
+        return Ok(None);
+    };
+    Ok(Some(
+        Executor::new(Broker::new(g), store.ledger).with_mise(Mise::new(home)),
+    ))
+}
+
+fn remove_hint(id: impl Display, flags: &[(&str, &Path)]) {
+    let command = format!("Remove it with: mosaic undo {id}");
+    say!("{}", with_flags(command, flags));
+}
+
+/// Downloads mise itself, after the broker's prompt for it.
+fn fetch_mise(ex: &Executor, dir: &Path, flags: &[(&str, &Path)]) -> Result<(), Box<dyn Error>> {
+    let plan = ex
+        .broker()
+        .plan(vec![tool_install(dir, "mise", MISE_VERSION)])?;
+    let lines = RefCell::new(Lines::default());
+    let report = ex.run_plan_with(
+        &plan,
+        &mut Terminal,
+        &mut |bytes| lines.borrow_mut().push(bytes),
+        &mut |_| {},
+    )?;
+    lines.borrow_mut().flush();
+    if let Some((_, e)) = report.failed {
+        return Err(format!("mise could not be fetched: {e}").into());
+    }
+    report.done.iter().for_each(|id| remove_hint(id, flags));
+    Ok(())
+}
+
+fn tool_install(dir: &Path, tool: &str, version: &str) -> ToolCall {
+    ToolCall::ToolInstall {
+        dir: dir.to_path_buf(),
+        tool: tool.into(),
+        version: version.into(),
+    }
+}
+
+/// Every check that can fail comes before the first prompt, and runs nothing.
+/// `approved` is set once something was done after a yes.
 fn run_steps(
     db: &Path,
     grants: &Path,
     dir: &Path,
     plan: &SetupPlan,
+    flags: &[(&str, &Path)],
     approved: &mut bool,
 ) -> Outcome {
     let steps: &[Step] = &plan.steps;
@@ -296,6 +358,8 @@ fn run_steps(
     let home = fs::canonicalize(home)?;
     let all = search_path(dir);
     let dirs = sandbox_path(&all, &home);
+    let mise = Mise::new(&home);
+    let needs = install::assess(plan, &all, &dirs, dir, Some(&home), Some(mise.tools()));
     let (mut missing, mut hidden) = (Vec::new(), Vec::new());
     let programs = steps
         .iter()
@@ -305,7 +369,7 @@ fn run_steps(
         .map(|p| (p, true));
     let tools = plan.tools.iter().map(|t| (&*t.name, false));
     for (name, needed) in programs.chain(tools) {
-        if find(name, &dirs, dir, Some(&home)).is_some() {
+        if install::provides(plan, &needs, name) || find(name, &dirs, dir, Some(&home)).is_some() {
             continue;
         }
         let list = match find(name, &all, dir, None) {
@@ -335,15 +399,52 @@ fn run_steps(
             network: step.network,
         })
         .collect();
-    // Planned once before the ledger is made, so a refusal leaves no file.
+    let (mut tools, lookups) = install::split(plan, &needs, mise.tools());
+    let fetch = !lookups.is_empty() && !mise.present();
+    // Planned once before the ledger is made, so a refusal leaves no file. The
+    // grants do not depend on the versions, which are not known yet.
     let Some(g) = load_grants(grants, db)? else {
         return Ok(false);
     };
-    Broker::new(g).plan(calls.clone())?;
+    let fetched = fetch.then(|| tool_install(dir, "mise", MISE_VERSION));
+    let unknown = lookups.iter().map(|l| tool_install(dir, &l.name, "0"));
+    Broker::new(g).plan(
+        fetched
+            .into_iter()
+            .chain(unknown)
+            .chain(calls.clone())
+            .collect(),
+    )?;
     let cache = cache_for(&home, dir);
     sandbox::check(dir, &cache)?;
+
+    let mut ex = None;
+    let mut installs = Vec::new();
+    if !lookups.is_empty() {
+        at_terminal()?;
+        let requests: Vec<String> = lookups.iter().map(|l| request(&l.name, &l.want)).collect();
+        say!(
+            "To look up: {}, at the tools' publishers and mise's version server.",
+            requests.join(", ")
+        );
+        if fetch {
+            let Some(opened) = executor(db, grants, &home)? else {
+                return Ok(false);
+            };
+            fetch_mise(&opened, dir, flags)?;
+            *approved = true;
+            ex = Some(opened);
+        } else if !Terminal.approve("Look up these versions now? Nothing is installed yet.\n") {
+            return Err(Declined.into());
+        }
+        installs = install::look_up(&mise, lookups, &mut tools)?;
+    }
+
     for limit in RUN_LIMITS {
         say!("{limit}");
+    }
+    if !installs.is_empty() {
+        say!("{INSTALL_LIMIT}");
     }
     say!(
         "HOME for the steps, where cargo and go put libraries, is {}; a run outside \
@@ -352,22 +453,27 @@ fn run_steps(
     );
     at_terminal()?;
 
-    let store = open_ledger(db)?;
-    if store.lock.is_none() {
-        return Err(BUSY.into());
-    }
-    // Loaded again now that the ledger exists and its real path is known.
-    let Some(g) = load_grants(grants, db)? else {
-        return Ok(false);
+    let ex = match ex {
+        Some(ex) => ex,
+        None => match executor(db, grants, &home)? {
+            Some(ex) => ex,
+            None => return Ok(false),
+        },
     };
-    let ex = Executor::new(Broker::new(g), store.ledger).with_steps(StepEnv {
+    let calls = installs
+        .iter()
+        .map(|(name, version)| tool_install(dir, name, version))
+        .chain(calls)
+        .collect();
+    tools.extend(installs.iter().cloned());
+    let ex = ex.with_steps(StepEnv {
         cache,
         home,
         path: dirs,
-        tools: Vec::new(),
+        tools,
     });
     let plan = ex.broker().plan(calls)?;
-    let total = steps.len();
+    let (first, total) = (installs.len(), steps.len());
     let lines = RefCell::new(Lines::default());
     let mut approver = Guarded {
         dir,
@@ -381,7 +487,13 @@ fn run_steps(
         &mut |i| {
             *approved = true;
             lines.borrow_mut().flush();
-            say!("Step {} of {total}: {}", i + 1, steps[i].argv.join(" "));
+            match installs.get(i) {
+                Some((name, version)) => say!("Installing {name} {version}"),
+                None => {
+                    let i = i - first;
+                    say!("Step {} of {total}: {}", i + 1, steps[i].argv.join(" "));
+                }
+            }
         },
     );
     if let Some(e) = approver.failed {
@@ -392,19 +504,29 @@ fn run_steps(
         guard.done();
     }
     lines.borrow_mut().flush();
-    say!("{} of {total} step(s) done.", report.done.len());
-    match report.failed {
-        None => Ok(true),
-        Some((i, e)) => {
+    let done = report.done.len().saturating_sub(first);
+    say!("{done} of {total} step(s) done.");
+    for id in report.done.iter().take(first) {
+        remove_hint(id, flags);
+    }
+    let Some((i, e)) = report.failed else {
+        return Ok(true);
+    };
+    let why = escape(e.to_string().as_bytes());
+    match installs.get(i) {
+        Some((name, version)) => {
+            complain!("mosaic: installing {name} {version} failed: {why}; no step was run")
+        }
+        None => {
+            let i = i - first;
             complain!(
-                "mosaic: step {} ({}) failed: {}; later steps were not run",
+                "mosaic: step {} ({}) failed: {why}; later steps were not run",
                 i + 1,
-                steps[i].argv.join(" "),
-                escape(e.to_string().as_bytes())
+                steps[i].argv.join(" ")
             );
-            Ok(false)
         }
     }
+    Ok(false)
 }
 
 /// Whether `name` can be nothing but one package in an install command.
@@ -565,14 +687,16 @@ fn sandbox_path(all: &[PathBuf], home: &Path) -> Vec<PathBuf> {
     all.iter().filter(seen).cloned().collect()
 }
 
-/// `sandbox` is the home folder when the steps are about to run.
+/// `home` is None without a usable HOME.
 fn render(
     plan: &SetupPlan,
     found: &Findings,
     dir: &Path,
     run: bool,
-    sandbox: Option<&Path>,
+    sandbox_home: Option<&Path>,
 ) -> Vec<String> {
+    // Only when the steps are about to run does what the sandbox sees count.
+    let sandbox = sandbox_home.filter(|_| run);
     let row = |what: &str, how: &str, source: &str| format!("  {what:<18} {how:<32} ({source})");
     let mut needs = Vec::new();
     let mut for_you = Vec::new();
@@ -581,7 +705,14 @@ fn render(
         Some(home) => sandbox_path(&all, home),
         None => all.clone(),
     };
-    for tool in &plan.tools {
+    let tools = sandbox_home.map(|home| Mise::new(home).tools().to_path_buf());
+    let needs_of = install::assess(plan, &all, &dirs, dir, sandbox, tools.as_deref());
+    for (tool, need) in plan.tools.iter().zip(needs_of) {
+        let Need {
+            found,
+            hidden,
+            choice,
+        } = need;
         let wanted = tool.wanted.as_deref();
         let exact = wanted.filter(|w| w.bytes().all(|b| b.is_ascii_digit() || b == b'.'));
         let range = wanted.filter(|_| exact.is_none());
@@ -589,36 +720,44 @@ fn render(
             Some(version) => format!("{} {version}", tool.name),
             None => tool.name.to_string(),
         };
-        let found = installed(&tool.name, &dirs, dir, sandbox);
-        let hidden = matches!(found, Installed::Missing)
-            && sandbox.is_some()
-            && find(&tool.name, &all, dir, None).is_some();
         // A name from `.tool-versions` may not be that of its program.
         let guess = matches!(found, Installed::Missing) && !hidden && !known(&tool.name);
         let mut install = matches!(found, Installed::Missing) && !hidden && !guess;
+        let own = install::own_want(tool);
         let how = match &found {
             Installed::Missing if hidden => HIDDEN.to_string(),
             Installed::Missing if guess => "not checked".to_string(),
             Installed::Missing => "missing".to_string(),
             Installed::Found(None) => "installed: version not checked".to_string(),
             Installed::Found(Some(has)) => {
-                install = exact.is_some_and(|w| {
-                    has.strip_prefix(w)
-                        .is_none_or(|rest| !rest.is_empty() && !rest.starts_with('.'))
-                });
+                install = match choice {
+                    Some(_) => !fits(&own, has),
+                    // As it cannot be installed, only an exact version is judged.
+                    None => exact.is_some_and(|w| !fits(&want(Some(w)), has)),
+                };
                 let differs = if install { ", differs" } else { "" };
                 format!("installed: {has}{differs}")
             }
         };
-        let how = match (range, &found) {
+        let mut how = match (range, &found) {
             (Some(range), Installed::Found(Some(has))) => format!("wants {range}, has {has}"),
             (Some(range), _) => format!("wants {range}, {how}"),
             (None, _) => how,
         };
-        needs.push(row(&name, &how, &tool.source));
-        if install {
-            for_you.push(format!("  Install {name}"));
+        match &choice {
+            Some(Choice::Ours(version)) => how = format!("installed by MOSAIC: {version}"),
+            Some(choice) => {
+                if own == Want::Unjudged {
+                    how.push_str(", version not judged");
+                }
+                if *choice == Choice::Install {
+                    how.push_str("; --run installs it");
+                }
+            }
+            None if install => for_you.push(format!("  Install {name}")),
+            None => {}
         }
+        needs.push(row(&name, &how, &tool.source));
     }
     let steps: Vec<String> = plan
         .steps

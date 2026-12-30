@@ -3,8 +3,8 @@
 
 use crate::sandbox::{run_closed, Closed};
 use crate::tools::{self, fits, request, Want};
-use mosaic_contracts::mise_download;
 pub use mosaic_contracts::MISE_VERSION as VERSION;
+use mosaic_contracts::{mise_download, TOOL_LIMIT};
 use sha2::{Digest, Sha256};
 use std::ffi::OsString;
 use std::fs;
@@ -13,8 +13,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// The download limit for one tool.
-const LIMIT: u64 = 1_000_000_000;
 const WAIT: Duration = Duration::from_secs(60);
 /// The largest lock file that is read.
 const LOCK_MAX: u64 = 1 << 20;
@@ -146,7 +144,7 @@ impl Mise {
             tools: home.join(tools::DIR),
             cache: home.join(".cache/mosaic/mise"),
             source,
-            limit: LIMIT,
+            limit: TOOL_LIMIT,
         }
     }
 

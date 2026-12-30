@@ -252,9 +252,10 @@ as a key.
 
 ### Running the steps
 
-With `--run`, the plan is printed, you are asked once, and after `yes` typed at
-a terminal every step runs in order inside a `bwrap` sandbox (package
-`bubblewrap`). The first failure stops the rest. Each step is recorded in the
+With `--run`, the plan is printed, you are asked once (twice if something must be
+[installed](#installing-tools)), and after `yes` typed at a terminal every step
+runs in order inside a `bwrap` sandbox (package `bubblewrap`). The first failure
+stops the rest. Each step is recorded in the
 history; its output is printed and not stored. A step cannot be undone.
 
 - It needs `modify` on `DIR`, plus `external` for network steps.
@@ -266,7 +267,8 @@ history; its output is printed and not stored. A step cannot be undone.
   `~/.rustup`, `~/.nvm`, `~/.pyenv`, `~/.local/share/mosaic/tools`), which every
   step can read and which can hold tokens (an `npmrc` under `.nvm`).
 - Steps see only tools in the system folders and those toolchain folders. One
-  found elsewhere (`~/.local/bin`, `/snap/bin`, `/mnt/c`) is reported as
+  found elsewhere (`~/.local/bin`, `/snap/bin`, `/mnt/c`) is installed by
+  MOSAIC if it can be; if not, it is reported as
   `installed, but not visible in the sandbox`, and nothing is run.
 - Network steps can send anything in this folder, the toolchain folders and
   MOSAIC's cache for it, `.env` included, anywhere.
@@ -285,6 +287,33 @@ history; its output is printed and not stored. A step cannot be undone.
   repository layout in a subfolder (a renamed `.git.mosaic-removed` is one). Do
   not run git from inside such a folder.
 - Steps other than `cargo`'s say `not tested yet`.
+
+### Installing tools
+
+A tool a project needs that is missing, unseen by the sandbox, or older or other
+than asked is installed by `--run` through [mise](https://mise.jdx.dev), which
+needs no admin rights. The system's copy is not touched.
+
+- It can install the tools MOSAIC's rules name, and any other that
+  `.tool-versions` names and mise's registry knows.
+- These stay manual: pipenv, meson, Rust, .NET, PHP, Composer and Conda. So does
+  system software (databases, libraries, compilers).
+- A version is judged for `22`, `22.3`, `22.x` and `>=1.22`. Anything else is
+  `version not judged`, and an installed copy is kept.
+- First `yes`: look up exact versions at the tools' publishers and mise's version
+  server. The first time, this also downloads mise (about 81 MB), checked against
+  a SHA-256 in MOSAIC's code.
+- Second `yes`: the installs, then the steps. The size and address of each tool
+  are not known yet; downloads are stopped above 1 GB per tool.
+- Each archive must match the SHA-256 in mise's lock entry. Where the publisher
+  gives none, mise computes it from its own download, which proves only that the
+  file did not change between lock and install.
+- mise runs in a sandbox that shows neither your home folder nor the project.
+  Code run by one tool's install could still change other tools MOSAIC installed.
+- Tools are in `~/.local/share/mosaic/tools`, mise in
+  `~/.local/share/mosaic/mise`, and its cache in `~/.cache/mosaic/mise`.
+- Installs need `external` and `modify` on `DIR` and are recorded. `mosaic undo
+  AH-0001` removes one, as long as the project folder is still there and granted.
 
 ## Setup
 

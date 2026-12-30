@@ -18,6 +18,9 @@ pub use action::{action_tool, parse_action, ActionCall, ACTION_TOOLS};
 pub use read::{parse_read, read_tool, ReadCall, READ_TOOLS};
 pub use report::{parse_report, report_tool, Kind, Report, REPORT_TOOLS};
 
+/// The download limit for one tool, as the prompt says it and mise enforces it.
+pub const TOOL_LIMIT: u64 = 1_000_000_000;
+
 /// The tool installer MOSAIC fetches.
 pub const MISE_VERSION: &str = "2026.12.21";
 

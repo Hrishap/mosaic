@@ -104,7 +104,10 @@ fn running(home: &Path, dir: &Path) -> Child {
         .args(["-qec", &line, "/dev/null"])
         .env("HOME", home)
         .env("SHELL", "/bin/sh")
-        .env("PATH", "/usr/bin:/bin")
+        .env(
+            "PATH",
+            format!("{}/.cargo/bin:/usr/bin:/bin", home.display()),
+        )
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -196,6 +199,11 @@ while time.time() < end:
     time.sleep(0.02)
 ";
     fs::write(dir.join("build.gradle"), "").unwrap();
+    // Without a `java` it sees, the run would first fetch one over the network.
+    let java = home.join(".cargo/bin/java");
+    fs::create_dir_all(java.parent().unwrap()).unwrap();
+    fs::write(&java, "#!/bin/sh\n").unwrap();
+    fs::set_permissions(&java, fs::Permissions::from_mode(0o755)).unwrap();
     let wrapper = dir.join("gradlew");
     fs::write(&wrapper, script).unwrap();
     fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();

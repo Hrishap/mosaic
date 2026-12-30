@@ -38,6 +38,7 @@ macro_rules! complain {
 mod ask;
 mod guard;
 mod index;
+mod install;
 mod setup;
 mod snapshot;
 
@@ -217,7 +218,7 @@ fn run(cli: Cli) -> Outcome {
             run,
             model,
             server,
-        } => setup::run(&db, &grants, &dir, server, &model, run),
+        } => setup::run(&db, &grants, &dir, server, &model, run, &given),
         Cmd::Plan(job) => plan(&db, &grants, job),
         Cmd::Apply(job) => apply(&db, &grants, job, &given),
         Cmd::Snapshot(cmd) => snapshot::run(&db, &grants, cmd),
