@@ -90,7 +90,7 @@ pub(crate) fn search_path(avoid: &Path) -> Vec<PathBuf> {
         .filter_map(|dir| fs::canonicalize(dir).ok())
         // A `:` cannot be written in `PATH`.
         .filter(|dir| !dir.starts_with(avoid) && !dir.as_os_str().as_bytes().contains(&b':'))
-        // What is in there only ever runs in the sandbox.
+        // MOSAIC runs what is in there only in the sandbox.
         .filter(|dir| !ours.as_ref().is_some_and(|ours| dir.starts_with(ours)))
         .collect()
 }
@@ -544,7 +544,9 @@ fn run_steps(
         // The plan could not name the copies that were looked up after it.
         for start in plan_starts.iter().filter(|_| looked_up) {
             let start = install::start_command(&start.argv, mise.tools(), &tools);
-            say!("Start with: {start}");
+            if start.starts_with("PATH=") {
+                say!("Start with: {start}");
+            }
         }
         return Ok(true);
     };

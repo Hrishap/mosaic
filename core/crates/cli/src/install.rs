@@ -164,3 +164,27 @@ pub(crate) fn look_up(
     }
     Ok(install)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_start_command_quotes_the_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let tools = root.path().join("a $(b)'c");
+        let bin = tools.join("installs/true/1/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::os::unix::fs::symlink("/bin/true", bin.join("found")).unwrap();
+        mosaic_executor::tools::record(&tools, "true", "1", &[bin]).unwrap();
+        let ours = [("true".to_string(), "1".to_string())];
+        let command = start_command(&["found"], &tools, &ours);
+        let status = std::process::Command::new("/bin/sh")
+            .args(["-c", &command])
+            .env("PATH", "/nonexistent")
+            .status()
+            .unwrap();
+        assert!(status.success(), "{command}");
+        assert_eq!(start_command(&["found"], &tools, &[]), "found");
+    }
+}
