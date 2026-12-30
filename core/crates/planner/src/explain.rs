@@ -63,6 +63,9 @@ fn unescaped(text: &str) -> String {
 pub fn known(output: &str, network: bool, status: &str) -> Option<Cause> {
     let found = output.lines().rev().find_map(|line| {
         let line = line.trim();
+        if passed(line) {
+            return None;
+        }
         row(line, network).map(|(text, packages)| Cause {
             text,
             line: line.into(),
@@ -76,6 +79,17 @@ pub fn known(output: &str, network: bool, status: &str) -> Option<Cause> {
             packages: None,
         })
     })
+}
+
+/// A test that passed may be named after the very thing it checks for.
+fn passed(line: &str) -> bool {
+    ["\u{2713}", "\u{2714}", "--- PASS"]
+        .iter()
+        .any(|start| line.starts_with(start))
+        || line.ends_with(" PASSED")
+        || line.ends_with("... ok")
+        // pytest puts how far it is after the word.
+        || (line.ends_with("%]") && line.contains(" PASSED ["))
 }
 
 type Row = (String, Option<[&'static str; 3]>);
@@ -158,11 +172,42 @@ fn between<'a>(line: &'a str, before: &str, after: &str) -> Option<&'a str> {
 
 /// What follows `tool: `, where the tool stands first, with or without its path.
 fn said_by<'a>(line: &'a str, tool: &str) -> Option<&'a str> {
-    let (path, rest) = line.split_once(tool)?;
-    let is_path = path.ends_with('/') && !path.contains(char::is_whitespace);
-    (path.is_empty() || is_path)
-        .then(|| rest.strip_prefix(": "))
-        .flatten()
+    let (first, rest) = line.split_once(": ")?;
+    let is_tool = !first.contains(char::is_whitespace) && first.rsplit('/').next() == Some(tool);
+    is_tool.then_some(rest)
+}
+
+/// A shell's complaint from inside a script: a path or a `.sh`, then the line number.
+fn script(line: &str) -> Option<&str> {
+    let (file, rest) = line.split_once(": ")?;
+    if file.contains(char::is_whitespace) || !(file.contains('/') || file.ends_with(".sh")) {
+        return None;
+    }
+    let (number, rest) = rest.split_once(": ")?;
+    let (number, end) = match number.strip_prefix("line ") {
+        Some(number) => (number, ": command not found"),
+        None => (number, ": not found"),
+    };
+    let numbered = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    name(rest.strip_suffix(end).filter(|_| numbered)?)
+}
+
+/// make's own complaint, also from a make run by a make (`make[1]: `).
+fn made(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix("make")?;
+    let rest = match rest.strip_prefix('[') {
+        Some(rest) => {
+            let (depth, rest) = rest.split_once(']')?;
+            depth.bytes().all(|b| b.is_ascii_digit()).then_some(rest)?
+        }
+        None => rest,
+    };
+    let x = rest
+        .strip_prefix(": ")?
+        .strip_suffix(": No such file or directory")?;
+    // A missing makefile is no missing program.
+    let makefile = ["Makefile", "makefile", "GNUmakefile"].contains(&x) || x.ends_with(".mk");
+    name(x).filter(|_| !makefile)
 }
 
 /// `rest` without the shell's `3: ` or `line 3: `.
@@ -198,16 +243,16 @@ fn library(line: &str) -> Option<&str> {
             name(before.0.rsplit_once("Package ")?.1)
         })
         .or_else(|| between(line, "No package '", "' found"))
-        .or_else(|| between(line, "Package '", "' not found"))
+        .or_else(|| {
+            let (x, rest) = line.split_once("Package '")?.1.split_once('\'')?;
+            let required = rest.starts_with(", required by '") && rest.ends_with(", not found");
+            (rest == " not found" || required).then(|| name(x))?
+        })
 }
 
 fn program(line: &str) -> Option<&str> {
     let sh = || name(unnumbered(said_by(line, "sh")?).strip_suffix(": not found")?);
     let bash = || name(unnumbered(said_by(line, "bash")?).strip_suffix(": command not found")?);
-    let make = || {
-        let rest = line.strip_prefix("make: ")?;
-        name(rest.strip_suffix(": No such file or directory")?)
-    };
     let env = || {
         let rest = said_by(line, "env")?.strip_suffix(": No such file or directory")?;
         let quoted = rest.strip_prefix(['\'', '‘'])?;
@@ -218,7 +263,8 @@ fn program(line: &str) -> Option<&str> {
         name(before.rsplit_once("spawn ")?.1)
     };
     sh().or_else(bash)
-        .or_else(make)
+        .or_else(|| made(line))
+        .or_else(|| script(line))
         .or_else(spawn)
         .or_else(|| between(line, "linker `", "` not found"))
         .or_else(|| between(line, "exec: \"", "\": executable file not found in $PATH"))

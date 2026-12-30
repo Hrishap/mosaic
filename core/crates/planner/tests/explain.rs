@@ -171,6 +171,15 @@ fn near_misses_do_not_match() {
         "zsh: 1: g++: not found",
         "venv: 'x': No such file or directory",
         &long,
+        "make: Makefile: No such file or directory",
+        "make: makefile: No such file or directory",
+        "make[1]: GNUmakefile: No such file or directory",
+        "make: config.mk: No such file or directory",
+        "make[x]: gcc: No such file or directory",
+        "Package 'foo' not found in the registry",
+        "foo: 3: bar: not found",
+        "./build.sh: cmake: not found",
+        "see ./build.sh: 3: cmake: not found",
         "",
     ] {
         assert_eq!(known(text, true, "exit 1"), None, "{text}");
@@ -199,4 +208,42 @@ fn exit_137_without_a_line() {
     );
     assert_eq!((found.line.as_str(), found.packages), ("exit 137", None));
     assert_eq!(known("ENOSPC", true, "exit 137").unwrap().text, DISK);
+}
+
+#[test]
+fn a_passed_test_is_no_cause() {
+    for line in [
+        "\u{2713} returns 503 on connection refused (4 ms)",
+        "  \u{2714} handles ENOSPC",
+        "--- PASS: TestConnection refused (0.00s)",
+        "tests/test_a.py::test_a[Connection refused] PASSED",
+        "tests/test_a.py::test_a[Connection refused] PASSED [ 50%]",
+        "test retry on connection refused ... ok",
+        "test_enospc (t.T): ENOSPC... ok",
+    ] {
+        assert_eq!(known(line, true, "exit 1"), None, "{line}");
+        let text = format!("ENOSPC\n{line}\n");
+        assert_eq!(cause(&text).text, DISK, "{line}");
+    }
+}
+
+#[test]
+fn other_forms_of_a_missing_name() {
+    for (line, name) in [
+        ("make[1]: gcc: No such file or directory", "gcc"),
+        ("make[12]: cmake: No such file or directory", "cmake"),
+        ("./build.sh: 3: cmake: not found", "cmake"),
+        ("build.sh: 3: cmake: not found", "cmake"),
+        ("./build.sh: line 3: cmake: command not found", "cmake"),
+        ("./configure: line 52: cmake: command not found", "cmake"),
+        (
+            "/home/u/.venv/bin/env: \u{2018}python\u{2019}: No such file or directory",
+            "python",
+        ),
+    ] {
+        let text = format!("The program {name} is needed and was not found.");
+        assert_eq!(cause(line).text, text, "{line}");
+    }
+    let found = cause("Package 'pq', required by 'virtual:world', not found");
+    assert!(found.text.starts_with("The library pq "), "{}", found.text);
 }
