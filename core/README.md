@@ -258,6 +258,19 @@ runs in order inside a `bwrap` sandbox (package `bubblewrap`). The first failure
 stops the rest. Each step is recorded in the
 history; its output is printed and not stored. A step cannot be undone.
 
+After a failed step, `Why` says what went wrong. Common causes (no network, a
+full disk, a missing program, header or library, and the like) are found in the
+output with no model, with the line that shows it and, for some programs, a
+command you could run; MOSAIC never runs it. A failed tool install is explained
+this way only. For another failed step the local model is asked, and its answer
+is marked `suggested by AI, check this`. It is given the command, whether the
+step had network and the last 8 KiB of output, no project files. Values of 4
+characters or more from `.env` and `.env.*` at the top of the project, passwords
+in addresses and what follows a name such as TOKEN or PASSWORD become
+`[hidden]` first; if one of those files cannot be read whole, the model is not
+asked. A secret kept elsewhere, or one the step changed before printing it
+(encoded or split), is not caught. Neither the output nor the answer is stored.
+
 - It needs `modify` on `DIR`, plus `external` for network steps.
 - Only the project and a cache of its own
   (`~/.cache/mosaic/setup/<hash>`, the steps' `HOME`) are writable and `.git` is

@@ -2,7 +2,9 @@ mod common;
 #[path = "../../executor/tests/common/mod.rs"]
 mod mise_fake;
 
-use common::{answering, calls, fake as model, on_terminal, refusing_without_mise, says};
+use common::{
+    answering, calls, fake as model, fake_held, on_terminal, refusing_without_mise, says,
+};
 use mise_fake::{script, sum};
 use mosaic_executor::mise::VERSION;
 use mosaic_executor::tools;
@@ -1187,4 +1189,178 @@ fn a_busy_ledger_is_said_before_the_first_prompt() {
     assert!(!ok && out.contains("Nothing was changed."), "{out}");
     assert!(!out.contains("Type yes"), "{out}");
     assert_eq!(asked(&f), "");
+}
+
+/// `setup --run` with `server` as the model: the exit code and the output.
+fn explained(f: &Fx, path: &str, server: &str, answers: &[&str]) -> (Option<i32>, String) {
+    let args = [
+        "setup".as_ref(),
+        f.dir.as_os_str(),
+        "--run".as_ref(),
+        "--server".as_ref(),
+        server.as_ref(),
+    ];
+    let o = answering(&f.home, &args, path.as_ref(), answers);
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    (o.status.code(), out)
+}
+
+/// [`explained`] for a project whose one step is `make`, running `recipe`.
+fn made(recipe: &str, server: &str) -> (Fx, Option<i32>, String) {
+    let f = project(&[("Makefile", &format!("all:\n\t@{recipe}\n"))]);
+    fake(&f.bin, "apt-get", "exit 1");
+    let path = format!("{}:{PATH}", f.bin.display());
+    let (code, out) = explained(&f, &path, server, &["yes\n"]);
+    (f, code, out)
+}
+
+/// A model that ends the scan, then answers `why`.
+fn asking(why: &str) -> (String, std::sync::mpsc::Receiver<String>) {
+    model(vec![says("done"), says(why)])
+}
+
+#[test]
+fn a_known_cause_is_explained_without_the_model() {
+    let (server, requests) = asking("unused");
+    let (_f, code, out) = made("echo 'sh: 1: g++: not found'; exit 1", &server);
+    assert_eq!(code, Some(1), "{out}");
+    let why = "later steps were not run\nWhy\n  The program g++ is needed and was not found.\n  \
+               From: sh: 1: g++: not found\n  You could run: sudo apt-get install build-essential\n";
+    assert!(out.ends_with(why), "{out}");
+    assert_eq!(requests.try_iter().count(), 1, "{out}");
+}
+
+#[test]
+fn the_quoted_line_is_cut() {
+    let line = format!("ENOSPC{}", "x".repeat(300));
+    let (_f, _, out) = made(&format!("echo {line}; exit 1"), "127.0.0.1:1");
+    let from = format!("  From: {}\n", &line[..200]);
+    assert!(out.ends_with(&from), "{out}");
+}
+
+#[test]
+fn an_unknown_failure_is_asked_and_marked() {
+    let (server, requests) = asking("\u{1b}[2Jfirst\n\nsecond");
+    let (_f, code, out) = made("echo odd; exit 1", &server);
+    assert_eq!(code, Some(1), "{out}");
+    let why = "later steps were not run\nAsking the local model why this step failed\n\
+               Why (suggested by AI, check this)\n  | \\x1b[2Jfirst\n  | second\n";
+    assert!(out.ends_with(why), "{out}");
+    let asked = requests.try_iter().nth(1).unwrap();
+    assert!(
+        asked.contains("Command: make") && asked.contains("odd"),
+        "{asked}"
+    );
+}
+
+#[test]
+fn without_a_model_it_says_so() {
+    let (_f, code, out) = made("echo odd; exit 1", "127.0.0.1:1");
+    assert_eq!(code, Some(1), "{out}");
+    let none = "No known cause was found, and the local model was not used (cannot reach the \
+                model server at 127.0.0.1:1; start it with `ollama serve`).\n";
+    assert!(out.ends_with(none), "{out}");
+}
+
+#[test]
+fn secrets_of_a_failing_step_are_not_sent() {
+    let (server, requests) = asking("no idea");
+    let f = project(&[
+        (".env", "S=marker-value\n"),
+        ("Makefile", "all:\n\t@cat .env; exit 1\n"),
+    ]);
+    let (_, out) = explained(&f, PATH, &server, &["yes\n"]);
+    assert!(out.contains("  | S=marker-value\n"), "{out}");
+    let sent: Vec<String> = requests.try_iter().collect();
+    assert_eq!(sent.len(), 2, "{out}");
+    assert!(sent[1].contains("[hidden]"), "{}", sent[1]);
+    assert!(!sent.concat().contains("marker-value"), "{sent:?}");
+    let ledger = fs::read(f.home.join(".local/share/mosaic/ledger.db")).unwrap();
+    for text in ["marker-value", "no idea"] {
+        assert!(!String::from_utf8_lossy(&ledger).contains(text), "{text}");
+    }
+}
+
+#[test]
+fn only_the_failed_steps_output_counts() {
+    let f = project(&[("go.mod", "")]);
+    let bin = installed(&f).join("installs/go/1.27.5/bin");
+    fs::create_dir_all(&bin).unwrap();
+    let go = "#!/bin/sh\n[ \"$1\" = mod ] && echo ENOSPC && exit 0\necho odd\nexit 1\n";
+    script(&bin.join("go"), go);
+    tools::record(&installed(&f), "go", "1.27.5", &[bin]).unwrap();
+    let (server, requests) = asking("no idea");
+    let (_, out) = explained(&f, f.bin.to_str().unwrap(), &server, &["yes\n"]);
+    assert!(out.contains("step 2 (go build ./...) failed"), "{out}");
+    assert!(!out.contains("The disk is full"), "{out}");
+    let asked = requests.try_iter().nth(1).unwrap();
+    assert!(
+        asked.contains("odd") && !asked.contains("ENOSPC"),
+        "{asked}"
+    );
+}
+
+/// [`fake_mise`], but installing prints `text` and fails.
+fn broken_install(text: &str) -> Fx {
+    let f = project(&[("go.mod", "")]);
+    let program = f
+        .home
+        .join(format!(".local/share/mosaic/mise/{VERSION}/bin/mise"));
+    let fails = format!("install) echo '{text}'; exit 1 ;;\ninstall | bin-paths)");
+    let broken = fs::read_to_string(&program)
+        .unwrap()
+        .replace("install | bin-paths)", &fails);
+    script(&program, &broken);
+    f
+}
+
+#[test]
+fn a_failed_install_with_a_known_cause_is_explained() {
+    for (text, known) in [("dns error", true), ("odd", false)] {
+        let f = broken_install(text);
+        let (server, requests) = asking("unused");
+        let (code, out) = explained(&f, f.bin.to_str().unwrap(), &server, &BOTH);
+        assert_eq!(code, Some(1), "{out}");
+        assert!(out.contains("installing go 1.27.5 failed"), "{out}");
+        let why = "no step was run\nWhy\n  The network or the server's name could not be \
+                   reached.\n  From: ";
+        assert_eq!(out.contains(why), known, "{out}");
+        assert_eq!(out.contains("Why"), known, "{out}");
+        assert!(!out.contains("Asking"), "{out}");
+        assert_eq!(requests.try_iter().count(), 1, "{out}");
+    }
+}
+
+#[test]
+fn the_ledger_is_free_while_the_model_thinks() {
+    let f = project(&[("go.mod", ""), ("fail", "")]);
+    let (release, held) = std::sync::mpsc::channel();
+    let (server, requests) = fake_held(vec![says("done"), says("late")], held);
+    std::thread::scope(|threads| {
+        let run = threads.spawn(|| explained(&f, f.bin.to_str().unwrap(), &server, &BOTH));
+        for _ in 0..2 {
+            requests.recv_timeout(Duration::from_secs(30)).unwrap();
+        }
+        let undo = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+            .args(["undo", "AH-0001"])
+            .env("HOME", &f.home)
+            .output()
+            .unwrap();
+        release.send(()).unwrap();
+        assert!(undo.status.success(), "{undo:?}");
+        let (_, out) = run.join().unwrap();
+        assert!(out.ends_with("  | late\n"), "{out}");
+    });
+}
+
+#[test]
+fn success_and_a_declined_run_explain_nothing() {
+    for (answer, ran) in [("yes\n", true), ("no\n", false)] {
+        let (server, requests) = asking("unused");
+        let f = project(&[("Makefile", "all:\n\t@echo ENOSPC\n")]);
+        let (code, out) = explained(&f, PATH, &server, &[answer]);
+        assert_eq!(code == Some(0), ran, "{out}");
+        assert!(!out.contains("Why") && !out.contains("Asking"), "{out}");
+        assert_eq!(requests.try_iter().count(), 1, "{out}");
+    }
 }

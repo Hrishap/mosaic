@@ -1,6 +1,7 @@
 //! `mosaic setup`: says what a project needs and how to set it up. Nothing in
 //! it is run without `--run`; only installed tools are asked for their version.
 
+use crate::explain::{explain, keep, Failure};
 use crate::guard::Guard;
 use crate::install::{self, Need};
 use crate::{
@@ -10,13 +11,14 @@ use mosaic_broker::{escape, Approver, Broker, Declined};
 use mosaic_contracts::{Kind, Report, ToolCall, MISE_VERSION};
 use mosaic_executor::mise::Mise;
 use mosaic_executor::tools::{fits, request, want, Choice, Want};
-use mosaic_executor::{sandbox, Executor, StepEnv};
+use mosaic_executor::{sandbox, ExecError, Executor, StepEnv};
 use mosaic_model::Ollama;
 use mosaic_planner::findings::{scan, Findings, BUILT};
 use mosaic_planner::setup::{alias, detect, is_key, known, plain_version, SetupPlan, Step};
 use mosaic_planner::{Limits, Stop};
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::error::Error;
 use std::fmt::Display;
 use std::fs::{self, File};
@@ -33,7 +35,7 @@ use std::time::{Duration, Instant};
 /// Time and output one version check may take.
 const WAIT: Duration = Duration::from_secs(5);
 const OUTPUT: u64 = 4096;
-const MARK: &str = "suggested by AI, check this";
+pub(crate) const MARK: &str = "suggested by AI, check this";
 /// Files named in the line that says what the model was given.
 const NAMED: usize = 10;
 /// Programs whose steps have been run in the sandbox for real.
@@ -67,7 +69,7 @@ const INSTALL_LIMIT: &str = "Installed tools come from their publishers through 
 const LONGEST: usize = 64 * 1024;
 const HIDDEN: &str = "installed, but not visible in the sandbox";
 /// Package managers, and the words that install with each.
-const MANAGERS: [(&str, &str); 3] = [
+pub(crate) const MANAGERS: [(&str, &str); 3] = [
     ("apt-get", "apt-get install"),
     ("dnf", "dnf install"),
     ("pacman", "pacman -S"),
@@ -238,9 +240,22 @@ pub fn run(
         return Ok(true);
     }
     let mut approved = false;
-    let outcome = run_steps(db, grants, scope.dir(), &plan, flags, &mut approved);
+    let mut failure = None;
+    let outcome = run_steps(
+        db,
+        grants,
+        scope.dir(),
+        &plan,
+        flags,
+        &mut approved,
+        &mut failure,
+    );
     if !approved {
         say!("Nothing was changed.");
+    }
+    // Here the ledger is no longer locked, however long the model takes.
+    if let Some(failure) = failure {
+        explain(&failure, &mut model, &scope, &search_path(scope.dir()));
     }
     outcome
 }
@@ -353,7 +368,8 @@ fn tool_install(dir: &Path, tool: &str, version: &str) -> ToolCall {
 }
 
 /// Every check that can fail comes before the first prompt, and runs nothing.
-/// `approved` is set once something was done after a yes.
+/// `approved` is set once something was done after a yes, and `failure` when a
+/// step or an install fails.
 fn run_steps(
     db: &Path,
     grants: &Path,
@@ -361,6 +377,7 @@ fn run_steps(
     plan: &SetupPlan,
     flags: &[(&str, &Path)],
     approved: &mut bool,
+    failure: &mut Option<Failure>,
 ) -> Outcome {
     let steps: &[Step] = &plan.steps;
     let plan_starts = &plan.start;
@@ -506,6 +523,8 @@ fn run_steps(
     let plan = ex.broker().plan(calls)?;
     let (first, total) = (installs.len(), steps.len());
     let lines = RefCell::new(Lines::default());
+    // The end of the running call's output, to explain a failure from.
+    let tail = RefCell::new(VecDeque::new());
     let mut approver = Guarded {
         dir,
         guard: None,
@@ -514,9 +533,13 @@ fn run_steps(
     let report = ex.run_plan_with(
         &plan,
         &mut approver,
-        &mut |bytes| lines.borrow_mut().push(bytes),
+        &mut |bytes| {
+            lines.borrow_mut().push(bytes);
+            keep(&mut tail.borrow_mut(), bytes);
+        },
         &mut |i| {
             *approved = true;
+            tail.borrow_mut().clear();
             lines.borrow_mut().flush();
             match installs.get(i) {
                 Some((name, version)) => say!("Installing {name} {version}"),
@@ -563,6 +586,21 @@ fn run_steps(
                 steps[i].argv.join(" ")
             );
         }
+    }
+    if let ExecError::StepFailed(status) | ExecError::InstallFailed(status) = e {
+        let mut output = Vec::from(tail.into_inner());
+        let step = i.checked_sub(first).map(|i| &steps[i]);
+        if step.is_none() {
+            // mise's own error may say what its output does not.
+            output.push(b'\n');
+            output.extend_from_slice(status.as_bytes());
+        }
+        *failure = Some(Failure {
+            argv: step.map(|step| step.argv.clone()),
+            network: step.is_none_or(|step| step.network),
+            status,
+            output,
+        });
     }
     Ok(false)
 }
