@@ -144,7 +144,7 @@ fn row(line: &str, network: bool) -> Option<Row> {
         return say("The disk is full.");
     }
     if has(&["Read-only file system", "EROFS"]) {
-        return say("The step tried to write outside the project folder, or in .git. The sandbox stops that.");
+        return say("Something tried to write to a read-only place. Steps can only write in the project folder, and not in .git.");
     }
     if let Some(x) = header(line) {
         return say(&format!(

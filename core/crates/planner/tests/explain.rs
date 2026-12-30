@@ -49,7 +49,7 @@ fn each_row_matches_the_real_text() {
         ],
     );
     check(
-        "The step tried to write outside the project folder, or in .git. The sandbox stops that.",
+        "Something tried to write to a read-only place. Steps can only write in the project folder, and not in .git.",
         &[
             "mkdir: cannot create directory '/x': Read-only file system",
             "npm error code EROFS",

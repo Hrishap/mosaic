@@ -1281,14 +1281,19 @@ fn secrets_of_a_failing_step_are_not_sent() {
     }
 }
 
-#[test]
-fn only_the_failed_steps_output_counts() {
+/// A go project whose installed `go` is this script.
+fn with_go(go: &str) -> Fx {
     let f = project(&[("go.mod", "")]);
     let bin = installed(&f).join("installs/go/1.27.5/bin");
     fs::create_dir_all(&bin).unwrap();
-    let go = "#!/bin/sh\n[ \"$1\" = mod ] && echo ENOSPC && exit 0\necho odd\nexit 1\n";
     script(&bin.join("go"), go);
     tools::record(&installed(&f), "go", "1.27.5", &[bin]).unwrap();
+    f
+}
+
+#[test]
+fn only_the_failed_steps_output_counts() {
+    let f = with_go("#!/bin/sh\n[ \"$1\" = mod ] && echo ENOSPC && exit 0\necho odd\nexit 1\n");
     let (server, requests) = asking("no idea");
     let (_, out) = explained(&f, f.bin.to_str().unwrap(), &server, &["yes\n"]);
     assert!(out.contains("step 2 (go build ./...) failed"), "{out}");
@@ -1300,13 +1305,27 @@ fn only_the_failed_steps_output_counts() {
     );
 }
 
-/// [`fake_mise`], but installing prints `text` and fails.
-fn broken_install(text: &str) -> Fx {
+#[test]
+fn exit_137_with_nothing_known_is_out_of_memory() {
+    let f = with_go("#!/bin/sh\necho odd\nexit 137\n");
+    let (_, out) = explained(&f, f.bin.to_str().unwrap(), "127.0.0.1:1", &["yes\n"]);
+    let why = "Why\n  The step was killed, most often because memory ran out.\n  From: exit 137\n";
+    assert!(out.ends_with(why), "{out}");
+}
+
+#[test]
+fn the_quoted_line_is_escaped() {
+    let (_f, _, out) = made("printf 'ENOSPC\\007\\n'; exit 1", "127.0.0.1:1");
+    assert!(out.ends_with("  From: ENOSPC\\x07\n"), "{out}");
+}
+
+/// [`fake_mise`], but `command` prints `text` and fails.
+fn broken_install(command: &str, text: &str) -> Fx {
     let f = project(&[("go.mod", "")]);
     let program = f
         .home
         .join(format!(".local/share/mosaic/mise/{VERSION}/bin/mise"));
-    let fails = format!("install) echo '{text}'; exit 1 ;;\ninstall | bin-paths)");
+    let fails = format!("{command}) echo '{text}'; exit 1 ;;\ninstall | bin-paths)");
     let broken = fs::read_to_string(&program)
         .unwrap()
         .replace("install | bin-paths)", &fails);
@@ -1316,16 +1335,26 @@ fn broken_install(text: &str) -> Fx {
 
 #[test]
 fn a_failed_install_with_a_known_cause_is_explained() {
-    for (text, known) in [("dns error", true), ("odd", false)] {
-        let f = broken_install(text);
+    // What `bin-paths` prints is in mise's error only, not in the output.
+    let joined = "mise bin-paths failed: dns error";
+    for (command, text, from) in [
+        ("install", "dns error", Some("dns error")),
+        ("bin-paths", "dns error", Some(joined)),
+        ("install", "odd", None),
+    ] {
+        let f = broken_install(command, text);
         let (server, requests) = asking("unused");
         let (code, out) = explained(&f, f.bin.to_str().unwrap(), &server, &BOTH);
         assert_eq!(code, Some(1), "{out}");
         assert!(out.contains("installing go 1.27.5 failed"), "{out}");
-        let why = "no step was run\nWhy\n  The network or the server's name could not be \
-                   reached.\n  From: ";
-        assert_eq!(out.contains(why), known, "{out}");
-        assert_eq!(out.contains("Why"), known, "{out}");
+        if let Some(from) = from {
+            let why = format!(
+                "no step was run\nWhy\n  The network or the server's name could not be \
+                 reached.\n  From: {from}\n"
+            );
+            assert!(out.ends_with(&why), "{out}");
+        }
+        assert_eq!(out.contains("Why"), from.is_some(), "{out}");
         assert!(!out.contains("Asking"), "{out}");
         assert_eq!(requests.try_iter().count(), 1, "{out}");
     }

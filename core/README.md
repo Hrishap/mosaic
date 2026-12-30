@@ -268,7 +268,8 @@ step had network and the last 8 KiB of output, no project files. Values of 4
 characters or more from `.env` and `.env.*` at the top of the project, passwords
 in addresses and what follows a name such as TOKEN or PASSWORD become
 `[hidden]` first; if one of those files cannot be read whole, the model is not
-asked. A secret kept elsewhere, or one the step changed before printing it
+asked. These files are read after the failure, so if the step deleted or
+rewrote one, its old values are not hidden. A secret kept elsewhere, or one the step changed before printing it
 (encoded or split), is not caught. Neither the output nor the answer is stored.
 
 - It needs `modify` on `DIR`, plus `external` for network steps.

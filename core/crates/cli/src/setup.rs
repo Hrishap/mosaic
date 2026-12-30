@@ -591,9 +591,9 @@ fn run_steps(
         let mut output = Vec::from(tail.into_inner());
         let step = i.checked_sub(first).map(|i| &steps[i]);
         if step.is_none() {
-            // mise's own error may say what its output does not.
-            output.push(b'\n');
-            output.extend_from_slice(status.as_bytes());
+            // mise's own error may say what its output does not. It goes first,
+            // as the last match counts and a real line is better evidence.
+            output.splice(..0, format!("{status}\n").into_bytes());
         }
         *failure = Some(Failure {
             argv: step.map(|step| step.argv.clone()),
