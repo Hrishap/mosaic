@@ -86,7 +86,7 @@ The model gets the last part of the step's output, escaped and capped, and expla
 - Every step in the table runs. A step from a type not yet passed on a real project is marked "not tested yet" before approval.
 - Tools installed in the home folder: only known toolchain folders are shown, read-only (`~/.cargo/bin`, `~/.rustup`, `~/.nvm`, `~/.pyenv`, MOSAIC's tools). `~/.cargo` itself is not, as it holds credentials.
 - A folder that holds MOSAIC's ledger or grants (such as the home folder) is refused.
-- Three PRs: 5c-1 sandbox, approval, ledger; 5c-2 Node and Go install; 5c-3 failure explanation.
+- Three PRs: 5c-1 sandbox, approval, ledger; 5c-2 tool install (any stack, see `2026-12-30-core-5c2-tools-design.md`, which replaces "Node and Go first"); 5c-3 failure explanation.
 
 ## Parts (one plan, branch and PR each)
 | Part | Builds | Done when |

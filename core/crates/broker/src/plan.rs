@@ -1,7 +1,7 @@
 //! Plans: grant-checked, conflict-free batches, and the prompt shown for approval.
 
 use crate::grants::{Denied, Grants};
-use mosaic_contracts::{Class, GroupId, ToolCall};
+use mosaic_contracts::{mise_download, Class, GroupId, ToolCall, MISE_VERSION, TOOL_LIMIT};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -82,6 +82,20 @@ pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall,
             _ => Ok(c),
         }
     };
+    // A call that goes outside is class External, but it writes for the project too.
+    let project = |dir: &PathBuf, network: bool| {
+        let dir = grants.check(Class::Modify, dir)?;
+        if network {
+            grants.check(Class::External, &dir)?;
+        }
+        if !dir.is_dir() {
+            return Err(Denied::NotAFolder(dir));
+        }
+        if grants.holds_protected(&dir) {
+            return Err(Denied::Protected(dir));
+        }
+        Ok(dir)
+    };
     Ok(match call {
         ToolCall::FilesMove { from, to } => ToolCall::FilesMove {
             from: leaf(from)?,
@@ -122,24 +136,16 @@ pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall,
             from_branch: from_branch.clone(),
             from_commit: from_commit.clone(),
         },
-        ToolCall::SetupStep { dir, argv, network } => {
-            // A network step is class External, but it writes to the folder too.
-            let dir = grants.check(Class::Modify, dir)?;
-            if *network {
-                grants.check(Class::External, &dir)?;
-            }
-            if !dir.is_dir() {
-                return Err(Denied::NotAFolder(dir));
-            }
-            if grants.holds_protected(&dir) {
-                return Err(Denied::Protected(dir));
-            }
-            ToolCall::SetupStep {
-                dir,
-                argv: argv.clone(),
-                network: *network,
-            }
-        }
+        ToolCall::SetupStep { dir, argv, network } => ToolCall::SetupStep {
+            dir: project(dir, *network)?,
+            argv: argv.clone(),
+            network: *network,
+        },
+        ToolCall::ToolInstall { dir, tool, version } => ToolCall::ToolInstall {
+            dir: project(dir, true)?,
+            tool: tool.clone(),
+            version: version.clone(),
+        },
     })
 }
 
@@ -171,7 +177,9 @@ pub(crate) fn plan(grants: &Grants, calls: Vec<ToolCall>) -> Result<Plan, PlanEr
             | ToolCall::GitSwitch { repo, path, .. } => {
                 vec![("repo", repo.clone()), ("path", path.clone())]
             }
-            ToolCall::SetupStep { dir, .. } => vec![("folder", dir.clone())],
+            ToolCall::SetupStep { dir, .. } | ToolCall::ToolInstall { dir, .. } => {
+                vec![("folder", dir.clone())]
+            }
         };
         items.push(PlanItem {
             reversible: call.reversible(),
@@ -293,6 +301,23 @@ pub fn render_prompt(plan: &Plan) -> String {
                 run.join(" "),
                 if *network { "yes" } else { "no" }
             ));
+        }
+        if let ToolCall::ToolInstall { tool, version, .. } = &it.call {
+            s.push_str(&format!(
+                "   install: {} {}\n",
+                escape(tool.as_bytes()),
+                escape(version.as_bytes())
+            ));
+            match mise_download().filter(|_| tool == "mise" && version == MISE_VERSION) {
+                Some((url, size)) => s.push_str(&format!(
+                    "   from: {url}\n   size: {} MB\n",
+                    (size + 500_000) / 1_000_000
+                )),
+                None => s.push_str(&format!(
+                    "   limit: {} GB\n   The size and address are not known yet.\n",
+                    TOOL_LIMIT / 1_000_000_000
+                )),
+            }
         }
         if !it.reversible {
             s.push_str("   WARNING: this cannot be undone.\n");

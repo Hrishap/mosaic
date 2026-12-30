@@ -18,6 +18,29 @@ pub use action::{action_tool, parse_action, ActionCall, ACTION_TOOLS};
 pub use read::{parse_read, read_tool, ReadCall, READ_TOOLS};
 pub use report::{parse_report, report_tool, Kind, Report, REPORT_TOOLS};
 
+/// The download limit for one tool, as the prompt says it and mise enforces it.
+pub const TOOL_LIMIT: u64 = 1_000_000_000;
+
+/// The tool installer MOSAIC fetches.
+pub const MISE_VERSION: &str = "2026.12.21";
+
+/// Its archive's URL and size in bytes on this processor; None if there is none.
+pub fn mise_download() -> Option<(&'static str, u64)> {
+    if cfg!(target_arch = "x86_64") {
+        Some((
+            "https://github.com/jdx/mise/releases/download/v2026.12.21/mise-v2026.12.21-linux-x64.tar.gz",
+            80_880_362,
+        ))
+    } else if cfg!(target_arch = "aarch64") {
+        Some((
+            "https://github.com/jdx/mise/releases/download/v2026.12.21/mise-v2026.12.21-linux-arm64.tar.gz",
+            83_619_976,
+        ))
+    } else {
+        None
+    }
+}
+
 /// Identifier shared by all ledger entries of one batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct GroupId(u64);
@@ -89,6 +112,12 @@ pub enum ToolCall {
         argv: Vec<String>,
         network: bool,
     },
+    /// Install `version` of `tool` for the project in `dir`; `mise` is the installer.
+    ToolInstall {
+        dir: PathBuf,
+        tool: String,
+        version: String,
+    },
 }
 
 const MOVE: &str = include_str!("../../../../contracts/files.move.v1.schema.json");
@@ -97,6 +126,7 @@ const REMOVE: &str = include_str!("../../../../contracts/git.worktree.remove.v1.
 const ATTACH: &str = include_str!("../../../../contracts/git.worktree.attach.v1.schema.json");
 const SWITCH: &str = include_str!("../../../../contracts/git.switch.v1.schema.json");
 const STEP: &str = include_str!("../../../../contracts/setup.step.v1.schema.json");
+const INSTALL: &str = include_str!("../../../../contracts/tool.install.v1.schema.json");
 
 impl ToolCall {
     pub fn tool_name(&self) -> &'static str {
@@ -107,13 +137,14 @@ impl ToolCall {
             Self::WorktreeAttach { .. } => "git.worktree.attach",
             Self::GitSwitch { .. } => "git.switch",
             Self::SetupStep { .. } => "setup.step",
+            Self::ToolInstall { .. } => "tool.install",
         }
     }
 
     pub fn class(&self) -> Class {
         match self {
             Self::WorktreeRemove { .. } => Class::Destructive,
-            Self::SetupStep { network: true, .. } => Class::External,
+            Self::SetupStep { network: true, .. } | Self::ToolInstall { .. } => Class::External,
             _ => Class::Modify,
         }
     }
@@ -149,6 +180,9 @@ impl ToolCall {
                 "from_branch": from_branch, "from_commit": from_commit}),
             Self::SetupStep { dir, argv, network } => {
                 json!({"dir": enc(dir), "argv": argv, "network": network})
+            }
+            Self::ToolInstall { dir, tool, version } => {
+                json!({"dir": enc(dir), "tool": tool, "version": version})
             }
         };
         json!({"tool": self.tool_name(), "version": 1, "args": args})
@@ -196,6 +230,7 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
         "git.worktree.attach" => ATTACH,
         "git.switch" => SWITCH,
         "setup.step" => STEP,
+        "tool.install" => INSTALL,
         other => return Err(ContractError::UnknownTool(other.to_string())),
     };
     if raw["version"] != json!(1) {
@@ -237,6 +272,11 @@ pub fn parse(raw: &Value) -> Result<ToolCall, ContractError> {
                 .map(|s| s.as_str().expect("validated").to_string())
                 .collect(),
             network: a["network"].as_bool().expect("validated"),
+        },
+        "tool.install" => ToolCall::ToolInstall {
+            dir: dec(&a["dir"])?,
+            tool: text("tool"),
+            version: text("version"),
         },
         _ => ToolCall::WorktreeRemove {
             repo: dec(&a["repo"])?,

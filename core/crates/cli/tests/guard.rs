@@ -1,6 +1,8 @@
 //! The guard that scans for planted `.git` folders when a run is cut off.
 //! Only temp folders are touched.
 
+mod common;
+
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::ffi::OsStrExt;
@@ -100,11 +102,15 @@ fn running(home: &Path, dir: &Path) -> Child {
         env!("CARGO_BIN_EXE_mosaic"),
         dir.display()
     );
+    common::stub_mise(home);
     let mut child = Command::new("script")
         .args(["-qec", &line, "/dev/null"])
         .env("HOME", home)
         .env("SHELL", "/bin/sh")
-        .env("PATH", "/usr/bin:/bin")
+        .env(
+            "PATH",
+            format!("{}/.cargo/bin:/usr/bin:/bin", home.display()),
+        )
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -160,6 +166,18 @@ fn a_killed_mosaic_still_has_the_folder_scanned() {
 }
 
 #[test]
+fn the_ledger_stays_locked_while_a_step_runs() {
+    let (_t, home, dir) = project();
+    makefile(&dir);
+    let mut script = running(&home, &dir);
+    let ledger = fs::File::open(home.join(".local/share/mosaic")).unwrap();
+    assert!(ledger.try_lock().is_err());
+    script.stdin.as_mut().unwrap().write_all(b"\x03").unwrap();
+    assert_cleaned(&dir);
+    script.wait().unwrap();
+}
+
+#[test]
 fn ctrl_c_still_has_the_folder_scanned() {
     let (_t, home, dir) = project();
     makefile(&dir);
@@ -196,6 +214,11 @@ while time.time() < end:
     time.sleep(0.02)
 ";
     fs::write(dir.join("build.gradle"), "").unwrap();
+    // Without a `java` it sees, the run would first fetch one over the network.
+    let java = home.join(".cargo/bin/java");
+    fs::create_dir_all(java.parent().unwrap()).unwrap();
+    fs::write(&java, "#!/bin/sh\n").unwrap();
+    fs::set_permissions(&java, fs::Permissions::from_mode(0o755)).unwrap();
     let wrapper = dir.join("gradlew");
     fs::write(&wrapper, script).unwrap();
     fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();

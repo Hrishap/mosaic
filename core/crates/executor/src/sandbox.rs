@@ -3,12 +3,14 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fs;
-use std::io::{self, Read};
+use std::io::{self, PipeReader, Read};
 use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::{Duration, Instant};
 
 pub struct Spec<'a> {
     /// Canonical project folder, writable.
@@ -23,14 +25,25 @@ pub struct Spec<'a> {
     pub network: bool,
 }
 
+/// A run that sees only what is listed: no project, no home.
+///
+/// A listed path must not lie below a `write` folder, except as its direct child
+/// listed in every run: the program could swap a folder above it for a link. A
+/// `write` folder inside a `read` one ends up read-only.
+pub struct Closed<'a> {
+    /// Shown read-only.
+    pub read: &'a [PathBuf],
+    /// Writable; made if absent.
+    pub write: &'a [PathBuf],
+    /// The whole environment.
+    pub env: &'a [(&'a str, OsString)],
+    pub cwd: &'a Path,
+    pub argv: &'a [String],
+    pub network: bool,
+}
+
 /// The only parts of the real home that are visible, read-only.
-pub const TOOL_HOMES: [&str; 5] = [
-    ".cargo/bin",
-    ".rustup",
-    ".nvm",
-    ".pyenv",
-    ".local/share/mosaic/tools",
-];
+pub const TOOL_HOMES: [&str; 5] = [".cargo/bin", ".rustup", ".nvm", ".pyenv", crate::tools::DIR];
 
 const SYSTEM: [&str; 8] = [
     "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/opt",
@@ -161,7 +174,7 @@ fn locked(spec: &Spec, out: &mut dyn FnMut(&[u8])) -> io::Result<ExitStatus> {
         Err(e) => return Err(e),
     };
     let status = repos(spec.dir, None, out).and_then(|found| {
-        let status = sandboxed(spec, &git, &found, out);
+        let status = sandboxed(spec, &git, ours, &found, out);
         // Whatever happened: a `.git` made or moved by the step would be run
         // by the next `git status` on the host (a gitlink is enough).
         repos(spec.dir, Some(&found), out)?;
@@ -298,7 +311,7 @@ fn hidden(path: &Path, e: io::Error) -> io::Error {
 }
 
 /// Give the owner back the rights a step may have taken away.
-fn unlock(folder: &Path) -> io::Result<()> {
+pub(crate) fn unlock(folder: &Path) -> io::Result<()> {
     let mut p = fs::metadata(folder)?.permissions();
     p.set_mode(p.mode() | 0o700);
     fs::set_permissions(folder, p)
@@ -341,43 +354,16 @@ fn set_aside(folder: &Path) -> io::Result<OsString> {
 fn sandboxed(
     spec: &Spec,
     git: &Path,
+    ours: bool,
     nested: &[Repo],
     out: &mut dyn FnMut(&[u8]),
 ) -> io::Result<ExitStatus> {
     cased(spec.dir, OsStr::new(".git"))?;
 
-    let mut c = bwrap();
-    c.args([
-        "--unshare-all",
-        "--die-with-parent",
-        // Without bwrap's own pid 1, `wait` returns only once every process in
-        // the sandbox is dead, so nothing can write behind the scan. Our own
-        // pid 1 is `PID1`.
-        "--as-pid-1",
-        "--new-session",
-        "--clearenv",
-    ]);
-    if spec.network {
-        c.arg("--share-net");
-    }
-    c.args(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
-    // Execute-only, so the kernel lets nothing in the sandbox trace it, whatever
-    // the host's Yama setting. Copied from stdin.
-    c.args(["--perms", "0111", "--file", "0", PID1]);
+    let mut c = sandbox(spec.network);
     let mut bind = |flag: &str, p: &Path| {
         c.arg(flag).arg(p).arg(p);
     };
-    for p in SYSTEM {
-        bind("--ro-bind-try", Path::new(p));
-    }
-    // On WSL and systemd hosts it is a link to a file outside `/etc`.
-    if spec.network {
-        if let Ok(target) = fs::canonicalize("/etc/resolv.conf") {
-            if !target.starts_with("/etc") {
-                bind("--ro-bind-try", &target);
-            }
-        }
-    }
     for t in TOOL_HOMES {
         bind("--ro-bind-try", &spec.home.join(t));
     }
@@ -407,20 +393,11 @@ fn sandboxed(
     ] {
         c.arg("--setenv").arg(name).arg(value);
     }
-    c.arg("--chdir").arg(spec.dir);
-    // Ubuntu's AppArmor drops the `--die-with-parent` signal when pid 1 is
-    // started, so `setpriv` asks for it again before the step runs.
-    c.args(["--", "/usr/bin/setpriv", "--pdeathsig", "KILL", "--"])
-        .args([PID1, "-c", WAIT, "sh"])
-        .args(spec.argv);
-
-    let (mut read, write) = io::pipe()?;
-    c.stdin(fs::File::open("/bin/sh")?)
-        .stdout(write.try_clone()?)
-        .stderr(write);
-    let mut child = c.spawn()?;
-    // The command still holds the write end; the read would never end.
-    drop(c);
+    // Go would ask git about the empty `.git` made here, and fail the build.
+    if ours {
+        c.args(["--setenv", "GOFLAGS", "-buildvcs=false"]);
+    }
+    let (mut read, mut child) = start(c, spec.dir, spec.argv)?;
     let mut buf = [0; 8192];
     loop {
         match read.read(&mut buf) {
@@ -435,4 +412,137 @@ fn sandboxed(
         }
     }
     child.wait()
+}
+
+/// Run `spec.argv` in a sandbox of only what `spec` lists. `stop` is asked
+/// about twice a second; true kills everything inside and gives `Ok(None)`.
+pub fn run_closed(
+    spec: &Closed,
+    out: &mut dyn FnMut(&[u8]),
+    stop: &mut dyn FnMut() -> bool,
+) -> io::Result<Option<ExitStatus>> {
+    let real = |p: &PathBuf| p.canonicalize().map_err(|e| at(p, e));
+    let mut c = sandbox(spec.network);
+    // `read` last: one inside a `write` folder stays read-only.
+    for p in spec.write {
+        fs::create_dir_all(p).map_err(|e| at(p, e))?;
+        let p = real(p)?;
+        c.arg("--bind").arg(&p).arg(&p);
+    }
+    for p in spec.read {
+        let p = real(p)?;
+        c.arg("--ro-bind").arg(&p).arg(&p);
+    }
+    for (name, value) in spec.env {
+        c.arg("--setenv").arg(name).arg(value);
+    }
+    let (read, mut child) = start(c, &spec.cwd.canonicalize()?, spec.argv)?;
+    watch(read, &mut child, out, stop)
+}
+
+/// What every sandbox has: its namespaces and the system folders.
+fn sandbox(network: bool) -> Command {
+    let mut c = bwrap();
+    c.args([
+        "--unshare-all",
+        "--die-with-parent",
+        // Without bwrap's own pid 1, `wait` returns only once every process in
+        // the sandbox is dead, so nothing can write behind the scan. Our own
+        // pid 1 is `PID1`.
+        "--as-pid-1",
+        "--new-session",
+        "--clearenv",
+    ]);
+    if network {
+        c.arg("--share-net");
+    }
+    c.args(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
+    // Execute-only, so the kernel lets nothing in the sandbox trace it, whatever
+    // the host's Yama setting. Copied from stdin.
+    c.args(["--perms", "0111", "--file", "0", PID1]);
+    let mut bind = |p: &Path| {
+        c.arg("--ro-bind-try").arg(p).arg(p);
+    };
+    for p in SYSTEM {
+        bind(Path::new(p));
+    }
+    // On WSL and systemd hosts it is a link to a file outside `/etc`.
+    if network {
+        if let Ok(target) = fs::canonicalize("/etc/resolv.conf") {
+            if !target.starts_with("/etc") {
+                bind(&target);
+            }
+        }
+    }
+    c
+}
+
+/// Start `argv` under pid 1 in the sandbox `c`; the reader gets its stdout and
+/// stderr.
+fn start(mut c: Command, cwd: &Path, argv: &[String]) -> io::Result<(PipeReader, Child)> {
+    c.arg("--chdir").arg(cwd);
+    // Ubuntu's AppArmor drops the `--die-with-parent` signal when pid 1 is
+    // started, so `setpriv` asks for it again before the step runs.
+    c.args(["--", "/usr/bin/setpriv", "--pdeathsig", "KILL", "--"])
+        .args([PID1, "-c", WAIT, "sh"])
+        .args(argv);
+
+    let (read, write) = io::pipe()?;
+    c.stdin(fs::File::open("/bin/sh")?)
+        .stdout(write.try_clone()?)
+        .stderr(write);
+    let child = c.spawn()?;
+    // The command still holds the write end; the read would never end.
+    drop(c);
+    Ok((read, child))
+}
+
+/// Reads on a thread, so `stop` is asked while nothing comes.
+fn watch(
+    mut read: PipeReader,
+    child: &mut Child,
+    out: &mut dyn FnMut(&[u8]),
+    stop: &mut dyn FnMut() -> bool,
+) -> io::Result<Option<ExitStatus>> {
+    // Bounded, so a flood waits in the pipe and not in memory.
+    let (send, chunks) = mpsc::sync_channel(8);
+    std::thread::spawn(move || {
+        let mut buf = [0; 8192];
+        loop {
+            let chunk = match read.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => Ok(buf[..n].to_vec()),
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => Err(e),
+            };
+            let failed = chunk.is_err();
+            if send.send(chunk).is_err() || failed {
+                break;
+            }
+        }
+    });
+    let every = Duration::from_millis(500);
+    let mut ask = Instant::now() + every;
+    loop {
+        match chunks.recv_timeout(ask.saturating_duration_since(Instant::now())) {
+            Ok(Ok(chunk)) => out(&chunk),
+            Ok(Err(e)) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(e);
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return child.wait().map(Some),
+        }
+        if Instant::now() >= ask {
+            if stop() {
+                let _ = child.kill();
+                child.wait()?;
+                // The pipe closes once everything inside is dead.
+                chunks.iter().for_each(drop);
+                return Ok(None);
+            }
+            ask = Instant::now() + every;
+        }
+    }
 }

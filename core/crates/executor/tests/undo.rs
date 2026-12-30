@@ -213,6 +213,18 @@ fn undo_refused_for_irreversible_entry_with_reason() {
 }
 
 #[test]
+fn undo_of_another_interrupted_action_is_still_refused() {
+    let f = fixture();
+    let (a, b) = (f.root.join("a"), f.root.join("b"));
+    fs::write(&a, "hello").unwrap();
+    let id = f.ex.ledger().begin(GroupId::new(1), &mv(&a, &b)).unwrap();
+    f.ex.ledger().recover_interrupted().unwrap();
+    assert_refused(&f.ex.undo(id).unwrap(), id, "did not finish");
+    assert!(!entry(&f, id).undone);
+    assert!(a.exists() && !b.exists());
+}
+
+#[test]
 fn undo_twice_refused() {
     let f = fixture();
     let (a, b, id) = moved(&f);

@@ -1,6 +1,6 @@
 use mosaic_broker::grants::{Denied, Grants};
 use mosaic_broker::{needs_approval, render_prompt, Approver, Broker, PlanError, TokenError};
-use mosaic_contracts::{Class, ToolCall};
+use mosaic_contracts::{mise_download, Class, ToolCall, MISE_VERSION};
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::ffi::OsStringExt;
@@ -619,4 +619,80 @@ fn setup_step_prompt() {
     let b = Broker::new(Grants::load(&f._t.path().join("g4.toml")).unwrap());
     let p = render_prompt(&b.plan(vec![step(&dir, true)]).unwrap());
     assert!(p.contains("network: yes\n"), "{p}");
+}
+
+fn install(dir: &Path, tool: &str, version: &str) -> ToolCall {
+    ToolCall::ToolInstall {
+        dir: dir.into(),
+        tool: tool.into(),
+        version: version.into(),
+    }
+}
+
+/// A broker granting `classes` over `root`.
+fn granting(f: &Fixture, classes: &[&str]) -> Broker {
+    let file = f._t.path().join("g5.toml");
+    let r = f.root.to_str().unwrap();
+    let text: String = classes.iter().map(|c| format!("{c} = [{r:?}]\n")).collect();
+    fs::write(&file, format!("[grants]\n{text}")).unwrap();
+    Broker::new(Grants::load(&file).unwrap())
+}
+
+#[test]
+fn tool_install_needs_modify_and_external() {
+    let f = fixture();
+    let call = install(&f.root, "node", "22.24.0");
+    for classes in [&["modify"][..], &["external"]] {
+        let r = granting(&f, classes).plan(vec![call.clone()]);
+        assert!(
+            matches!(r, Err(PlanError::Denied(0, Denied::OutsideGrants(_)))),
+            "{r:?}"
+        );
+    }
+    let b = granting(&f, &["modify", "external"]);
+    let plan = b.plan(vec![call]).unwrap();
+    assert_eq!(plan.items()[0].class, Class::External);
+    assert!(plan.items()[0].needs_approval);
+    let file = f.root.join("a");
+    touch(&file);
+    let r = b.plan(vec![install(&file, "node", "1")]);
+    assert!(
+        matches!(r, Err(PlanError::Denied(0, Denied::NotAFolder(_)))),
+        "{r:?}"
+    );
+    let mut g = Grants::load(&f._t.path().join("g5.toml")).unwrap();
+    g.protect(f.root.join("ledger.db"));
+    let r = Broker::new(g).plan(vec![install(&f.root, "node", "1")]);
+    assert!(
+        matches!(r, Err(PlanError::Denied(0, Denied::Protected(_)))),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn tool_install_prompt() {
+    let f = fixture();
+    let b = granting(&f, &["modify", "external"]);
+    let prompt = |tool: &str, version: &str| {
+        let plan = b.plan(vec![install(&f.root, tool, version)]).unwrap();
+        render_prompt(&plan)
+    };
+    let p = prompt("node", "22.24.0");
+    for line in [
+        format!("folder: {}\n", f.root.display()),
+        "install: node 22.24.0\n".into(),
+        "limit: 1 GB\n".into(),
+        "The size and address are not known yet.\n".into(),
+    ] {
+        assert!(p.contains(&line), "{line}: {p}");
+    }
+    assert!(!p.contains("cannot be undone"), "{p}");
+    let p = prompt("mise", MISE_VERSION);
+    let (url, _) = mise_download().unwrap();
+    assert!(p.contains("install: mise 2026.12.21\n"), "{p}");
+    assert!(p.contains(url), "{p}");
+    assert!(p.contains(" MB\n") && !p.contains("limit"), "{p}");
+    #[cfg(target_arch = "x86_64")]
+    assert!(p.contains("size: 81 MB\n"), "{p}");
+    assert!(!p.contains("cannot be undone"), "{p}");
 }

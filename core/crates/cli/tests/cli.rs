@@ -2,7 +2,7 @@ mod common;
 
 use common::on_terminal;
 use mosaic_contracts::{GroupId, ToolCall};
-use mosaic_ledger::Ledger;
+use mosaic_ledger::{Ledger, Outcome, Status};
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::Write;
@@ -605,4 +605,48 @@ fn undo_hint_says_to_repeat_flags_it_cannot_print() {
         out.contains("repeat the same --ledger and --grants"),
         "{out}"
     );
+}
+
+#[test]
+fn a_tool_install_is_listed_and_undone() {
+    let f = fixture(true);
+    let grants = f.home.join(".config/mosaic/grants.toml");
+    let home = f.home.to_str().unwrap();
+    fs::write(
+        &grants,
+        format!("[grants]\nmodify = [{home:?}]\nexternal = [{home:?}]\n"),
+    )
+    .unwrap();
+    // What an install leaves: a ledger entry, the folder and its record.
+    let folder = f
+        .home
+        .join(".local/share/mosaic/tools/installs/node/22.24.0");
+    fs::create_dir_all(&folder).unwrap();
+    let db = f.home.join("ledger.db");
+    let ledger = Ledger::open(&db).unwrap();
+    let call = ToolCall::ToolInstall {
+        dir: f.dir.clone(),
+        tool: "node".into(),
+        version: "22.24.0".into(),
+    };
+    let id = ledger.begin(GroupId::new(1), &call).unwrap();
+    let done = Outcome {
+        status: Status::Done,
+        before: serde_json::Value::Null,
+        after: serde_json::Value::Null,
+        can_undo: true,
+        why_not: None,
+    };
+    ledger.finish(id, done).unwrap();
+    drop(ledger);
+    let db = db.to_str().unwrap();
+    let o = run(&f, &["--ledger", db, "history"], "");
+    assert!(
+        text(&o).contains("tool.install node 22.24.0"),
+        "{}",
+        text(&o)
+    );
+    let o = run(&f, &["--ledger", db, "undo", "AH-0001"], "");
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    assert!(!folder.exists());
 }

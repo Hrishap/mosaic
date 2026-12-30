@@ -10,15 +10,18 @@
 mod files_move;
 pub mod git;
 pub mod inspect;
+pub mod mise;
 mod organise;
 pub mod sandbox;
 mod switch;
+pub mod tools;
 mod undo;
 mod worktree;
 
 pub use organise::{organise_plan, OrganiseError, PlanReport, Rules};
 pub use undo::UndoReport;
 
+use mise::Mise;
 use mosaic_broker::grants::Denied;
 use mosaic_broker::{ApprovedCall, Broker, TokenError};
 use mosaic_contracts::{GroupId, ToolCall};
@@ -31,6 +34,8 @@ pub struct StepEnv {
     pub cache: PathBuf,
     pub home: PathBuf,
     pub path: Vec<PathBuf>,
+    /// (name, version) of installed tools whose programs come before `path`.
+    pub tools: Vec<(String, String)>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -64,6 +69,8 @@ pub enum ExecError {
     /// A setup step ran and did not exit with 0.
     #[error("{0}")]
     StepFailed(String),
+    #[error("{0}")]
+    InstallFailed(String),
     #[error("{0}: {1}")]
     Io(PathBuf, std::io::Error),
 }
@@ -72,6 +79,7 @@ pub struct Executor {
     broker: Broker,
     ledger: Ledger,
     steps: Option<StepEnv>,
+    mise: Option<Mise>,
 }
 
 impl Executor {
@@ -80,12 +88,19 @@ impl Executor {
             broker,
             ledger,
             steps: None,
+            mise: None,
         }
     }
 
     /// Allow setup steps, which are otherwise unsupported.
     pub fn with_steps(mut self, env: StepEnv) -> Executor {
         self.steps = Some(env);
+        self
+    }
+
+    /// Allow tool installs and their undo.
+    pub fn with_mise(mut self, m: Mise) -> Executor {
+        self.mise = Some(m);
         self
     }
 
@@ -126,13 +141,16 @@ impl Executor {
         if matches!(call, ToolCall::SetupStep { .. }) && self.steps.is_none() {
             return Err(ExecError::Unsupported("setup.step"));
         }
+        if matches!(call, ToolCall::ToolInstall { .. }) && self.mise.is_none() {
+            return Err(ExecError::Unsupported("tool.install"));
+        }
         let id = self.ledger.begin(group, call)?;
         // From here the entry is always finished, done or failed.
         let wire = call.to_json();
         let args = &wire["args"];
         let key = match call {
             ToolCall::FilesMove { .. } => "from",
-            ToolCall::SetupStep { .. } => "dir",
+            ToolCall::SetupStep { .. } | ToolCall::ToolInstall { .. } => "dir",
             _ => "path",
         };
         let result: Result<(Value, Value, bool, Option<&str>), ExecError> = match call {
@@ -180,11 +198,19 @@ impl Executor {
             }),
             ToolCall::SetupStep { dir, argv, network } => {
                 let env = self.steps.as_ref().expect("refused above");
+                // Looked up now: an earlier call of this plan may have installed one.
+                let installed = env.home.join(tools::DIR);
+                let mut path: Vec<PathBuf> = env
+                    .tools
+                    .iter()
+                    .flat_map(|(name, version)| tools::bins(&installed, name, version))
+                    .collect();
+                path.extend_from_slice(&env.path);
                 let spec = sandbox::Spec {
                     dir,
                     cache: &env.cache,
                     home: &env.home,
-                    path: &env.path,
+                    path: &path,
                     argv,
                     network: *network,
                 };
@@ -200,6 +226,20 @@ impl Executor {
                         Some(n) => Err(ExecError::StepFailed(format!("exit {n}"))),
                         None => Err(ExecError::StepFailed("stopped by a signal".into())),
                     })
+            }
+            ToolCall::ToolInstall { tool, version, .. } => {
+                let mise = self.mise.as_ref().expect("refused above");
+                let installed = match tool.as_str() {
+                    "mise" if version != mise::VERSION => {
+                        Err(format!("only mise {} can be installed", mise::VERSION))
+                    }
+                    "mise" => mise.fetch(out),
+                    _ => mise.install(tool, version, out),
+                };
+                installed.map_err(ExecError::InstallFailed).map(|got| {
+                    let after = json!({"url": got.url, "checksum": got.checksum});
+                    (json!({"path": args["dir"]}), after, true, None)
+                })
             }
         };
         let outcome = match &result {

@@ -26,6 +26,8 @@ pub struct Tool {
     pub name: Cow<'static, str>,
     pub wanted: Option<String>,
     pub source: String,
+    /// Only `.tool-versions` names it, so no step is known to need it.
+    pub listed: bool,
 }
 
 #[derive(Debug)]
@@ -573,6 +575,7 @@ impl Project<'_> {
                 name,
                 wanted: None,
                 source,
+                listed: false,
             };
         };
         let text = text.trim();
@@ -585,6 +588,7 @@ impl Project<'_> {
             name,
             wanted: plain.then(|| text.to_string()),
             source: file.to_string(),
+            listed: false,
         }
     }
 }
@@ -941,11 +945,12 @@ pub fn detect(scope: &Scope) -> SetupPlan {
     }
     for &(name, _) in &listed {
         if !plan.tools.iter().any(|t| t.name == name) {
-            let tool = p.tool(
+            let mut tool = p.tool(
                 name.to_string().into(),
                 asked(name),
                 ".tool-versions".into(),
             );
+            tool.listed = true;
             plan.tools.push(tool);
         }
     }
