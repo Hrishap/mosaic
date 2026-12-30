@@ -18,6 +18,26 @@ pub use action::{action_tool, parse_action, ActionCall, ACTION_TOOLS};
 pub use read::{parse_read, read_tool, ReadCall, READ_TOOLS};
 pub use report::{parse_report, report_tool, Kind, Report, REPORT_TOOLS};
 
+/// The tool installer MOSAIC fetches.
+pub const MISE_VERSION: &str = "2026.12.21";
+
+/// Its archive's URL and size in bytes on this processor; None if there is none.
+pub fn mise_download() -> Option<(&'static str, u64)> {
+    if cfg!(target_arch = "x86_64") {
+        Some((
+            "https://github.com/jdx/mise/releases/download/v2026.12.21/mise-v2026.12.21-linux-x64.tar.gz",
+            80_880_362,
+        ))
+    } else if cfg!(target_arch = "aarch64") {
+        Some((
+            "https://github.com/jdx/mise/releases/download/v2026.12.21/mise-v2026.12.21-linux-arm64.tar.gz",
+            83_619_976,
+        ))
+    } else {
+        None
+    }
+}
+
 /// Identifier shared by all ledger entries of one batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct GroupId(u64);

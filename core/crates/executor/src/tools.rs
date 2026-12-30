@@ -20,13 +20,13 @@ fn plain(text: &str, max: usize, ok: impl Fn(u8) -> bool) -> bool {
         && text.bytes().all(ok)
 }
 
-fn is_name(text: &str) -> bool {
+pub(crate) fn is_name(text: &str) -> bool {
     plain(text, 32, |b| {
         b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'
     })
 }
 
-fn is_version(text: &str) -> bool {
+pub(crate) fn is_version(text: &str) -> bool {
     plain(text, 64, |b| {
         b.is_ascii_alphanumeric() || b".+_-".contains(&b)
     })
@@ -146,6 +146,18 @@ fn is_folder(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
 }
 
+fn is_link(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink())
+}
+
+/// A link planted at `installs` or `installs/<name>` leads who knows where.
+fn linked(tools: &Path, name: &str) -> Option<PathBuf> {
+    let installs = tools.join("installs");
+    [installs.clone(), installs.join(name)]
+        .into_iter()
+        .find(|p| is_link(p))
+}
+
 fn check(name: &str, version: &str) -> io::Result<()> {
     if is_name(name) && is_version(version) {
         return Ok(());
@@ -161,6 +173,9 @@ pub fn installed_in(tools: &Path, name: &str) -> Vec<String> {
     let Ok(records) = fs::read_dir(tools.join("done")) else {
         return Vec::new();
     };
+    if linked(tools, name).is_some() {
+        return Vec::new();
+    }
     let mut versions: Vec<String> = records
         .filter_map(|r| {
             let file = r.ok()?.file_name().into_string().ok()?;
@@ -177,7 +192,7 @@ pub fn installed_in(tools: &Path, name: &str) -> Vec<String> {
 
 /// The recorded program folders; empty if not installed.
 pub fn bins(tools: &Path, name: &str, version: &str) -> Vec<PathBuf> {
-    if check(name, version).is_err() {
+    if check(name, version).is_err() || linked(tools, name).is_some() {
         return Vec::new();
     }
     let folder = folder(tools, name, version);
@@ -215,10 +230,15 @@ fn gone(result: io::Result<()>) -> io::Result<()> {
     }
 }
 
-/// Removes the record first, then the version folder and links beside it that lead to it.
+/// Removes the record first, then links that lead to the version folder, then
+/// the folder. A link in place of `installs` or `installs/<name>` is removed
+/// itself, and nothing behind it.
 pub fn remove(tools: &Path, name: &str, version: &str) -> io::Result<()> {
     check(name, version)?;
     gone(fs::remove_file(done(tools, name, version)))?;
+    if let Some(link) = linked(tools, name) {
+        return gone(fs::remove_file(link));
+    }
     let folder = folder(tools, name, version);
     let beside = tools.join("installs").join(name);
     // Found while the folder is there, so a link to a link is followed.
@@ -226,19 +246,23 @@ pub fn remove(tools: &Path, name: &str, version: &str) -> io::Result<()> {
         .ok()
         .filter(|_| is_folder(&folder));
     let mut links = Vec::new();
-    if let Ok(entries) = fs::read_dir(&beside) {
-        for entry in entries {
-            let link = entry?.path();
-            let Ok(target) = fs::read_link(&link) else {
-                continue;
-            };
-            let leads = beside.join(target) == folder
-                || real.is_some() && fs::canonicalize(&link).ok() == real;
-            if leads && link != folder {
-                links.push(link);
+    match fs::read_dir(&beside) {
+        Ok(entries) => {
+            for entry in entries {
+                let link = entry?.path();
+                let Ok(target) = fs::read_link(&link) else {
+                    continue;
+                };
+                let leads = beside.join(target) == folder
+                    || real.is_some() && fs::canonicalize(&link).ok() == real;
+                if leads && link != folder {
+                    links.push(link);
+                }
             }
         }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
     }
-    gone(fs::remove_dir_all(&folder))?;
-    links.iter().try_for_each(|l| gone(fs::remove_file(l)))
+    links.iter().try_for_each(|l| gone(fs::remove_file(l)))?;
+    gone(fs::remove_dir_all(&folder))
 }

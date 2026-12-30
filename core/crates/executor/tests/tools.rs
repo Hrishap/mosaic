@@ -189,3 +189,24 @@ fn remove_takes_only_that_version_and_its_links() {
     remove(tools, "node", "22.4.0").unwrap();
     assert!(fs::symlink_metadata(dir.join("22")).is_err());
 }
+
+#[test]
+fn a_linked_installs_folder_is_not_followed() {
+    for linked in ["installs", "installs/node"] {
+        let t = tempfile::tempdir().unwrap();
+        let tools = t.path().join("tools");
+        let bin = folder(&tools, "22.4.0").join("bin");
+        record(&tools, "node", "22.4.0", &[bin]).unwrap();
+        // The same tree, but reached through a planted link.
+        let link = tools.join(linked);
+        let away = t.path().join("away");
+        fs::rename(&link, &away).unwrap();
+        symlink(&away, &link).unwrap();
+        assert!(installed_in(&tools, "node").is_empty(), "{linked}");
+        assert!(bins(&tools, "node", "22.4.0").is_empty(), "{linked}");
+        let before = fs::read_dir(&away).unwrap().count();
+        remove(&tools, "node", "22.4.0").unwrap();
+        assert!(fs::symlink_metadata(&link).is_err(), "{linked}");
+        assert_eq!(fs::read_dir(&away).unwrap().count(), before, "{linked}");
+    }
+}

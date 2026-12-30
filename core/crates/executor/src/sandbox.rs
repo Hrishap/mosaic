@@ -26,6 +26,10 @@ pub struct Spec<'a> {
 }
 
 /// A run that sees only what is listed: no project, no home.
+///
+/// A listed path must not lie below a `write` folder, except as its direct child
+/// listed in every run: the program could swap a folder above it for a link. A
+/// `write` folder inside a `read` one ends up read-only.
 pub struct Closed<'a> {
     /// Shown read-only.
     pub read: &'a [PathBuf],

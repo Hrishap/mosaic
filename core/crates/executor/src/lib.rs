@@ -10,6 +10,7 @@
 mod files_move;
 pub mod git;
 pub mod inspect;
+pub mod mise;
 mod organise;
 pub mod sandbox;
 mod switch;
