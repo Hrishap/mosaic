@@ -1,6 +1,6 @@
 # Core 5c-3: explain a failed setup step
 
-2026-12-30. Track B, last part of slice 5 (`2026-12-27-core-5-bootstrap-design.md`, "After a failure"). Status: waiting for approval.
+2026-12-30. Track B, last part of slice 5 (`2026-12-27-core-5-bootstrap-design.md`, "After a failure"). Status: approved by the user, 2026-12-30.
 
 ## Intent
 When a step of `mosaic setup --run` fails, the person sees raw build output and "exit 1". They should see what went wrong and what may be missing, without digging.
@@ -49,7 +49,8 @@ One table in code. A row matches lines of the output and gives a fixed text. Row
 | Read-only file system | The step tried to write outside the project. The sandbox stops that, `.git` included. |
 | Program not found | Its name. A command only for programs in a fixed list (compilers, make, pkg-config, cmake, git). |
 | C or C++ header, or `-lNAME`, not found | Its name, and that its development package is needed. The package is not guessed. |
-| Connection refused | A service the step needs is not running. The address, if the line has it. |
+| Connection refused, network step | A service the step needs did not answer; it may not be running. |
+| Same, in a step marked no network | This step tried to reach a service. MOSAIC runs it without network on purpose. |
 | Killed by the kernel for memory | The step ran out of memory. |
 
 - The output's last match counts, as the first errors are often retries. The line is shown under "From", escaped and cut at 200 characters.
