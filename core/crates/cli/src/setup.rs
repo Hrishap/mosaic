@@ -37,7 +37,15 @@ const MARK: &str = "suggested by AI, check this";
 /// Files named in the line that says what the model was given.
 const NAMED: usize = 10;
 /// Programs whose steps have been run in the sandbox for real.
-const TESTED: &[&str] = &["cargo", "python3", ".venv/bin/pip"];
+const TESTED: &[&str] = &[
+    "cargo",
+    "python3",
+    ".venv/bin/pip",
+    "npm",
+    "bundle",
+    "go",
+    "mvn",
+];
 /// Said before the approval prompt: what the sandbox does not stop.
 const RUN_LIMITS: [&str; 6] = [
     "Network steps can send anything in this folder, the toolchain folders and MOSAIC's \

@@ -244,11 +244,20 @@ fn untested_steps_are_marked() {
     let f = fixture(true);
     put(&f, &[("Makefile", "all:\n")]);
     assert!(line(&out(&f), "1. make").ends_with("not tested yet"));
-    let f = fixture(true);
-    put(&f, &[("Cargo.toml", "")]);
-    let out = out(&f);
-    assert!(!out.contains("not tested yet"), "{out}");
-    line(&out, "Steps (not run; add --run)");
+    // Each was run for real, with tools that MOSAIC installed or, for cargo, found.
+    for (name, text) in [
+        ("Cargo.toml", ""),
+        ("package.json", "{}"),
+        ("Gemfile", ""),
+        ("go.mod", "module x\n"),
+        ("pom.xml", ""),
+    ] {
+        let f = fixture(true);
+        put(&f, &[(name, text)]);
+        let out = out(&f);
+        assert!(!out.contains("not tested yet"), "{out}");
+        line(&out, "Steps (not run; add --run)");
+    }
 }
 
 // Only the `requirements.txt` install has been run for real.

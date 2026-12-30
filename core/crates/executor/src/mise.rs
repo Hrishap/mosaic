@@ -73,11 +73,11 @@ fn announce(out: &mut dyn FnMut(&[u8]), url: &str, checksum: &str) {
     out(format!("from {url}\nchecksum {checksum}\n").as_bytes());
 }
 
-/// The last few lines, at most 2000 bytes.
+/// The last few lines on one line, as errors are shown, at most 2000 bytes.
 fn tail(output: &[u8]) -> String {
     let text = String::from_utf8_lossy(output);
     let lines: Vec<&str> = text.trim_end().lines().collect();
-    let text = lines[lines.len().saturating_sub(5)..].join("\n");
+    let text = lines[lines.len().saturating_sub(5)..].join("; ");
     let mut from = text.len().saturating_sub(2000);
     while !text.is_char_boundary(from) {
         from += 1;
@@ -539,7 +539,7 @@ impl Mise {
 
 #[cfg(test)]
 mod tests {
-    use super::{needed, tidied, Mise};
+    use super::{needed, tail, tidied, Mise};
     use std::path::Path;
 
     #[test]
@@ -565,5 +565,10 @@ mod tests {
             tidied(broke(), stuck()).unwrap_err(),
             "broke; and clearing up failed: stuck"
         );
+    }
+
+    #[test]
+    fn an_error_is_one_line() {
+        assert_eq!(tail(b"dns error\nno address\n"), "dns error; no address");
     }
 }

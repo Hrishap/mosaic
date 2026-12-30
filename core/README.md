@@ -286,7 +286,8 @@ history; its output is printed and not stored. A step cannot be undone.
 - That scan looks only for folders named `.git`, so a step can plant a bare
   repository layout in a subfolder (a renamed `.git.mosaic-removed` is one). Do
   not run git from inside such a folder.
-- Steps other than `cargo`'s say `not tested yet`.
+- Steps that were never run on a real project say `not tested yet`. Run so far:
+  `cargo`, Python's `venv` and `pip`, `npm`, `bundle`, `go` and `mvn`.
 
 ### Installing tools
 
@@ -315,7 +316,8 @@ needs no admin rights. The system's copy is not touched.
 - Installs need `external` and `modify` on `DIR` and are recorded. `mosaic undo
   AH-0001` removes one, also one whose install was interrupted, as long as the
   project folder is still there and granted. An install that a later one repeated
-  is undone through the later one. It looks under the current `HOME`:
+  is undone through the later one, whose project folder must also be there and
+  granted. It looks under the current `HOME`:
   run with another one, it marks the install undone without removing it.
 
 ## Setup
