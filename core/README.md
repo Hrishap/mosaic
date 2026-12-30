@@ -311,6 +311,8 @@ needs no admin rights. The system's copy is not touched.
   that the file did not change between lock and install.
 - mise runs in a sandbox that shows neither your home folder nor the project.
   Code run by one tool's install could still change other tools MOSAIC installed.
+- MOSAIC's copies are not on your own `PATH`, so the printed start command puts
+  them there for that one command.
 - Tools are in `~/.local/share/mosaic/tools`, mise in
   `~/.local/share/mosaic/mise`, and its cache in `~/.cache/mosaic/mise`.
 - Installs need `external` and `modify` on `DIR` and are recorded. `mosaic undo

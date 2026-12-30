@@ -1,10 +1,11 @@
 //! Which tools of a plan `setup` takes from MOSAIC's copies or installs, and
 //! the lookup of their versions.
 
+use crate::quoted;
 use crate::setup::{find, installed, Installed};
 use mosaic_broker::escape;
 use mosaic_executor::mise::Mise;
-use mosaic_executor::tools::{choose, installed_in, names, want, Choice, Want};
+use mosaic_executor::tools::{bins, choose, installed_in, names, want, Choice, Want};
 use mosaic_planner::setup::{SetupPlan, Tool};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -127,6 +128,21 @@ pub(crate) fn split(
         }
     }
     (ours, lookups)
+}
+
+/// `argv` for the person's own shell, whose PATH lacks MOSAIC's copies.
+pub(crate) fn start_command(argv: &[&str], tools: &Path, ours: &[(String, String)]) -> String {
+    let argv = argv.join(" ");
+    let folders: Vec<PathBuf> = ours.iter().flat_map(|(n, v)| bins(tools, n, v)).collect();
+    if folders.is_empty() {
+        return argv;
+    }
+    let path = std::env::join_paths(&folders).ok();
+    match path.and_then(|p| quoted(Path::new(&p))) {
+        Some(path) => format!("PATH={path}:\"$PATH\" {argv}"),
+        // It cannot be shown in a form a shell takes.
+        None => format!("{argv}, with MOSAIC's tools on PATH"),
+    }
 }
 
 /// The exact versions to install. One already installed joins `ours` instead.

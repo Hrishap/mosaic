@@ -950,6 +950,39 @@ fn node_and_npm_are_one_install() {
     assert_eq!(fs::read_to_string(f.dir.join("went")).unwrap(), "install\n");
 }
 
+/// The printed start command, run as it is by a shell that lacks the tool.
+fn start(f: &Fx, out: &str) {
+    let command = line(out, "Start with: PATH=");
+    let command = command.trim().strip_prefix("Start with: ").unwrap();
+    let command = command.split("  (").next().unwrap();
+    let _ = fs::remove_file(f.dir.join("went"));
+    let status = Command::new("/bin/sh")
+        .args(["-c", command])
+        .env("PATH", "/nonexistent")
+        .current_dir(&f.dir)
+        .status()
+        .unwrap();
+    assert!(status.success(), "{command}");
+    assert_eq!(fs::read_to_string(f.dir.join("went")).unwrap(), "run dev\n");
+}
+
+#[test]
+fn the_start_command_finds_the_installed_tool() {
+    let f = project(&[("package.json", r#"{"scripts":{"dev":"x"}}"#)]);
+    let pending = "Start with: npm run dev  (package.json); --run prints the full command";
+    line(&out(&f), pending);
+    let (ok, text) = answered(&f, &BOTH);
+    assert!(ok, "{text}");
+    line(&text, pending);
+    start(&f, &text);
+    // Now the plan knows it too, and a second run does not say it twice.
+    start(&f, &out(&f));
+    let (ok, text) = answered(&f, &["yes\n"]);
+    assert!(ok, "{text}");
+    assert_eq!(text.matches("Start with:").count(), 1, "{text}");
+    start(&f, &text);
+}
+
 #[test]
 fn a_failed_step_still_says_how_to_remove_the_tool() {
     let f = project(&[("go.mod", ""), ("fail", "")]);

@@ -363,6 +363,7 @@ fn run_steps(
     approved: &mut bool,
 ) -> Outcome {
     let steps: &[Step] = &plan.steps;
+    let plan_starts = &plan.start;
     if steps.is_empty() {
         return Err("nothing to run".into());
     }
@@ -414,7 +415,8 @@ fn run_steps(
         })
         .collect();
     let (mut tools, lookups) = install::split(plan, &needs, mise.tools());
-    let fetch = !lookups.is_empty() && !mise.present();
+    let looked_up = !lookups.is_empty();
+    let fetch = looked_up && !mise.present();
     if fetch {
         mise.can_fetch()?;
     }
@@ -499,7 +501,7 @@ fn run_steps(
         cache,
         home,
         path: dirs,
-        tools,
+        tools: tools.clone(),
     });
     let plan = ex.broker().plan(calls)?;
     let (first, total) = (installs.len(), steps.len());
@@ -539,6 +541,11 @@ fn run_steps(
         remove_hint(id, flags);
     }
     let Some((i, e)) = report.failed else {
+        // The plan could not name the copies that were looked up after it.
+        for start in plan_starts.iter().filter(|_| looked_up) {
+            let start = install::start_command(&start.argv, mise.tools(), &tools);
+            say!("Start with: {start}");
+        }
         return Ok(true);
     };
     let why = escape(e.to_string().as_bytes());
@@ -738,6 +745,12 @@ fn render(
     let needs_of = install::assess(plan, &all, &dirs, dir, sandbox, tools.as_deref());
     // Without steps, `--run` installs nothing.
     let runs = !plan.steps.is_empty();
+    let (ours, lookups) = match &tools {
+        Some(tools) => install::split(plan, &needs_of, tools),
+        None => Default::default(),
+    };
+    let pending = runs && !lookups.is_empty();
+    let ours = if pending { Vec::new() } else { ours };
     for (tool, need) in plan.tools.iter().zip(needs_of) {
         let Need {
             found,
@@ -828,8 +841,13 @@ fn render(
         for_you.push(format!("  {what}: {}  ({source})", keys.join(", ")));
     }
     for start in &plan.start {
-        let argv = start.argv.join(" ");
-        for_you.push(format!("  Start with: {argv}  ({})", start.source));
+        let argv = install::start_command(&start.argv, tools.as_deref().unwrap_or(dir), &ours);
+        let later = if pending {
+            "; --run prints the full command"
+        } else {
+            ""
+        };
+        for_you.push(format!("  Start with: {argv}  ({}){later}", start.source));
     }
     suggested(plan, found, dir, &all, &mut needs, &mut for_you);
     let mut unknown = Vec::new();
