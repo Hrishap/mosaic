@@ -13,6 +13,7 @@ pub mod inspect;
 mod organise;
 pub mod sandbox;
 mod switch;
+pub mod tools;
 mod undo;
 mod worktree;
 
