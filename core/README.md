@@ -258,6 +258,25 @@ runs in order inside a `bwrap` sandbox (package `bubblewrap`). The first failure
 stops the rest. Each step is recorded in the
 history; its output is printed and not stored. A step cannot be undone.
 
+After a failed step, `Why` says what went wrong. Common causes (no network, a
+full disk, a missing program, header or library, and the like) are found in the
+output with no model, with the line that shows it and, for some programs, a
+command you could run; MOSAIC never runs it. A failed tool install is explained
+this way only. For another failed step the local model is asked, and its answer
+is marked `suggested by AI, check this`. It is given the command, whether the
+step had network and the last 8 KiB of output, no project files. First these
+become `[hidden]`: values of 4 characters or more from `.env` and `.env.*` at
+the top of the project, passwords in addresses, what follows a name such as
+TOKEN or PASSWORD and a sign (`=` or `:`), the rest of the line after
+`Authorization:`, and the word after `Bearer`. If one of those files cannot be
+read whole, the model is not asked. These files are read after the failure, so
+if the step deleted or rewrote one, its old values are not hidden. Not caught:
+a secret kept elsewhere, or one the step changed before printing it (encoded or
+split); a password holding `/` or a quote inside an address; a password from an
+address that is printed apart from it; and tokens with no such name and sign
+before them (`ghp_...`, `--password x`, private key blocks). Neither the output
+nor the answer is stored.
+
 - It needs `modify` on `DIR`, plus `external` for network steps.
 - Only the project and a cache of its own
   (`~/.cache/mosaic/setup/<hash>`, the steps' `HOME`) are writable and `.git` is
@@ -297,6 +316,8 @@ needs no admin rights. The system's copy is not touched.
 
 - It can install the tools MOSAIC's rules name, and any other that
   `.tool-versions` names and mise's registry knows.
+- A system Python that cannot make virtual environments (Debian and Ubuntu
+  without `python3-venv`) counts as missing when a step needs one.
 - These stay manual: pipenv, meson, Rust, .NET, PHP, Composer and Conda. So does
   system software (databases, libraries, compilers).
 - A version is judged for `22`, `22.3`, `22.x` and `>=1.22`. Anything else is

@@ -1,6 +1,8 @@
 //! What may be read. Paths come from a model, so they are untrusted: a read
 //! tool gets only the canonical path [`Scope::resolve`] returns.
 
+use crate::files;
+use mosaic_broker::escape;
 use mosaic_broker::grants::{Denied, Grants};
 use mosaic_contracts::Class;
 use mosaic_executor::git;
@@ -102,14 +104,40 @@ impl Scope {
             return None;
         }
         let path = self.dir.join(name);
-        let meta = fs::symlink_metadata(&path).ok()?;
-        let plain = meta.is_file() && meta.nlink() == 1 && !self.hides(&path);
+        self.plain_file(&path).then_some(path)
+    }
+
+    /// `.env` and every `.env.*` at the top of `dir`, whose values are hidden
+    /// from the model. An error if one of them may not be read.
+    pub(crate) fn env_files(&self) -> Result<Vec<PathBuf>, String> {
+        let entries = files::entries(&self.dir).map_err(|_| {
+            "the project folder could not be listed, so secrets could not be hidden"
+        })?;
+        let mut found = Vec::new();
+        for (name, is_dir) in entries {
+            let lower = name.as_bytes().to_ascii_lowercase();
+            // A folder named `.env` is a Python virtual environment.
+            if is_dir || !(lower == b".env" || lower.starts_with(b".env.")) {
+                continue;
+            }
+            let path = self.dir.join(&name);
+            if !self.plain_file(&path) {
+                return Err(unread_env(&path));
+            }
+            found.push(path);
+        }
+        Ok(found)
+    }
+
+    /// A file with one name, not excluded and granted.
+    fn plain_file(&self, path: &Path) -> bool {
+        let plain = fs::symlink_metadata(path).is_ok_and(|m| m.is_file() && m.nlink() == 1);
         let granted = || {
             self.grants
-                .check(Class::Read, &path)
+                .check(Class::Read, path)
                 .is_ok_and(|c| c == path)
         };
-        (plain && granted()).then_some(path)
+        plain && !self.hides(path) && granted()
     }
 
     pub fn dir(&self) -> &Path {
@@ -227,6 +255,13 @@ impl Scope {
         }
         Ok(at)
     }
+}
+
+/// Why the model is not asked: the name, never anything from inside the file.
+pub(crate) fn unread_env(path: &Path) -> String {
+    let name = path.file_name().unwrap_or_default();
+    let name = escape(name.as_bytes());
+    format!("{name} could not be read in full, so secrets could not be hidden")
 }
 
 /// Whether any component of a relative path is excluded by name.

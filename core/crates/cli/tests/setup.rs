@@ -2,7 +2,9 @@ mod common;
 #[path = "../../executor/tests/common/mod.rs"]
 mod mise_fake;
 
-use common::{answering, calls, fake as model, on_terminal, refusing_without_mise, says};
+use common::{
+    answering, calls, fake as model, fake_held, on_terminal, refusing_without_mise, says,
+};
 use mise_fake::{script, sum};
 use mosaic_executor::mise::VERSION;
 use mosaic_executor::tools;
@@ -1187,4 +1189,308 @@ fn a_busy_ledger_is_said_before_the_first_prompt() {
     assert!(!ok && out.contains("Nothing was changed."), "{out}");
     assert!(!out.contains("Type yes"), "{out}");
     assert_eq!(asked(&f), "");
+}
+
+/// `setup --run` with `server` as the model: the exit code and the output.
+fn explained(f: &Fx, path: &str, server: &str, answers: &[&str]) -> (Option<i32>, String) {
+    let args = [
+        "setup".as_ref(),
+        f.dir.as_os_str(),
+        "--run".as_ref(),
+        "--server".as_ref(),
+        server.as_ref(),
+    ];
+    let o = answering(&f.home, &args, path.as_ref(), answers);
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    (o.status.code(), out)
+}
+
+/// [`explained`] for a project whose one step is `make`, running `recipe`.
+fn made(recipe: &str, server: &str) -> (Fx, Option<i32>, String) {
+    let f = project(&[("Makefile", &format!("all:\n\t@{recipe}\n"))]);
+    fake(&f.bin, "apt-get", "exit 1");
+    let path = format!("{}:{PATH}", f.bin.display());
+    let (code, out) = explained(&f, &path, server, &["yes\n"]);
+    (f, code, out)
+}
+
+/// A model that ends the scan, then answers `why`.
+fn asking(why: &str) -> (String, std::sync::mpsc::Receiver<String>) {
+    model(vec![says("done"), says(why)])
+}
+
+#[test]
+fn a_known_cause_is_explained_without_the_model() {
+    let (server, requests) = asking("unused");
+    let (_f, code, out) = made("echo 'sh: 1: g++: not found'; exit 1", &server);
+    assert_eq!(code, Some(1), "{out}");
+    let why = "later steps were not run\nWhy\n  The program g++ is needed and was not found.\n  \
+               From: sh: 1: g++: not found\n  You could run: sudo apt-get install build-essential\n";
+    assert!(out.ends_with(why), "{out}");
+    assert_eq!(requests.try_iter().count(), 1, "{out}");
+}
+
+#[test]
+fn the_quoted_line_is_cut() {
+    let line = format!("ENOSPC{}", "x".repeat(300));
+    let (_f, _, out) = made(&format!("echo {line}; exit 1"), "127.0.0.1:1");
+    let from = format!("  From: {}\n", &line[..200]);
+    assert!(out.ends_with(&from), "{out}");
+}
+
+#[test]
+fn padding_cannot_start_a_line_of_its_own() {
+    let pad = " ".repeat(300);
+    let (_f, _, out) = made(&format!("echo 'ENOSPC{pad}x'; exit 1"), "127.0.0.1:1");
+    assert!(out.ends_with("  From: ENOSPC x\n"), "{out}");
+    let (server, _requests) = asking(&format!("a{pad}\tb"));
+    let (_f, _, out) = made("echo odd; exit 1", &server);
+    assert!(out.ends_with("  | a b\n"), "{out}");
+}
+
+#[test]
+fn an_unknown_failure_is_asked_and_marked() {
+    let (server, requests) = asking("\u{1b}[2Jfirst\n\nsecond");
+    let (_f, code, out) = made("echo odd; exit 1", &server);
+    assert_eq!(code, Some(1), "{out}");
+    let why = "later steps were not run\nAsking the local model why this step failed\n\
+               Why (suggested by AI, check this)\n  | \\x1b[2Jfirst\n  | second\n";
+    assert!(out.ends_with(why), "{out}");
+    let asked = requests.try_iter().nth(1).unwrap();
+    assert!(
+        asked.contains("Command: make") && asked.contains("odd"),
+        "{asked}"
+    );
+}
+
+#[test]
+fn without_a_model_it_says_so() {
+    let (_f, code, out) = made("echo odd; exit 1", "127.0.0.1:1");
+    assert_eq!(code, Some(1), "{out}");
+    let none = "No known cause was found, and the local model was not used (cannot reach the \
+                model server at 127.0.0.1:1; start it with `ollama serve`).\n";
+    assert!(out.ends_with(none), "{out}");
+}
+
+#[test]
+fn secrets_of_a_failing_step_are_not_sent() {
+    let (server, requests) = asking("no idea");
+    let f = project(&[
+        (".env", "S=marker-value\n"),
+        ("Makefile", "all:\n\t@cat .env; exit 1\n"),
+    ]);
+    let (_, out) = explained(&f, PATH, &server, &["yes\n"]);
+    assert!(out.contains("  | S=marker-value\n"), "{out}");
+    let sent: Vec<String> = requests.try_iter().collect();
+    assert_eq!(sent.len(), 2, "{out}");
+    assert!(sent[1].contains("[hidden]"), "{}", sent[1]);
+    assert!(!sent.concat().contains("marker-value"), "{sent:?}");
+    let ledger = fs::read(f.home.join(".local/share/mosaic/ledger.db")).unwrap();
+    for text in ["marker-value", "no idea"] {
+        assert!(!String::from_utf8_lossy(&ledger).contains(text), "{text}");
+    }
+}
+
+/// A go project whose installed `go` is this script.
+fn with_go(go: &str) -> Fx {
+    let f = project(&[("go.mod", "")]);
+    let bin = installed(&f).join("installs/go/1.27.5/bin");
+    fs::create_dir_all(&bin).unwrap();
+    script(&bin.join("go"), go);
+    tools::record(&installed(&f), "go", "1.27.5", &[bin]).unwrap();
+    f
+}
+
+#[test]
+fn only_the_failed_steps_output_counts() {
+    let f = with_go("#!/bin/sh\n[ \"$1\" = mod ] && echo ENOSPC && exit 0\necho odd\nexit 1\n");
+    let (server, requests) = asking("no idea");
+    let (_, out) = explained(&f, f.bin.to_str().unwrap(), &server, &["yes\n"]);
+    assert!(out.contains("step 2 (go build ./...) failed"), "{out}");
+    assert!(!out.contains("The disk is full"), "{out}");
+    let asked = requests.try_iter().nth(1).unwrap();
+    assert!(
+        asked.contains("odd") && !asked.contains("ENOSPC"),
+        "{asked}"
+    );
+}
+
+#[test]
+fn exit_137_with_nothing_known_is_out_of_memory() {
+    let f = with_go("#!/bin/sh\necho odd\nexit 137\n");
+    let (_, out) = explained(&f, f.bin.to_str().unwrap(), "127.0.0.1:1", &["yes\n"]);
+    let why = "Why\n  The step was killed, most often because memory ran out.\n  From: exit 137\n";
+    assert!(out.ends_with(why), "{out}");
+}
+
+#[test]
+fn the_quoted_line_is_escaped() {
+    let (_f, _, out) = made("printf 'ENOSPC\\007\\n'; exit 1", "127.0.0.1:1");
+    assert!(out.ends_with("  From: ENOSPC\\x07\n"), "{out}");
+}
+
+/// [`fake_mise`], but `command` prints `text` and fails.
+fn broken_install(command: &str, text: &str) -> Fx {
+    let f = project(&[("go.mod", "")]);
+    let program = f
+        .home
+        .join(format!(".local/share/mosaic/mise/{VERSION}/bin/mise"));
+    let fails = format!("{command}) echo '{text}'; exit 1 ;;\ninstall | bin-paths)");
+    let broken = fs::read_to_string(&program)
+        .unwrap()
+        .replace("install | bin-paths)", &fails);
+    script(&program, &broken);
+    f
+}
+
+#[test]
+fn a_failed_install_with_a_known_cause_is_explained() {
+    // What `bin-paths` prints is in mise's error only, not in the output.
+    let joined = "mise bin-paths failed: dns error";
+    for (command, text, from) in [
+        ("install", "dns error", Some("dns error")),
+        ("bin-paths", "dns error", Some(joined)),
+        ("install", "odd", None),
+    ] {
+        let f = broken_install(command, text);
+        let (server, requests) = asking("unused");
+        let (code, out) = explained(&f, f.bin.to_str().unwrap(), &server, &BOTH);
+        assert_eq!(code, Some(1), "{out}");
+        assert!(out.contains("installing go 1.27.5 failed"), "{out}");
+        if let Some(from) = from {
+            let why = format!(
+                "no step was run\nWhy\n  The network or the server's name could not be \
+                 reached.\n  From: {from}\n"
+            );
+            assert!(out.ends_with(&why), "{out}");
+        }
+        assert_eq!(out.contains("Why"), from.is_some(), "{out}");
+        assert!(!out.contains("Asking"), "{out}");
+        assert_eq!(requests.try_iter().count(), 1, "{out}");
+    }
+}
+
+#[test]
+fn the_ledger_is_free_while_the_model_thinks() {
+    let f = project(&[("go.mod", ""), ("fail", "")]);
+    let (release, held) = std::sync::mpsc::channel();
+    let (server, requests) = fake_held(vec![says("done"), says("late")], held);
+    std::thread::scope(|threads| {
+        let run = threads.spawn(|| explained(&f, f.bin.to_str().unwrap(), &server, &BOTH));
+        for _ in 0..2 {
+            requests.recv_timeout(Duration::from_secs(30)).unwrap();
+        }
+        let undo = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+            .args(["undo", "AH-0001"])
+            .env("HOME", &f.home)
+            .output()
+            .unwrap();
+        release.send(()).unwrap();
+        assert!(undo.status.success(), "{undo:?}");
+        let (_, out) = run.join().unwrap();
+        assert!(out.ends_with("  | late\n"), "{out}");
+    });
+}
+
+#[test]
+fn success_and_a_declined_run_explain_nothing() {
+    for (answer, ran) in [("yes\n", true), ("no\n", false)] {
+        let (server, requests) = asking("unused");
+        let f = project(&[("Makefile", "all:\n\t@echo ENOSPC\n")]);
+        let (code, out) = explained(&f, PATH, &server, &[answer]);
+        assert_eq!(code == Some(0), ran, "{out}");
+        assert!(!out.contains("Why") && !out.contains("Asking"), "{out}");
+        assert_eq!(requests.try_iter().count(), 1, "{out}");
+    }
+}
+
+/// A project with `files` and a `python3` 3.14.4, where the sandbox sees it,
+/// that does `on_ensurepip` when asked for that module. It notes its arguments.
+fn with_python(files: &[(&str, &str)], on_ensurepip: &str) -> (Fx, PathBuf) {
+    let f = project(files);
+    let bin = f.home.join(".cargo/bin");
+    fs::create_dir_all(&bin).unwrap();
+    let body = format!(
+        "echo \"$*\" >> \"$HOME/noted\"\n\
+         case \"$*\" in *ensurepip*) {on_ensurepip};; esac\necho Python 3.14.4"
+    );
+    fake(&bin, "python3", &body);
+    (f, bin)
+}
+
+fn python_line(f: &Fx, bin: &Path) -> String {
+    let o = setup(f, bin.to_str().unwrap());
+    assert!(o.status.success(), "{o:?}");
+    let out = String::from_utf8(o.stdout).unwrap();
+    assert!(!out.contains("Install python"), "{out}");
+    line(&out, "python3 ").to_string()
+}
+
+fn noted(f: &Fx) -> String {
+    fs::read_to_string(f.home.join("noted")).unwrap()
+}
+
+const REQUIREMENTS: (&str, &str) = ("requirements.txt", "");
+
+#[test]
+fn python_without_venv_is_installed() {
+    let (f, bin) = with_python(&[REQUIREMENTS], "exit 1");
+    let row = python_line(&f, &bin);
+    let how = " installed: 3.14.4, cannot make virtual environments; --run installs it ";
+    assert!(row.contains(how), "{row}");
+    assert!(noted(&f).contains("-I -c import ensurepip\n"));
+    let (ok, out) = answered_on(&f, bin.as_os_str(), &["no\n"]);
+    assert!(!ok && out.contains("To look up: python"), "{out}");
+
+    let range = (
+        "pyproject.toml",
+        "[project]\nname = \"x\"\nrequires-python = \">=3.9\"\n",
+    );
+    let (f, bin) = with_python(&[range], "exit 1");
+    let row = python_line(&f, &bin);
+    let how = "wants >=3.9, has 3.14.4, cannot make virtual environments; --run installs it";
+    assert!(row.contains(how), "{row}");
+}
+
+#[test]
+fn python_with_venv_is_kept() {
+    // Only exit code 1 says it is lacking.
+    for answer in ["exit 0", "exit 2", "kill -9 $$"] {
+        let (f, bin) = with_python(&[REQUIREMENTS], answer);
+        let row = python_line(&f, &bin);
+        assert!(row.contains(" installed: 3.14.4  "), "{answer}: {row}");
+        assert!(noted(&f).contains("ensurepip"), "{answer}");
+    }
+}
+
+#[test]
+fn python_is_not_asked_without_a_venv_step() {
+    let (f, bin) = with_python(&[(".tool-versions", "python 3.14.4\n")], "exit 1");
+    let row = python_line(&f, &bin);
+    assert!(row.contains(" installed: 3.14.4  "), "{row}");
+    assert_eq!(noted(&f), "--version\n");
+}
+
+#[test]
+fn a_python_that_hangs_is_kept() {
+    let (f, bin) = with_python(&[REQUIREMENTS], "exec /bin/sleep 20");
+    let began = Instant::now();
+    let row = python_line(&f, &bin);
+    assert!(began.elapsed() < Duration::from_secs(10), "{row}");
+    assert!(row.contains(" installed: 3.14.4  "), "{row}");
+    assert!(noted(&f).contains("ensurepip"));
+}
+
+#[test]
+fn mosaics_copy_of_python_is_used_when_there() {
+    let (f, bin) = with_python(&[REQUIREMENTS], "exit 1");
+    let ours = installed(&f).join("installs/python/3.13.0/bin");
+    fs::create_dir_all(&ours).unwrap();
+    script(&ours.join("python3"), "#!/bin/sh\nexit 0\n");
+    tools::record(&installed(&f), "python", "3.13.0", &[ours]).unwrap();
+    let row = python_line(&f, &bin);
+    assert!(row.contains("installed by MOSAIC: 3.13.0"), "{row}");
+    let (_, out) = answered_on(&f, bin.as_os_str(), &["no\n"]);
+    assert!(!out.contains("To look up"), "{out}");
+    assert!(out.contains("installed by MOSAIC: 3.13.0"), "{out}");
 }

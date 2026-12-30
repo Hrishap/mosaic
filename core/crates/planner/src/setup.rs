@@ -16,7 +16,7 @@ const CAP: usize = 256 * 1024;
 /// Lines of `.tool-versions` that are read.
 const LINES: usize = 64;
 /// Bytes and keys taken from one env file.
-const ENV_CAP: usize = 64 * 1024;
+pub(crate) const ENV_CAP: usize = 64 * 1024;
 const KEYS: usize = 100;
 /// The files that list the settings a project wants; `.env` holds them.
 const EXAMPLES: [&str; 3] = [".env.example", ".env.sample", ".env.template"];

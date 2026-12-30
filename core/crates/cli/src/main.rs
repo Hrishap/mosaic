@@ -36,6 +36,7 @@ macro_rules! complain {
 }
 
 mod ask;
+mod explain;
 mod guard;
 mod index;
 mod install;

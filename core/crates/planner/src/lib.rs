@@ -2,6 +2,7 @@
 //! the changes asked for as typed tool calls; it never runs them or writes.
 
 pub mod actions;
+pub mod explain;
 mod files;
 pub mod findings;
 pub mod index;
