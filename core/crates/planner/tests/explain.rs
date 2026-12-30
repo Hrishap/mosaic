@@ -593,6 +593,7 @@ fn the_secret_after_an_operator_is_hidden() {
         ("[password] => x", "[password] => [hidden]"),
         (r#"["password"] => x"#, r#"["password"] => [hidden]"#),
         (r#"token == "abc""#, r#"token == "[hidden]""#),
+        (r#"password === "abc""#, r#"password === "[hidden]""#),
         ("Authorization: Basic dXNlcjpw x", "Authorization: [hidden]"),
         ("> authorization: token abc", "> authorization: [hidden]"),
         ("AUTHORIZATION:abc def", "AUTHORIZATION:[hidden]"),

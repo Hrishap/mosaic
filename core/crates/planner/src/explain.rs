@@ -513,8 +513,10 @@ fn patterns(text: &str, hide: &mut [bool]) {
             continue;
         }
         // `:=`, `?=`, `+=` and `[name] =>` hide what stands before the sign.
-        let before = lower[..at]
-            .trim_end_matches([' ', '\t', ':', '?', '+', ']'])
+        let before = lower[..at].trim_end_matches([' ', '\t']);
+        let before = before
+            .strip_suffix([':', '?', '+', ']'])
+            .unwrap_or(before)
             .trim_end_matches([' ', '\t']);
         let before = before.strip_suffix(['"', '\'']).unwrap_or(before);
         let before = before.trim_end_matches('\\');
@@ -525,9 +527,13 @@ fn patterns(text: &str, hide: &mut [bool]) {
             "=" => word.contains(name),
             _ => word.ends_with(name),
         });
-        // The second sign of `=>` or `==`.
-        let past = at + 1 + usize::from(text[at + 1..].starts_with(['>', '=']));
-        let from = skip(past);
+        // The rest of `=>`, `==` or `===`.
+        let after = &text[at + 1..];
+        let after = after
+            .strip_prefix("==")
+            .or_else(|| after.strip_prefix(['>', '=']))
+            .unwrap_or(after);
+        let from = skip(text.len() - after.len());
         // Its value has spaces: the whole rest of the line.
         if word.ends_with("authorization") {
             hide[from..until(from, &|c| c == '\n')].fill(true);
