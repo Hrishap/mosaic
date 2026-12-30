@@ -518,6 +518,7 @@ fn every_common_form_of_a_value_is_hidden() {
         "K: secretvalue",
         "K = secretvalue",
         "K=\" secretvalue \"",
+        "K:\tsecretvalue",
     ] {
         let user = sent(&[(".env", line)], "got <secretvalue>");
         assert!(user.ends_with("got <[hidden]>"), "{line:?}: {user}");
@@ -525,6 +526,16 @@ fn every_common_form_of_a_value_is_hidden() {
     for env in [r#"KEY="line-one\nline-two""#, r"KEY=line-one\r\nline-two"] {
         let user = sent(&[(".env", env)], "<line-one>\n<line-two>");
         assert!(user.ends_with("<[hidden]>\n<[hidden]>"), "{env}: {user}");
+    }
+    // A program prints an escaped quote as a quote.
+    for env in [r#"K="ab\"cdef""#, r#"K="ab\"cdef" # note"#] {
+        let user = sent(&[(".env", env)], "got <ab\"cdef>");
+        assert!(user.ends_with("got <[hidden]>"), "{env}: {user}");
+    }
+    // A program prints an escaped quote as a quote.
+    for env in [r#"K="ab\"cdef""#, r#"K="ab\"cdef" # note"#] {
+        let user = sent(&[(".env", env)], "got <ab\"cdef>");
+        assert!(user.ends_with("got <[hidden]>"), "{env}: {user}");
     }
     let user = sent(&[(".env", "K=\"    \"\n")], "    indented");
     assert!(user.ends_with("\n    indented"), "{user}");

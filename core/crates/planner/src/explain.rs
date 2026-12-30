@@ -363,8 +363,12 @@ fn env_values(scope: &Scope) -> Result<HashSet<String>, String> {
             let line = line.trim();
             // The whole line too: inside a quoted value `=` may be padding.
             let bare = line.strip_prefix("export ").unwrap_or(line);
-            let after = [line.split_once('='), line.split_once(": ")];
-            let after = after.into_iter().flatten().map(|(_, after)| after);
+            let colon = line
+                .match_indices(':')
+                .map(|(at, _)| &line[at + 1..])
+                .find(|after| after.starts_with(char::is_whitespace));
+            let after = line.split_once('=').map(|(_, after)| after);
+            let after = after.into_iter().chain(colon);
             for value in [line, bare].into_iter().chain(after) {
                 candidates(value, &mut values);
             }
@@ -386,7 +390,16 @@ fn candidates(value: &str, values: &mut HashSet<String>) {
             .filter(|c| "\"'`".contains(*c))
             .and_then(|quote| chars.as_str().split_once(quote))
             .map_or(value, |(inside, _)| inside);
-        for value in [value, value.trim_matches(['"', '\'', '`']), quoted] {
+        // A program prints `\"` in a quoted value as `"`.
+        let inner = value.strip_prefix('"').unwrap_or(value);
+        let inner = inner.strip_suffix('"').unwrap_or(inner);
+        let unquoted = inner.replace("\\\"", "\"");
+        for value in [
+            value,
+            value.trim_matches(['"', '\'', '`']),
+            quoted,
+            &unquoted,
+        ] {
             // A program that reads `\n` as a line break prints the pieces.
             let pieces = value.split("\\n").map(|p| p.trim_end_matches("\\r"));
             for value in std::iter::once(value).chain(pieces) {
