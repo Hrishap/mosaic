@@ -1,10 +1,12 @@
 //! The sandbox with the real `bwrap`. Each "blocked" test also shows that the
 //! same thing works where it should. Only temp folders are touched.
 
-use mosaic_executor::sandbox::{available, run, Spec};
+use mosaic_executor::sandbox::{available, run, run_closed, Closed, Spec};
+use std::ffi::OsString;
 use std::fs;
 use std::net::TcpListener;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 use tempfile::TempDir;
 
 struct Fixture {
@@ -498,4 +500,198 @@ fn a_step_cannot_trace_pid_1() {
 fn a_step_ended_by_a_signal_reports_it() {
     let f = fixture();
     assert_eq!(f.sh("kill -TERM $$").0, 128 + 15);
+}
+
+/// `script` in a closed sandbox that sees only `read` and `write`, from the home.
+fn closed(
+    f: &Fixture,
+    read: &[PathBuf],
+    write: &[PathBuf],
+    script: &str,
+    network: bool,
+) -> (i32, String) {
+    let argv = ["bash", "-c", script].map(String::from);
+    let spec = Closed {
+        read,
+        write,
+        env: &[("PATH", OsString::from("/usr/bin:/bin"))],
+        // Without anything listed the home is not there to start in.
+        cwd: if write.is_empty() {
+            std::path::Path::new("/")
+        } else {
+            &f.home
+        },
+        argv: &argv,
+        network,
+    };
+    let mut out = Vec::new();
+    let status = run_closed(&spec, &mut |b| out.extend_from_slice(b), &mut || false)
+        .unwrap()
+        .unwrap();
+    (
+        status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out).into_owned(),
+    )
+}
+
+#[test]
+fn closed_shows_only_what_is_listed() {
+    let f = fixture();
+    for rel in ["ro/x", "beside/x", ".nvm/x", ".cargo/bin/x", "proj/x"] {
+        f.write(rel, "private");
+    }
+    // Made if absent.
+    let (ro, rw) = (f.home.join("ro"), f.home.join("new/rw"));
+    let sh = |s: &str| {
+        closed(
+            &f,
+            std::slice::from_ref(&ro),
+            std::slice::from_ref(&rw),
+            s,
+            false,
+        )
+    };
+    assert_eq!(sh("cat ro/x"), (0, "private".into()));
+    assert_ne!(sh("echo y > ro/x").0, 0);
+    assert_eq!(fs::read_to_string(ro.join("x")).unwrap(), "private");
+    assert_eq!(sh("echo y > new/rw/y").0, 0);
+    assert_eq!(fs::read_to_string(rw.join("y")).unwrap(), "y\n");
+    for rel in ["beside/x", ".nvm/x", ".cargo/bin/x", "proj/x"] {
+        let (code, out) = sh(&format!("cat {rel}"));
+        assert_ne!(code, 0, "{rel}: {out}");
+        assert!(!out.contains("private"), "{rel}");
+    }
+}
+
+#[test]
+fn a_read_folder_inside_a_write_folder_stays_read_only() {
+    let f = fixture();
+    f.write("rw/ro/x", "kept");
+    let rw = f.home.join("rw");
+    let ro = rw.join("ro");
+    let sh = |s: &str| {
+        closed(
+            &f,
+            std::slice::from_ref(&ro),
+            std::slice::from_ref(&rw),
+            s,
+            false,
+        )
+    };
+    assert_ne!(sh("echo y > rw/ro/x").0, 0);
+    assert_ne!(sh("echo y > rw/ro/new").0, 0);
+    assert_ne!(sh("mv rw/ro rw/moved").0, 0);
+    assert_ne!(sh("rm -rf rw/ro").0, 0);
+    assert_ne!(sh("mkdir rw/other && mv -T rw/other rw/ro").0, 0);
+    assert_eq!(
+        sh("echo y > rw/y && mv rw/y rw/z && cat rw/ro/x"),
+        (0, "kept".into())
+    );
+    assert_eq!(fs::read_to_string(ro.join("x")).unwrap(), "kept");
+}
+
+#[test]
+fn closed_environment_is_only_the_list() {
+    available().expect("these tests need bwrap");
+    std::env::set_var("MOSAIC_CLOSED_PROBE", "leaked");
+    let argv = ["/bin/sh", "-c", "env; tr '\\0' '\\n' </proc/self/environ"].map(String::from);
+    let spec = Closed {
+        read: &[],
+        write: &[],
+        env: &[("ONLY", OsString::from("this"))],
+        cwd: std::path::Path::new("/"),
+        argv: &argv,
+        network: false,
+    };
+    let mut out = Vec::new();
+    let status = run_closed(&spec, &mut |b| out.extend_from_slice(b), &mut || false).unwrap();
+    let out = String::from_utf8(out).unwrap();
+    assert!(status.unwrap().success(), "{out}");
+    assert!(out.contains("ONLY=this"), "{out}");
+    for line in out.lines() {
+        // `PWD` is the shell's own.
+        assert!(line == "ONLY=this" || line.starts_with("PWD="), "{out}");
+    }
+}
+
+#[test]
+fn closed_refuses_a_missing_read_folder() {
+    let f = fixture();
+    let argv = ["true".to_string()];
+    let spec = Closed {
+        read: &[f.home.join("absent")],
+        write: &[],
+        env: &[],
+        cwd: &f.home,
+        argv: &argv,
+        network: false,
+    };
+    let e = run_closed(&spec, &mut |_| {}, &mut || false).unwrap_err();
+    assert!(e.to_string().contains("absent"), "{e}");
+}
+
+/// A program that has ended is not waited on because of what it left behind.
+#[test]
+fn closed_ends_with_the_program() {
+    let f = fixture();
+    let started = Instant::now();
+    let got = closed(&f, &[], &[], "sleep 30 & echo done; exit 3", false);
+    assert_eq!(got, (3, "done\n".into()));
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+/// `script` stopped at the second time of asking.
+fn stopped(script: &str) {
+    available().expect("these tests need bwrap");
+    let argv = ["bash", "-c", script].map(String::from);
+    let spec = Closed {
+        read: &[],
+        write: &[],
+        env: &[("PATH", OsString::from("/usr/bin:/bin"))],
+        cwd: std::path::Path::new("/"),
+        argv: &argv,
+        network: false,
+    };
+    let mut asked = 0;
+    let started = Instant::now();
+    let status = run_closed(&spec, &mut |_| {}, &mut || {
+        asked += 1;
+        asked > 1
+    })
+    .unwrap();
+    assert!(status.is_none(), "{status:?}");
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+/// Whether any process has `arg` as an argument.
+fn running(arg: &str) -> bool {
+    fs::read_dir("/proc").unwrap().any(|e| {
+        let cmd = fs::read(e.unwrap().path().join("cmdline")).unwrap_or_default();
+        cmd.split(|&b| b == 0).any(|a| a == arg.as_bytes())
+    })
+}
+
+#[test]
+fn stop_kills_a_silent_program() {
+    let marker = format!("30.{}", std::process::id());
+    stopped(&format!("sleep {marker}"));
+    assert!(!running(&marker));
+}
+
+#[test]
+fn stop_is_asked_while_output_flows() {
+    stopped("exec yes");
+}
+
+#[test]
+fn closed_network_only_when_marked() {
+    let f = fixture();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let script = format!("echo > /dev/tcp/127.0.0.1/{port}");
+    assert_ne!(closed(&f, &[], &[], &script, false).0, 0);
+    let (code, out) = closed(&f, &[], &[], &script, true);
+    assert_eq!(code, 0, "{out}");
+    let (code, out) = closed(&f, &[], &[], "cat /etc/resolv.conf", true);
+    assert_eq!(code, 0, "{out}");
 }
