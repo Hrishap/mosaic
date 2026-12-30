@@ -237,7 +237,7 @@ impl Executor {
                     _ => mise.install(tool, version, out),
                 };
                 installed.map_err(ExecError::InstallFailed).map(|got| {
-                    let after = json!({"url": got.url, "sha256": got.sha256});
+                    let after = json!({"url": got.url, "checksum": got.checksum});
                     (json!({"path": args["dir"]}), after, true, None)
                 })
             }

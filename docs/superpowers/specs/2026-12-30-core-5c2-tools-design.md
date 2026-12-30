@@ -8,7 +8,7 @@
 ## Goals
 - One installer for every tool: `mise` (MIT, no admin rights), run by MOSAIC. A new tool is a name, not new code.
 - Nothing is contacted or downloaded without a yes.
-- Each archive matches a SHA-256 in a lock entry before it is unpacked.
+- Each archive matches a SHA-256 or SHA-512 in a lock entry before it is unpacked.
 - mise and what it runs see neither the home folder nor the project.
 - The system install is not touched.
 
@@ -21,7 +21,7 @@
 ## What can be installed
 - Tools in MOSAIC's rules, through a mise name in the same table (`python3` is `python`, `mvn` is `maven`, `mix` is `elixir` with `erlang`).
 - Any other tool that `.tool-versions` names, if mise's registry knows it. Only plain names (`a-z`, `0-9`, `-`) are passed on, so a project cannot name a download source.
-- Not possible, so still listed for the user: PHP (plugin only); Composer and Conda (not in the registry); any tool whose lock entry has no address and SHA-256, which includes Rust, .NET, Pipenv and Meson.
+- Not possible, so still listed for the user: PHP (plugin only); Composer and Conda (not in the registry); any tool whose lock entry has no address and SHA-256 or SHA-512, which includes Rust, .NET, Pipenv and Meson.
 
 Steps of a tool not yet tried for real are marked "not tested yet", as today.
 
@@ -48,7 +48,7 @@ With nothing to install there is one prompt, as now. Without `--run` nothing is 
 ## Install
 - **mise itself:** one version and its SHA-256 per platform (Linux x86_64, aarch64) fixed in MOSAIC's code, fetched over HTTPS from its GitHub releases.
 - **Lookup** uses `mise latest`, never `mise lock`, which can download whole archives.
-- **Install**, one tool at a time: `mise lock`, check that the entry has an `https` address and a SHA-256, then `mise install --locked`. The address and checksum are printed and written to the ledger.
+- **Install**, one tool at a time: `mise lock`, check that the entry has an `https` address and a SHA-256 or SHA-512, then `mise install --locked`. The address and checksum are printed and written to the ledger.
 - **Sandbox:** the slice 5 one, with network. Writable: MOSAIC's tools folder and mise's cache. Not visible: the project, the home folder, the caller's environment. mise reads only a file MOSAIC writes. `asdf` and `vfox` are disabled, and so are source builds.
 - **Limit:** 1 GB of downloads per tool. MOSAIC watches the folder's size and kills the sandbox above it.
 - **Ledger:** intent before, result after. `mosaic undo` removes that version. Needs the project's `external` and `modify` grants, as a network step does. A failed install stops the rest and leaves no half install in use.

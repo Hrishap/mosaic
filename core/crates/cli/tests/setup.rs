@@ -916,7 +916,7 @@ fn both_prompts_then_steps_use_the_tool() {
         "code in one tool can change other tools MOSAIC installed",
         "install: go 1.27.5",
         "  | from https://example.invalid/a\n",
-        &format!("  | sha256 {}\n", "a".repeat(64)),
+        &format!("  | checksum sha256:{}\n", "a".repeat(64)),
         "Remove it with: mosaic undo AH-0001",
         "2 of 2 step(s) done.",
     ] {

@@ -11,7 +11,7 @@ use mosaic_executor::mise::{Mise, VERSION};
 use mosaic_executor::sandbox::available;
 use mosaic_executor::tools::{bins, installed_in};
 use mosaic_executor::{ExecError, Executor, PlanReport, StepEnv};
-use mosaic_ledger::{Ledger, Status};
+use mosaic_ledger::{EntryId, Ledger, Outcome, Status};
 use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
@@ -299,7 +299,10 @@ fn install_is_recorded() {
     assert_eq!(e.before, json!({"path": f.dir.to_str().unwrap()}));
     assert_eq!(
         e.after,
-        json!({"url": "https://example.invalid/python.tar.gz", "sha256": "a".repeat(64)})
+        json!({
+            "url": "https://example.invalid/python.tar.gz",
+            "checksum": format!("sha256:{}", "a".repeat(64)),
+        })
     );
     assert_eq!(installed_in(&f.tools(), "python"), [V]);
 }
@@ -352,6 +355,57 @@ fn an_interrupted_install_can_be_undone() {
     assert!(again.undone.is_empty() && again.refused.len() == 1);
 }
 
+/// AH-0001 cut short, then the same version installed by AH-0002.
+fn installed_again(f: &Fx, groups: [u64; 2]) -> [EntryId; 2] {
+    let ledger = f.ex.ledger();
+    let group = mosaic_contracts::GroupId::new;
+    let first = ledger
+        .begin(group(groups[0]), &f.tool("python", V))
+        .unwrap();
+    ledger.recover_interrupted().unwrap();
+    let again = ledger
+        .begin(group(groups[1]), &f.tool("python", V))
+        .unwrap();
+    ledger
+        .finish(
+            again,
+            Outcome {
+                status: Status::Done,
+                before: json!({}),
+                after: json!({}),
+                can_undo: true,
+                why_not: None,
+            },
+        )
+        .unwrap();
+    fs::create_dir_all(f.tools().join("installs/python").join(V)).unwrap();
+    [first, again]
+}
+
+#[test]
+fn undo_of_an_old_install_leaves_the_later_copy() {
+    let f = fixture().with_fake(INSTALL);
+    let [first, again] = installed_again(&f, [1, 2]);
+    let copy = f.tools().join("installs/python").join(V);
+    let report = f.ex.undo(first).unwrap();
+    assert!(report.undone.is_empty(), "{:?}", report.undone);
+    let why = format!("{again} installed it again; undo that one");
+    assert!(report.refused[0].1.contains(&why), "{:?}", report.refused);
+    assert!(copy.exists());
+    assert!(!f.entry().undone);
+    // Once the later one is undone, the old one can be.
+    assert_eq!(f.ex.undo(again).unwrap().undone, [again]);
+    assert_eq!(f.ex.undo(first).unwrap().undone, [first]);
+}
+
+#[test]
+fn a_group_undoes_both_installs_of_one_tool() {
+    let f = fixture().with_fake(INSTALL);
+    let [first, again] = installed_again(&f, [1, 1]);
+    let report = f.ex.undo_group(mosaic_contracts::GroupId::new(1)).unwrap();
+    assert_eq!(report.undone, [again, first], "{:?}", report.refused);
+}
+
 #[test]
 fn undo_without_mise_is_refused() {
     let mut f = fixture().with_fake(INSTALL);
@@ -383,7 +437,10 @@ fn mise_is_installed_and_undone() {
     assert!(report.failed.is_none(), "{:?}", report.failed);
     assert!(program.join("bin/mise").is_file());
     let e = f.ex.ledger().list().unwrap().remove(1);
-    assert_eq!(e.after, json!({"url": url, "sha256": sha}));
+    assert_eq!(
+        e.after,
+        json!({"url": url, "checksum": format!("sha256:{sha}")})
+    );
     let undone = f.ex.undo(e.id).unwrap();
     assert_eq!(undone.undone, [e.id], "{:?}", undone.refused);
     assert!(!program.exists());

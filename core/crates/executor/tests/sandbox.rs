@@ -695,3 +695,17 @@ fn closed_network_only_when_marked() {
     let (code, out) = closed(&f, &[], &[], "cat /etc/resolv.conf", true);
     assert_eq!(code, 0, "{out}");
 }
+
+#[test]
+fn go_is_told_not_to_ask_the_git_mosaic_made() {
+    let f = fixture();
+    let flags = "echo \"[$GOFLAGS]\"";
+    assert_eq!(f.sh(flags), (0, "[-buildvcs=false]\n".into()));
+    // A project's own repository is left to Go.
+    f.write("proj/.git/HEAD", "ref: refs/heads/main\n");
+    assert_eq!(f.sh(flags), (0, "[]\n".into()));
+    // So is a worktree's `.git` file.
+    fs::remove_dir_all(f.dir.join(".git")).unwrap();
+    f.write("proj/.git", "gitdir: /nowhere\n");
+    assert_eq!(f.sh(flags), (0, "[]\n".into()));
+}

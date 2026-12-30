@@ -305,16 +305,17 @@ needs no admin rights. The system's copy is not touched.
   a SHA-256 in MOSAIC's code.
 - Second `yes`: the installs, then the steps. The size and address of each tool
   are not known yet; downloads are stopped above 1 GB per tool.
-- Each archive must match the SHA-256 in mise's lock entry. Where the publisher
-  gives none, mise computes it from its own download, which proves only that the
-  file did not change between lock and install.
+- Each archive must match the SHA-256 or SHA-512 in mise's lock entry. Where the
+  publisher gives none, mise computes it from its own download, which proves only
+  that the file did not change between lock and install.
 - mise runs in a sandbox that shows neither your home folder nor the project.
   Code run by one tool's install could still change other tools MOSAIC installed.
 - Tools are in `~/.local/share/mosaic/tools`, mise in
   `~/.local/share/mosaic/mise`, and its cache in `~/.cache/mosaic/mise`.
 - Installs need `external` and `modify` on `DIR` and are recorded. `mosaic undo
   AH-0001` removes one, also one whose install was interrupted, as long as the
-  project folder is still there and granted. It looks under the current `HOME`:
+  project folder is still there and granted. An install that a later one repeated
+  is undone through the later one. It looks under the current `HOME`:
   run with another one, it marks the install undone without removing it.
 
 ## Setup

@@ -30,8 +30,9 @@ fn fetch_checks_size_and_checksum() {
     assert!(!mise.present());
     let mut out = Vec::new();
     let got = mise.fetch(&mut |b| out.extend_from_slice(b)).unwrap();
+    assert!(got.checksum.starts_with("sha256:"), "{}", got.checksum);
     let out = String::from_utf8_lossy(&out);
-    let said = format!("from {}\nsha256 {}\n", got.url, got.sha256);
+    let said = format!("from {}\nchecksum {}\n", got.url, got.checksum);
     assert!(out.contains(&said), "{out}");
     assert!(mise.present());
 }
@@ -56,10 +57,10 @@ fn install_records_programs_and_returns_the_lock_entry() {
         .install("python", V, &mut |b| out.extend_from_slice(b))
         .unwrap();
     assert_eq!(locked.url, "https://example.invalid/python.tar.gz");
-    assert_eq!(locked.sha256, "a".repeat(64));
+    assert_eq!(locked.checksum, format!("sha256:{}", "a".repeat(64)));
     let out = String::from_utf8_lossy(&out);
     // Said before the download, each on its own line.
-    let said = format!("from {}\nsha256 {}\n", locked.url, locked.sha256);
+    let said = format!("from {}\nchecksum {}\n", locked.url, locked.checksum);
     let (before, after) = out.split_once(&said).expect("address and checksum");
     assert!(
         after.contains("installed") && !before.contains("installed"),
@@ -75,14 +76,40 @@ fn install_records_programs_and_returns_the_lock_entry() {
 }
 
 #[test]
+fn a_sha512_checksum_is_accepted() {
+    let (_tmp, home) = home();
+    let sum = format!("sha512:{}", "b".repeat(128));
+    let text = entry(
+        V,
+        &format!("checksum = \"{sum}\""),
+        "https://example.invalid/m",
+    );
+    let mise = fake(&home, "", &lock(&text), INSTALL);
+    let mut out = Vec::new();
+    let locked = mise
+        .install("python", V, &mut |b| out.extend_from_slice(b))
+        .unwrap();
+    assert_eq!(locked.checksum, sum);
+    let out = String::from_utf8_lossy(&out);
+    assert!(out.contains(&format!("\nchecksum {sum}\n")), "{out}");
+}
+
+#[test]
 fn no_checksum_no_install() {
     let (_tmp, home) = home();
     let url = "https://example.invalid/p";
-    let blake = format!("checksum = \"blake3:{}\"", "a".repeat(64));
+    let bad = |kind: &str, hex: String| entry(V, &format!("checksum = \"{kind}:{hex}\""), url);
     let other = "[[tools.node]]\nversion = \"1\"\n";
     for text in [
         entry(V, "", url),
-        entry(V, &blake, url),
+        bad("blake3", "a".repeat(64)),
+        bad("md5", "a".repeat(32)),
+        bad("sha256", "a".repeat(63)),
+        bad("sha256", "a".repeat(128)),
+        bad("sha512", "a".repeat(64)),
+        bad("sha512", "a".repeat(129)),
+        bad("sha512", "g".repeat(128)),
+        entry(V, &format!("checksum = \"{}\"", "a".repeat(64)), url),
         entry(V, &sum(), "http://example.invalid/p"),
         entry("3.12.15", &sum(), url),
         format!("{}{}", good(), good()),

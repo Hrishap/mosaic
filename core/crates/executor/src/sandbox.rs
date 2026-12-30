@@ -174,7 +174,7 @@ fn locked(spec: &Spec, out: &mut dyn FnMut(&[u8])) -> io::Result<ExitStatus> {
         Err(e) => return Err(e),
     };
     let status = repos(spec.dir, None, out).and_then(|found| {
-        let status = sandboxed(spec, &git, &found, out);
+        let status = sandboxed(spec, &git, ours, &found, out);
         // Whatever happened: a `.git` made or moved by the step would be run
         // by the next `git status` on the host (a gitlink is enough).
         repos(spec.dir, Some(&found), out)?;
@@ -354,6 +354,7 @@ fn set_aside(folder: &Path) -> io::Result<OsString> {
 fn sandboxed(
     spec: &Spec,
     git: &Path,
+    ours: bool,
     nested: &[Repo],
     out: &mut dyn FnMut(&[u8]),
 ) -> io::Result<ExitStatus> {
@@ -391,6 +392,10 @@ fn sandboxed(
         ("JAVA_TOOL_OPTIONS", &java),
     ] {
         c.arg("--setenv").arg(name).arg(value);
+    }
+    // Go would ask git about the empty `.git` made here, and fail the build.
+    if ours {
+        c.args(["--setenv", "GOFLAGS", "-buildvcs=false"]);
     }
     let (mut read, mut child) = start(c, spec.dir, spec.argv)?;
     let mut buf = [0; 8192];

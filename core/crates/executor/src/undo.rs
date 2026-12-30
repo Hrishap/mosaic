@@ -57,6 +57,27 @@ impl Executor {
         }
     }
 
+    /// A later install of the same tool and version that still stands.
+    fn installed_since(
+        &self,
+        id: EntryId,
+        tool: &str,
+        version: &str,
+    ) -> Result<Option<EntryId>, ExecError> {
+        let same = |e: &Entry| {
+            matches!(
+                mosaic_contracts::parse(&e.args),
+                Ok(ToolCall::ToolInstall { tool: t, version: v, .. }) if t == tool && v == version
+            )
+        };
+        let later = self
+            .ledger
+            .list()?
+            .into_iter()
+            .find(|e| e.id > id && e.status == Status::Done && !e.undone && same(e));
+        Ok(later.map(|e| e.id))
+    }
+
     fn undo_entry(&self, e: &Entry, group: GroupId) -> Result<(), ExecError> {
         let refuse = |why: &str| Err(ExecError::Refused(why.to_string()));
         if e.undone {
@@ -83,6 +104,10 @@ impl Executor {
         if let ToolCall::ToolInstall { tool, version, .. } = &call {
             if self.broker.canonicalise(&call)? != call {
                 return Err(ExecError::PathsChanged);
+            }
+            // The copy on disk is the later install's now.
+            if let Some(later) = self.installed_since(e.id, tool, version)? {
+                return refuse(&format!("{later} installed it again; undo that one"));
             }
             let Some(mise) = &self.mise else {
                 return refuse("there is no installer to remove it with; is HOME set?");

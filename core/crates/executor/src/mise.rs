@@ -39,7 +39,8 @@ pub struct Mise {
 #[derive(Debug)]
 pub struct Locked {
     pub url: String,
-    pub sha256: String,
+    /// With its kind in front: `sha256:...` or `sha512:...`.
+    pub checksum: String,
 }
 
 fn said(e: impl std::fmt::Display) -> String {
@@ -68,8 +69,8 @@ fn needed(programs: &[&str]) -> Result<(), String> {
 }
 
 /// Said before a download.
-fn announce(out: &mut dyn FnMut(&[u8]), url: &str, sha256: &str) {
-    out(format!("from {url}\nsha256 {sha256}\n").as_bytes());
+fn announce(out: &mut dyn FnMut(&[u8]), url: &str, checksum: &str) {
+    out(format!("from {url}\nchecksum {checksum}\n").as_bytes());
 }
 
 /// The last few lines, at most 2000 bytes.
@@ -145,13 +146,19 @@ fn locked_entry(text: &str, name: &str, version: &str, platform: &str) -> Option
     }
     let file = entry.get(format!("platforms.{platform}"))?;
     let url = file.get("url")?.as_str()?;
-    let sha256 = file.get("checksum")?.as_str()?.strip_prefix("sha256:")?;
-    let hex = sha256.len() == 64 && sha256.bytes().all(|b| b.is_ascii_hexdigit());
+    let checksum = file.get("checksum")?.as_str()?;
+    let (kind, sum) = checksum.split_once(':')?;
+    let long = match kind {
+        "sha256" => 64,
+        "sha512" => 128,
+        _ => return None,
+    };
+    let hex = sum.len() == long && sum.bytes().all(|b| b.is_ascii_hexdigit());
     // It is printed, so no character of it may look like anything else.
     let plain = url.bytes().all(|b| b.is_ascii_graphic());
     (url.starts_with("https://") && plain && hex).then(|| Locked {
         url: url.into(),
-        sha256: sha256.into(),
+        checksum: checksum.into(),
     })
 }
 
@@ -244,7 +251,8 @@ impl Mise {
             false => "=https",
         };
         let archive = temp.join("mise.tar.gz");
-        announce(out, url, sha256);
+        let checksum = format!("sha256:{sha256}");
+        announce(out, url, &checksum);
         let mut run = |program: &str, c: &mut Command| {
             let done = c
                 .stdin(Stdio::null())
@@ -289,7 +297,7 @@ impl Mise {
         fs::rename(temp.join("mise"), &self.folder).map_err(at(&self.folder))?;
         Ok(Locked {
             url: url.into(),
-            sha256: sha256.clone(),
+            checksum,
         })
     }
 
@@ -489,9 +497,9 @@ impl Mise {
             .flatten()
             .and_then(|text| locked_entry(&text, name, version, platform))
             .ok_or_else(|| {
-                format!("mise gave no https download with a sha256 checksum for {name} {version}")
+                format!("mise gave no https download with a sha256 or sha512 checksum for {name} {version}")
             })?;
-        announce(out, &locked.url, &locked.sha256);
+        announce(out, &locked.url, &locked.checksum);
         download(&["install", "--locked"], out)?;
         let paths = self.call(&["bin-paths"], false, &mut |_| {}, &mut Self::deadline())?;
         let bins = self.programs(name, version, &paths);
