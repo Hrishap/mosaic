@@ -71,15 +71,19 @@ pub(crate) enum Installed {
     Found(Option<String>),
 }
 
-/// The absolute folders of `PATH` outside `avoid`, with links resolved. Tools
-/// are looked up here, and it is the only `PATH` they are given.
+/// The absolute folders of `PATH` outside `avoid` and MOSAIC's tools, with links
+/// resolved. Programs are looked up here, outside the sandbox, and it is the only
+/// `PATH` they are given.
 pub(crate) fn search_path(avoid: &Path) -> Vec<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
+    let ours = under_home("").and_then(|home| fs::canonicalize(Mise::new(&home).tools()).ok());
     std::env::split_paths(&path)
         .filter(|dir| dir.is_absolute())
         .filter_map(|dir| fs::canonicalize(dir).ok())
         // A `:` cannot be written in `PATH`.
         .filter(|dir| !dir.starts_with(avoid) && !dir.as_os_str().as_bytes().contains(&b':'))
+        // What is in there only ever runs in the sandbox.
+        .filter(|dir| !ours.as_ref().is_some_and(|ours| dir.starts_with(ours)))
         .collect()
 }
 
@@ -403,6 +407,9 @@ fn run_steps(
         .collect();
     let (mut tools, lookups) = install::split(plan, &needs, mise.tools());
     let fetch = !lookups.is_empty() && !mise.present();
+    if fetch {
+        mise.can_fetch()?;
+    }
     // Planned once before the ledger is made, so a refusal leaves no file. The
     // grants do not depend on the versions, which are not known yet.
     let Some(g) = load_grants(grants, db)? else {
@@ -439,6 +446,7 @@ fn run_steps(
         }
         match &ex {
             Some((ex, _)) if fetch => {
+                say!("Yes downloads mise and looks these up.");
                 let fetched = fetch_mise(ex, dir, flags);
                 // Unpacked is a change, whatever failed after.
                 *approved = mise.present();
@@ -754,6 +762,14 @@ fn render(
                 format!("installed: {has}{differs}")
             }
         };
+        // Without `--run` the search did not ask what the sandbox sees.
+        let unseen = !run
+            && runs
+            && matches!(found, Installed::Found(_))
+            && sandbox_home.is_some_and(|home| {
+                let seen = sandbox_path(&all, home);
+                find(&tool.name, &seen, dir, Some(home)).is_none()
+            });
         let mut how = match (range, &found) {
             (Some(range), Installed::Found(Some(has))) => format!("wants {range}, has {has}"),
             (Some(range), _) => format!("wants {range}, {how}"),
@@ -764,6 +780,9 @@ fn render(
         } else {
             if choice.is_some() && own == Want::Unjudged {
                 how.push_str(", version not judged");
+            }
+            if unseen {
+                how.push_str(", not visible in the sandbox");
             }
             if runs && choice == Some(Choice::Install) {
                 how.push_str("; --run installs it");

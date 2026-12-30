@@ -103,6 +103,29 @@ fn mark_undone_sets_flag() {
 }
 
 #[test]
+fn only_an_interrupted_tool_install_is_marked_undone_without_an_outcome() {
+    let (_d, l) = open();
+    let tool = ToolCall::ToolInstall {
+        dir: "/a".into(),
+        tool: "go".into(),
+        version: "1.0.0".into(),
+    };
+    let running = l.begin(GroupId::new(1), &tool).unwrap();
+    assert!(l.mark_undone(running).is_err());
+    let moved = l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    l.recover_interrupted().unwrap();
+    assert!(l.mark_undone(moved).is_err());
+    let failed = l.begin(GroupId::new(1), &tool).unwrap();
+    let mut o = done();
+    o.status = Status::Failed;
+    o.can_undo = false;
+    l.finish(failed, o).unwrap();
+    assert!(l.mark_undone(failed).is_err());
+    l.mark_undone(running).unwrap();
+    assert!(l.mark_undone(running).is_err());
+}
+
+#[test]
 fn survives_non_utf8_args() {
     let (_d, l) = open();
     let bad = PathBuf::from(OsString::from_vec(vec![b'/', b'a', 0xff, 0xfe]));

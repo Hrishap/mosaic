@@ -1,7 +1,8 @@
 //! Undo: run the inverse call, only while the world still matches the recorded
 //! "after". No token: undo is asked for by the person, never by a planner.
 //! The inverse passes the same grant and protected-file checks as `run`, and is
-//! written to the ledger as its own entry under a new group.
+//! written to the ledger as its own entry under a new group. A tool install has
+//! no inverse call: undo removes the copy and marks the original entry.
 
 use crate::{files_move, switch, worktree, ExecError, Executor};
 use mosaic_broker::next_group;
@@ -64,10 +65,16 @@ impl Executor {
         if let Some(why) = partial(e) {
             return refuse(why);
         }
-        if e.status != Status::Done {
+        // Removing a copy is safe to repeat, however far its install got.
+        let cut_short = e.status == Status::Interrupted
+            && matches!(
+                mosaic_contracts::parse(&e.args),
+                Ok(ToolCall::ToolInstall { .. })
+            );
+        if e.status != Status::Done && !cut_short {
             return refuse("the action did not finish, so its result is unknown");
         }
-        if !e.can_undo {
+        if !e.can_undo && !cut_short {
             return refuse(e.why_not.as_deref().unwrap_or("cannot be undone"));
         }
         let call = mosaic_contracts::parse(&e.args)

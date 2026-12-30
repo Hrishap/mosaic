@@ -239,10 +239,12 @@ impl Ledger {
         )
     }
 
-    /// Mark an entry undone. Errors if it is already undone or cannot be undone.
+    /// Mark an entry undone. Errors if it is already undone or cannot be undone;
+    /// an interrupted tool install can be.
     pub fn mark_undone(&self, id: EntryId) -> Result<()> {
         let n = self.db.execute(
-            "UPDATE entries SET undone=1 WHERE id=? AND undone=0 AND can_undo=1",
+            "UPDATE entries SET undone=1 WHERE id=? AND undone=0
+             AND (can_undo=1 OR status='interrupted' AND tool='tool.install')",
             [id.0 as i64],
         )?;
         if n == 0 {

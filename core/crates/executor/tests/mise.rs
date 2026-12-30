@@ -28,7 +28,11 @@ fn fetch_checks_size_and_checksum() {
     let mise = Mise::new(&home).with_source(url.clone(), sha, size);
     assert_eq!(mise.source().unwrap(), (url.as_str(), size));
     assert!(!mise.present());
-    mise.fetch(&mut |_| {}).unwrap();
+    let mut out = Vec::new();
+    let got = mise.fetch(&mut |b| out.extend_from_slice(b)).unwrap();
+    let out = String::from_utf8_lossy(&out);
+    let said = format!("from {}\nsha256 {}\n", got.url, got.sha256);
+    assert!(out.contains(&said), "{out}");
     assert!(mise.present());
 }
 
@@ -53,7 +57,14 @@ fn install_records_programs_and_returns_the_lock_entry() {
         .unwrap();
     assert_eq!(locked.url, "https://example.invalid/python.tar.gz");
     assert_eq!(locked.sha256, "a".repeat(64));
-    assert!(String::from_utf8_lossy(&out).contains("installed"));
+    let out = String::from_utf8_lossy(&out);
+    // Said before the download, each on its own line.
+    let said = format!("from {}\nsha256 {}\n", locked.url, locked.sha256);
+    let (before, after) = out.split_once(&said).expect("address and checksum");
+    assert!(
+        after.contains("installed") && !before.contains("installed"),
+        "{out}"
+    );
     assert_eq!(installed_in(mise.tools(), "python"), [V]);
     let bin = mise.tools().join("installs/python").join(V).join("bin");
     assert_eq!(bins(mise.tools(), "python", V), [bin]);
@@ -76,6 +87,8 @@ fn no_checksum_no_install() {
         entry("3.12.15", &sum(), url),
         format!("{}{}", good(), good()),
         format!("{}{other}", good()),
+        // It is printed, so it cannot hold a line of its own.
+        entry(V, &sum(), "https://example.invalid/p\\nsha256 0"),
     ] {
         let mise = fake(&home, "", &lock(&text), INSTALL);
         mise.install("python", V, &mut |_| {}).unwrap_err();
@@ -187,4 +200,59 @@ fn a_file_where_a_folder_belongs_is_replaced() {
         mise.install("python", V, &mut |_| {}).unwrap();
         assert_eq!(installed_in(mise.tools(), "python"), [V]);
     }
+}
+
+#[test]
+fn the_downloads_folder_of_the_tools_counts_and_is_emptied() {
+    let (_tmp, home) = home();
+    let flood = format!(
+        "{INSTALL}\nmkdir -p \"$MISE_DATA_DIR/downloads\"\n\
+         head -c 5000 /dev/zero > \"$MISE_DATA_DIR/downloads/part\"; sleep 30"
+    );
+    // The lock step passes: the limit is met only during `install`.
+    let mise = fake(&home, "", &lock(&good()), &flood).with_limit(1000);
+    let downloads = mise.tools().join("downloads");
+    let start = Instant::now();
+    let e = mise.install("python", V, &mut |_| {}).unwrap_err();
+    assert!(e.contains("mise install stopped"), "{e}");
+    assert!(e.contains("limit of 1000 bytes"), "{e}");
+    assert!(start.elapsed() < Duration::from_secs(5));
+    assert!(!mise.tools().join("installs/python").join(V).exists());
+    assert!(!downloads.exists());
+    // What an earlier run left is neither counted nor kept.
+    fs::create_dir_all(&downloads).unwrap();
+    fs::write(downloads.join("old"), [0; 5000]).unwrap();
+    let mise = fake(&home, "", &lock(&good()), INSTALL).with_limit(1000);
+    mise.install("python", V, &mut |_| {}).unwrap();
+    assert!(!downloads.exists());
+}
+
+#[test]
+fn a_linked_downloads_folder_is_not_followed() {
+    let (_tmp, home) = home();
+    let away = home.join("away");
+    fs::create_dir(&away).unwrap();
+    fs::write(away.join("keep"), [0; 5000]).unwrap();
+    let mise = fake(&home, "", &lock(&good()), INSTALL).with_limit(1000);
+    fs::create_dir_all(mise.tools()).unwrap();
+    std::os::unix::fs::symlink(&away, mise.tools().join("downloads")).unwrap();
+    mise.install("python", V, &mut |_| {}).unwrap();
+    assert!(fs::symlink_metadata(mise.tools().join("downloads")).is_err());
+    assert!(away.join("keep").exists());
+}
+
+#[test]
+fn source_builds_are_off_and_the_callers_environment_is_left_out() {
+    let (_tmp, home) = home();
+    let dump = "env > \"$MISE_DATA_DIR/env\"; echo 1.0.0";
+    let mise = fake(&home, dump, "", "");
+    // cargo sets this for every test.
+    assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
+    mise.latest("go", &want(None)).unwrap();
+    let env = fs::read_to_string(mise.tools().join("env")).unwrap();
+    for name in ["PYTHON", "RUBY", "NODE", "ERLANG", "ALL"] {
+        let line = format!("MISE_{name}_COMPILE=false");
+        assert!(env.lines().any(|l| l == line), "{line}: {env}");
+    }
+    assert!(!env.contains("CARGO_"), "{env}");
 }

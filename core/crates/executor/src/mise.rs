@@ -18,6 +18,9 @@ const WAIT: Duration = Duration::from_secs(60);
 const LOCK_MAX: u64 = 1 << 20;
 /// How much of the end of mise's output is kept.
 const KEPT: usize = 64 * 1024;
+/// What fetching mise runs.
+const CURL: &str = "/usr/bin/curl";
+const TAR: &str = "/usr/bin/tar";
 
 #[cfg(target_arch = "aarch64")]
 const SHA256: &str = "ecc1d979f75d7d055c3416231582c9322f8327f3597f66a352ce5b240dcfc44d";
@@ -57,6 +60,18 @@ fn platform() -> Result<&'static str, String> {
     }
 }
 
+fn needed(programs: &[&str]) -> Result<(), String> {
+    match programs.iter().find(|p| !Path::new(p).is_file()) {
+        Some(p) => Err(format!("mise cannot be fetched: {p} is missing")),
+        None => Ok(()),
+    }
+}
+
+/// Said before a download.
+fn announce(out: &mut dyn FnMut(&[u8]), url: &str, sha256: &str) {
+    out(format!("from {url}\nsha256 {sha256}\n").as_bytes());
+}
+
 /// The last few lines, at most 2000 bytes.
 fn tail(output: &[u8]) -> String {
     let text = String::from_utf8_lossy(output);
@@ -86,8 +101,8 @@ fn tidied<T>(result: Result<T, String>, clean: Result<(), String>) -> Result<T, 
     }
 }
 
-/// Bytes in the files below `path`, following no links. What cannot be looked at
-/// counts as too much, unless it has gone.
+/// Bytes in the files below `path`, following no links, not even at `path`. What
+/// cannot be looked at counts as too much, unless it has gone.
 fn size(path: &Path) -> u64 {
     let gone = |e: &io::Error| {
         matches!(
@@ -95,6 +110,9 @@ fn size(path: &Path) -> u64 {
             io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
         )
     };
+    if fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink()) {
+        return 0;
+    }
     let mut total: u64 = 0;
     let mut todo = vec![path.to_path_buf()];
     while let Some(folder) = todo.pop() {
@@ -129,7 +147,9 @@ fn locked_entry(text: &str, name: &str, version: &str, platform: &str) -> Option
     let url = file.get("url")?.as_str()?;
     let sha256 = file.get("checksum")?.as_str()?.strip_prefix("sha256:")?;
     let hex = sha256.len() == 64 && sha256.bytes().all(|b| b.is_ascii_hexdigit());
-    (url.starts_with("https://") && hex).then(|| Locked {
+    // It is printed, so no character of it may look like anything else.
+    let plain = url.bytes().all(|b| b.is_ascii_graphic());
+    (url.starts_with("https://") && plain && hex).then(|| Locked {
         url: url.into(),
         sha256: sha256.into(),
     })
@@ -176,6 +196,12 @@ impl Mise {
         }
     }
 
+    /// Whether [`Mise::fetch`] can work here; runs and contacts nothing.
+    pub fn can_fetch(&self) -> Result<(), String> {
+        self.source()?;
+        needed(&[CURL, TAR])
+    }
+
     /// One at a time: the host must not tidy folders another run is writing to.
     fn alone<T>(&self, run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         let beside = self.folder.with_file_name("lock");
@@ -218,6 +244,7 @@ impl Mise {
             false => "=https",
         };
         let archive = temp.join("mise.tar.gz");
+        announce(out, url, sha256);
         let mut run = |program: &str, c: &mut Command| {
             let done = c
                 .stdin(Stdio::null())
@@ -231,7 +258,7 @@ impl Mise {
         };
         run(
             "curl",
-            Command::new("/usr/bin/curl")
+            Command::new(CURL)
                 .args(["-q", "-sS", "--fail", "--location"])
                 .args(["--proto", proto, "--proto-redir", proto])
                 .args(["--connect-timeout", "30"])
@@ -251,7 +278,7 @@ impl Mise {
         }
         run(
             "tar",
-            Command::new("/usr/bin/tar")
+            Command::new(TAR)
                 .arg("-xzf")
                 .arg(&archive)
                 .arg("-C")
@@ -266,10 +293,20 @@ impl Mise {
         })
     }
 
-    /// Empties the cache, so nothing an earlier run left is read or counted, and
-    /// writes the only config mise sees.
+    /// Where mise keeps downloads if it ignores `MISE_DOWNLOADS_DIR`.
+    fn downloads(&self) -> PathBuf {
+        self.tools.join("downloads")
+    }
+
+    /// Takes away the cache and the downloads.
+    fn clear(&self) -> Result<(), String> {
+        tidied(wipe(&self.cache), wipe(&self.downloads()))
+    }
+
+    /// Clears, so nothing an earlier run left is read or counted, and writes the
+    /// only config mise sees.
     fn prepare(&self, config: &str) -> Result<(), String> {
-        wipe(&self.cache)?;
+        self.clear()?;
         let [work, tmp] = ["work", "tmp"].map(|name| self.cache.join(name));
         for folder in [work, tmp, self.tools.join("done")] {
             fs::create_dir_all(&folder).map_err(at(&folder))?;
@@ -294,7 +331,7 @@ impl Mise {
         let mut path = OsString::from(folder.join("bin"));
         path.push(":/usr/bin:/bin");
         let at_cache = |name: &str| cache.join(name).into_os_string();
-        let env: [(&str, OsString); 17] = [
+        let env: [(&str, OsString); 20] = [
             ("HOME", at_cache("home")),
             ("PATH", path),
             ("LANG", "C.UTF-8".into()),
@@ -309,6 +346,9 @@ impl Mise {
             ("MISE_DISABLE_BACKENDS", "asdf,vfox".into()),
             ("MISE_PYTHON_COMPILE", "false".into()),
             ("MISE_RUBY_COMPILE", "false".into()),
+            ("MISE_NODE_COMPILE", "false".into()),
+            ("MISE_ERLANG_COMPILE", "false".into()),
+            ("MISE_ALL_COMPILE", "false".into()),
             ("MISE_LOCKFILE", "true".into()),
             ("MISE_YES", "1".into()),
             // Staged downloads count towards the limit.
@@ -345,6 +385,10 @@ impl Mise {
             },
         )
         .map_err(said)?;
+        // What is said next starts its own line.
+        if kept.last().is_some_and(|&b| b != b'\n') {
+            out(b"\n");
+        }
         match status {
             Some(status) if status.success() => Ok(kept),
             Some(_) => Err(format!("{what} failed: {}", tail(&kept))),
@@ -375,7 +419,7 @@ impl Mise {
                 &mut Self::deadline(),
             );
             let answer = answer.map_err(|e| format!("no version of {asked}: {e}"));
-            let answer = tidied(answer, wipe(&self.cache))?;
+            let answer = tidied(answer, self.clear())?;
             let text = String::from_utf8_lossy(&answer);
             let last = text.trim_end().lines().last().unwrap_or_default().trim();
             match tools::is_version(last) && fits(want, last) {
@@ -410,8 +454,8 @@ impl Mise {
                     tools::remove(&self.tools, name, version).map_err(said),
                 );
             }
-            // The downloads are not needed again; the next run empties it too.
-            let _ = wipe(&self.cache);
+            // The downloads are not needed again; the next run clears them too.
+            let _ = self.clear();
             result
         })
     }
@@ -424,19 +468,20 @@ impl Mise {
         out: &mut dyn FnMut(&[u8]),
     ) -> Result<Locked, String> {
         let over = || {
-            (size(&self.cache) > self.limit).then(|| {
+            let used = size(&self.cache).saturating_add(size(&self.downloads()));
+            (used > self.limit).then(|| {
                 format!(
                     "stopped: its downloads passed the limit of {} bytes",
                     self.limit
                 )
             })
         };
-        let mut download = |args: &[&str]| {
+        let download = |args: &[&str], out: &mut dyn FnMut(&[u8])| {
             self.call(args, true, out, &mut { over })?;
             // It may have finished between two looks.
             over().map_or(Ok(()), |why| Err(format!("mise {} {why}", args[0])))
         };
-        download(&["lock", "--platform", platform])?;
+        download(&["lock", "--platform", platform], out)?;
         let file = self.cache.join("work/mise.lock");
         let plain = fs::symlink_metadata(&file).is_ok_and(|m| m.is_file() && m.len() <= LOCK_MAX);
         let locked = plain
@@ -446,7 +491,8 @@ impl Mise {
             .ok_or_else(|| {
                 format!("mise gave no https download with a sha256 checksum for {name} {version}")
             })?;
-        download(&["install", "--locked"])?;
+        announce(out, &locked.url, &locked.sha256);
+        download(&["install", "--locked"], out)?;
         let paths = self.call(&["bin-paths"], false, &mut |_| {}, &mut Self::deadline())?;
         let bins = self.programs(name, version, &paths);
         if bins.is_empty() {
@@ -485,7 +531,21 @@ impl Mise {
 
 #[cfg(test)]
 mod tests {
-    use super::tidied;
+    use super::{needed, tidied, Mise};
+    use std::path::Path;
+
+    #[test]
+    fn what_a_fetch_needs_is_named() {
+        assert_eq!(needed(&["/bin/sh"]), Ok(()));
+        let e = needed(&["/bin/sh", "/nonexistent/tar"]).unwrap_err();
+        assert_eq!(e, "mise cannot be fetched: /nonexistent/tar is missing");
+        let mut mise = Mise::new(Path::new("/nonexistent"));
+        mise.source = None;
+        assert_eq!(
+            mise.can_fetch().unwrap_err(),
+            "mise is not available for this processor"
+        );
+    }
 
     #[test]
     fn a_clean_up_error_keeps_the_first() {

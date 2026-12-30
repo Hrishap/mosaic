@@ -189,8 +189,9 @@ fn a_tool_the_sandbox_cannot_see_is_said_and_stops_the_run() {
     put(&f, &[("Cargo.toml", "")]);
     fake(&f.bin, "cargo", "echo cargo 9.9.9");
     let path = f.bin.to_str().unwrap();
-    // Without `--run` it is installed like any other.
-    assert!(line(&out(&f), "cargo").contains("installed: 9.9.9"));
+    // Without `--run` it is installed like any other, with a note.
+    let unseen = "installed: 9.9.9, not visible in the sandbox";
+    assert!(line(&out(&f), "cargo").contains(unseen));
     let before = tree(&f.home);
     let hidden = "installed, but not visible in the sandbox";
     let (ok, out, err) = run_piped(&f, &f.dir, path);
@@ -318,7 +319,7 @@ fn prints_the_plan_and_changes_nothing() {
     );
     assert!(!line(&out, "2. npm run build").contains("network"), "{out}");
     assert!(
-        line(&out, "node 20").contains("differs; --run installs it"),
+        line(&out, "node 20").contains("differs, not visible in the sandbox; --run installs it"),
         "{out}"
     );
     assert!(!out.contains("Install node"), "{out}");
@@ -914,6 +915,8 @@ fn both_prompts_then_steps_use_the_tool() {
         "Look up these versions now? Nothing is installed yet.",
         "code in one tool can change other tools MOSAIC installed",
         "install: go 1.27.5",
+        "  | from https://example.invalid/a\n",
+        &format!("  | sha256 {}\n", "a".repeat(64)),
         "Remove it with: mosaic undo AH-0001",
         "2 of 2 step(s) done.",
     ] {
@@ -924,6 +927,8 @@ fn both_prompts_then_steps_use_the_tool() {
         "mod download\nbuild ./...\n"
     );
     assert!(history(&f).contains("tool.install go 1.27.5"), "{out}");
+    // mise was there, so nothing says it is downloaded.
+    assert!(!out.contains("Yes downloads mise"), "{out}");
 }
 
 #[test]
@@ -973,7 +978,11 @@ fn an_absent_mise_is_asked_for_with_the_brokers_prompt() {
         !o.status.success() && out.contains("Nothing was changed."),
         "{out}"
     );
-    for part in ["To look up: go", "from: https://github.com/jdx/mise/"] {
+    for part in [
+        "To look up: go",
+        "Yes downloads mise and looks these up.\nApprove these",
+        "from: https://github.com/jdx/mise/",
+    ] {
         assert!(out.contains(part), "{part}: {out}");
     }
     assert!(!f
@@ -1065,6 +1074,34 @@ fn a_plan_without_steps_does_not_say_run_installs() {
     let out = out(&f);
     line(&out, "Install go 1.27");
     assert!(!out.contains("--run installs it"), "{out}");
+    // Nor whether the sandbox sees a copy.
+    fake(&f.bin, "go", "echo go version go1.27.0");
+    let o = setup(&f, f.bin.to_str().unwrap());
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(line(&out, "go ").contains("installed: 1.27.0"), "{out}");
+    assert!(!out.contains("visible"), "{out}");
+}
+
+#[test]
+fn mosaics_own_tools_on_path_are_not_run() {
+    let f = fixture(true);
+    put(&f, &[("go.mod", "")]);
+    let bin = installed(&f).join("installs/go/1.27.5/bin");
+    fs::create_dir_all(&bin).unwrap();
+    let ran = f.home.join("ran");
+    fake(&bin, "go", &format!(": > {}; echo go1.27.5", ran.display()));
+    tools::record(&installed(&f), "go", "1.27.5", std::slice::from_ref(&bin)).unwrap();
+    let link = f.home.join("link");
+    std::os::unix::fs::symlink(&bin, &link).unwrap();
+    for path in [&bin, &link] {
+        let o = setup(&f, path.to_str().unwrap());
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert!(
+            line(&out, "go ").contains("installed by MOSAIC: 1.27.5"),
+            "{out}"
+        );
+        assert!(!ran.exists(), "{}", path.display());
+    }
 }
 
 /// A `node` the sandbox sees, without an `npm` beside it.

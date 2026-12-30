@@ -141,6 +141,16 @@ fn a_recorded_bin_outside_the_folder_is_dropped() {
 }
 
 #[test]
+fn a_version_without_a_program_folder_is_not_installed() {
+    let t = tempfile::tempdir().unwrap();
+    folder(t.path(), "22.4.0");
+    // As after the home folder was renamed: the record names the old place.
+    let old = "/elsewhere/installs/node/22.4.0/bin".into();
+    record(t.path(), "node", "22.4.0", &[old]).unwrap();
+    assert!(installed_in(t.path(), "node").is_empty());
+}
+
+#[test]
 fn hostile_names_never_reach_the_disk() {
     let t = tempfile::tempdir().unwrap();
     let tools = t.path().join("tools");

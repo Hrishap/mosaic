@@ -329,6 +329,30 @@ fn undo_of_a_tool_already_gone_succeeds() {
 }
 
 #[test]
+fn an_interrupted_install_can_be_undone() {
+    let f = fixture().with_fake(INSTALL);
+    let ledger = f.ex.ledger();
+    let id = ledger
+        .begin(mosaic_contracts::GroupId::new(1), &f.tool("python", V))
+        .unwrap();
+    ledger.recover_interrupted().unwrap();
+    let half = f.tools().join("installs/python").join(V);
+    fs::create_dir_all(&half).unwrap();
+    let undone = f.ex.undo(id).unwrap();
+    assert_eq!(
+        undone.undone,
+        [id],
+        "{:?} {:?}",
+        undone.refused,
+        undone.error
+    );
+    assert!(!half.exists());
+    assert!(f.entry().undone);
+    let again = f.ex.undo(id).unwrap();
+    assert!(again.undone.is_empty() && again.refused.len() == 1);
+}
+
+#[test]
 fn undo_without_mise_is_refused() {
     let mut f = fixture().with_fake(INSTALL);
     let (report, _) = f.go(vec![f.tool("python", V)]);

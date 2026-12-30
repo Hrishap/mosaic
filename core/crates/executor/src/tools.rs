@@ -172,21 +172,17 @@ fn check(name: &str, version: &str) -> io::Result<()> {
     ))
 }
 
-/// Versions of `name` recorded as complete, whose folder exists.
+/// Versions of `name` recorded as complete, with programs where recorded.
 pub fn installed_in(tools: &Path, name: &str) -> Vec<String> {
     let Ok(records) = fs::read_dir(tools.join("done")) else {
         return Vec::new();
     };
-    if linked(tools, name).is_some() {
-        return Vec::new();
-    }
     let mut versions: Vec<String> = records
         .filter_map(|r| {
             let file = r.ok()?.file_name().into_string().ok()?;
             let (tool, version) = file.split_once('@')?;
-            let whole = tool == name
-                && check(name, version).is_ok()
-                && is_folder(&folder(tools, name, version));
+            // Without programs, as after a renamed home folder, it is installed again.
+            let whole = tool == name && !bins(tools, name, version).is_empty();
             whole.then(|| version.to_string())
         })
         .collect();
