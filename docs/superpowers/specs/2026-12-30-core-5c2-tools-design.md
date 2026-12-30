@@ -75,7 +75,7 @@ The two prompts were chosen by the user over looking up first or fixed versions.
 ## Testing
 - A fake `mise` program for the flow: versions, a lock entry without a checksum, a failed install, an install over the limit.
 - The version table, row by row. A hostile `.tool-versions` name or version never reaches mise.
-- Saying no at the first prompt leaves no file; at the second, no tool.
+- Saying no at the first prompt leaves no file; at the second, no tool. Exception: where MOSAIC has no mise yet, the first prompt is the broker's, which needs the ledger, so an empty ledger file stays.
 - mise's sandbox cannot read the project or the home folder.
 - Real projects at the end: Node, Python and Ruby, plus Go and Java. Downloads need the user's yes, with a limit.
 
