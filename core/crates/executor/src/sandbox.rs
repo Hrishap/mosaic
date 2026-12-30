@@ -43,13 +43,7 @@ pub struct Closed<'a> {
 }
 
 /// The only parts of the real home that are visible, read-only.
-pub const TOOL_HOMES: [&str; 5] = [
-    ".cargo/bin",
-    ".rustup",
-    ".nvm",
-    ".pyenv",
-    ".local/share/mosaic/tools",
-];
+pub const TOOL_HOMES: [&str; 5] = [".cargo/bin", ".rustup", ".nvm", ".pyenv", crate::tools::DIR];
 
 const SYSTEM: [&str; 8] = [
     "/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/etc", "/opt",

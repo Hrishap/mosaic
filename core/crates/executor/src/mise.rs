@@ -143,7 +143,7 @@ impl Mise {
         let source = mise_download().map(|(url, size)| (url.into(), SHA256.into(), size));
         Mise {
             folder: data.join("mise").join(VERSION),
-            tools: data.join("tools"),
+            tools: home.join(tools::DIR),
             cache: home.join(".cache/mosaic/mise"),
             source,
             limit: LIMIT,
@@ -191,7 +191,18 @@ impl Mise {
         tidied(result, lock.unlock().map_err(at(&beside)))
     }
 
-    pub fn fetch(&self, out: &mut dyn FnMut(&[u8])) -> Result<(), String> {
+    /// Takes away what installing `version` of `name` put there; `mise` is the
+    /// program itself.
+    pub fn uninstall(&self, name: &str, version: &str) -> Result<(), String> {
+        self.alone(|| match name {
+            // The contract's pattern keeps a version to one path component.
+            "mise" if tools::is_version(version) => wipe(&self.folder.with_file_name(version)),
+            _ => tools::remove(&self.tools, name, version).map_err(said),
+        })
+    }
+
+    /// Returns what was downloaded.
+    pub fn fetch(&self, out: &mut dyn FnMut(&[u8])) -> Result<Locked, String> {
         self.alone(|| {
             let temp = self.folder.with_file_name(".fetch");
             wipe(&temp)?;
@@ -201,7 +212,7 @@ impl Mise {
         })
     }
 
-    fn unpack(&self, temp: &Path, out: &mut dyn FnMut(&[u8])) -> Result<(), String> {
+    fn unpack(&self, temp: &Path, out: &mut dyn FnMut(&[u8])) -> Result<Locked, String> {
         let (url, size) = self.source()?;
         let sha256 = &self.source.as_ref().expect("checked above").1;
         let proto = match url.starts_with("file://") {
@@ -250,7 +261,11 @@ impl Mise {
         )?;
         // Whatever is there gives way to the checked copy.
         wipe(&self.folder)?;
-        fs::rename(temp.join("mise"), &self.folder).map_err(at(&self.folder))
+        fs::rename(temp.join("mise"), &self.folder).map_err(at(&self.folder))?;
+        Ok(Locked {
+            url: url.into(),
+            sha256: sha256.clone(),
+        })
     }
 
     /// Empties the cache, so nothing an earlier run left is read or counted, and

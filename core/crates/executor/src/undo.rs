@@ -72,6 +72,18 @@ impl Executor {
         }
         let call = mosaic_contracts::parse(&e.args)
             .map_err(|err| ExecError::Refused(format!("unreadable ledger entry: {err}")))?;
+        // No inverse call: the installed copy is taken away.
+        if let ToolCall::ToolInstall { tool, version, .. } = &call {
+            if self.broker.canonicalise(&call)? != call {
+                return Err(ExecError::PathsChanged);
+            }
+            let Some(mise) = &self.mise else {
+                return refuse("there is no installer to remove it with; is HOME set?");
+            };
+            mise.uninstall(tool, version)
+                .map_err(ExecError::InstallFailed)?;
+            return self.ledger.mark_undone(e.id).map_err(ExecError::Unrecorded);
+        }
         let inverse = match call {
             ToolCall::FilesMove { from, to } => ToolCall::FilesMove { from: to, to: from },
             ToolCall::WorktreeAdd { repo, path, .. }
@@ -95,6 +107,7 @@ impl Executor {
                 from_commit: commit,
             },
             ToolCall::SetupStep { .. } => return refuse("a setup step cannot be undone"),
+            ToolCall::ToolInstall { .. } => unreachable!("handled above"),
         };
         if self.broker.canonicalise(&inverse)? != inverse {
             return Err(ExecError::PathsChanged);
@@ -135,7 +148,8 @@ impl Executor {
             ),
             ToolCall::WorktreeAdd { .. }
             | ToolCall::WorktreeAttach { .. }
-            | ToolCall::SetupStep { .. } => ("path", Err(ExecError::Unsupported("redo"))),
+            | ToolCall::SetupStep { .. }
+            | ToolCall::ToolInstall { .. } => ("path", Err(ExecError::Unsupported("redo"))),
             ToolCall::GitSwitch {
                 repo,
                 path,

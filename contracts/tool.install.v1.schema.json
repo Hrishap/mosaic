@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tool.install v1",
+  "description": "Install one version of a tool a project needs, on behalf of the project folder. Paths are a JSON string when valid UTF-8, otherwise an object {\"bytes\":[0-255,...]} holding the raw Linux path bytes.",
+  "type": "object",
+  "$defs": { "path": { "oneOf":[{"type":"string"},{"type":"object","properties":{"bytes":{"type":"array","items":{"type":"integer","minimum":0,"maximum":255}}},"required":["bytes"],"additionalProperties":false}] } },
+  "properties": {
+    "tool": { "const": "tool.install" },
+    "version": { "const": 1 },
+    "args": {
+      "type": "object",
+      "properties": {
+        "dir": {"$ref":"#/$defs/path"},
+        "tool": {"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,31}$"},
+        "version": {"type":"string","pattern":"^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$"}
+      },
+      "required": ["dir", "tool", "version"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["tool", "version", "args"],
+  "additionalProperties": false
+}

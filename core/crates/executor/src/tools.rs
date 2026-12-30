@@ -9,6 +9,9 @@ use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Component, Path, PathBuf};
 
+/// Where installed tools are, under HOME.
+pub(crate) const DIR: &str = ".local/share/mosaic/tools";
+
 /// Tools of the rules that cannot be installed; `mise` is the installer itself.
 const NOT: [&str; 8] = [
     "php", "composer", "conda", "cargo", "dotnet", "pipenv", "meson", "mise",

@@ -1,10 +1,15 @@
-//! Setup steps through the executor, with the real `bwrap`. Only temp folders
-//! are touched.
+//! Setup steps and tool installs through the executor, with the real `bwrap`
+//! and a fake `mise`. Only temp folders are touched.
 
+mod common;
+
+use common::{archive, fake, good, lock, INSTALL, V};
 use mosaic_broker::grants::Grants;
 use mosaic_broker::{Approver, Broker, Plan, TokenError};
 use mosaic_contracts::ToolCall;
+use mosaic_executor::mise::{Mise, VERSION};
 use mosaic_executor::sandbox::available;
+use mosaic_executor::tools::{bins, installed_in};
 use mosaic_executor::{ExecError, Executor, PlanReport, StepEnv};
 use mosaic_ledger::{Ledger, Status};
 use serde_json::json;
@@ -29,6 +34,18 @@ impl Approver for Yes {
     }
 }
 
+fn env(root: &std::path::Path, tools: &[(&str, &str)]) -> StepEnv {
+    StepEnv {
+        cache: root.join("cache"),
+        home: root.into(),
+        path: vec!["/usr/bin".into(), "/bin".into()],
+        tools: tools
+            .iter()
+            .map(|(n, v)| (n.to_string(), v.to_string()))
+            .collect(),
+    }
+}
+
 fn fixture() -> Fx {
     let now = Arc::new(Mutex::new(SystemTime::now()));
     let n = now.clone();
@@ -47,19 +64,17 @@ fn fixture_at(
     let gf = root.join("grants.toml");
     fs::write(
         &gf,
-        format!("[grants]\nmodify = [{:?}]\n", dir.to_str().unwrap()),
+        format!(
+            "[grants]\nmodify = [{0:?}]\nexternal = [{0:?}]\n",
+            dir.to_str().unwrap()
+        ),
     )
     .unwrap();
     let db = root.join("ledger.db");
     let mut g = Grants::load(&gf).unwrap();
     g.protect(db.clone());
-    let ex = Executor::new(Broker::with_clock(g, clock), Ledger::open(&db).unwrap()).with_steps(
-        StepEnv {
-            cache: root.join("cache"),
-            home: root,
-            path: vec!["/usr/bin".into(), "/bin".into()],
-        },
-    );
+    let ex = Executor::new(Broker::with_clock(g, clock), Ledger::open(&db).unwrap())
+        .with_steps(env(&root, &[]));
     Fx {
         _t: t,
         dir,
@@ -221,4 +236,174 @@ fn a_failed_step_still_reports_the_renamed_git_folder() {
     let (report, out, _) = f.run(&["mkdir -p sub/.git; exit 1"]);
     assert!(report.failed.is_some());
     assert!(out.contains("mosaic: the step made"), "{out}");
+}
+
+/// Installs a program `hello` that prints `hi`.
+fn hello() -> String {
+    format!(
+        "{INSTALL}\nprintf '#!/bin/sh\\necho hi\\n' > \"$d/bin/hello\"; chmod +x \"$d/bin/hello\""
+    )
+}
+
+impl Fx {
+    fn root(&self) -> PathBuf {
+        self.dir.parent().unwrap().to_path_buf()
+    }
+
+    fn with_fake(mut self, install: &str) -> Fx {
+        let mise = fake(&self.root(), "", &lock(&good()), install);
+        self.ex = self.ex.with_mise(mise);
+        self
+    }
+
+    fn tool(&self, tool: &str, version: &str) -> ToolCall {
+        ToolCall::ToolInstall {
+            dir: self.dir.clone(),
+            tool: tool.into(),
+            version: version.into(),
+        }
+    }
+
+    fn go(&self, calls: Vec<ToolCall>) -> (PlanReport, String) {
+        let plan = self.ex.broker().plan(calls).unwrap();
+        let mut out = Vec::new();
+        let report = self
+            .ex
+            .run_plan_with(
+                &plan,
+                &mut Yes,
+                &mut |b| out.extend_from_slice(b),
+                &mut |_| {},
+            )
+            .unwrap();
+        (report, String::from_utf8_lossy(&out).into_owned())
+    }
+
+    fn entry(&self) -> mosaic_ledger::Entry {
+        self.ex.ledger().list().unwrap().remove(0)
+    }
+
+    fn tools(&self) -> PathBuf {
+        self.root().join(".local/share/mosaic/tools")
+    }
+}
+
+#[test]
+fn install_is_recorded() {
+    let f = fixture().with_fake(INSTALL);
+    let (report, out) = f.go(vec![f.tool("python", V)]);
+    assert!(report.failed.is_none(), "{:?}", report.failed);
+    assert!(out.contains("installed"), "{out}");
+    let e = f.entry();
+    assert_eq!((e.status, e.can_undo), (Status::Done, true));
+    assert_eq!(e.before, json!({"path": f.dir.to_str().unwrap()}));
+    assert_eq!(
+        e.after,
+        json!({"url": "https://example.invalid/python.tar.gz", "sha256": "a".repeat(64)})
+    );
+    assert_eq!(installed_in(&f.tools(), "python"), [V]);
+}
+
+#[test]
+fn undo_removes_the_tool() {
+    let f = fixture().with_fake(INSTALL);
+    let (report, _) = f.go(vec![f.tool("python", V)]);
+    let id = report.done[0];
+    let undone = f.ex.undo(id).unwrap();
+    assert_eq!(undone.undone, [id], "{:?}", undone.refused);
+    assert!(!f.tools().join("installs/python").join(V).exists());
+    assert!(installed_in(&f.tools(), "python").is_empty());
+    assert!(f.entry().undone);
+    let again = f.ex.undo(id).unwrap();
+    assert!(again.undone.is_empty() && again.refused.len() == 1);
+}
+
+#[test]
+fn undo_of_a_tool_already_gone_succeeds() {
+    let f = fixture().with_fake(INSTALL);
+    let (report, _) = f.go(vec![f.tool("python", V)]);
+    fs::remove_dir_all(f.tools()).unwrap();
+    let undone = f.ex.undo(report.done[0]).unwrap();
+    assert_eq!(undone.undone, report.done, "{:?}", undone.refused);
+    assert!(f.entry().undone);
+}
+
+#[test]
+fn undo_without_mise_is_refused() {
+    let mut f = fixture().with_fake(INSTALL);
+    let (report, _) = f.go(vec![f.tool("python", V)]);
+    let grants = Grants::load(&f.root().join("grants.toml")).unwrap();
+    f.ex = Executor::new(Broker::new(grants), Ledger::open(&f.db).unwrap());
+    let undone = f.ex.undo(report.done[0]).unwrap();
+    assert!(undone.undone.is_empty());
+    assert!(undone.refused[0].1.contains("HOME"), "{:?}", undone.refused);
+    assert!(!f.entry().undone);
+    assert_eq!(installed_in(&f.tools(), "python"), [V]);
+}
+
+#[test]
+fn mise_is_installed_and_undone() {
+    let mut f = fixture();
+    let (url, sha, size) = archive(&f.root());
+    let mise = Mise::new(&f.root()).with_source(url.clone(), sha.clone(), size);
+    f.ex = f.ex.with_mise(mise);
+    let program = f.root().join(format!(".local/share/mosaic/mise/{VERSION}"));
+    let (report, _) = f.go(vec![f.tool("mise", "1.0.0")]);
+    assert!(
+        matches!(&report.failed, Some((0, ExecError::InstallFailed(_)))),
+        "{:?}",
+        report.failed
+    );
+    assert!(!program.exists());
+    let (report, _) = f.go(vec![f.tool("mise", VERSION)]);
+    assert!(report.failed.is_none(), "{:?}", report.failed);
+    assert!(program.join("bin/mise").is_file());
+    let e = f.ex.ledger().list().unwrap().remove(1);
+    assert_eq!(e.after, json!({"url": url, "sha256": sha}));
+    let undone = f.ex.undo(e.id).unwrap();
+    assert_eq!(undone.undone, [e.id], "{:?}", undone.refused);
+    assert!(!program.exists());
+}
+
+#[test]
+fn failed_install_stops_the_steps() {
+    let f = fixture().with_fake("echo broke here; exit 1");
+    let step = f.plan(&["echo 1 > made"]).items()[0].call.clone();
+    let (report, _) = f.go(vec![f.tool("python", V), step]);
+    assert!(
+        matches!(&report.failed, Some((0, ExecError::InstallFailed(m))) if m.contains("broke here")),
+        "{:?}",
+        report.failed
+    );
+    assert!(!f.dir.join("made").exists());
+    let e = f.entry();
+    assert_eq!((e.status, e.can_undo), (Status::Failed, false));
+    assert_eq!(e.before, json!({"path": f.dir.to_str().unwrap()}));
+}
+
+#[test]
+fn a_step_finds_a_tool_installed_before_it() {
+    let mut f = fixture().with_fake(&hello());
+    let root = f.root();
+    f.ex = f.ex.with_steps(env(&root, &[("python", V)]));
+    assert!(bins(&f.tools(), "python", V).is_empty());
+    let step = f.plan(&["hello > made"]).items()[0].call.clone();
+    let (report, out) = f.go(vec![f.tool("python", V), step]);
+    assert!(report.failed.is_none(), "{:?} {out}", report.failed);
+    assert_eq!(fs::read_to_string(f.dir.join("made")).unwrap(), "hi\n");
+}
+
+#[test]
+fn without_mise_it_is_unsupported() {
+    let f = fixture();
+    let (report, _) = f.go(vec![f.tool("python", V)]);
+    assert!(
+        matches!(
+            report.failed,
+            Some((0, ExecError::Unsupported("tool.install")))
+        ),
+        "{:?}",
+        report.failed
+    );
+    assert!(f.ex.ledger().list().unwrap().is_empty());
 }

@@ -8,6 +8,7 @@ use clap::{Args, Parser, Subcommand};
 use mosaic_broker::grants::{Grants, LoadError};
 use mosaic_broker::{escape, render_prompt, Approver, Broker, Plan, PlanError};
 use mosaic_contracts::{GroupId, ToolCall};
+use mosaic_executor::mise::Mise;
 use mosaic_executor::{organise_plan, Executor, Rules, UndoReport};
 use mosaic_ledger::{EntryId, Ledger};
 use mosaic_workspace::{steps, SnapId};
@@ -328,6 +329,13 @@ fn describe(args: &serde_json::Value) -> String {
                 show(&dir)
             )
         }
+        Ok(ToolCall::ToolInstall { tool, version, .. }) => {
+            format!(
+                "tool.install {} {}",
+                escape(tool.as_bytes()),
+                escape(version.as_bytes())
+            )
+        }
         Err(_) => escape(args.to_string().as_bytes()),
     }
 }
@@ -543,7 +551,11 @@ fn undo(db: &Path, grants: &Path, t: Target) -> Outcome {
     let Some(g) = load_grants(grants, db)? else {
         return Ok(false);
     };
-    let ex = Executor::new(Broker::new(g), store.ledger);
+    let mut ex = Executor::new(Broker::new(g), store.ledger);
+    // Only undoing a tool install needs HOME.
+    if let Some(home) = under_home("") {
+        ex = ex.with_mise(Mise::new(&home));
+    }
     let report = match (t.id, t.group) {
         (Some(id), _) => ex.undo(id)?,
         (None, Some(g)) => ex.undo_group(GroupId::new(g))?,

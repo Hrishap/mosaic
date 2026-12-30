@@ -350,3 +350,27 @@ fn setup_step_round_trips() {
         assert!(matches!(parse(&r), Err(ContractError::Invalid(_))), "{r}");
     }
 }
+
+#[test]
+fn tool_install_round_trips() {
+    let call = ToolCall::ToolInstall {
+        dir: "/p".into(),
+        tool: "node".into(),
+        version: "22.24.0".into(),
+    };
+    assert_eq!(parse(&call.to_json()).unwrap(), call);
+    assert_eq!(call.tool_name(), "tool.install");
+    assert_eq!((call.class(), call.reversible()), (Class::External, true));
+    for (tool, version) in [
+        ("npm:x", "1"),
+        ("-node", "1"),
+        ("node\n", "1"),
+        ("node", "../x"),
+        ("node", "1/2"),
+        ("node", ""),
+    ] {
+        let r = json!({"tool":"tool.install","version":1,
+            "args":{"dir":"/p","tool":tool,"version":version}});
+        assert!(matches!(parse(&r), Err(ContractError::Invalid(_))), "{r}");
+    }
+}

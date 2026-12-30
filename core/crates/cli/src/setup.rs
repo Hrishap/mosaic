@@ -364,6 +364,7 @@ fn run_steps(
         cache,
         home,
         path: dirs,
+        tools: Vec::new(),
     });
     let plan = ex.broker().plan(calls)?;
     let total = steps.len();
