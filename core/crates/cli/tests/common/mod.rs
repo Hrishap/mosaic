@@ -31,12 +31,43 @@ pub fn terminal(
     early: Option<Early>,
     input: &str,
 ) -> Output {
+    stub_mise(home);
     talk(home, args, redirect, early, &[input], None)
 }
 
 /// [`on_terminal`] with only `path` as PATH, typing one answer at each prompt.
 pub fn answering(home: &Path, args: &[&OsStr], path: &OsStr, answers: &[&str]) -> Output {
+    stub_mise(home);
     talk(home, args, "", None, answers, Some(path))
+}
+
+/// The one way to run without a mise: it can only say no, so nothing is fetched.
+pub fn refusing_without_mise(home: &Path, args: &[&OsStr], path: &OsStr) -> Output {
+    talk(home, args, "", None, &["no\n"], Some(path))
+}
+
+/// A mise that only fails, unless one is there: without it, a yes to a missing
+/// tool would download the real one. Whatever can answer a prompt needs this.
+pub fn stub_mise(home: &Path) {
+    let program = home
+        .join(".local/share/mosaic/mise")
+        .join(mosaic_executor::mise::VERSION)
+        .join("bin/mise");
+    if program.exists() {
+        return;
+    }
+    std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+    // Written by a child, so no test thread holds it open for writing when it runs.
+    let written = Command::new("/bin/sh")
+        .args([
+            "-c",
+            "printf '#!/bin/sh\\nexit 1\\n' > \"$1\" && chmod 755 \"$1\"",
+            "sh",
+        ])
+        .arg(&program)
+        .status()
+        .unwrap();
+    assert!(written.success());
 }
 
 fn talk(

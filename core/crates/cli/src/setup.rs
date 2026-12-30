@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 use std::cell::RefCell;
 use std::error::Error;
 use std::fmt::Display;
-use std::fs;
+use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::net::SocketAddr;
 use std::os::unix::ffi::OsStrExt;
@@ -290,8 +290,11 @@ impl Approver for Guarded<'_> {
     }
 }
 
-/// The ledger, opened for writing, and what runs calls. `None` as `load_grants`.
-fn executor(db: &Path, grants: &Path, home: &Path) -> Result<Option<Executor>, Box<dyn Error>> {
+type Opened = (Executor, Option<File>);
+
+/// What runs calls, and the ledger's lock, to be held as long. `None` as
+/// `load_grants`.
+fn executor(db: &Path, grants: &Path, home: &Path) -> Result<Option<Opened>, Box<dyn Error>> {
     let store = open_ledger(db)?;
     if store.lock.is_none() {
         return Err(BUSY.into());
@@ -300,9 +303,8 @@ fn executor(db: &Path, grants: &Path, home: &Path) -> Result<Option<Executor>, B
     let Some(g) = load_grants(grants, db)? else {
         return Ok(None);
     };
-    Ok(Some(
-        Executor::new(Broker::new(g), store.ledger).with_mise(Mise::new(home)),
-    ))
+    let ex = Executor::new(Broker::new(g), store.ledger).with_mise(Mise::new(home));
+    Ok(Some((ex, store.lock)))
 }
 
 fn remove_hint(id: impl Display, flags: &[(&str, &Path)]) {
@@ -427,15 +429,26 @@ fn run_steps(
             "To look up: {}, at the tools' publishers and mise's version server.",
             requests.join(", ")
         );
-        if fetch {
-            let Some(opened) = executor(db, grants, &home)? else {
+        // A ledger that is there is locked now, so a busy one is said before
+        // any yes; one that is not is made only after it.
+        if fetch || db.try_exists()? {
+            ex = executor(db, grants, &home)?;
+            if ex.is_none() {
                 return Ok(false);
-            };
-            fetch_mise(&opened, dir, flags)?;
-            *approved = true;
-            ex = Some(opened);
-        } else if !Terminal.approve("Look up these versions now? Nothing is installed yet.\n") {
-            return Err(Declined.into());
+            }
+        }
+        match &ex {
+            Some((ex, _)) if fetch => {
+                let fetched = fetch_mise(ex, dir, flags);
+                // Unpacked is a change, whatever failed after.
+                *approved = mise.present();
+                fetched?;
+            }
+            _ => {
+                if !Terminal.approve("Look up these versions now? Nothing is installed yet.\n") {
+                    return Err(Declined.into());
+                }
+            }
         }
         installs = install::look_up(&mise, lookups, &mut tools)?;
     }
@@ -453,7 +466,7 @@ fn run_steps(
     );
     at_terminal()?;
 
-    let ex = match ex {
+    let (ex, _lock) = match ex {
         Some(ex) => ex,
         None => match executor(db, grants, &home)? {
             Some(ex) => ex,
@@ -707,6 +720,8 @@ fn render(
     };
     let tools = sandbox_home.map(|home| Mise::new(home).tools().to_path_buf());
     let needs_of = install::assess(plan, &all, &dirs, dir, sandbox, tools.as_deref());
+    // Without steps, `--run` installs nothing.
+    let runs = !plan.steps.is_empty();
     for (tool, need) in plan.tools.iter().zip(needs_of) {
         let Need {
             found,
@@ -744,18 +759,17 @@ fn render(
             (Some(range), _) => format!("wants {range}, {how}"),
             (None, _) => how,
         };
-        match &choice {
-            Some(Choice::Ours(version)) => how = format!("installed by MOSAIC: {version}"),
-            Some(choice) => {
-                if own == Want::Unjudged {
-                    how.push_str(", version not judged");
-                }
-                if *choice == Choice::Install {
-                    how.push_str("; --run installs it");
-                }
+        if let Some(Choice::Ours(version)) = &choice {
+            how = format!("installed by MOSAIC: {version}");
+        } else {
+            if choice.is_some() && own == Want::Unjudged {
+                how.push_str(", version not judged");
             }
-            None if install => for_you.push(format!("  Install {name}")),
-            None => {}
+            if runs && choice == Some(Choice::Install) {
+                how.push_str("; --run installs it");
+            } else if install {
+                for_you.push(format!("  Install {name}"));
+            }
         }
         needs.push(row(&name, &how, &tool.source));
     }

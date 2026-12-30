@@ -1,6 +1,8 @@
 //! The guard that scans for planted `.git` folders when a run is cut off.
 //! Only temp folders are touched.
 
+mod common;
+
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::ffi::OsStrExt;
@@ -100,6 +102,7 @@ fn running(home: &Path, dir: &Path) -> Child {
         env!("CARGO_BIN_EXE_mosaic"),
         dir.display()
     );
+    common::stub_mise(home);
     let mut child = Command::new("script")
         .args(["-qec", &line, "/dev/null"])
         .env("HOME", home)
@@ -158,6 +161,18 @@ fn a_killed_mosaic_still_has_the_folder_scanned() {
         .expect("the running mosaic");
     let killed = Command::new("kill").args(["-KILL", &pid]).status().unwrap();
     assert!(killed.success());
+    assert_cleaned(&dir);
+    script.wait().unwrap();
+}
+
+#[test]
+fn the_ledger_stays_locked_while_a_step_runs() {
+    let (_t, home, dir) = project();
+    makefile(&dir);
+    let mut script = running(&home, &dir);
+    let ledger = fs::File::open(home.join(".local/share/mosaic")).unwrap();
+    assert!(ledger.try_lock().is_err());
+    script.stdin.as_mut().unwrap().write_all(b"\x03").unwrap();
     assert_cleaned(&dir);
     script.wait().unwrap();
 }

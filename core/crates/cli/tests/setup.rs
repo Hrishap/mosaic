@@ -2,7 +2,7 @@ mod common;
 #[path = "../../executor/tests/common/mod.rs"]
 mod mise_fake;
 
-use common::{answering, calls, fake as model, on_terminal, says};
+use common::{answering, calls, fake as model, on_terminal, refusing_without_mise, says};
 use mise_fake::{script, sum};
 use mosaic_executor::mise::VERSION;
 use mosaic_executor::tools;
@@ -822,7 +822,7 @@ echo "$*" >> "$MISE_DATA_DIR/asked"
 [ -f mise.toml ] && set -- "$@" $(sed -n 's/^"\(.*\)" = "\(.*\)"$/\1 \2/p' mise.toml)
 case "$1" in
 latest)
-  case "$2" in go) echo 1.27.5 ;; node@lts) echo 22.1.0 ;; *) echo unknown; exit 1 ;; esac ;;
+  case "$2" in go) echo 1.27.5 ;; node@lts | node@22) echo 22.1.0 ;; *) echo unknown; exit 1 ;; esac ;;
 lock)
   printf '[[tools.%s]]\nversion = "%s"\n[tools.%s."platforms.linux-x64"]\n' "$4" "$5" "$4" > mise.lock
   printf '%s\nurl = "https://example.invalid/a"\n' 'SUM' >> mise.lock ;;
@@ -854,6 +854,10 @@ fn project(files: &[(&str, &str)]) -> Fx {
 
 /// `setup --run` on a terminal with an empty PATH, answering each prompt.
 fn answered(f: &Fx, answers: &[&str]) -> (bool, String) {
+    answered_on(f, f.bin.as_os_str(), answers)
+}
+
+fn answered_on(f: &Fx, path: &std::ffi::OsStr, answers: &[&str]) -> (bool, String) {
     let args = [
         "setup".as_ref(),
         f.dir.as_os_str(),
@@ -861,7 +865,7 @@ fn answered(f: &Fx, answers: &[&str]) -> (bool, String) {
         "--server".as_ref(),
         "127.0.0.1:1".as_ref(),
     ];
-    let o = answering(&f.home, &args, f.bin.as_os_str(), answers);
+    let o = answering(&f.home, &args, path, answers);
     (
         o.status.success(),
         String::from_utf8_lossy(&o.stdout).into_owned(),
@@ -956,8 +960,19 @@ fn an_absent_mise_is_asked_for_with_the_brokers_prompt() {
     grant(&f, &f.dir);
     put(&f, &[("go.mod", "")]);
     // Saying no, so nothing is fetched.
-    let (ok, out) = answered(&f, &["no\n"]);
-    assert!(!ok && out.contains("Nothing was changed."), "{out}");
+    let args = [
+        "setup".as_ref(),
+        f.dir.as_os_str(),
+        "--run".as_ref(),
+        "--server".as_ref(),
+        "127.0.0.1:1".as_ref(),
+    ];
+    let o = refusing_without_mise(&f.home, &args, f.bin.as_os_str());
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        !o.status.success() && out.contains("Nothing was changed."),
+        "{out}"
+    );
     for part in ["To look up: go", "from: https://github.com/jdx/mise/"] {
         assert!(out.contains(part), "{part}: {out}");
     }
@@ -1031,4 +1046,66 @@ fn a_hostile_tool_versions_name_never_reaches_mise() {
     for name in ["vfox", "-flag", "x_y"] {
         assert!(!asked.contains(name), "{name}: {asked}");
     }
+}
+
+/// No fake mise here: the stub every terminal test gets is what answers.
+#[test]
+fn a_yes_without_a_fake_mise_fails_at_the_lookup() {
+    let f = fixture(true);
+    grant(&f, &f.dir);
+    put(&f, &[("go.mod", "")]);
+    let (ok, out) = answered(&f, &["yes\n"]);
+    assert!(!ok && out.contains("no version of go"), "{out}");
+}
+
+#[test]
+fn a_plan_without_steps_does_not_say_run_installs() {
+    let f = fixture(true);
+    put(&f, &[(".tool-versions", "go 1.27\n")]);
+    let out = out(&f);
+    line(&out, "Install go 1.27");
+    assert!(!out.contains("--run installs it"), "{out}");
+}
+
+/// A `node` the sandbox sees, without an `npm` beside it.
+fn lone_node(f: &Fx) -> PathBuf {
+    let bin = f.home.join(".cargo/bin");
+    fs::create_dir_all(&bin).unwrap();
+    script(&bin.join("node"), "#!/bin/sh\necho v22.1.0\n");
+    bin
+}
+
+#[test]
+fn a_hidden_npm_installs_node() {
+    let f = project(&[("package.json", "{}")]);
+    let node = lone_node(&f);
+    script(&f.bin.join("npm"), "#!/bin/sh\necho 10.0.0\n");
+    let path = format!("{}:{}", node.display(), f.bin.display());
+    let (ok, out) = answered_on(&f, path.as_ref(), &BOTH);
+    assert!(ok, "{out}");
+    assert!(out.contains("install: node 22.1.0"), "{out}");
+    assert_eq!(fs::read_to_string(f.dir.join("went")).unwrap(), "install\n");
+}
+
+#[test]
+fn a_missing_npm_installs_the_node_that_nvmrc_asks_for() {
+    let f = project(&[("package.json", "{}"), (".nvmrc", "22\n")]);
+    let node = lone_node(&f);
+    let (ok, out) = answered_on(&f, node.as_os_str(), &BOTH);
+    assert!(ok, "{out}");
+    assert!(out.contains("To look up: node@22, at"), "{out}");
+    assert!(out.contains("install: node 22.1.0"), "{out}");
+}
+
+#[test]
+fn a_busy_ledger_is_said_before_the_first_prompt() {
+    let f = project(&[("go.mod", "")]);
+    let data = f.home.join(".local/share/mosaic");
+    fs::write(data.join("ledger.db"), "").unwrap();
+    let held = fs::File::open(&data).unwrap();
+    held.try_lock().unwrap();
+    let (ok, out) = answered(&f, &["yes\n"]);
+    assert!(!ok && out.contains("Nothing was changed."), "{out}");
+    assert!(!out.contains("Type yes"), "{out}");
+    assert_eq!(asked(&f), "");
 }
