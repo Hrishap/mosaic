@@ -1,6 +1,6 @@
 # Core 5c-2: install the tools a project needs
 
-2026-12-30, rewritten the same day. Part of slice 5 (`2026-12-27-core-5-bootstrap-design.md`, whose rules hold except where "Changes to slice 5" says so). Status: awaiting the user's approval. Replaces the approved Node and Go design: an OS cannot favour a few languages.
+2026-12-30, rewritten the same day. Part of slice 5 (`2026-12-27-core-5-bootstrap-design.md`, whose rules hold except where "Changes to slice 5" says so). Status: approved by the user, 2026-12-30. Replaces the approved Node and Go design: an OS cannot favour a few languages.
 
 ## Intent
 `mosaic setup --run` supplies the language tools a project needs, whatever the stack, so a fresh machine can set up a project without installing them by hand.
@@ -21,7 +21,7 @@
 ## What can be installed
 - Tools in MOSAIC's rules, through a mise name in the same table (`python3` is `python`, `mvn` is `maven`, `mix` is `elixir` with `erlang`).
 - Any other tool that `.tool-versions` names, if mise's registry knows it. Only plain names (`a-z`, `0-9`, `-`) are passed on, so a project cannot name a download source.
-- Not possible, so still listed for the user: PHP (plugin only); Composer and Conda (not in the registry); any tool whose lock entry has no address and SHA-256, which includes Rust and .NET.
+- Not possible, so still listed for the user: PHP (plugin only); Composer and Conda (not in the registry); any tool whose lock entry has no address and SHA-256, which includes Rust, .NET, Pipenv and Meson.
 
 Steps of a tool not yet tried for real are marked "not tested yet", as today.
 
