@@ -1,6 +1,6 @@
 # Core B3: AI off, offline, and what MOSAIC keeps
 
-2026-12-31. Track B, phase B3 (docs/09: "AI-off and offline modes verified"). Status: waiting for approval.
+2026-12-31. Track B, phase B3 (docs/09: "AI-off and offline modes verified"). Status: approved by the user, 2026-12-31.
 
 ## Intent
 MOSAIC promises to be useful with AI off or offline, and local-first (docs/01). Today neither can be chosen: if the local model runs, `ask` and `setup` use it, and `setup --run` offers downloads. What MOSAIC keeps is spread over several folders, and only the search index can be erased. The person should be able to choose, see and erase, in one place.
@@ -55,7 +55,7 @@ Saved in `settings.toml` beside the grants file in use (so `--grants` moves it):
     offline = true
 
 - No file means AI on and offline off, as today. A key left out has that same value.
-- A file that cannot be read, or holds an unknown key, stops `ask`, `setup` and the switches with an error. It is never taken for the default, as that would turn AI back on.
+- A file that cannot be read, or holds an unknown key, stops `ask`, `setup` and the switches with an error. It is never taken for the default, as that would turn AI back on. Other commands go on, with offline taken as on.
 - It joins the files no action may touch, like the grants file.
 - It is read once when a command starts. A switch does not stop a command that is already running.
 - Turning either switch is reversible, so it needs no prompt; the command prints how to reverse it.
@@ -98,7 +98,7 @@ Each asks once on the terminal and needs the exact word `yes`; without a termina
 - The switches, the grants file and your index exclusions are always kept: they protect you. Your own files are never touched.
 - It holds the ledger's lock, which `apply`, `undo` and `setup --run` hold too, and mise's, so it refuses while one of them runs. A run started with another `--ledger` is not noticed; the prompt for `caches` and `tools` says to stop those first. Where there is no ledger, none is made.
 - History and snapshots share one file. Erasing one leaves the other. The file is then written anew, and its side file emptied, so erased text does not stay in it. Numbers are not reused, so an old `AH-0001` never means something else.
-- Erased `tools` whose installs are still in the history: `undo` of such an install finds nothing to remove and says so in place of claiming it removed something.
+- Erased `tools` whose installs are still in the history are marked undone there, so a later `undo` says `already undone` in place of claiming it removed something.
 - No link is followed out of these folders.
 - `all` goes on after a part fails, then lists what was erased and what was not, and ends with exit code 1.
 - Backups and old disk blocks are out of reach. The prompt does not claim otherwise.
