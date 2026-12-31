@@ -6,7 +6,7 @@ use crate::pdf::{self, Pdf};
 use crate::scope::{Refusal, Scope, ScopeError};
 use mosaic_broker::escape;
 use mosaic_broker::grants::{Denied, Grants};
-use rusqlite::{params, Connection, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, OpenFlags, Transaction, TransactionBehavior};
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
@@ -104,6 +104,31 @@ pub fn exclusions(path: &Path) -> Result<Vec<PathBuf>, IndexError> {
         return Ok(Vec::new());
     }
     Index::open(path)?.excluded()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stats {
+    pub folders: usize,
+    /// Files whose text is held.
+    pub files: usize,
+}
+
+/// What the index holds; `None` if there is none. Opened read-only, and not
+/// through [`Index::open`], which can erase old text.
+pub fn stats(path: &Path) -> Result<Option<Stats>, IndexError> {
+    if !path
+        .try_exists()
+        .map_err(|e| IndexError::Io(path.into(), e))?
+    {
+        return Ok(None);
+    }
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    db.busy_timeout(Duration::from_secs(5))?;
+    let count = |sql: &str| db.query_row(sql, [], |r| r.get::<_, i64>(0));
+    Ok(Some(Stats {
+        folders: count("SELECT count(*) FROM folders")? as usize,
+        files: count("SELECT count(*) FROM files WHERE skipped = 0")? as usize,
+    }))
 }
 
 pub struct Index {

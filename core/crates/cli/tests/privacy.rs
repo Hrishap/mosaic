@@ -8,6 +8,7 @@ use common::{answering, fake as model, says, unanswered};
 use fake::fake_mise;
 use mise_fake::script;
 use mosaic_executor::tools;
+use mosaic_workspace::{Snapshot, Store};
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -58,7 +59,15 @@ fn switches_are_saved_and_say_how_to_go_back() {
     let saved = fs::read_to_string(&file).unwrap();
     assert!(saved.contains("ai = false\noffline = true\n"), "{saved}");
     assert_eq!(ok(&home, &["privacy", "ai", "off"]), "AI is already off.\n");
-    assert_eq!(ok(&home, &["privacy"]), "AI: off\nOffline: on\n");
+    let shown = ok(&home, &["privacy"]);
+    assert!(
+        shown.starts_with("AI: off (no model is contacted)\nOffline: on ("),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("AI is off, so none of this is given."),
+        "{shown}"
+    );
     assert_eq!(
         ok(&home, &["privacy", "offline", "off"]),
         "Offline is off.\nUndo with: mosaic privacy offline on\n"
@@ -569,4 +578,175 @@ fn a_broken_settings_file_counts_as_offline() {
     );
     assert!(!out.contains("Type yes"), "{out}");
     assert!(!tools_dir(&home).join("asked").exists(), "{out}");
+}
+
+/// Every file and folder under `dir`, with what the files hold.
+fn listing(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut all = Vec::new();
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            all.extend(listing(&path));
+            all.push((path, Vec::new()));
+        } else {
+            let held = fs::read(&path).unwrap();
+            all.push((path, held));
+        }
+    }
+    all.sort();
+    all
+}
+
+/// The line that starts with `name`, its columns joined by one space.
+fn line(out: &str, name: &str) -> String {
+    let line = out
+        .lines()
+        .find(|l| l.starts_with(&format!("  {name} ")))
+        .unwrap_or_else(|| panic!("{name}: {out}"));
+    line.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+const PARTS: [&str; 5] = ["history", "snapshots", "index", "caches", "tools"];
+
+#[test]
+fn shows_nothing_and_makes_nothing_in_an_empty_home() {
+    let (_t, home) = home();
+    let out = ok(&home, &["privacy"]);
+    let start = "AI: on (a local model, only on this computer)\n\
+                 Offline: off (setup --run can download, after your yes)\n\
+                 What the model can be given\n";
+    assert!(out.starts_with(start), "{out}");
+    for name in PARTS {
+        assert_eq!(line(&out, name), format!("{name} nothing"), "{out}");
+    }
+    assert!(!out.contains("AI is off"), "{out}");
+    for part in [
+        "Kept on this computer, not encrypted\n",
+        "Erase with: mosaic privacy erase <name>\n",
+        "Offline does not cover",
+    ] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    assert_eq!(listing(&home), []);
+}
+
+#[test]
+fn shows_counts_sizes_and_places() {
+    let (_t, home) = granted();
+    let docs = home.join("docs");
+    fs::write(docs.join("tax.txt"), "tax\n").unwrap();
+    let rules = home.join("rules.json");
+    fs::write(&rules, r#"{"rules":[{"ext":["txt"],"to":"Text"}]}"#).unwrap();
+    let [docs_arg, rules] = [&docs, &rules].map(|p| p.to_str().unwrap());
+    let o = yes(&home, &["apply", "organise", docs_arg, "--rules", rules]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    ok(&home, &["undo", "AH-0001"]);
+    let data = home.join(".local/share/mosaic");
+    let snapshot = Snapshot {
+        version: 1,
+        project: "/p".into(),
+        worktrees: Vec::new(),
+    };
+    let store = Store::open(&data.join("ledger.db")).unwrap();
+    store.save("one", 10, &snapshot).unwrap();
+    drop(store);
+    let o = yes(&home, &["index", "add", docs_arg]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    let bin = tools_dir(&home).join("installs/go/1.27.5/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join("go"), vec![0; 84_000]).unwrap();
+    tools::record(&tools_dir(&home), "go", "1.27.5", &[bin]).unwrap();
+    let cache = home.join(".cache/mosaic/setup");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("a"), vec![0; 8_100_000]).unwrap();
+
+    let out = ok(&home, &["privacy"]);
+    let history = line(&out, "history");
+    // Two moves and the undo of one; the other move and the undo can be undone.
+    let entries = ok(&home, &["history"]).lines().count();
+    assert_eq!(entries, 3);
+    assert!(history.starts_with("history 3 actions, "), "{out}");
+    assert!(
+        history.ends_with("KB ~/.local/share/mosaic/ledger.db"),
+        "{out}"
+    );
+    assert!(history.contains(" can be undone "), "{out}");
+    assert_eq!(line(&out, "snapshots"), "snapshots 1 (in the same file)");
+    let index = line(&out, "index");
+    assert!(index.starts_with("index 1 folder, 2 files "), "{out}");
+    assert!(
+        index.ends_with("KB ~/.local/share/mosaic/index.db"),
+        "{out}"
+    );
+    assert_eq!(
+        line(&out, "caches"),
+        "caches setup downloads, logins 8.1 MB ~/.cache/mosaic"
+    );
+    // The stub mise counts too.
+    assert_eq!(
+        line(&out, "tools"),
+        "tools go 1.27.5 84 KB ~/.local/share/mosaic/tools"
+    );
+}
+
+#[test]
+fn a_damaged_part_does_not_hide_the_rest() {
+    let (_t, home) = home();
+    let data = home.join(".local/share/mosaic");
+    fs::create_dir_all(&data).unwrap();
+    fs::write(
+        data.join("index.db"),
+        "not a database, only words ".repeat(99),
+    )
+    .unwrap();
+    let cache = home.join(".cache/mosaic");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("a"), "a").unwrap();
+    let o = run(&home, &["privacy"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(
+        line(&out, "index").starts_with("index cannot be read: "),
+        "{out}"
+    );
+    assert_eq!(line(&out, "history"), "history nothing");
+    assert!(line(&out, "caches").contains(" 1 B "), "{out}");
+    assert!(out.contains("Erase with: "), "{out}");
+}
+
+#[test]
+fn a_linked_folder_is_not_shown_as_empty() {
+    let (_t, home) = home();
+    let elsewhere = home.join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    fs::create_dir(home.join(".cache")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, home.join(".cache/mosaic")).unwrap();
+    let out = ok(&home, &["privacy"]);
+    assert!(line(&out, "caches").contains("size unknown"), "{out}");
+}
+
+#[test]
+fn showing_does_not_refresh_the_index() {
+    let (_t, home) = granted();
+    let docs = home.join("docs");
+    let o = yes(&home, &["index", "add", docs.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    fs::write(docs.join("new.txt"), "a new file\n").unwrap();
+    let index = home.join(".local/share/mosaic/index.db");
+    let before = fs::read(&index).unwrap();
+    let out = ok(&home, &["privacy"]);
+    assert!(line(&out, "index").contains("1 folder, 1 file "), "{out}");
+    assert!(fs::read(&index).unwrap() == before, "the index was changed");
+}
+
+#[test]
+fn names_kept_are_escaped() {
+    let (_t, home) = home();
+    let ledger = home.join("a\x1bb.db");
+    fs::write(&ledger, "not a database, only words ".repeat(99)).unwrap();
+    let o = run(&home, &["--ledger", ledger.to_str().unwrap(), "privacy"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(!out.contains('\x1b'), "{out:?}");
+    assert!(line(&out, "history").ends_with("~/a\\x1bb.db"), "{out}");
 }

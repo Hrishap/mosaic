@@ -20,6 +20,8 @@ pub enum Error {
     BadId(String),
     #[error("{0}")]
     State(String),
+    #[error("cannot keep {0:?} private: {1}")]
+    Private(std::path::PathBuf, std::io::Error),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -163,6 +165,7 @@ fn entry(row: &Row) -> rusqlite::Result<Entry> {
 impl Ledger {
     /// Open (creating if needed) the ledger database in WAL mode.
     pub fn open(path: &Path) -> Result<Self> {
+        mosaic_contracts::owner_only(path).map_err(|e| Error::Private(path.into(), e))?;
         let db = Connection::open(path)?;
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         // synchronous=FULL so a committed intent row survives a crash.

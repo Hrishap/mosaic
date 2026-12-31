@@ -235,7 +235,7 @@ fn run(cli: Cli) -> Outcome {
         Cmd::Ask(a) => ask::run(&db, &grants, a, &given),
         Cmd::Index { command } => index::run(&db, &grants, command, &given),
         Cmd::Search { words } => index::search(&db, &grants, &words),
-        Cmd::Privacy { command } => privacy::run(&grants, command, &given),
+        Cmd::Privacy { command } => privacy::run(&db, &grants, command, &given),
         Cmd::History => history(&db),
         Cmd::Undo(t) => undo(&db, &grants, t),
     }

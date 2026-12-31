@@ -69,3 +69,16 @@ fn unknown_version_is_an_error() {
     let all = store.list().unwrap_err().to_string();
     assert!(all.starts_with("snapshot S-0001:"), "{all}");
 }
+
+#[test]
+fn the_file_is_readable_only_by_its_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("db");
+    let mode = || std::fs::metadata(&db).unwrap().permissions().mode() & 0o777;
+    drop(Store::open(&db).unwrap());
+    assert_eq!(mode(), 0o600);
+    std::fs::set_permissions(&db, std::fs::Permissions::from_mode(0o644)).unwrap();
+    drop(Store::open(&db).unwrap());
+    assert_eq!(mode(), 0o600);
+}

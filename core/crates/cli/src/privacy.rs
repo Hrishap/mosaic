@@ -1,9 +1,16 @@
-//! `mosaic privacy`: the switches for AI and offline.
+//! `mosaic privacy`: what the model may be given, what is kept, and the
+//! switches for AI and offline.
 
-use crate::{with_flags, Outcome};
-use mosaic_broker::settings::{path_beside, Settings};
-use std::io::Write;
-use std::path::Path;
+use crate::{escape_lines, show, under_home, with_flags, Outcome};
+use mosaic_broker::escape;
+use mosaic_broker::settings::{path_beside, Settings, SettingsError};
+use mosaic_executor::{mise, tools};
+use mosaic_ledger::{Ledger, Status};
+use mosaic_planner::index;
+use mosaic_workspace::Store;
+use std::fs;
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
 
 #[derive(clap::Subcommand)]
 pub enum PrivacyCmd {
@@ -36,18 +43,21 @@ impl Switch {
     }
 }
 
-pub fn run(grants: &Path, command: Option<PrivacyCmd>, flags: &[(&str, &Path)]) -> Outcome {
+pub fn run(
+    db: &Path,
+    grants: &Path,
+    command: Option<PrivacyCmd>,
+    flags: &[(&str, &Path)],
+) -> Outcome {
     let file = path_beside(grants);
+    let Some(command) = command else {
+        return overview(db, &file, flags);
+    };
     // Loaded before any change, so a file that cannot be read is never overwritten.
     let mut settings = Settings::load(&file)?;
     let (name, verb, value, state) = match command {
-        None => {
-            say!("AI: {}", Switch::of(settings.ai).word());
-            say!("Offline: {}", Switch::of(settings.offline).word());
-            return Ok(true);
-        }
-        Some(PrivacyCmd::Ai { state }) => ("AI", "ai", &mut settings.ai, state),
-        Some(PrivacyCmd::Offline { state }) => ("Offline", "offline", &mut settings.offline, state),
+        PrivacyCmd::Ai { state } => ("AI", "ai", &mut settings.ai, state),
+        PrivacyCmd::Offline { state } => ("Offline", "offline", &mut settings.offline, state),
     };
     let was = Switch::of(*value);
     if was == state {
@@ -60,4 +70,271 @@ pub fn run(grants: &Path, command: Option<PrivacyCmd>, flags: &[(&str, &Path)]) 
     let undo = format!("Undo with: mosaic privacy {verb} {}", was.word());
     say!("{}", with_flags(undo, flags));
     Ok(true)
+}
+
+/// Shows both switches, what the model may be given and what is kept. Changes
+/// nothing, and opens no file of a project.
+fn overview(db: &Path, settings: &Path, flags: &[(&str, &Path)]) -> Outcome {
+    let mut whole = true;
+    let mut ai = true;
+    match Settings::load(settings) {
+        Ok(s) => {
+            ai = s.ai;
+            say!(
+                "AI: {}",
+                if s.ai {
+                    "on (a local model, only on this computer)"
+                } else {
+                    "off (no model is contacted)"
+                }
+            );
+            say!(
+                "Offline: {}",
+                if s.offline {
+                    "on (setup --run refuses whatever needs the network)"
+                } else {
+                    "off (setup --run can download, after your yes)"
+                }
+            );
+        }
+        Err(e) => {
+            whole = false;
+            // TOML errors point at a column, so they need their lines.
+            match e {
+                SettingsError::Parse(..) => say!("{}", escape_lines(&e.to_string())),
+                SettingsError::Io(..) => say!("{}", escape(e.to_string().as_bytes())),
+            }
+        }
+    }
+    say!("What the model can be given");
+    say!("  ask    files in the folder you name, and matching text from indexed folders");
+    say!("  setup  project files, and the end of a failed step's output with known secrets hidden");
+    say!("  Files such as .env and private keys are not opened for it. A secret inside another file can reach it.");
+    if !ai {
+        say!("  AI is off, so none of this is given.");
+    }
+
+    let home = under_home("");
+    say!("Kept on this computer, not encrypted");
+    let history = history(db);
+    whole &= row("history", history, db, home.as_deref());
+    let snapshots = snapshots(db);
+    whole &= row("snapshots", snapshots, db, home.as_deref());
+    let index = index::path_beside(db);
+    whole &= row("index", indexed(&index), &index, home.as_deref());
+    match &home {
+        Some(h) => {
+            let cache = h.join(".cache/mosaic");
+            whole &= row("caches", caches(&cache), &cache, Some(h));
+            let tools = mosaic_executor::mise::Mise::new(h).tools().to_path_buf();
+            whole &= row("tools", installed(&tools), &tools, Some(h));
+        }
+        None => {
+            whole = false;
+            for name in ["caches", "tools"] {
+                say!("  {name:<12}cannot be read: HOME is not set");
+            }
+        }
+    }
+    say!(
+        "{}",
+        with_flags("Erase with: mosaic privacy erase <name>".into(), flags)
+    );
+    say!("Offline does not cover: services on the host, which a step with no network can still reach");
+    say!("on WSL or a virtual machine; Ollama, which is another program; and the version checks setup");
+    say!(
+        "makes outside the sandbox, where a version manager's stand-in could go online by itself."
+    );
+    Ok(whole)
+}
+
+/// What one kept part holds.
+struct Part {
+    what: String,
+    /// Bytes; `None`: it has no file of its own to measure.
+    size: Option<u64>,
+    /// Whether its path is shown, or this in its place.
+    place: Option<&'static str>,
+}
+
+/// `Ok(None)`: nothing is kept.
+type Kept = Result<Option<Part>, String>;
+
+/// Prints the line of one part; `false` if it could not be read.
+fn row(name: &str, kept: Kept, path: &Path, home: Option<&Path>) -> bool {
+    let place = match home.and_then(|h| path.strip_prefix(h).ok()) {
+        Some(rest) => format!("~/{}", show(rest)),
+        None => show(path),
+    };
+    match kept {
+        Ok(None) => say!("  {name:<12}nothing"),
+        Ok(Some(p)) => {
+            let size = p.size.map(shown_size).unwrap_or_default();
+            let place = p.place.map_or(place, String::from);
+            say!("  {name:<12}{:<34} {size:<8} {place}", p.what);
+        }
+        Err(why) => {
+            say!(
+                "  {name:<12}cannot be read: {}    {place}",
+                escape(why.as_bytes())
+            );
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether there is something at `path`; it is not made.
+fn there(path: &Path) -> Result<bool, String> {
+    path.try_exists().map_err(|e| e.to_string())
+}
+
+fn count(n: usize, one: &str) -> String {
+    format!("{n} {one}{}", if n == 1 { "" } else { "s" })
+}
+
+fn history(db: &Path) -> Kept {
+    if !there(db)? {
+        return Ok(None);
+    }
+    // Not `open_ledger`: showing takes no lock and recovers nothing.
+    let entries = Ledger::open(db)
+        .and_then(|l| l.list())
+        .map_err(|e| e.to_string())?;
+    if entries.is_empty() {
+        return Ok(None);
+    }
+    let undoable = entries
+        .iter()
+        .filter(|e| e.status == Status::Done && !e.undone && e.can_undo)
+        .count();
+    Ok(Some(Part {
+        what: format!(
+            "{}, {undoable} can be undone",
+            count(entries.len(), "action")
+        ),
+        size: Some(database_size(db)),
+        place: None,
+    }))
+}
+
+fn snapshots(db: &Path) -> Kept {
+    if !there(db)? {
+        return Ok(None);
+    }
+    let all = Store::open(db)
+        .and_then(|s| s.list())
+        .map_err(|e| e.to_string())?;
+    Ok((!all.is_empty()).then(|| Part {
+        what: all.len().to_string(),
+        size: None,
+        place: Some("(in the same file)"),
+    }))
+}
+
+fn indexed(path: &Path) -> Kept {
+    let stats = index::stats(path).map_err(|e| e.to_string())?;
+    Ok(stats.filter(|s| s.folders + s.files > 0).map(|s| Part {
+        what: format!("{}, {}", count(s.folders, "folder"), count(s.files, "file")),
+        size: Some(database_size(path)),
+        place: None,
+    }))
+}
+
+/// Bytes below `path`. A link is not followed, so what it leads to is unknown.
+fn folder_size(path: &Path) -> u64 {
+    if fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink()) {
+        return u64::MAX;
+    }
+    mise::size(path)
+}
+
+fn caches(cache: &Path) -> Kept {
+    let size = folder_size(cache);
+    Ok((size > 0).then(|| Part {
+        what: "setup downloads, logins".into(),
+        size: Some(size),
+        place: None,
+    }))
+}
+
+/// The installed tools, and mise, which installed them.
+fn installed(tools: &Path) -> Kept {
+    let names: Vec<String> = tools::all_installed(tools)
+        .into_iter()
+        .map(|(name, version)| format!("{name} {version}"))
+        .collect();
+    let size = folder_size(tools).saturating_add(folder_size(&tools.with_file_name("mise")));
+    Ok((size > 0 || !names.is_empty()).then(|| Part {
+        what: if names.is_empty() {
+            "no whole tool, only mise or parts".into()
+        } else {
+            names.join(", ")
+        },
+        size: Some(size),
+        place: None,
+    }))
+}
+
+/// A database with its sidecars.
+fn database_size(db: &Path) -> u64 {
+    // SQLite puts the sidecars beside the file a linked database points to.
+    let db = fs::canonicalize(db).unwrap_or_else(|_| PathBuf::from(db));
+    ["", "-wal", "-shm", "-journal"]
+        .iter()
+        .map(|suffix| {
+            let mut name = db.clone().into_os_string();
+            name.push(suffix);
+            match fs::metadata(name) {
+                Ok(m) => m.len(),
+                Err(e) if e.kind() == ErrorKind::NotFound => 0,
+                Err(_) => u64::MAX,
+            }
+        })
+        .fold(0, u64::saturating_add)
+}
+
+/// `84 KB`, `8.1 MB`, `1.2 GB`, in steps of 1000.
+fn shown_size(bytes: u64) -> String {
+    if bytes == u64::MAX {
+        return "size unknown".into();
+    }
+    if bytes < 1000 {
+        return format!("{bytes} B");
+    }
+    let mut size = bytes as f64 / 1000.0;
+    let mut units = ["KB", "MB", "GB", "TB"].into_iter();
+    let mut unit = units.next().expect("has units");
+    while size >= 999.5 {
+        let Some(next) = units.next() else {
+            break;
+        };
+        (size, unit) = (size / 1000.0, next);
+    }
+    if size < 9.95 {
+        format!("{size:.1} {unit}")
+    } else {
+        format!("{size:.0} {unit}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shown_size;
+
+    #[test]
+    fn sizes_are_rounded_in_steps_of_1000() {
+        for (bytes, text) in [
+            (0, "0 B"),
+            (999, "999 B"),
+            (84_000, "84 KB"),
+            (9_960, "10 KB"),
+            (999_600, "1.0 MB"),
+            (8_100_000, "8.1 MB"),
+            (1_200_000_000, "1.2 GB"),
+            (u64::MAX, "size unknown"),
+        ] {
+            assert_eq!(shown_size(bytes), text, "{bytes}");
+        }
+    }
 }

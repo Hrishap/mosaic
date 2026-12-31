@@ -190,6 +190,21 @@ pub fn installed_in(tools: &Path, name: &str) -> Vec<String> {
     versions
 }
 
+/// Every tool recorded as installed: names and versions, sorted.
+pub fn all_installed(tools: &Path) -> Vec<(String, String)> {
+    let records = fs::read_dir(tools.join("done")).into_iter().flatten();
+    let mut all: Vec<(String, String)> = records
+        .filter_map(|r| {
+            let file = r.ok()?.file_name().into_string().ok()?;
+            let (name, version) = file.split_once('@')?;
+            check(name, version).ok()?;
+            Some((name.to_string(), version.to_string()))
+        })
+        .collect();
+    all.sort();
+    all
+}
+
 /// The recorded program folders; empty if not installed.
 pub fn bins(tools: &Path, name: &str, version: &str) -> Vec<PathBuf> {
     if check(name, version).is_err() || linked(tools, name).is_some() {

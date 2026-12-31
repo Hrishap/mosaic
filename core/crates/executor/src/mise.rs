@@ -104,7 +104,7 @@ fn tidied<T>(result: Result<T, String>, clean: Result<(), String>) -> Result<T, 
 
 /// Bytes in the files below `path`, following no links, not even at `path`. What
 /// cannot be looked at counts as too much, unless it has gone.
-fn size(path: &Path) -> u64 {
+pub fn size(path: &Path) -> u64 {
     let gone = |e: &io::Error| {
         matches!(
             e.kind(),

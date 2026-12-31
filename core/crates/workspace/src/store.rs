@@ -54,6 +54,7 @@ fn decode(data: &str) -> Result<Snapshot, Error> {
 
 impl Store {
     pub fn open(db: &Path) -> Result<Store, Error> {
+        mosaic_contracts::owner_only(db).map_err(|e| Error::Io(db.into(), e))?;
         let db = Connection::open(db)?;
         db.busy_timeout(Duration::from_secs(5))?;
         db.execute_batch(

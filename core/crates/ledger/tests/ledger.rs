@@ -137,3 +137,28 @@ fn survives_non_utf8_args() {
     let e = &l.list().unwrap()[0];
     assert_eq!(parse(&e.args).unwrap(), call);
 }
+
+#[test]
+fn the_file_is_readable_only_by_its_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("l.db");
+    let mode = |name: &str| {
+        let meta = std::fs::metadata(dir.path().join(name)).unwrap();
+        meta.permissions().mode() & 0o777
+    };
+    let l = Ledger::open(&db).unwrap();
+    l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    for name in ["l.db", "l.db-wal", "l.db-shm"] {
+        assert_eq!(mode(name), 0o600, "{name}");
+    }
+    // Files left by an earlier version, opened while another has them open.
+    for name in ["l.db", "l.db-wal", "l.db-shm"] {
+        let open = std::fs::Permissions::from_mode(0o644);
+        std::fs::set_permissions(dir.path().join(name), open).unwrap();
+    }
+    let _again = Ledger::open(&db).unwrap();
+    for name in ["l.db", "l.db-wal", "l.db-shm"] {
+        assert_eq!(mode(name), 0o600, "{name}");
+    }
+}
