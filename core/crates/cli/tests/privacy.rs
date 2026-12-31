@@ -203,7 +203,26 @@ fn yes(home: &Path, args: &[&str]) -> Output {
     answering(home, &args, PATH.as_ref(), &["yes\n"])
 }
 
-/// Every command, how it is run, and the code it ends with.
+/// Makes the project a repository, so that it can be saved and restored.
+fn repository(project: &Path) {
+    let git = |args: &[&str]| {
+        let done = Command::new("git")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .arg("-C")
+            .arg(project)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "{args:?}: {}", text(&done));
+    };
+    git(&["init", "-q"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-qm", "one"]);
+}
+
+/// Every command and subcommand, how it is run, and the code it ends with.
 fn commands<'a>(
     project: &'a str,
     docs: &'a str,
@@ -214,6 +233,7 @@ fn commands<'a>(
     let setup = vec!["setup", project, "--server", server];
     let run = vec!["setup", project, "--run", "--server", server];
     let organise = |verb| vec![verb, "organise", docs, "--rules", rules];
+    let restore = |verb| vec![verb, "restore", "S-0001"];
     vec![
         (vec!["grants"], false, 0),
         (vec!["privacy"], false, 0),
@@ -227,6 +247,17 @@ fn commands<'a>(
         (organise("apply"), true, 0),
         (vec!["history"], false, 0),
         (vec!["undo", "AH-0002"], false, 0),
+        (vec!["snapshot", "save", project], false, 0),
+        (restore("plan"), false, 0),
+        (restore("apply"), true, 0),
+        (vec!["index", "rebuild"], false, 0),
+        (vec!["index", "exclude", rules], false, 0),
+        (vec!["index", "include", rules], false, 0),
+        (vec!["index", "remove", docs], false, 0),
+        (vec!["index", "delete"], true, 0),
+        (vec!["privacy", "ai", "off"], false, 0),
+        (vec!["privacy", "offline", "on"], false, 0),
+        (vec!["privacy", "erase", "history"], true, 0),
     ]
 }
 
@@ -238,6 +269,7 @@ fn ai_off_reaches_no_model() {
     let rules = home.join("rules.json");
     fs::write(&rules, r#"{"rules":[{"ext":["txt"],"to":"Text"}]}"#).unwrap();
     ok(&home, &["privacy", "ai", "off"]);
+    repository(&project);
     let [project, docs, rules] = [&project, &docs, &rules].map(|p| p.to_str().unwrap());
     for (args, terminal, code) in commands(project, docs, rules, &server) {
         let o = match terminal {
@@ -249,12 +281,10 @@ fn ai_off_reaches_no_model() {
     }
 }
 
-#[test]
-fn the_table_names_every_command() {
-    let (_t, home) = home();
-    let help = ok(&home, &["--help"]);
-    let mut listed: Vec<&str> = help
-        .lines()
+/// The commands that `mosaic args --help` lists.
+fn listed(home: &PathBuf, args: &[&str]) -> Vec<String> {
+    let help = ok(home, &[args, &["--help"]].concat());
+    help.lines()
         .skip_while(|l| *l != "Commands:")
         .skip(1)
         .take_while(|l| !l.is_empty())
@@ -262,13 +292,40 @@ fn the_table_names_every_command() {
         .filter(|l| !l.starts_with("   "))
         .filter_map(|l| l.split_whitespace().next())
         .filter(|name| *name != "help")
-        .collect();
-    let mut tabled: Vec<&str> = commands("", "", "", "").iter().map(|c| c.0[0]).collect();
-    for names in [&mut listed, &mut tabled] {
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn the_table_names_every_command() {
+    let (_t, home) = home();
+    let table = commands("", "", "", "");
+    let mut all = Vec::new();
+    let mut tabled = Vec::new();
+    for name in listed(&home, &[]) {
+        let subs = listed(&home, &[&name]);
+        let rows = table.iter().map(|c| &c.0).filter(|c| c[0] == name);
+        if subs.is_empty() {
+            tabled.extend(rows.map(|c| c[0].to_string()));
+            all.push(name);
+        } else {
+            // A command alone, such as `privacy`, is not one of its subcommands.
+            tabled.extend(rows.filter(|c| c.len() > 1).map(|c| c[..2].join(" ")));
+            all.extend(subs.iter().map(|sub| format!("{name} {sub}")));
+        }
+    }
+    let known: Vec<&str> = table.iter().map(|c| c.0[0]).collect();
+    assert!(
+        known
+            .iter()
+            .all(|k| all.iter().any(|a| a.split(' ').next() == Some(k))),
+        "{known:?}"
+    );
+    for names in [&mut all, &mut tabled] {
         names.sort_unstable();
         names.dedup();
     }
-    assert_eq!(listed, tabled, "{help}");
+    assert_eq!(all, tabled);
 }
 
 #[test]
@@ -410,6 +467,7 @@ fn offline_starts_nothing_that_needs_the_network() {
     let rules = home.join("rules.json");
     fs::write(&rules, r#"{"rules":[{"ext":["txt"],"to":"Text"}]}"#).unwrap();
     ok(&home, &["privacy", "offline", "on"]);
+    repository(&project);
     let nothing_started = |args: &[&str], o: &Output| {
         assert!(!project.join("went").exists(), "{args:?}: {}", text(o));
         assert!(
@@ -427,6 +485,9 @@ fn offline_starts_nothing_that_needs_the_network() {
         let o = match terminal {
             true => {
                 let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+                // A restore needs git, which the project's own PATH lacks.
+                let restore = args[1] == OsStr::new("restore");
+                let path = if restore { PATH } else { &path };
                 answering(&home, &args, path.as_ref(), &["yes\n"])
             }
             false => run(&home, &args),
@@ -444,9 +505,9 @@ fn offline_starts_nothing_that_needs_the_network() {
     let out = text(&o);
     assert_eq!(o.status.code(), Some(1), "{out}");
     for part in [
-        "mosaic: offline is on, and these need the network: go, step ",
-        "(npm ",
-        "(go mod download); nothing was run. Turn it off with: mosaic privacy offline off\n",
+        "mosaic: offline is on, and these need the network: go, step 1 (npm install), \
+         step 2 (go mod download); nothing was run. Turn it off with: \
+         mosaic privacy offline off\n",
         "Nothing was changed.",
     ] {
         assert!(out.contains(part), "{part}: {out}");
@@ -998,6 +1059,7 @@ fn all_erases_everything_but_what_protects_you() {
         "stop any mosaic started with another --ledger.",
         "This cannot be undone. Your own files, folder permissions, switches and index \
          exclusions stay.",
+        "The tools MOSAIC installed, and mise, are removed.",
     ] {
         assert!(out.contains(part), "{part}: {out}");
     }
@@ -1223,7 +1285,7 @@ fn a_damaged_ledger_does_not_stop_the_other_parts() {
     for part in [
         "\nnot erased: history: ",
         "\nnot erased: snapshots: ",
-        "\nnot erased: tools: they are gone, but the history could not be marked: ",
+        "\nerased: tools, but the history could not be marked: ",
     ] {
         assert!(out.contains(part), "{part}: {out}");
     }
@@ -1244,7 +1306,9 @@ fn what_cannot_be_counted_is_not_erased() {
         let o = erase(&home, part, "yes\n");
         let out = text(&o);
         assert_eq!(o.status.code(), Some(1), "{out}");
-        assert!(out.contains(&format!("\nnot erased: {part}: ")), "{out}");
+        assert!(!out.contains("Type yes"), "{out}");
+        assert!(line(&out, part).contains(" cannot be read: "), "{out}");
+        assert!(said_line(&out, "Nothing was erased."), "{out}");
     }
     assert!(kept(&home, "snapmark"));
     assert_eq!(fs::read_to_string(&index).unwrap(), damaged);
@@ -1269,4 +1333,140 @@ fn text_left_beside_the_ledger_is_not_called_nothing() {
         assert!(text(&o).contains("Nothing to erase."), "{}", text(&o));
         assert!(!kept(&home, word), "{word}");
     }
+}
+
+#[test]
+fn hints_repeat_the_file_flags() {
+    let (_t, home, path) = needs_network();
+    let grants = home.join(".config/mosaic/grants.toml");
+    let grants = grants.to_str().unwrap();
+    ok(&home, &["privacy", "ai", "off"]);
+    ok(&home, &["privacy", "offline", "on"]);
+    let o = run(&home, &["--grants", grants, "ask", "what?"]);
+    assert_eq!(
+        text(&o),
+        format!(
+            "AI is off. Turn it on with: mosaic privacy ai on --grants '{grants}'. To find \
+             words in indexed folders: mosaic search --grants '{grants}'\n"
+        )
+    );
+    let project = home.join("project");
+    let args = [
+        "--grants",
+        grants,
+        "setup",
+        project.to_str().unwrap(),
+        "--run",
+    ];
+    let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+    let out = text(&answering(&home, &args, path.as_ref(), &["yes\n"]));
+    let hint = format!("Turn it off with: mosaic privacy offline off --grants '{grants}'\n");
+    assert!(out.contains(&hint), "{out}");
+}
+
+#[test]
+fn offline_turned_off_during_a_run_still_blocks_it() {
+    let (_t, home, path) = needs_network();
+    ok(&home, &["privacy", "offline", "on"]);
+    let settings = home.join(".config/mosaic/settings.toml");
+    let node = format!(
+        "#!/bin/sh\necho 'offline = false' > '{}'\necho v22.1.0\n",
+        settings.display()
+    );
+    script(&home.join(".cargo/bin/node"), &node);
+    let project = home.join("project");
+    let args = ["setup", project.to_str().unwrap(), "--run"];
+    let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+    let out = text(&answering(&home, &args, path.as_ref(), &["yes\n"]));
+    assert!(
+        out.contains("offline is on, and these need the network: go, "),
+        "{out}"
+    );
+    assert!(!out.contains("Type yes"), "{out}");
+    assert!(!tools_dir(&home).join("asked").exists(), "{out}");
+}
+
+/// What a killed `index add` leaves: a hot journal beside the index.
+fn interrupt(index: &Path) {
+    let code = "import os, sqlite3, sys\n\
+                c = sqlite3.connect(sys.argv[1], isolation_level=None)\n\
+                c.execute('PRAGMA cache_size=1')\n\
+                c.execute('BEGIN')\n\
+                c.execute('CREATE TABLE half(x)')\n\
+                c.executemany('INSERT INTO half VALUES (?)', [('x' * 4000,)] * 200)\n\
+                os._exit(0)\n";
+    let done = Command::new("/usr/bin/python3")
+        .args(["-I", "-c", code])
+        .arg(index)
+        .status()
+        .expect("python3");
+    assert!(done.success());
+    assert!(index.with_file_name("index.db-journal").exists());
+}
+
+#[test]
+fn an_interrupted_index_is_said_and_can_be_erased() {
+    let (_t, home) = filled();
+    let index = home.join(".local/share/mosaic/index.db");
+    interrupt(&index);
+    let o = run(&home, &["privacy"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(
+        line(&out, "index").starts_with("index cannot be read: an interrupted write was found "),
+        "{out}"
+    );
+    assert!(said_line(&out, "Repair it with: mosaic index"), "{out}");
+    let o = erase(&home, "index", "yes\n");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(0), "{out}");
+    assert!(said_line(&out, "erased: index"), "{out}");
+    assert!(!kept(&home, "indexmark"), "{out}");
+
+    let (_t, home) = filled();
+    interrupt(&home.join(".local/share/mosaic/index.db"));
+    ok(&home, &["index"]);
+    let shown = ok(&home, &["privacy"]);
+    assert!(
+        line(&shown, "index").starts_with("index 1 folder"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn nothing_but_unreadable_databases_is_not_asked_about() {
+    let (_t, home) = home();
+    let data = home.join(".local/share/mosaic");
+    fs::create_dir_all(&data).unwrap();
+    let damaged = "not a database, only words ".repeat(99);
+    fs::write(data.join("index.db"), &damaged).unwrap();
+    let o = erase(&home, "index", "yes\n");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(!out.contains("Type yes"), "{out}");
+    for part in [
+        "  index       cannot be read: ",
+        "~/.local/share/mosaic/index.db\n",
+        "Nothing was erased.",
+    ] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    assert_eq!(fs::read_to_string(data.join("index.db")).unwrap(), damaged);
+}
+
+#[test]
+fn kept_exclusions_are_said() {
+    let (_t, home) = filled();
+    let said = "Index exclusions are kept, in ~/.local/share/mosaic/index.db";
+    let shown = ok(&home, &["privacy"]);
+    assert!(!shown.contains("exclusions are kept"), "{shown}");
+    let docs = home.join("docs/private");
+    ok(&home, &["index", "exclude", docs.to_str().unwrap()]);
+    let shown = ok(&home, &["privacy"]);
+    assert!(shown.contains(said), "{shown}");
+    let o = erase(&home, "index", "yes\n");
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    let shown = ok(&home, &["privacy"]);
+    assert_eq!(line(&shown, "index"), "index nothing");
+    assert!(shown.contains(said), "{shown}");
 }

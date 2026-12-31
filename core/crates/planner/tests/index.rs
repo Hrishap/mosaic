@@ -907,6 +907,7 @@ fn stats_counts_without_changing_the_file() {
     assert_eq!(
         got,
         Some(Stats {
+            excluded: 0,
             folders: 1,
             files: 1
         })

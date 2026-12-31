@@ -696,3 +696,39 @@ fn tool_install_prompt() {
     assert!(p.contains("size: 81 MB\n"), "{p}");
     assert!(!p.contains("cannot be undone"), "{p}");
 }
+
+#[test]
+fn switch_and_worktree_refuse_a_folder_holding_the_settings_file() {
+    let f = fixture();
+    let repo = f.root.join("repo");
+    fs::create_dir(&repo).unwrap();
+    let file = f._t.path().join("g4.toml");
+    fs::write(
+        &file,
+        format!("[grants]\nmodify = [{:?}]\ndestructive = [{0:?}]\n", f.root),
+    )
+    .unwrap();
+    let mut g = Grants::load(&file).unwrap();
+    g.protect_absent_ok(repo.join("settings.toml"));
+    let broker = Broker::new(g);
+    for call in [
+        ToolCall::GitSwitch {
+            repo: repo.clone(),
+            path: repo.clone(),
+            branch: "a".into(),
+            commit: "b".repeat(40),
+            from_branch: "c".into(),
+            from_commit: "d".repeat(40),
+        },
+        ToolCall::WorktreeRemove {
+            repo: repo.clone(),
+            path: repo.clone(),
+        },
+    ] {
+        let r = broker.plan(vec![call]);
+        assert!(
+            matches!(r, Err(PlanError::Denied(0, Denied::Protected(_)))),
+            "{r:?}"
+        );
+    }
+}

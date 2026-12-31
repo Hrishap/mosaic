@@ -281,6 +281,7 @@ pub fn run(
         scope.dir(),
         &plan,
         flags,
+        offline,
         &mut approved,
         &mut failure,
     );
@@ -404,13 +405,15 @@ fn tool_install(dir: &Path, tool: &str, version: &str) -> ToolCall {
 
 /// Every check that can fail comes before the first prompt, and runs nothing.
 /// `approved` is set once something was done after a yes, and `failure` when a
-/// step or an install fails.
+/// step or an install fails. `offline` is what the plan was printed with.
+#[allow(clippy::too_many_arguments)] // two are results, the rest what `run` was given
 fn run_steps(
     db: &Path,
     grants: &Path,
     dir: &Path,
     plan: &SetupPlan,
     flags: &[(&str, &Path)],
+    offline: bool,
     approved: &mut bool,
     failure: &mut Option<Failure>,
 ) -> Outcome {
@@ -469,20 +472,23 @@ fn run_steps(
     let (mut tools, lookups) = install::split(plan, &needs, mise.tools());
     // Loaded before any plan, so that offline is said in setup's own words. The
     // broker refuses these calls too.
-    let Some(g) = load_grants(grants, db)? else {
+    let Some(mut g) = load_grants(grants, db)? else {
         return Ok(false);
     };
+    // Turned off since the plan said "blocked", it still blocks this run.
+    g.set_offline(offline || g.offline());
     if g.offline() {
         let mut names: Vec<String> = lookups.iter().map(|l| l.name.clone()).collect();
         let network = steps.iter().enumerate().filter(|(_, s)| s.network);
         names.extend(network.map(|(i, s)| format!("step {} ({})", i + 1, s.argv.join(" "))));
         if !names.is_empty() {
-            return Err(format!(
-                "offline is on, and these need the network: {}; nothing was run. \
-                 Turn it off with: mosaic privacy offline off",
-                names.join(", ")
-            )
-            .into());
+            complain!(
+                "mosaic: offline is on, and these need the network: {}; nothing was run. \
+                 Turn it off with: {}",
+                escape(names.join(", ").as_bytes()),
+                with_flags("mosaic privacy offline off".into(), flags)
+            );
+            return Ok(false);
         }
     }
     let looked_up = !lookups.is_empty();
@@ -840,7 +846,8 @@ fn render(
         Some(tools) => install::split(plan, &needs_of, tools),
         None => Default::default(),
     };
-    let pending = runs && !lookups.is_empty();
+    // Offline, nothing is looked up, so the copies there are have the last word.
+    let pending = runs && !lookups.is_empty() && !offline;
     let ours = if pending { Vec::new() } else { ours };
     for (tool, need) in plan.tools.iter().zip(needs_of) {
         let Need {

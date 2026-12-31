@@ -186,6 +186,18 @@ fn overview(db: &Path, settings: &Path, flags: &[(&str, &Path)]) -> Outcome {
     ] {
         let (kept, path) = look(what, db, home.as_deref(), alone);
         whole &= row(what.name(), &kept, &path, home.as_deref());
+        if what == What::Index {
+            let interrupted = index::IndexError::Interrupted.to_string();
+            if matches!(&kept, Err(why) if *why == interrupted) {
+                let repair = with_flags("Repair it with: mosaic index".into(), flags);
+                say!("{repair}");
+            }
+            // Erasing keeps them, so they are said even with nothing else there.
+            if index::stats(&path).is_ok_and(|s| s.is_some_and(|s| s.excluded > 0)) {
+                let at = place(&path, home.as_deref());
+                say!("              Index exclusions are kept, in {at}");
+            }
+        }
     }
     say!(
         "{}",
@@ -222,6 +234,11 @@ fn erase(db: &Path, what: What) -> Outcome {
         one => vec![one],
     };
     let alone = matches!(history(db), Ok(None));
+    if parts.contains(&What::Index) {
+        // Opening it for writing rolls back a killed run's journal, which a
+        // read-only look cannot. What else is wrong with it, `look` says.
+        let _ = index_cmd::existing(db);
+    }
     let looked: Vec<(What, Kept, PathBuf)> = parts
         .iter()
         .map(|&part| {
@@ -250,6 +267,20 @@ fn erase(db: &Path, what: What) -> Outcome {
         for part in rows {
             not_erased(part, &why);
         }
+        return Ok(false);
+    }
+    // What cannot be counted is not deleted, so there may be nothing to ask.
+    let stuck = |part: &What, kept: &Kept| {
+        matches!(part, What::Index | What::History | What::Snapshots) && kept.is_err()
+    };
+    if looked
+        .iter()
+        .all(|(part, kept, _)| matches!(kept, Ok(None)) || stuck(part, kept))
+    {
+        for (part, kept, path) in looked.iter().filter(|(p, k, _)| stuck(p, k)) {
+            row(part.name(), kept, path, home.as_deref());
+        }
+        say!("Nothing was erased.");
         return Ok(false);
     }
     say!("Erase {}?", what.name());
@@ -283,7 +314,11 @@ fn erase(db: &Path, what: What) -> Outcome {
             _ => erase_part(part, db, &ledger, home.as_deref()),
         };
         match result {
-            Ok(()) => say!("erased: {}", part.name()),
+            Ok(None) => say!("erased: {}", part.name()),
+            Ok(Some(but)) => {
+                whole = false;
+                say!("erased: {}, {}", part.name(), escape(but.as_bytes()));
+            }
             Err(why) => {
                 whole = false;
                 not_erased(part, &why);
@@ -297,13 +332,14 @@ fn not_erased(part: What, why: &str) {
     say!("not erased: {}: {}", part.name(), escape(why.as_bytes()));
 }
 
-/// `ledger`: `Ok(None)` if there is none, and then none is made.
+/// `ledger`: `Ok(None)` if there is none, and then none is made. `Ok(Some)`:
+/// the part is gone, but this went wrong.
 fn erase_part(
     part: What,
     db: &Path,
     ledger: &Result<Option<Ledger>, String>,
     home: Option<&Path>,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     let said = |e: &dyn std::fmt::Display| e.to_string();
     let mise = || home.map(Mise::new).ok_or("HOME is not set".to_string());
     match part {
@@ -315,8 +351,9 @@ fn erase_part(
                 Ok(None) => Ok(()),
                 Err(why) => Err(why.clone()),
             };
-            marked
-                .map_err(|e| format!("they are gone, but the history could not be marked: {e}"))?;
+            return Ok(marked
+                .err()
+                .map(|e| format!("but the history could not be marked: {e}")));
         }
         What::Caches => mise()?.erase_caches()?,
         What::Index => {
@@ -337,7 +374,7 @@ fn erase_part(
         }
         What::All => unreachable!("split into its parts"),
     }
-    Ok(())
+    Ok(None)
 }
 
 /// What one part holds, and where it is. `alone`: no history is shown.
@@ -380,12 +417,17 @@ struct Part {
 /// `Ok(None)`: nothing is kept.
 type Kept = Result<Option<Part>, String>;
 
-/// Prints the line of one part; `false` if it could not be read.
-fn row(name: &str, kept: &Kept, path: &Path, home: Option<&Path>) -> bool {
-    let place = match home.and_then(|h| path.strip_prefix(h).ok()) {
+/// `path` for display, from `~` if it is in the home folder.
+fn place(path: &Path, home: Option<&Path>) -> String {
+    match home.and_then(|h| path.strip_prefix(h).ok()) {
         Some(rest) => format!("~/{}", show(rest)),
         None => show(path),
-    };
+    }
+}
+
+/// Prints the line of one part; `false` if it could not be read.
+fn row(name: &str, kept: &Kept, path: &Path, home: Option<&Path>) -> bool {
+    let place = place(path, home);
     match kept {
         Ok(None) => say!("  {name:<12}nothing"),
         Ok(Some(p)) => {

@@ -356,11 +356,14 @@ needs no admin rights. The system's copy is not touched.
 `privacy` alone shows both switches, what the model can be given, and what is
 kept, where and how large. It contacts no model, opens no project file and does
 not refresh the index. A part it cannot read says so and the exit code is 1.
+An index left by a killed run is one: `mosaic index` repairs it, and so does
+`privacy erase index`. Index exclusions you have set are said to be kept.
 
 The switches are saved in `settings.toml` beside the grants file
 (`~/.config/mosaic/settings.toml`; `--grants` moves both). With no file, AI is on
-and offline is off. No tool call may touch the file. A switch is read when a
-command starts, so it does not stop one that is running. If the file cannot be
+and offline is off. No tool call may touch the file, and a Git
+switch or worktree change in a folder that holds it is refused. A switch is read
+when a command starts, so it does not stop one that is running. If the file cannot be
 read or holds an unknown key, `ask`, `setup` and the switches stop with an error,
 and other commands treat offline as on.
 
@@ -396,6 +399,8 @@ cannot be undone.
 | `all` | All five |
 
 - The grants file, the switches, your index exclusions and your own files stay.
+- If all it could erase is a database it cannot read, it says so and asks
+  nothing.
 - It refuses while `apply`, `undo` or `setup --run` holds the same ledger. A run
   started with another `--ledger` is not noticed: stop it first.
 - A link inside an erased folder is removed, not followed. A cache, tools or mise

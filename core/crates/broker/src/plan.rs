@@ -81,6 +81,8 @@ pub(crate) fn canonicalise(grants: &Grants, call: &ToolCall) -> Result<ToolCall,
         let c = leaf(p)?;
         match std::fs::symlink_metadata(&c) {
             Ok(m) if m.file_type().is_symlink() => Err(Denied::Symlink(p.clone())),
+            // Git rewrites the tracked files in it, MOSAIC's own included.
+            _ if grants.holds_protected(&c) => Err(Denied::Protected(c)),
             _ => Ok(c),
         }
     };

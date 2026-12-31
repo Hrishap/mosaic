@@ -957,6 +957,28 @@ fn the_start_command_finds_the_installed_tool() {
 }
 
 #[test]
+fn offline_the_start_command_uses_the_copies_there_are() {
+    let f = project(&[
+        ("package.json", r#"{"scripts":{"dev":"x"}}"#),
+        ("go.mod", ""),
+    ]);
+    let bin = installed(&f).join("installs/node/22.1.0/bin");
+    fs::create_dir_all(&bin).unwrap();
+    script(&bin.join("node"), "#!/bin/sh\necho v22.1.0\n");
+    script(&bin.join("npm"), "#!/bin/sh\necho 10.0.0\n");
+    tools::record(&installed(&f), "node", "22.1.0", &[bin]).unwrap();
+    let settings = f.home.join(".config/mosaic/settings.toml");
+    fs::write(settings, "offline = true\n").unwrap();
+    let out = out(&f);
+    assert!(line(&out, "go  ").contains("offline is on"), "{out}");
+    assert!(
+        line(&out, "Start with: PATH=").contains("npm run dev"),
+        "{out}"
+    );
+    assert!(!out.contains("--run prints the full command"), "{out}");
+}
+
+#[test]
 fn a_failed_step_still_says_how_to_remove_the_tool() {
     let f = project(&[("go.mod", ""), ("fail", "")]);
     let (ok, out) = answered(&f, &BOTH);
