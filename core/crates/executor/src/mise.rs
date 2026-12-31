@@ -94,6 +94,17 @@ fn wipe(path: &Path) -> Result<(), String> {
     tools::wipe(path).map_err(at(path))
 }
 
+/// What a link where one of MOSAIC's folders belongs leads to is not erased.
+fn no_link(path: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(path) {
+        Ok(m) if m.is_symlink() => Err(format!(
+            "{} is a link; erase what it leads to yourself",
+            path.display()
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// A failed clean-up is added to what went wrong, never put in its place.
 fn tidied<T>(result: Result<T, String>, clean: Result<(), String>) -> Result<T, String> {
     match (result, clean) {
@@ -230,6 +241,32 @@ impl Mise {
             "mise" if tools::is_version(version) => wipe(&self.folder.with_file_name(version)),
             _ => tools::remove(&self.tools, name, version).map_err(said),
         })
+    }
+
+    /// Removes the tools and every version of mise. The lock file stays.
+    pub fn erase_tools(&self) -> Result<(), String> {
+        let mise = self.folder.parent().expect("has a parent");
+        // Checked before the lock file is made through one.
+        no_link(&self.tools)?;
+        no_link(mise)?;
+        self.alone(|| {
+            wipe(&self.tools)?;
+            for entry in fs::read_dir(mise).map_err(at(mise))? {
+                let entry = entry.map_err(at(mise))?;
+                if entry.file_name() != "lock" {
+                    wipe(&entry.path())?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Removes `~/.cache/mosaic`: setup's downloads and what its steps saved.
+    pub fn erase_caches(&self) -> Result<(), String> {
+        let cache = self.cache.parent().expect("has a parent");
+        no_link(cache)?;
+        no_link(self.folder.parent().expect("has a parent"))?;
+        self.alone(|| wipe(cache))
     }
 
     /// Returns what was downloaded.

@@ -246,6 +246,32 @@ impl Ledger {
         Ok(())
     }
 
+    /// Deletes every entry so that no byte of it is left in the file or beside
+    /// it. Numbers are not reused.
+    pub fn erase(&self) -> Result<()> {
+        self.db
+            .execute_batch("PRAGMA secure_delete = ON; DELETE FROM entries; VACUUM;")?;
+        let busy: bool = self
+            .db
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))?;
+        if busy {
+            return Err(Error::State(
+                "another program is reading the file, so erased text is still beside it".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Marks every tool install that `undo` would still act on as undone.
+    pub fn tools_erased(&self) -> Result<()> {
+        self.db.execute(
+            "UPDATE entries SET undone=1 WHERE tool='tool.install' AND undone=0
+             AND (status='done' AND can_undo=1 OR status='interrupted')",
+            [],
+        )?;
+        Ok(())
+    }
+
     pub fn list(&self) -> Result<Vec<Entry>> {
         self.query(&format!("SELECT {COLS} FROM entries ORDER BY id"), [])
     }

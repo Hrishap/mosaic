@@ -4,7 +4,7 @@ mod fake;
 #[path = "../../executor/tests/common/mod.rs"]
 mod mise_fake;
 
-use common::{answering, fake as model, says, unanswered};
+use common::{answering, fake as model, refusing_without_mise, says, unanswered};
 use fake::fake_mise;
 use mise_fake::script;
 use mosaic_contracts::{GroupId, ToolCall};
@@ -870,4 +870,285 @@ fn showing_reads_what_is_still_in_the_side_file() {
     drop(l);
     let closed = ok(&home, &args);
     assert!(line(&closed, "history").contains("1 action, "), "{closed}");
+}
+
+/// Each part with the word that only its files hold.
+const MARKED: [(&str, &str); 5] = [
+    ("history", "histmark"),
+    ("snapshots", "snapmark"),
+    ("index", "indexmark"),
+    ("caches", "cachemark"),
+    ("tools", "toolmark"),
+];
+
+/// Whether a name or a byte below MOSAIC's folders holds `word`.
+fn kept(home: &Path, word: &str) -> bool {
+    [".local/share/mosaic", ".cache/mosaic"]
+        .iter()
+        .map(|d| home.join(d))
+        .filter(|d| d.is_dir())
+        .flat_map(|d| listing(&d))
+        .any(|(path, held)| {
+            path.to_string_lossy().contains(word) || String::from_utf8_lossy(&held).contains(word)
+        })
+}
+
+/// `granted`, with every part filled.
+fn filled() -> (TempDir, PathBuf) {
+    let (t, home) = granted();
+    let docs = home.join("docs");
+    fs::write(docs.join("rent.txt"), "indexmark is due\n").unwrap();
+    let o = yes(&home, &["index", "add", docs.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    let data = home.join(".local/share/mosaic");
+    let ledger = Ledger::open(&data.join("ledger.db")).unwrap();
+    let call = ToolCall::FilesMove {
+        from: "/a/histmark".into(),
+        to: "/b".into(),
+    };
+    record(&ledger, &call, true);
+    let snapshot = Snapshot {
+        version: 1,
+        project: "/p".into(),
+        worktrees: Vec::new(),
+    };
+    let store = Store::open(&data.join("ledger.db")).unwrap();
+    store.save("snapmark", 10, &snapshot).unwrap();
+    let cache = home.join(".cache/mosaic/setup");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("cachemark"), "cachemark").unwrap();
+    let bin = tools_dir(&home).join("installs/go/1.27.5/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join("go"), "toolmark").unwrap();
+    tools::record(&tools_dir(&home), "go", "1.27.5", &[bin]).unwrap();
+    for (_, word) in MARKED {
+        assert!(kept(&home, word), "{word} was never there");
+    }
+    (t, home)
+}
+
+fn record(ledger: &Ledger, call: &ToolCall, finished: bool) {
+    let id = ledger.begin(GroupId::new(1), call).unwrap();
+    if finished {
+        let outcome = mosaic_ledger::Outcome {
+            status: mosaic_ledger::Status::Done,
+            before: serde_json::Value::Null,
+            after: serde_json::Value::Null,
+            can_undo: true,
+            why_not: None,
+        };
+        ledger.finish(id, outcome).unwrap();
+    }
+}
+
+/// `privacy erase <what>` on a terminal, typing `answer`.
+fn erase(home: &Path, what: &str, answer: &str) -> Output {
+    let args = ["privacy", "erase", what].map(OsStr::new);
+    answering(home, &args, PATH.as_ref(), &[answer])
+}
+
+fn said_line(out: &str, line: &str) -> bool {
+    out.lines().any(|l| l == line)
+}
+
+#[test]
+fn each_part_goes_and_the_others_stay() {
+    for (part, word) in MARKED {
+        let (_t, home) = filled();
+        let o = erase(&home, part, "yes\n");
+        let out = text(&o);
+        assert_eq!(o.status.code(), Some(0), "{part}: {out}");
+        assert!(said_line(&out, &format!("erased: {part}")), "{out}");
+        for (other, held) in MARKED {
+            assert_eq!(kept(&home, held), held != word, "{part}, {other}: {out}");
+        }
+        let shown = ok(&home, &["privacy"]);
+        for (other, _) in MARKED {
+            let gone = line(&shown, other) == format!("{other} nothing");
+            assert_eq!(gone, other == part, "{part}, {other}: {shown}");
+        }
+    }
+}
+
+#[test]
+fn all_erases_everything_but_what_protects_you() {
+    let (_t, home) = filled();
+    let secret = home.join("docs/secret");
+    ok(&home, &["index", "exclude", secret.to_str().unwrap()]);
+    ok(&home, &["privacy", "ai", "off"]);
+    ok(&home, &["privacy", "offline", "on"]);
+    let conf = listing(&home.join(".config/mosaic"));
+    let project = listing(&home.join("project"));
+    let docs = listing(&home.join("docs"));
+
+    let o = erase(&home, "all", "yes\n");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(0), "{out}");
+    for part in [
+        "Projects that use them",
+        "logins that steps saved there go",
+        "They can no longer be restored",
+        "your files and exclusions stay",
+        "stop any mosaic started with another --ledger.",
+        "This cannot be undone. Your own files, folder permissions, switches and index \
+         exclusions stay.",
+    ] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    for (part, word) in MARKED {
+        assert!(said_line(&out, &format!("erased: {part}")), "{out}");
+        assert!(!kept(&home, word), "{word}: {out}");
+    }
+    assert_eq!(listing(&home.join(".config/mosaic")), conf);
+    assert_eq!(listing(&home.join("project")), project);
+    assert_eq!(listing(&home.join("docs")), docs);
+    let listed = ok(&home, &["index"]);
+    assert!(listed.contains("excluded: "), "{listed}");
+}
+
+#[test]
+fn anything_but_yes_erases_nothing() {
+    let (_t, home) = filled();
+    for answer in ["y\n", "YES\n", " yes\n", "\n", "no\n"] {
+        let o = erase(&home, "all", answer);
+        let out = text(&o);
+        assert_eq!(o.status.code(), Some(1), "{answer:?}: {out}");
+        assert!(out.contains("Nothing was erased."), "{out}");
+        for (_, word) in MARKED {
+            assert!(kept(&home, word), "{answer:?}, {word}");
+        }
+    }
+}
+
+#[test]
+fn a_pipe_cannot_erase() {
+    let (_t, home) = filled();
+    let o = run(&home, &["privacy", "erase", "all"]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    assert!(text(&o).contains("needs a terminal"), "{}", text(&o));
+    for (_, word) in MARKED {
+        assert!(kept(&home, word), "{word}");
+    }
+}
+
+#[test]
+fn nothing_to_erase_asks_nothing() {
+    let (_t, home) = home();
+    for what in ["index", "history", "snapshots", "caches", "tools", "all"] {
+        // No stub mise, which would be something to erase.
+        let args = ["privacy", "erase", what].map(OsStr::new);
+        let o = refusing_without_mise(&home, &args, PATH.as_ref());
+        let out = text(&o);
+        assert_eq!(o.status.code(), Some(0), "{what}: {out}");
+        assert_eq!(out, "Nothing to erase.\n", "{what}");
+    }
+    assert_eq!(listing(&home), []);
+}
+
+#[test]
+fn a_running_mosaic_stops_an_erase() {
+    let (_t, home) = filled();
+    let held = fs::File::open(home.join(".local/share/mosaic")).unwrap();
+    held.lock().unwrap();
+    for what in ["index", "history", "snapshots", "caches", "tools", "all"] {
+        let o = erase(&home, what, "yes\n");
+        let out = text(&o);
+        assert_eq!(o.status.code(), Some(1), "{what}: {out}");
+        assert!(out.contains("another mosaic"), "{out}");
+        assert!(!out.contains("Type yes"), "{out}");
+    }
+    for (_, word) in MARKED {
+        assert!(kept(&home, word), "{word}");
+    }
+}
+
+fn install() -> ToolCall {
+    ToolCall::ToolInstall {
+        dir: "/p".into(),
+        tool: "go".into(),
+        version: "1.27.5".into(),
+    }
+}
+
+#[test]
+fn the_prompt_says_how_many_actions_can_still_be_undone() {
+    let (_t, home) = home();
+    let data = home.join(".local/share/mosaic");
+    fs::create_dir_all(&data).unwrap();
+    let ledger = Ledger::open(&data.join("ledger.db")).unwrap();
+    let call = ToolCall::FilesMove {
+        from: "/a".into(),
+        to: "/b".into(),
+    };
+    record(&ledger, &call, true);
+    // Left unfinished: a move cannot be undone then, an install can.
+    record(&ledger, &call, false);
+    record(&ledger, &install(), false);
+    drop(ledger);
+    let o = erase(&home, "history", "no\n");
+    let out = text(&o);
+    assert!(out.contains("3 actions, 2 can be undone"), "{out}");
+    assert!(out.contains("never can be again"), "{out}");
+    // Only what is there is listed.
+    assert!(!out.contains("snapshots"), "{out}");
+}
+
+#[test]
+fn undo_after_erased_tools_says_already_undone() {
+    let (_t, home) = filled();
+    let data = home.join(".local/share/mosaic");
+    let ledger = Ledger::open(&data.join("ledger.db")).unwrap();
+    record(&ledger, &install(), true);
+    record(&ledger, &install(), false);
+    drop(ledger);
+    let o = erase(&home, "tools", "yes\n");
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    for id in ["AH-0002", "AH-0003"] {
+        let o = run(&home, &["undo", id]);
+        assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+        assert!(text(&o).contains("already undone"), "{id}: {}", text(&o));
+    }
+}
+
+/// Puts a link to a folder with one file where the caches belong.
+fn linked_cache(home: &Path) -> PathBuf {
+    let elsewhere = home.join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    fs::write(elsewhere.join("mine"), "mine").unwrap();
+    fs::create_dir_all(home.join(".cache")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, home.join(".cache/mosaic")).unwrap();
+    elsewhere
+}
+
+#[test]
+fn a_linked_cache_is_not_followed() {
+    let (_t, home) = home();
+    let elsewhere = linked_cache(&home);
+    let o = erase(&home, "caches", "yes\n");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    let why = format!(
+        "not erased: caches: {} is a link; erase what it leads to yourself",
+        home.join(".cache/mosaic").display()
+    );
+    assert!(said_line(&out, &why), "{out}");
+    assert!(!said_line(&out, "erased: caches"), "{out}");
+    assert_eq!(fs::read_to_string(elsewhere.join("mine")).unwrap(), "mine");
+}
+
+#[test]
+fn all_goes_on_after_a_failure() {
+    let (_t, home) = filled();
+    fs::remove_dir_all(home.join(".cache/mosaic")).unwrap();
+    linked_cache(&home);
+    let o = erase(&home, "all", "yes\n");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(out.contains("\nnot erased: caches: "), "{out}");
+    for (part, word) in MARKED {
+        if part != "caches" {
+            assert!(said_line(&out, &format!("erased: {part}")), "{out}");
+            assert!(!kept(&home, word), "{word}: {out}");
+        }
+    }
 }

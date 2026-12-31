@@ -89,6 +89,22 @@ impl Store {
         Ok(SnapId(self.db.last_insert_rowid() as u64))
     }
 
+    /// Deletes every snapshot so that no byte of it is left in the file or
+    /// beside it. Numbers are not reused.
+    pub fn erase(&self) -> Result<(), Error> {
+        self.db
+            .execute_batch("PRAGMA secure_delete = ON; DELETE FROM snapshots; VACUUM;")?;
+        let busy: bool = self
+            .db
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))?;
+        if busy {
+            return Err(Error::Refused(
+                "another program is reading the file, so erased text is still beside it".into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// Oldest first.
     pub fn list(&self) -> Result<Vec<Stored>, Error> {
         self.query("SELECT id, name, time, data FROM snapshots ORDER BY id", [])

@@ -28,6 +28,10 @@ pub enum IndexCmd {
 
 const NOTHING: &str = "no folder is indexed";
 
+/// What erasing the index takes, as `index delete` and `privacy erase` say it.
+pub(crate) const GOES: &str =
+    "The indexed text and the folder list are erased; your files and exclusions stay.";
+
 /// The index beside `db`, or `None` without making one.
 pub(crate) fn existing(db: &Path) -> Result<Option<Index>, Box<dyn Error>> {
     let path = path_beside(db);
@@ -175,9 +179,8 @@ fn delete(db: &Path) -> Outcome {
         return Ok(true);
     };
     at_terminal()?;
-    let prompt = "Delete the index? The indexed text and the folder list are erased; your files \
-                  and exclusions stay.\nThis cannot be undone.\n";
-    if !Terminal.approve(prompt) {
+    let prompt = format!("Delete the index? {GOES}\nThis cannot be undone.\n");
+    if !Terminal.approve(&prompt) {
         say!("Nothing was deleted.");
         return Ok(false);
     }

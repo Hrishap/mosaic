@@ -1,10 +1,14 @@
 //! `mosaic privacy`: what the model may be given, what is kept, and the
 //! switches for AI and offline.
 
-use crate::{escape_lines, show, under_home, with_flags, Outcome};
-use mosaic_broker::escape;
+use crate::{
+    at_terminal, escape_lines, index as index_cmd, open_ledger, show, under_home, with_flags,
+    Outcome, Terminal, BUSY,
+};
 use mosaic_broker::settings::{path_beside, Settings, SettingsError};
-use mosaic_executor::{mise, tools};
+use mosaic_broker::{escape, Approver};
+use mosaic_executor::mise::{self, Mise};
+use mosaic_executor::tools;
 use mosaic_ledger::{Ledger, Status};
 use mosaic_planner::index;
 use mosaic_workspace::Store;
@@ -18,6 +22,57 @@ pub enum PrivacyCmd {
     Ai { state: Switch },
     /// Turn offline on or off
     Offline { state: Switch },
+    /// Erase what is kept, after you type "yes"
+    Erase { what: What },
+}
+
+#[derive(Clone, Copy, PartialEq, clap::ValueEnum)]
+pub enum What {
+    Index,
+    History,
+    Snapshots,
+    Caches,
+    Tools,
+    All,
+}
+
+/// The order in which `all` erases.
+const PARTS: [What; 5] = [
+    What::Tools,
+    What::Caches,
+    What::Index,
+    What::Snapshots,
+    What::History,
+];
+
+impl What {
+    fn name(self) -> &'static str {
+        match self {
+            What::Index => "index",
+            What::History => "history",
+            What::Snapshots => "snapshots",
+            What::Caches => "caches",
+            What::Tools => "tools",
+            What::All => "all",
+        }
+    }
+
+    /// What the prompt says stops working.
+    fn goes(self) -> &'static str {
+        match self {
+            What::Index => index_cmd::GOES,
+            What::History => {
+                "Every recorded action goes. Those that can still be undone never can be again."
+            }
+            What::Snapshots => "They can no longer be restored; your projects are not touched.",
+            What::Caches => "The next setup downloads again; logins that steps saved there go.",
+            What::Tools => {
+                "Tools MOSAIC installed, and mise, go. Projects that use them, such as a Python \
+                 .venv, stop working until setup runs again."
+            }
+            What::All => "",
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, clap::ValueEnum)]
@@ -50,14 +105,18 @@ pub fn run(
     flags: &[(&str, &Path)],
 ) -> Outcome {
     let file = path_beside(grants);
-    let Some(command) = command else {
-        return overview(db, &file, flags);
+    let command = match command {
+        None => return overview(db, &file, flags),
+        // Whatever the switches say, and even if they cannot be read.
+        Some(PrivacyCmd::Erase { what }) => return erase(db, what),
+        Some(command) => command,
     };
     // Loaded before any change, so a file that cannot be read is never overwritten.
     let mut settings = Settings::load(&file)?;
     let (name, verb, value, state) = match command {
         PrivacyCmd::Ai { state } => ("AI", "ai", &mut settings.ai, state),
         PrivacyCmd::Offline { state } => ("Offline", "offline", &mut settings.offline, state),
+        PrivacyCmd::Erase { .. } => unreachable!("handled above"),
     };
     let was = Switch::of(*value);
     if was == state {
@@ -116,27 +175,17 @@ fn overview(db: &Path, settings: &Path, flags: &[(&str, &Path)]) -> Outcome {
 
     let home = under_home("");
     say!("Kept on this computer, not encrypted");
-    let history = history(db);
     // With no history to show it, the file is shown with the snapshots.
-    let alone = matches!(history, Ok(None));
-    whole &= row("history", history, db, home.as_deref());
-    let snapshots = snapshots(db, alone);
-    whole &= row("snapshots", snapshots, db, home.as_deref());
-    let index = index::path_beside(db);
-    whole &= row("index", indexed(&index), &index, home.as_deref());
-    match &home {
-        Some(h) => {
-            let cache = h.join(".cache/mosaic");
-            whole &= row("caches", caches(&cache), &cache, Some(h));
-            let tools = mosaic_executor::mise::Mise::new(h).tools().to_path_buf();
-            whole &= row("tools", installed(&tools), &tools, Some(h));
-        }
-        None => {
-            whole = false;
-            for name in ["caches", "tools"] {
-                say!("  {name:<12}cannot be read: HOME is not set");
-            }
-        }
+    let alone = matches!(history(db), Ok(None));
+    for what in [
+        What::History,
+        What::Snapshots,
+        What::Index,
+        What::Caches,
+        What::Tools,
+    ] {
+        let (kept, path) = look(what, db, home.as_deref(), alone);
+        whole &= row(what.name(), kept, &path, home.as_deref());
     }
     say!(
         "{}",
@@ -148,6 +197,140 @@ fn overview(db: &Path, settings: &Path, flags: &[(&str, &Path)]) -> Outcome {
         "makes outside the sandbox, where a version manager's stand-in could go online by itself."
     );
     Ok(whole)
+}
+
+/// Asks once, then erases what `what` names.
+fn erase(db: &Path, what: What) -> Outcome {
+    at_terminal()?;
+    // Held to the end, so that the counts stay true and nothing runs meanwhile.
+    let store = match db.try_exists()? {
+        true => Some(open_ledger(db)?),
+        false => None,
+    };
+    if store.as_ref().is_some_and(|s| s.lock.is_none()) {
+        return Err(BUSY.into());
+    }
+    let home = under_home("");
+    let parts = match what {
+        What::All => PARTS.to_vec(),
+        one => vec![one],
+    };
+    let alone = matches!(history(db), Ok(None));
+    let looked: Vec<(What, Kept, PathBuf)> = parts
+        .iter()
+        .map(|&part| {
+            let (kept, path) = look(part, db, home.as_deref(), alone);
+            (part, kept, path)
+        })
+        .collect();
+    // What cannot be read is not nothing.
+    if looked.iter().all(|(_, kept, _)| matches!(kept, Ok(None))) {
+        say!("Nothing to erase.");
+        return Ok(true);
+    }
+    say!("Erase {}?", what.name());
+    for (part, kept, path) in looked {
+        if matches!(kept, Ok(None)) {
+            continue;
+        }
+        row(part.name(), kept, &path, home.as_deref());
+        say!("      {}", part.goes());
+    }
+    let mut prompt = String::new();
+    if parts
+        .iter()
+        .any(|p| matches!(p, What::Caches | What::Tools))
+    {
+        prompt.push_str("First stop any mosaic started with another --ledger.\n");
+    }
+    prompt.push_str(
+        "This cannot be undone. Your own files, folder permissions, switches and index \
+         exclusions stay.\n",
+    );
+    if !Terminal.approve(&prompt) {
+        say!("Nothing was erased.");
+        return Ok(false);
+    }
+    let ledger = store.as_ref().map(|s| &s.ledger);
+    let mut whole = true;
+    for part in parts {
+        match erase_part(part, db, ledger, home.as_deref()) {
+            Ok(()) => say!("erased: {}", part.name()),
+            Err(why) => {
+                whole = false;
+                say!("not erased: {}: {}", part.name(), escape(why.as_bytes()));
+            }
+        }
+    }
+    Ok(whole)
+}
+
+/// `ledger`: `None` if there is none, and then none is made.
+fn erase_part(
+    part: What,
+    db: &Path,
+    ledger: Option<&Ledger>,
+    home: Option<&Path>,
+) -> Result<(), String> {
+    let said = |e: &dyn std::fmt::Display| e.to_string();
+    let mise = || home.map(Mise::new).ok_or("HOME is not set".to_string());
+    match part {
+        What::Tools => {
+            mise()?.erase_tools()?;
+            if let Some(l) = ledger {
+                l.tools_erased().map_err(|e| {
+                    format!("they are gone, but the history could not be marked: {e}")
+                })?;
+            }
+        }
+        What::Caches => mise()?.erase_caches()?,
+        What::Index => {
+            if let Some(mut index) = index_cmd::existing(db).map_err(|e| said(&e))? {
+                index.delete().map_err(|e| said(&e))?;
+            }
+        }
+        What::Snapshots => {
+            if ledger.is_some() {
+                let store = Store::open(db).map_err(|e| said(&e))?;
+                store.erase().map_err(|e| said(&e))?;
+            }
+        }
+        What::History => {
+            if let Some(l) = ledger {
+                l.erase().map_err(|e| said(&e))?;
+            }
+        }
+        What::All => unreachable!("split into its parts"),
+    }
+    Ok(())
+}
+
+/// What one part holds, and where it is. `alone`: no history is shown.
+fn look(what: What, db: &Path, home: Option<&Path>, alone: bool) -> (Kept, PathBuf) {
+    let no_home = || (Err("HOME is not set".to_string()), PathBuf::new());
+    match what {
+        What::History => (history(db), db.into()),
+        What::Snapshots => (snapshots(db, alone), db.into()),
+        What::Index => {
+            let index = index::path_beside(db);
+            (indexed(&index), index)
+        }
+        What::Caches => match home {
+            Some(h) => {
+                let cache = h.join(".cache/mosaic");
+                (caches(&cache), cache)
+            }
+            None => no_home(),
+        },
+        What::Tools => match home {
+            Some(h) => {
+                let tools = Mise::new(h).tools().to_path_buf();
+                (installed(&tools), tools)
+            }
+            None => no_home(),
+        },
+        What::All => unreachable!("split into its parts"),
+    }
 }
 
 /// What one kept part holds.
@@ -176,10 +359,11 @@ fn row(name: &str, kept: Kept, path: &Path, home: Option<&Path>) -> bool {
             say!("  {name:<12}{:<34} {size:<8} {place}", p.what);
         }
         Err(why) => {
-            say!(
-                "  {name:<12}cannot be read: {}    {place}",
-                escape(why.as_bytes())
-            );
+            let at = match place.is_empty() {
+                true => place,
+                false => format!("    {place}"),
+            };
+            say!("  {name:<12}cannot be read: {}{at}", escape(why.as_bytes()));
             return false;
         }
     }
@@ -206,7 +390,12 @@ fn history(db: &Path) -> Kept {
     }
     let undoable = entries
         .iter()
-        .filter(|e| e.status == Status::Done && !e.undone && e.can_undo)
+        .filter(|e| {
+            let done = e.status == Status::Done && e.can_undo;
+            // Removing a half-installed tool is undoing it.
+            let cut_short = e.status == Status::Interrupted && e.tool == "tool.install";
+            !e.undone && (done || cut_short)
+        })
         .count();
     Ok(Some(Part {
         what: format!(

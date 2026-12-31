@@ -185,3 +185,90 @@ fn only_a_file_and_its_own_sidecars_lose_rights() {
     mosaic_contracts::owner_only(&dir.path().join("l.db")).unwrap();
     assert_eq!((mode("l.db"), mode("other")), (0o600, 0o644));
 }
+
+/// The bytes of the database and every sidecar.
+fn bytes_of(db: &std::path::Path) -> String {
+    let mut all = String::new();
+    for suffix in ["", "-wal", "-shm", "-journal"] {
+        let mut name = db.as_os_str().to_owned();
+        name.push(suffix);
+        all += &String::from_utf8_lossy(&std::fs::read(name).unwrap_or_default());
+    }
+    all
+}
+
+#[test]
+fn erased_text_is_not_left_in_the_file() {
+    let (dir, l) = open();
+    let db = dir.path().join("l.db");
+    let other = rusqlite::Connection::open(&db).unwrap();
+    other
+        .execute_batch("CREATE TABLE other (v TEXT); INSERT INTO other VALUES ('kept_marker');")
+        .unwrap();
+    for _ in 0..200 {
+        l.begin(GroupId::new(1), &mv("/erased_marker", "/b"))
+            .unwrap();
+    }
+    assert!(bytes_of(&db).contains("erased_marker"));
+    l.erase().unwrap();
+    assert!(l.list().unwrap().is_empty());
+    assert!(!bytes_of(&db).contains("erased_marker"));
+    let kept: String = other
+        .query_row("SELECT v FROM other", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(kept, "kept_marker");
+}
+
+#[test]
+fn numbers_are_not_reused() {
+    let (dir, l) = open();
+    l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    l.erase().unwrap();
+    drop(l);
+    let l = Ledger::open(&dir.path().join("l.db")).unwrap();
+    let id = l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    assert_eq!(id, EntryId::new(2));
+}
+
+#[test]
+fn an_erase_that_cannot_empty_the_side_file_says_so() {
+    let (dir, l) = open();
+    l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    let reader = rusqlite::Connection::open(dir.path().join("l.db")).unwrap();
+    reader
+        .execute_batch("BEGIN; SELECT count(*) FROM entries;")
+        .unwrap();
+    assert!(l.erase().is_err());
+}
+
+#[test]
+fn erased_tools_leave_nothing_to_undo() {
+    let (_d, l) = open();
+    let install = ToolCall::ToolInstall {
+        dir: "/p".into(),
+        tool: "go".into(),
+        version: "1".into(),
+    };
+    let finished = l.begin(GroupId::new(1), &install).unwrap();
+    l.finish(finished, done()).unwrap();
+    let cut_short = l.begin(GroupId::new(1), &install).unwrap();
+    let failed = l.begin(GroupId::new(1), &install).unwrap();
+    let outcome = Outcome {
+        status: Status::Failed,
+        can_undo: false,
+        ..done()
+    };
+    l.finish(failed, outcome).unwrap();
+    let moved = l.begin(GroupId::new(1), &mv("/a", "/b")).unwrap();
+    l.finish(moved, done()).unwrap();
+    l.recover_interrupted().unwrap();
+    l.tools_erased().unwrap();
+    let undone: Vec<_> = l
+        .list()
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.undone)
+        .map(|e| e.id)
+        .collect();
+    assert_eq!(undone, [finished, cut_short]);
+}

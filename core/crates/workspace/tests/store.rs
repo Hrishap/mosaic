@@ -82,3 +82,37 @@ fn the_file_is_readable_only_by_its_owner() {
     drop(Store::open(&db).unwrap());
     assert_eq!(mode(), 0o600);
 }
+
+#[test]
+fn erased_text_is_not_left_in_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("db");
+    let ledger = mosaic_ledger::Ledger::open(&db).unwrap();
+    let call = mosaic_contracts::ToolCall::FilesMove {
+        from: "/kept_marker".into(),
+        to: "/b".into(),
+    };
+    ledger
+        .begin(mosaic_contracts::GroupId::new(1), &call)
+        .unwrap();
+    let store = Store::open(&db).unwrap();
+    store.save("erased_marker", 10, &snap()).unwrap();
+    store.erase().unwrap();
+    assert!(store.list().unwrap().is_empty());
+    let mut bytes = Vec::new();
+    for name in ["db", "db-wal", "db-shm", "db-journal"] {
+        bytes.extend(std::fs::read(dir.path().join(name)).unwrap_or_default());
+    }
+    assert!(!String::from_utf8_lossy(&bytes).contains("erased_marker"));
+    assert_eq!(ledger.list().unwrap().len(), 1);
+}
+
+#[test]
+fn numbers_are_not_reused() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("db")).unwrap();
+    store.save("one", 10, &snap()).unwrap();
+    store.erase().unwrap();
+    let id = store.save("two", 11, &snap()).unwrap();
+    assert_eq!(id.to_string(), "S-0002");
+}
