@@ -3,7 +3,7 @@
 //! flipped to `interrupted` and never retried.
 
 use mosaic_contracts::{Class, GroupId, ToolCall};
-use rusqlite::{params, Connection, Row};
+use rusqlite::{params, Connection, OpenFlags, Row};
 use serde_json::Value;
 use std::fmt;
 use std::path::Path;
@@ -22,6 +22,8 @@ pub enum Error {
     State(String),
     #[error("cannot keep {0:?} private: {1}")]
     Private(std::path::PathBuf, std::io::Error),
+    #[error("cannot read {0:?}: {1}")]
+    Read(std::path::PathBuf, std::io::Error),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -187,6 +189,19 @@ impl Ledger {
              );",
         )?;
         Ok(Self { db })
+    }
+
+    /// Every entry, changing nothing: the file is opened read-only, and one
+    /// without the table holds none.
+    pub fn read(path: &Path) -> Result<Vec<Entry>> {
+        let uri = mosaic_contracts::read_uri(path).map_err(|e| Error::Read(path.into(), e))?;
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
+        let db = Connection::open_with_flags(uri, flags)?;
+        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        if !db.table_exists(None, "entries")? {
+            return Ok(Vec::new());
+        }
+        Self { db }.list()
     }
 
     /// Record the intent (committed before returning) ahead of running `call`.

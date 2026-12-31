@@ -117,8 +117,10 @@ fn overview(db: &Path, settings: &Path, flags: &[(&str, &Path)]) -> Outcome {
     let home = under_home("");
     say!("Kept on this computer, not encrypted");
     let history = history(db);
+    // With no history to show it, the file is shown with the snapshots.
+    let alone = matches!(history, Ok(None));
     whole &= row("history", history, db, home.as_deref());
-    let snapshots = snapshots(db);
+    let snapshots = snapshots(db, alone);
     whole &= row("snapshots", snapshots, db, home.as_deref());
     let index = index::path_beside(db);
     whole &= row("index", indexed(&index), &index, home.as_deref());
@@ -197,10 +199,8 @@ fn history(db: &Path) -> Kept {
     if !there(db)? {
         return Ok(None);
     }
-    // Not `open_ledger`: showing takes no lock and recovers nothing.
-    let entries = Ledger::open(db)
-        .and_then(|l| l.list())
-        .map_err(|e| e.to_string())?;
+    // Read-only, as showing changes nothing: no lock, nothing recovered.
+    let entries = Ledger::read(db).map_err(|e| e.to_string())?;
     if entries.is_empty() {
         return Ok(None);
     }
@@ -218,17 +218,16 @@ fn history(db: &Path) -> Kept {
     }))
 }
 
-fn snapshots(db: &Path) -> Kept {
+/// `alone`: nothing else in the file is shown.
+fn snapshots(db: &Path, alone: bool) -> Kept {
     if !there(db)? {
         return Ok(None);
     }
-    let all = Store::open(db)
-        .and_then(|s| s.list())
-        .map_err(|e| e.to_string())?;
+    let all = Store::read(db).map_err(|e| e.to_string())?;
     Ok((!all.is_empty()).then(|| Part {
         what: all.len().to_string(),
-        size: None,
-        place: Some("(in the same file)"),
+        size: alone.then(|| database_size(db)),
+        place: (!alone).then_some("(in the same file)"),
     }))
 }
 
@@ -249,7 +248,20 @@ fn folder_size(path: &Path) -> u64 {
     mise::size(path)
 }
 
+/// An error if the folder is there and cannot be listed. A link is not
+/// followed: its size is shown as unknown.
+fn listable(path: &Path) -> Result<(), String> {
+    if fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink()) {
+        return Ok(());
+    }
+    match fs::read_dir(path) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
 fn caches(cache: &Path) -> Kept {
+    listable(cache)?;
     let size = folder_size(cache);
     Ok((size > 0).then(|| Part {
         what: "setup downloads, logins".into(),
@@ -260,11 +272,15 @@ fn caches(cache: &Path) -> Kept {
 
 /// The installed tools, and mise, which installed them.
 fn installed(tools: &Path) -> Kept {
+    let mise = tools.with_file_name("mise");
+    listable(tools)?;
+    listable(&mise)?;
     let names: Vec<String> = tools::all_installed(tools)
+        .map_err(|e| e.to_string())?
         .into_iter()
         .map(|(name, version)| format!("{name} {version}"))
         .collect();
-    let size = folder_size(tools).saturating_add(folder_size(&tools.with_file_name("mise")));
+    let size = folder_size(tools).saturating_add(folder_size(&mise));
     Ok((size > 0 || !names.is_empty()).then(|| Part {
         what: if names.is_empty() {
             "no whole tool, only mise or parts".into()

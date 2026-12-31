@@ -7,10 +7,13 @@ mod mise_fake;
 use common::{answering, fake as model, says, unanswered};
 use fake::fake_mise;
 use mise_fake::script;
+use mosaic_contracts::{GroupId, ToolCall};
 use mosaic_executor::tools;
+use mosaic_ledger::Ledger;
 use mosaic_workspace::{Snapshot, Store};
 use std::ffi::OsStr;
-use std::fs;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::Ordering;
@@ -749,4 +752,122 @@ fn names_kept_are_escaped() {
     assert_eq!(o.status.code(), Some(1), "{out}");
     assert!(!out.contains('\x1b'), "{out:?}");
     assert!(line(&out, "history").ends_with("~/a\\x1bb.db"), "{out}");
+}
+
+#[test]
+fn showing_does_not_change_the_ledger() {
+    let schema = |ledger: &Path| {
+        let db = fs::read(ledger).unwrap();
+        let text = String::from_utf8_lossy(&db).into_owned();
+        (
+            text.contains("CREATE TABLE entries"),
+            text.contains("CREATE TABLE snapshots"),
+        )
+    };
+    for history in [true, false] {
+        let (_t, home) = home();
+        let data = home.join(".local/share/mosaic");
+        fs::create_dir_all(&data).unwrap();
+        let ledger = data.join("ledger.db");
+        if history {
+            let l = Ledger::open(&ledger).unwrap();
+            let call = ToolCall::FilesMove {
+                from: "/a".into(),
+                to: "/b".into(),
+            };
+            l.begin(GroupId::new(1), &call).unwrap();
+        } else {
+            let snapshot = Snapshot {
+                version: 1,
+                project: "/p".into(),
+                worktrees: Vec::new(),
+            };
+            let store = Store::open(&ledger).unwrap();
+            store.save("one", 10, &snapshot).unwrap();
+        }
+        // Showing does not take the rights of others off it either.
+        fs::set_permissions(&ledger, Permissions::from_mode(0o644)).unwrap();
+        let before = listing(&home);
+        let out = ok(&home, &["privacy"]);
+        assert!(listing(&home) == before, "{out}");
+        assert_eq!(schema(&ledger), (history, !history));
+        let mode = fs::metadata(&ledger).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o644);
+        if history {
+            assert!(line(&out, "history").starts_with("history 1 action, "));
+            assert_eq!(line(&out, "snapshots"), "snapshots nothing");
+        } else {
+            assert_eq!(line(&out, "history"), "history nothing");
+            let row = line(&out, "snapshots");
+            assert!(row.starts_with("snapshots 1 "), "{out}");
+            assert!(row.ends_with("KB ~/.local/share/mosaic/ledger.db"), "{out}");
+        }
+    }
+}
+
+#[test]
+fn a_folder_that_cannot_be_read_says_so() {
+    let data = ".local/share/mosaic";
+    for (locked, name) in [
+        (format!("{data}/tools"), "tools"),
+        (format!("{data}/tools/done"), "tools"),
+        (format!("{data}/mise"), "tools"),
+        (".cache/mosaic".into(), "caches"),
+    ] {
+        let (_t, home) = home();
+        let folder = home.join(&locked);
+        fs::create_dir_all(&folder).unwrap();
+        fs::set_permissions(&folder, Permissions::from_mode(0o000)).unwrap();
+        let o = run(&home, &["privacy"]);
+        fs::set_permissions(&folder, Permissions::from_mode(0o700)).unwrap();
+        let out = text(&o);
+        assert_eq!(o.status.code(), Some(1), "{locked}: {out}");
+        let cannot = format!("{name} cannot be read: ");
+        assert!(line(&out, name).starts_with(&cannot), "{locked}: {out}");
+    }
+    // A file where the folder belongs.
+    let (_t, home) = home();
+    fs::create_dir(home.join(".cache")).unwrap();
+    fs::write(home.join(".cache/mosaic"), "a").unwrap();
+    let o = run(&home, &["privacy"]);
+    assert_eq!(o.status.code(), Some(1), "{}", text(&o));
+    let row = line(&text(&o), "caches");
+    assert!(row.starts_with("caches cannot be read: "), "{row}");
+}
+
+#[test]
+fn a_broken_settings_file_still_shows_the_rest() {
+    let (_t, home) = home();
+    let conf = home.join(".config/mosaic");
+    fs::create_dir_all(&conf).unwrap();
+    fs::write(conf.join("settings.toml"), "ofline = true\n").unwrap();
+    let o = run(&home, &["privacy"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    for part in ["settings.toml", "ofline", "What the model can be given\n"] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    assert!(!out.contains("AI: "), "{out}");
+    for name in PARTS {
+        assert_eq!(line(&out, name), format!("{name} nothing"), "{out}");
+    }
+}
+
+#[test]
+fn showing_reads_what_is_still_in_the_side_file() {
+    let (_t, home) = home();
+    // Characters that mean something in a URI.
+    let ledger = home.join("a b?c#d%41.db");
+    let l = Ledger::open(&ledger).unwrap();
+    let call = ToolCall::FilesMove {
+        from: "/a".into(),
+        to: "/b".into(),
+    };
+    l.begin(GroupId::new(1), &call).unwrap();
+    let args = ["--ledger", ledger.to_str().unwrap(), "privacy"];
+    let held = ok(&home, &args);
+    assert!(line(&held, "history").contains("1 action, "), "{held}");
+    drop(l);
+    let closed = ok(&home, &args);
+    assert!(line(&closed, "history").contains("1 action, "), "{closed}");
 }

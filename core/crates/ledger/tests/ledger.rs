@@ -162,3 +162,26 @@ fn the_file_is_readable_only_by_its_owner() {
         assert_eq!(mode(name), 0o600, "{name}");
     }
 }
+
+#[test]
+fn only_a_file_and_its_own_sidecars_lose_rights() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    let dir = tempfile::tempdir().unwrap();
+    let mode = |name: &str| {
+        let meta = std::fs::metadata(dir.path().join(name)).unwrap();
+        meta.permissions().mode() & 0o777
+    };
+    let set = |name: &str, mode: u32| {
+        let p = std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(dir.path().join(name), p).unwrap();
+    };
+    std::fs::create_dir(dir.path().join("folder")).unwrap();
+    set("folder", 0o755);
+    mosaic_contracts::owner_only(&dir.path().join("folder")).unwrap();
+    assert_eq!(mode("folder"), 0o755);
+    std::fs::write(dir.path().join("other"), "x").unwrap();
+    set("other", 0o644);
+    symlink("other", dir.path().join("l.db-wal")).unwrap();
+    mosaic_contracts::owner_only(&dir.path().join("l.db")).unwrap();
+    assert_eq!((mode("l.db"), mode("other")), (0o600, 0o644));
+}

@@ -1,7 +1,7 @@
 //! The `snapshots` table, kept in the ledger database file.
 
 use crate::{Error, Snapshot, VERSION};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OpenFlags};
 use serde_json::Value;
 use std::fmt;
 use std::path::Path;
@@ -66,6 +66,19 @@ impl Store {
              );",
         )?;
         Ok(Store { db })
+    }
+
+    /// Every snapshot, changing nothing: the file is opened read-only, and one
+    /// without the table holds none.
+    pub fn read(db: &Path) -> Result<Vec<Stored>, Error> {
+        let uri = mosaic_contracts::read_uri(db).map_err(|e| Error::Io(db.into(), e))?;
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
+        let db = Connection::open_with_flags(uri, flags)?;
+        db.busy_timeout(Duration::from_secs(5))?;
+        if !db.table_exists(None, "snapshots")? {
+            return Ok(Vec::new());
+        }
+        Store { db }.list()
     }
 
     pub fn save(&self, name: &str, time: i64, s: &Snapshot) -> Result<SnapId, Error> {

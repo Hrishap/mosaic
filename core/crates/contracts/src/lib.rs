@@ -22,7 +22,8 @@ pub use read::{parse_read, read_tool, ReadCall, READ_TOOLS};
 pub use report::{parse_report, report_tool, Kind, Report, REPORT_TOOLS};
 
 /// Makes the database `db`, before SQLite would, readable by its owner only,
-/// and takes the rights of group and others off it and its sidecars.
+/// and takes the rights of group and others off it and its sidecars. Anything
+/// but a regular file is left alone, as is a sidecar that is a link.
 pub fn owner_only(db: &Path) -> io::Result<()> {
     // A database that is there is never opened here: closing that handle would
     // drop the locks SQLite holds on it in this process.
@@ -32,10 +33,14 @@ pub fn owner_only(db: &Path) -> io::Result<()> {
     }
     // SQLite puts the sidecars beside the file a linked database points to.
     let db = db.canonicalize()?;
+    if !fs::metadata(&db)?.is_file() {
+        return Ok(());
+    }
     for suffix in ["", "-wal", "-shm", "-journal"] {
         let mut name = OsString::from(&db);
         name.push(suffix);
-        let mode = match fs::metadata(&name) {
+        let mode = match fs::symlink_metadata(&name) {
+            Ok(meta) if meta.is_symlink() => continue,
             Ok(meta) => meta.permissions().mode(),
             Err(e) if e.kind() == ErrorKind::NotFound => continue,
             Err(e) => return Err(e),
@@ -49,6 +54,31 @@ pub fn owner_only(db: &Path) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// What to open, read-only and as a URI, to read the database `db` and leave
+/// nothing behind: SQLite makes the sidecars of a WAL database even to read it.
+// shortcut: with no sidecar it is read as immutable, so a write that starts in
+// the middle of the read can show as an error or an old count; show again.
+pub fn read_uri(db: &Path) -> io::Result<String> {
+    let db = db.canonicalize()?;
+    let mut uri = String::from("file:");
+    for &b in db.as_os_str().as_bytes() {
+        if b.is_ascii_alphanumeric() || b"/._-".contains(&b) {
+            uri.push(char::from(b));
+        } else {
+            uri.push_str(&format!("%{b:02x}"));
+        }
+    }
+    let beside = |suffix| {
+        let mut name = OsString::from(&db);
+        name.push(suffix);
+        Path::new(&name).try_exists()
+    };
+    if !beside("-wal")? && !beside("-journal")? {
+        uri.push_str("?immutable=1");
+    }
+    Ok(uri)
 }
 
 /// The download limit for one tool, as the prompt says it and mise enforces it.

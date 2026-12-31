@@ -191,18 +191,24 @@ pub fn installed_in(tools: &Path, name: &str) -> Vec<String> {
 }
 
 /// Every tool recorded as installed: names and versions, sorted.
-pub fn all_installed(tools: &Path) -> Vec<(String, String)> {
-    let records = fs::read_dir(tools.join("done")).into_iter().flatten();
-    let mut all: Vec<(String, String)> = records
-        .filter_map(|r| {
-            let file = r.ok()?.file_name().into_string().ok()?;
-            let (name, version) = file.split_once('@')?;
-            check(name, version).ok()?;
-            Some((name.to_string(), version.to_string()))
-        })
-        .collect();
+pub fn all_installed(tools: &Path) -> io::Result<Vec<(String, String)>> {
+    let records = match fs::read_dir(tools.join("done")) {
+        Ok(records) => records,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    let mut all = Vec::new();
+    for record in records {
+        let file = record?.file_name().into_string().ok();
+        let Some((name, version)) = file.as_deref().and_then(|f| f.split_once('@')) else {
+            continue;
+        };
+        if check(name, version).is_ok() {
+            all.push((name.to_string(), version.to_string()));
+        }
+    }
     all.sort();
-    all
+    Ok(all)
 }
 
 /// The recorded program folders; empty if not installed.
