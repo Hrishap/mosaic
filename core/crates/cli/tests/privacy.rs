@@ -981,10 +981,15 @@ fn all_erases_everything_but_what_protects_you() {
     let conf = listing(&home.join(".config/mosaic"));
     let project = listing(&home.join("project"));
     let docs = listing(&home.join("docs"));
+    let shown = ok(&home, &["privacy"]);
 
     let o = erase(&home, "all", "yes\n");
     let out = text(&o);
     assert_eq!(o.status.code(), Some(0), "{out}");
+    // The prompt counts and measures what `privacy` showed.
+    for part in ["history", "index"] {
+        assert_eq!(line(&out, part), line(&shown, part), "{out}");
+    }
     for part in [
         "Projects that use them",
         "logins that steps saved there go",

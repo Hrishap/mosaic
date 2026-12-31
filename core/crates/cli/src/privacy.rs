@@ -67,8 +67,8 @@ impl What {
             What::Snapshots => "They can no longer be restored; your projects are not touched.",
             What::Caches => "The next setup downloads again; logins that steps saved there go.",
             What::Tools => {
-                "Tools MOSAIC installed, and mise, go. Projects that use them, such as a Python \
-                 .venv, stop working until setup runs again."
+                "The tools MOSAIC installed, and mise, are removed. Projects that use them, such \
+                 as a Python .venv, stop working until setup runs again."
             }
             What::All => "",
         }
@@ -520,7 +520,8 @@ fn installed(tools: &Path) -> Kept {
 fn database_size(db: &Path) -> u64 {
     // SQLite puts the sidecars beside the file a linked database points to.
     let db = fs::canonicalize(db).unwrap_or_else(|_| PathBuf::from(db));
-    ["", "-wal", "-shm", "-journal"]
+    // Not -shm: it holds nothing kept, and is there only while the file is open.
+    ["", "-wal", "-journal"]
         .iter()
         .map(|suffix| {
             let mut name = db.clone().into_os_string();
