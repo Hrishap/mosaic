@@ -37,7 +37,13 @@ fn flat(line: &str) -> String {
 
 /// A known cause, or else for a step the model's guess. `dirs` is where a
 /// package manager is looked for.
-pub(crate) fn explain(failure: &Failure, model: &mut dyn Model, scope: &Scope, dirs: &[PathBuf]) {
+/// `model` is None with AI off.
+pub(crate) fn explain(
+    failure: &Failure,
+    model: Option<&mut dyn Model>,
+    scope: &Scope,
+    dirs: &[PathBuf],
+) {
     let shown = |text: &str| escape(text.as_bytes());
     let output = plain(&failure.output);
     if let Some(cause) = known(&output, failure.network, &failure.status) {
@@ -58,6 +64,10 @@ pub(crate) fn explain(failure: &Failure, model: &mut dyn Model, scope: &Scope, d
         return;
     }
     let Some(argv) = &failure.argv else {
+        return;
+    };
+    let Some(model) = model else {
+        say!("No known cause was found, and AI is off.");
         return;
     };
     say!("Asking the local model why this step failed");

@@ -7,12 +7,13 @@ use crate::install::{self, Need};
 use crate::{
     ask, at_terminal, load_grants, open_ledger, under_home, with_flags, Outcome, Terminal, BUSY,
 };
+use mosaic_broker::settings::{self, Settings};
 use mosaic_broker::{escape, Approver, Broker, Declined};
 use mosaic_contracts::{Kind, Report, ToolCall, MISE_VERSION};
 use mosaic_executor::mise::Mise;
 use mosaic_executor::tools::{fits, request, want, Choice, Want};
 use mosaic_executor::{sandbox, ExecError, Executor, StepEnv};
-use mosaic_model::Ollama;
+use mosaic_model::{Model, Ollama};
 use mosaic_planner::findings::{scan, Findings, BUILT};
 use mosaic_planner::setup::{alias, detect, is_key, known, plain_version, SetupPlan, Step};
 use mosaic_planner::{Limits, Stop};
@@ -240,20 +241,24 @@ pub fn run(
     run: bool,
     flags: &[(&str, &Path)],
 ) -> Outcome {
+    let ai = Settings::load(&settings::path_beside(grants))?.ai;
     let Some((_, scope, _)) = ask::scoped(db, grants, dir)? else {
         return Ok(false);
     };
     let plan = detect(&scope);
-    let mut model = Ollama::new(server, model)?;
+    // None with AI off.
+    let mut model = ai.then(|| Ollama::new(server, model)).transpose()?;
     let limits = Limits {
         rounds: 12,
         time: Duration::from_secs(300),
         ..Limits::default()
     };
-    let found = scan(&mut model, &scope, &limits, &mut |line| say!("{line}"));
+    let found = model
+        .as_mut()
+        .map(|model| scan(model, &scope, &limits, &mut |line| say!("{line}")));
     // Without a usable HOME, `run_steps` refuses.
     let home = under_home("").and_then(|home| fs::canonicalize(home).ok());
-    for line in render(&plan, &found, scope.dir(), run, home.as_deref()) {
+    for line in render(&plan, found.as_ref(), scope.dir(), run, home.as_deref()) {
         // Much of this is from the project's files.
         say!("{}", escape(line.as_bytes()));
     }
@@ -276,7 +281,8 @@ pub fn run(
     }
     // Here the ledger is no longer locked, however long the model takes.
     if let Some(failure) = failure {
-        explain(&failure, &mut model, &scope, &search_path(scope.dir()));
+        let model = model.as_mut().map(|model| model as &mut dyn Model);
+        explain(&failure, model, &scope, &search_path(scope.dir()));
     }
     outcome
 }
@@ -787,7 +793,7 @@ fn sandbox_path(all: &[PathBuf], home: &Path) -> Vec<PathBuf> {
 /// `home` is None without a usable HOME.
 fn render(
     plan: &SetupPlan,
-    found: &Findings,
+    found: Option<&Findings>,
     dir: &Path,
     run: bool,
     sandbox_home: Option<&Path>,
@@ -914,7 +920,9 @@ fn render(
         };
         for_you.push(format!("  Start with: {argv}  ({}){later}", start.source));
     }
-    suggested(plan, found, dir, &all, &mut needs, &mut for_you);
+    if let Some(found) = found {
+        suggested(plan, found, dir, &all, &mut needs, &mut for_you);
+    }
     let mut unknown = Vec::new();
     if plan.tools.is_empty() && plan.steps.is_empty() && plan.settings.is_empty() {
         let here = match plan.nested {
@@ -926,7 +934,8 @@ fn render(
         ));
     }
     unknown.extend(plan.undetermined.iter().cloned());
-    unknown.extend(not_checked(found));
+    let ai_off = || vec!["AI is off: README, Dockerfile and code were not checked".into()];
+    unknown.extend(found.map_or_else(ai_off, not_checked));
     let unknown = unknown.iter().map(|note| format!("  {note}")).collect();
 
     let mut lines = Vec::new();
