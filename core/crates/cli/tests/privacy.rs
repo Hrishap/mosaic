@@ -1,6 +1,13 @@
 mod common;
+#[path = "common/fake_mise.rs"]
+mod fake;
+#[path = "../../executor/tests/common/mod.rs"]
+mod mise_fake;
 
-use common::{answering, unanswered};
+use common::{answering, fake as model, says, unanswered};
+use fake::fake_mise;
+use mise_fake::script;
+use mosaic_executor::tools;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -262,7 +269,16 @@ fn ask_with_ai_off_reads_nothing() {
     let index = home.join(".local/share/mosaic/index.db");
     let before = fs::read(&index).unwrap();
     ok(&home, &["privacy", "ai", "off"]);
-    let ask = ["ask", "what is here?", "--server", &server];
+    let project = home.join("project");
+    let project = project.to_str().unwrap();
+    let ask = [
+        "ask",
+        "what is here?",
+        "--dir",
+        project,
+        "--server",
+        &server,
+    ];
     let refused = |o: Output| {
         assert_eq!(o.status.code(), Some(1), "{}", text(&o));
         assert_eq!(text(&o), AI_OFF);
@@ -349,4 +365,208 @@ fn a_broken_settings_file_stops_ask_and_setup() {
         assert!(o.stdout.is_empty(), "{}", text(&o));
     }
     assert_eq!(count.load(Ordering::SeqCst), 0);
+}
+
+/// `granted`, with a project whose `go` must be installed and whose `npm` steps
+/// are there to be started: `npm` notes each start in the project's `went`, and
+/// the fake mise notes each call. Returns the PATH that has `node` and `npm`.
+fn needs_network() -> (TempDir, PathBuf, String) {
+    let (t, home) = granted();
+    let project = home.join("project");
+    fs::write(project.join("package.json"), "{}").unwrap();
+    fs::write(project.join("go.mod"), "module x\n").unwrap();
+    let bin = home.join(".cargo/bin");
+    fs::create_dir_all(&bin).unwrap();
+    script(&bin.join("node"), "#!/bin/sh\necho v22.1.0\n");
+    let npm = "#!/bin/sh\n[ \"$1\" = --version ] && echo 10.0.0 && exit\necho \"$@\" >> went\n";
+    script(&bin.join("npm"), npm);
+    fake_mise(&home);
+    let path = bin.to_str().unwrap().to_string();
+    (t, home, path)
+}
+
+fn tools_dir(home: &Path) -> PathBuf {
+    home.join(".local/share/mosaic/tools")
+}
+
+#[test]
+fn offline_starts_nothing_that_needs_the_network() {
+    let (_t, home, path) = needs_network();
+    let (server, _) = unanswered();
+    let (project, docs) = (home.join("project"), home.join("docs"));
+    let rules = home.join("rules.json");
+    fs::write(&rules, r#"{"rules":[{"ext":["txt"],"to":"Text"}]}"#).unwrap();
+    ok(&home, &["privacy", "offline", "on"]);
+    let nothing_started = |args: &[&str], o: &Output| {
+        assert!(!project.join("went").exists(), "{args:?}: {}", text(o));
+        assert!(
+            !tools_dir(&home).join("asked").exists(),
+            "{args:?}: {}",
+            text(o)
+        );
+    };
+    let [project, docs, rules] = [&project, &docs, &rules].map(|p| p.to_str().unwrap());
+    for (mut args, terminal, code) in commands(project, docs, rules, &server) {
+        // `setup --run` recorded nothing, so the apply is the first entry.
+        if args[0] == "undo" {
+            args[1] = "AH-0001";
+        }
+        let o = match terminal {
+            true => {
+                let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+                answering(&home, &args, path.as_ref(), &["yes\n"])
+            }
+            false => run(&home, &args),
+        };
+        assert_eq!(o.status.code(), Some(code), "{args:?}: {}", text(&o));
+        nothing_started(&args, &o);
+    }
+
+    // Without the table's history, so that no ledger is there before.
+    let ledger = home.join(".local/share/mosaic/ledger.db");
+    fs::remove_file(&ledger).unwrap();
+    let args = ["setup", project, "--run", "--server", &server];
+    let os: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+    let o = answering(&home, &os, path.as_ref(), &["yes\n"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    for part in [
+        "mosaic: offline is on, and these need the network: go, step ",
+        "(npm ",
+        "(go mod download); nothing was run. Turn it off with: mosaic privacy offline off\n",
+        "Nothing was changed.",
+    ] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    assert!(!out.contains("Type yes"), "{out}");
+    assert!(!out.contains("To look up"), "{out}");
+    assert!(!ledger.exists());
+    nothing_started(&args, &o);
+}
+
+#[test]
+fn the_plan_marks_what_offline_blocks() {
+    let (_t, home, path) = needs_network();
+    let project = home.join("project");
+    let plan = |args: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_mosaic"))
+            .arg("setup")
+            .arg(&project)
+            .args(["--server", "127.0.0.1:1"])
+            .args(args)
+            .env("HOME", &home)
+            .env("PATH", &path)
+            .output()
+            .unwrap();
+        text(&o)
+    };
+    let online = plan(&[]);
+    assert!(online.contains("missing; --run installs it"), "{online}");
+    assert!(!online.contains("offline"), "{online}");
+    ok(&home, &["privacy", "offline", "on"]);
+    let out = plan(&[]);
+    for part in [
+        "missing; not installed: offline is on",
+        "  Install go\n",
+        "needs network, blocked: offline is on",
+    ] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    assert!(!out.contains("--run installs it"), "{out}");
+    assert!(!out.contains("network, cannot be undone"), "{out}");
+}
+
+#[test]
+fn a_project_without_network_steps_runs_offline() {
+    let (_t, home) = granted();
+    let project = home.join("project");
+    fs::write(project.join("Makefile"), "all:\n\ttouch went\n").unwrap();
+    ok(&home, &["privacy", "offline", "on"]);
+    let o = yes(&home, &["setup", project.to_str().unwrap(), "--run"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    assert!(project.join("went").exists(), "{}", text(&o));
+}
+
+#[test]
+fn mosaics_copy_is_used_offline() {
+    let (_t, home) = granted();
+    let project = home.join("project");
+    fs::write(project.join(".tool-versions"), "go 1.27.5\n").unwrap();
+    fs::write(project.join("Makefile"), "all:\n\tgo used\n").unwrap();
+    let bin = tools_dir(&home).join("installs/go/1.27.5/bin");
+    fs::create_dir_all(&bin).unwrap();
+    script(&bin.join("go"), "#!/bin/sh\necho \"$@\" >> went\n");
+    tools::record(&tools_dir(&home), "go", "1.27.5", &[bin]).unwrap();
+    ok(&home, &["privacy", "offline", "on"]);
+    let o = yes(&home, &["setup", project.to_str().unwrap(), "--run"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    assert!(!text(&o).contains("To look up"), "{}", text(&o));
+    assert_eq!(fs::read_to_string(project.join("went")).unwrap(), "used\n");
+    assert!(!tools_dir(&home).join("asked").exists());
+}
+
+#[test]
+fn undo_of_an_install_works_offline() {
+    let (_t, home) = granted();
+    let project = home.join("project");
+    fs::remove_file(project.join("Makefile")).unwrap();
+    fs::write(project.join("go.mod"), "module x\n").unwrap();
+    fake_mise(&home);
+    let empty = home.join("bin");
+    fs::create_dir(&empty).unwrap();
+    let args = [
+        "setup".as_ref(),
+        project.as_os_str(),
+        "--run".as_ref(),
+        "--server".as_ref(),
+        "127.0.0.1:1".as_ref(),
+    ];
+    let o = answering(&home, &args, empty.as_os_str(), &["yes\n", "yes\n"]);
+    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+    let copy = tools_dir(&home).join("installs/go/1.27.5");
+    assert!(copy.exists(), "{}", text(&o));
+    ok(&home, &["privacy", "offline", "on"]);
+    ok(&home, &["undo", "AH-0001"]);
+    assert!(!copy.exists());
+}
+
+#[test]
+fn ask_works_offline() {
+    let (_t, home) = granted();
+    let (server, _requests) = model(vec![says("rent is due")]);
+    let project = home.join("project");
+    ok(&home, &["privacy", "offline", "on"]);
+    let ask = [
+        "ask",
+        "what is here?",
+        "--dir",
+        project.to_str().unwrap(),
+        "--server",
+        &server,
+    ];
+    let out = ok(&home, &ask);
+    assert!(out.contains("rent is due"), "{out}");
+}
+
+#[test]
+fn a_broken_settings_file_counts_as_offline() {
+    let (_t, home, path) = needs_network();
+    // `setup` stops on a file that is broken when it starts, so the version
+    // check of `node` breaks it, before the grants are loaded to plan the run.
+    let settings = home.join(".config/mosaic/settings.toml");
+    let node = format!(
+        "#!/bin/sh\necho 'ai = maybe' > '{}'\necho v22.1.0\n",
+        settings.display()
+    );
+    script(&home.join(".cargo/bin/node"), &node);
+    let project = home.join("project");
+    let args = ["setup", project.to_str().unwrap(), "--run"];
+    let args: Vec<&OsStr> = args.iter().map(OsStr::new).collect();
+    let out = text(&answering(&home, &args, path.as_ref(), &["yes\n"]));
+    assert!(
+        out.contains("offline is on, and these need the network: go, "),
+        "{out}"
+    );
+    assert!(!out.contains("Type yes"), "{out}");
+    assert!(!tools_dir(&home).join("asked").exists(), "{out}");
 }

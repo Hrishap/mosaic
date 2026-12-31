@@ -241,7 +241,7 @@ pub fn run(
     run: bool,
     flags: &[(&str, &Path)],
 ) -> Outcome {
-    let ai = Settings::load(&settings::path_beside(grants))?.ai;
+    let Settings { ai, offline } = Settings::load(&settings::path_beside(grants))?;
     let Some((_, scope, _)) = ask::scoped(db, grants, dir)? else {
         return Ok(false);
     };
@@ -258,7 +258,15 @@ pub fn run(
         .map(|model| scan(model, &scope, &limits, &mut |line| say!("{line}")));
     // Without a usable HOME, `run_steps` refuses.
     let home = under_home("").and_then(|home| fs::canonicalize(home).ok());
-    for line in render(&plan, found.as_ref(), scope.dir(), run, home.as_deref()) {
+    let lines = render(
+        &plan,
+        found.as_ref(),
+        scope.dir(),
+        run,
+        home.as_deref(),
+        offline,
+    );
+    for line in lines {
         // Much of this is from the project's files.
         say!("{}", escape(line.as_bytes()));
     }
@@ -459,6 +467,24 @@ fn run_steps(
         })
         .collect();
     let (mut tools, lookups) = install::split(plan, &needs, mise.tools());
+    // Loaded before any plan, so that offline is said in setup's own words. The
+    // broker refuses these calls too.
+    let Some(g) = load_grants(grants, db)? else {
+        return Ok(false);
+    };
+    if g.offline() {
+        let mut names: Vec<String> = lookups.iter().map(|l| l.name.clone()).collect();
+        let network = steps.iter().enumerate().filter(|(_, s)| s.network);
+        names.extend(network.map(|(i, s)| format!("step {} ({})", i + 1, s.argv.join(" "))));
+        if !names.is_empty() {
+            return Err(format!(
+                "offline is on, and these need the network: {}; nothing was run. \
+                 Turn it off with: mosaic privacy offline off",
+                names.join(", ")
+            )
+            .into());
+        }
+    }
     let looked_up = !lookups.is_empty();
     let fetch = looked_up && !mise.present();
     if fetch {
@@ -466,9 +492,6 @@ fn run_steps(
     }
     // Planned once before the ledger is made, so a refusal leaves no file. The
     // grants do not depend on the versions, which are not known yet.
-    let Some(g) = load_grants(grants, db)? else {
-        return Ok(false);
-    };
     let fetched = fetch.then(|| tool_install(dir, "mise", MISE_VERSION));
     let unknown = lookups.iter().map(|l| tool_install(dir, &l.name, "0"));
     Broker::new(g).plan(
@@ -797,6 +820,7 @@ fn render(
     dir: &Path,
     run: bool,
     sandbox_home: Option<&Path>,
+    offline: bool,
 ) -> Vec<String> {
     // Only when the steps are about to run does what the sandbox sees count.
     let sandbox = sandbox_home.filter(|_| run);
@@ -876,9 +900,15 @@ fn render(
             if unseen {
                 how.push_str(", not visible in the sandbox");
             }
-            if runs && choice == Some(Choice::Install) {
-                how.push_str("; --run installs it");
-            } else if install {
+            let by_run = runs && choice == Some(Choice::Install);
+            if by_run {
+                how.push_str(match offline {
+                    true => "; not installed: offline is on",
+                    false => "; --run installs it",
+                });
+            }
+            // Offline, what `--run` would install is left to the person.
+            if (by_run && offline) || (!by_run && install) {
                 for_you.push(format!("  Install {name}"));
             }
         }
@@ -890,10 +920,10 @@ fn render(
         .enumerate()
         .map(|(i, step)| {
             let what = format!("{}. {}", i + 1, step.argv.join(" "));
-            let how = if step.network {
-                "network, cannot be undone"
-            } else {
-                "cannot be undone"
+            let how = match (step.network, offline) {
+                (true, true) => "needs network, blocked: offline is on",
+                (true, false) => "network, cannot be undone",
+                (false, _) => "cannot be undone",
             };
             let mut line = row(&what, how, &step.source);
             // The editable install (`-e .`) has not been.

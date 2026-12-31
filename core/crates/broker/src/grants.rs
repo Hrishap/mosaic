@@ -132,7 +132,7 @@ impl Grants {
         self.offline = on;
     }
 
-    pub(crate) fn offline(&self) -> bool {
+    pub fn offline(&self) -> bool {
         self.offline
     }
 
