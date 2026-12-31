@@ -2,8 +2,8 @@
 //! switches for AI and offline.
 
 use crate::{
-    at_terminal, escape_lines, index as index_cmd, open_ledger, show, under_home, with_flags,
-    Outcome, Terminal, BUSY,
+    at_terminal, escape_lines, index as index_cmd, lock_ledger, recover, show, under_home,
+    with_flags, Outcome, Terminal, BUSY,
 };
 use mosaic_broker::settings::{path_beside, Settings, SettingsError};
 use mosaic_broker::{escape, Approver};
@@ -185,7 +185,7 @@ fn overview(db: &Path, settings: &Path, flags: &[(&str, &Path)]) -> Outcome {
         What::Tools,
     ] {
         let (kept, path) = look(what, db, home.as_deref(), alone);
-        whole &= row(what.name(), kept, &path, home.as_deref());
+        whole &= row(what.name(), &kept, &path, home.as_deref());
     }
     say!(
         "{}",
@@ -203,13 +203,19 @@ fn overview(db: &Path, settings: &Path, flags: &[(&str, &Path)]) -> Outcome {
 fn erase(db: &Path, what: What) -> Outcome {
     at_terminal()?;
     // Held to the end, so that the counts stay true and nothing runs meanwhile.
-    let store = match db.try_exists()? {
-        true => Some(open_ledger(db)?),
+    let there = db.try_exists()?;
+    let _lock = match there {
+        true => Some(lock_ledger(db)?.ok_or(BUSY)?),
         false => None,
     };
-    if store.as_ref().is_some_and(|s| s.lock.is_none()) {
-        return Err(BUSY.into());
-    }
+    // A ledger that cannot be opened stops only what needs it.
+    let ledger: Result<Option<Ledger>, String> = match there {
+        true => Ledger::open(db)
+            .map_err(Into::into)
+            .and_then(|l| recover(&l).map(|()| Some(l)))
+            .map_err(|e| e.to_string()),
+        false => Ok(None),
+    };
     let home = under_home("");
     let parts = match what {
         What::All => PARTS.to_vec(),
@@ -225,15 +231,33 @@ fn erase(db: &Path, what: What) -> Outcome {
         .collect();
     // What cannot be read is not nothing.
     if looked.iter().all(|(_, kept, _)| matches!(kept, Ok(None))) {
-        say!("Nothing to erase.");
-        return Ok(true);
+        // No row is left, but the text of an erased one may be.
+        let rows: Vec<What> = parts
+            .iter()
+            .copied()
+            .filter(|p| matches!(p, What::History | What::Snapshots))
+            .collect();
+        let emptied = match &ledger {
+            _ if rows.is_empty() => Ok(()),
+            Ok(Some(l)) => l.checkpoint().map_err(|e| e.to_string()),
+            Ok(None) => Ok(()),
+            Err(why) => Err(why.clone()),
+        };
+        let Err(why) = emptied else {
+            say!("Nothing to erase.");
+            return Ok(true);
+        };
+        for part in rows {
+            not_erased(part, &why);
+        }
+        return Ok(false);
     }
     say!("Erase {}?", what.name());
-    for (part, kept, path) in looked {
+    for (part, kept, path) in &looked {
         if matches!(kept, Ok(None)) {
             continue;
         }
-        row(part.name(), kept, &path, home.as_deref());
+        row(part.name(), kept, path, home.as_deref());
         say!("      {}", part.goes());
     }
     let mut prompt = String::new();
@@ -251,25 +275,33 @@ fn erase(db: &Path, what: What) -> Outcome {
         say!("Nothing was erased.");
         return Ok(false);
     }
-    let ledger = store.as_ref().map(|s| &s.ledger);
     let mut whole = true;
-    for part in parts {
-        match erase_part(part, db, ledger, home.as_deref()) {
+    for (part, kept, _) in looked {
+        let result = match (part, kept) {
+            // What the prompt could not count is not deleted.
+            (What::Index | What::History | What::Snapshots, Err(why)) => Err(why),
+            _ => erase_part(part, db, &ledger, home.as_deref()),
+        };
+        match result {
             Ok(()) => say!("erased: {}", part.name()),
             Err(why) => {
                 whole = false;
-                say!("not erased: {}: {}", part.name(), escape(why.as_bytes()));
+                not_erased(part, &why);
             }
         }
     }
     Ok(whole)
 }
 
-/// `ledger`: `None` if there is none, and then none is made.
+fn not_erased(part: What, why: &str) {
+    say!("not erased: {}: {}", part.name(), escape(why.as_bytes()));
+}
+
+/// `ledger`: `Ok(None)` if there is none, and then none is made.
 fn erase_part(
     part: What,
     db: &Path,
-    ledger: Option<&Ledger>,
+    ledger: &Result<Option<Ledger>, String>,
     home: Option<&Path>,
 ) -> Result<(), String> {
     let said = |e: &dyn std::fmt::Display| e.to_string();
@@ -277,11 +309,14 @@ fn erase_part(
     match part {
         What::Tools => {
             mise()?.erase_tools()?;
-            if let Some(l) = ledger {
-                l.tools_erased().map_err(|e| {
-                    format!("they are gone, but the history could not be marked: {e}")
-                })?;
-            }
+            // Only the `--ledger` given is marked; another is not known of.
+            let marked = match ledger {
+                Ok(Some(l)) => l.tools_erased().map_err(|e| said(&e)),
+                Ok(None) => Ok(()),
+                Err(why) => Err(why.clone()),
+            };
+            marked
+                .map_err(|e| format!("they are gone, but the history could not be marked: {e}"))?;
         }
         What::Caches => mise()?.erase_caches()?,
         What::Index => {
@@ -290,13 +325,13 @@ fn erase_part(
             }
         }
         What::Snapshots => {
-            if ledger.is_some() {
+            if ledger.as_ref().map_err(Clone::clone)?.is_some() {
                 let store = Store::open(db).map_err(|e| said(&e))?;
                 store.erase().map_err(|e| said(&e))?;
             }
         }
         What::History => {
-            if let Some(l) = ledger {
+            if let Some(l) = ledger.as_ref().map_err(Clone::clone)? {
                 l.erase().map_err(|e| said(&e))?;
             }
         }
@@ -346,7 +381,7 @@ struct Part {
 type Kept = Result<Option<Part>, String>;
 
 /// Prints the line of one part; `false` if it could not be read.
-fn row(name: &str, kept: Kept, path: &Path, home: Option<&Path>) -> bool {
+fn row(name: &str, kept: &Kept, path: &Path, home: Option<&Path>) -> bool {
     let place = match home.and_then(|h| path.strip_prefix(h).ok()) {
         Some(rest) => format!("~/{}", show(rest)),
         None => show(path),

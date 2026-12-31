@@ -251,6 +251,11 @@ impl Ledger {
     pub fn erase(&self) -> Result<()> {
         self.db
             .execute_batch("PRAGMA secure_delete = ON; DELETE FROM entries; VACUUM;")?;
+        self.checkpoint()
+    }
+
+    /// Empties the side file, where deleted text stays until then.
+    pub fn checkpoint(&self) -> Result<()> {
         let busy: bool = self
             .db
             .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))?;

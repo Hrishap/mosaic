@@ -13,9 +13,10 @@ use mosaic_ledger::Ledger;
 use mosaic_workspace::{Snapshot, Store};
 use std::ffi::OsStr;
 use std::fs::{self, Permissions};
+use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::sync::atomic::Ordering;
 use tempfile::TempDir;
 
@@ -1150,5 +1151,117 @@ fn all_goes_on_after_a_failure() {
             assert!(said_line(&out, &format!("erased: {part}")), "{out}");
             assert!(!kept(&home, word), "{word}: {out}");
         }
+    }
+}
+
+/// A process of its own on the ledger: `sql`, then it holds a read until dropped.
+struct Sql(std::process::Child);
+
+impl Sql {
+    fn hold(home: &Path, sql: &str) -> Sql {
+        let code = "import sqlite3, sys\n\
+                    c = sqlite3.connect(sys.argv[1], isolation_level=None)\n\
+                    c.executescript(sys.argv[2])\n\
+                    c.execute('BEGIN')\n\
+                    c.execute('SELECT count(*) FROM entries').fetchone()\n\
+                    print(flush=True)\n\
+                    sys.stdin.read()\n";
+        let mut child = Command::new("/usr/bin/python3")
+            .args(["-I", "-c", code])
+            .arg(home.join(".local/share/mosaic/ledger.db"))
+            .arg(sql)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("python3");
+        let mut ready = [0];
+        child
+            .stdout
+            .as_mut()
+            .unwrap()
+            .read_exact(&mut ready)
+            .unwrap();
+        Sql(child)
+    }
+}
+
+impl Drop for Sql {
+    fn drop(&mut self) {
+        drop(self.0.stdin.take());
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn a_damaged_ledger_does_not_stop_the_other_parts() {
+    let (_t, home) = filled();
+    let data = home.join(".local/share/mosaic");
+    for side in ["ledger.db-wal", "ledger.db-shm"] {
+        let _ = fs::remove_file(data.join(side));
+    }
+    let damaged = "not a database, only words ".repeat(99);
+    fs::write(data.join("ledger.db"), &damaged).unwrap();
+
+    let held = fs::File::open(&data).unwrap();
+    held.lock().unwrap();
+    let out = text(&erase(&home, "all", "yes\n"));
+    assert!(out.contains("another mosaic"), "{out}");
+    assert!(!out.contains("erased: "), "{out}");
+    drop(held);
+
+    let o = erase(&home, "all", "yes\n");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    for part in ["caches", "index"] {
+        assert!(said_line(&out, &format!("erased: {part}")), "{out}");
+    }
+    for part in [
+        "\nnot erased: history: ",
+        "\nnot erased: snapshots: ",
+        "\nnot erased: tools: they are gone, but the history could not be marked: ",
+    ] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    for word in ["cachemark", "indexmark", "toolmark"] {
+        assert!(!kept(&home, word), "{word}: {out}");
+    }
+    assert_eq!(fs::read_to_string(data.join("ledger.db")).unwrap(), damaged);
+}
+
+#[test]
+fn what_cannot_be_counted_is_not_erased() {
+    let (_t, home) = filled();
+    drop(Sql::hold(&home, "UPDATE snapshots SET data = 'x';"));
+    let index = home.join(".local/share/mosaic/index.db");
+    let damaged = "not a database, only words ".repeat(99);
+    fs::write(&index, &damaged).unwrap();
+    for part in ["snapshots", "index"] {
+        let o = erase(&home, part, "yes\n");
+        let out = text(&o);
+        assert_eq!(o.status.code(), Some(1), "{out}");
+        assert!(out.contains(&format!("\nnot erased: {part}: ")), "{out}");
+    }
+    assert!(kept(&home, "snapmark"));
+    assert_eq!(fs::read_to_string(&index).unwrap(), damaged);
+}
+
+#[test]
+fn text_left_beside_the_ledger_is_not_called_nothing() {
+    for (part, word) in [("history", "histmark"), ("snapshots", "snapmark")] {
+        let (_t, home) = filled();
+        let reader = Sql::hold(&home, "");
+        for run in ["first", "again"] {
+            let o = erase(&home, part, "yes\n");
+            let out = text(&o);
+            assert_eq!(o.status.code(), Some(1), "{part}, {run}: {out}");
+            assert!(out.contains(&format!("not erased: {part}: ")), "{out}");
+            assert!(out.contains("still beside it"), "{out}");
+            assert!(!out.contains("Nothing to erase"), "{out}");
+        }
+        drop(reader);
+        let o = erase(&home, part, "yes\n");
+        assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+        assert!(text(&o).contains("Nothing to erase."), "{}", text(&o));
+        assert!(!kept(&home, word), "{word}");
     }
 }

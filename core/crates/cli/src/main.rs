@@ -293,25 +293,36 @@ fn open_ledger(db: &Path) -> Result<Store, Box<dyn Error>> {
         fs::create_dir_all(dir)?;
     }
     let ledger = Ledger::open(db)?;
+    let lock = lock_ledger(db)?;
+    if lock.is_some() {
+        recover(&ledger)?;
+    }
+    Ok(Store { ledger, lock })
+}
+
+/// The lock of the ledger at `db`, which must be there; `None` if it is held.
+fn lock_ledger(db: &Path) -> Result<Option<File>, Box<dyn Error>> {
     // Lock the folder, not the database: closing a second handle on the
     // database would drop SQLite's own locks.
     let real = fs::canonicalize(db)?;
     let dir = File::open(real.parent().ok_or("the ledger has no folder")?)?;
-    let lock = match dir.try_lock() {
-        Ok(()) => Some(dir),
-        Err(TryLockError::WouldBlock) => None,
-        Err(TryLockError::Error(e)) => return Err(e.into()),
-    };
-    if lock.is_some() {
-        for e in ledger.recover_interrupted()? {
-            say!(
-                "interrupted: {} {} (not retried; check the files yourself)",
-                e.id,
-                describe(&e.args)
-            );
-        }
+    match dir.try_lock() {
+        Ok(()) => Ok(Some(dir)),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(e)) => Err(e.into()),
     }
-    Ok(Store { ledger, lock })
+}
+
+/// Marks and prints what a crash left unfinished. Only under the lock.
+fn recover(ledger: &Ledger) -> Result<(), Box<dyn Error>> {
+    for e in ledger.recover_interrupted()? {
+        say!(
+            "interrupted: {} {} (not retried; check the files yourself)",
+            e.id,
+            describe(&e.args)
+        );
+    }
+    Ok(())
 }
 
 const BUSY: &str = "another mosaic is using this ledger; try again when it has finished";
