@@ -2,8 +2,11 @@
 //! after `yes`, as with `apply`.
 
 use crate::index::{existing, warn_unsearched};
-use crate::{load_grants, open_ledger, run_approved, under_home, Outcome, BUSY, DEFAULT_LEDGER};
+use crate::{
+    load_grants, open_ledger, run_approved, under_home, with_flags, Outcome, BUSY, DEFAULT_LEDGER,
+};
 use mosaic_broker::grants::Grants;
+use mosaic_broker::settings::{self, Settings};
 use mosaic_broker::{escape, Broker};
 use mosaic_executor::Executor;
 use mosaic_model::Ollama;
@@ -62,6 +65,18 @@ pub(crate) fn scoped(
 }
 
 pub fn run(db: &Path, grants: &Path, a: Ask, flags: &[(&str, &Path)]) -> Outcome {
+    // Before anything else: with AI off nothing is read for the model.
+    if !Settings::load(&settings::path_beside(grants))?.ai {
+        let on = with_flags("mosaic privacy ai on".into(), flags);
+        let search = with_flags("mosaic search".into(), flags);
+        // A flag that cannot be quoted adds a line of its own, said once, last.
+        let (on, note) = on.split_at(on.find('\n').unwrap_or(on.len()));
+        let search = search.lines().next().unwrap_or_default();
+        complain!(
+            "AI is off. Turn it on with: {on}. To find words in indexed folders: {search}{note}"
+        );
+        return Ok(false);
+    }
     let Some((g, scope, hidden)) = scoped(db, grants, &a.dir)? else {
         return Ok(false);
     };

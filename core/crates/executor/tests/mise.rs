@@ -283,3 +283,99 @@ fn source_builds_are_off_and_the_callers_environment_is_left_out() {
     }
     assert!(!env.contains("CARGO_"), "{env}");
 }
+
+/// A HOME with a tool, two versions of mise, a cache, and a folder outside them
+/// that links inside lead to.
+fn kept() -> (tempfile::TempDir, std::path::PathBuf) {
+    let (tmp, home) = home();
+    let data = home.join(".local/share/mosaic");
+    let outside = home.join("outside");
+    for folder in [
+        data.join("tools/installs/go/1/bin"),
+        data.join(format!("mise/{VERSION}/bin")),
+        data.join("mise/2000.1.1"),
+        home.join(".cache/mosaic/setup"),
+        outside.clone(),
+    ] {
+        fs::create_dir_all(folder).unwrap();
+    }
+    fs::write(outside.join("keep"), "keep").unwrap();
+    for dir in [data.join("tools"), home.join(".cache/mosaic")] {
+        std::os::unix::fs::symlink(&outside, dir.join("link")).unwrap();
+    }
+    // As some installers leave them.
+    let locked = data.join("tools/installs/go/1");
+    fs::set_permissions(locked, std::os::unix::fs::PermissionsExt::from_mode(0o500)).unwrap();
+    (tmp, home)
+}
+
+#[test]
+fn erasing_tools_takes_every_mise_and_keeps_the_lock() {
+    let (_tmp, home) = kept();
+    let data = home.join(".local/share/mosaic");
+    Mise::new(&home).erase_tools().unwrap();
+    assert!(!data.join("tools").exists());
+    let left: Vec<_> = fs::read_dir(data.join("mise"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(left, ["lock"]);
+    assert!(home.join("outside/keep").exists());
+    assert!(home.join(".cache/mosaic/setup").exists());
+}
+
+#[test]
+fn erasing_caches_takes_only_the_cache() {
+    let (_tmp, home) = kept();
+    Mise::new(&home).erase_caches().unwrap();
+    assert!(!home.join(".cache/mosaic").exists());
+    assert!(home.join("outside/keep").exists());
+    assert!(home.join(".local/share/mosaic/tools/installs").exists());
+}
+
+#[test]
+fn a_linked_folder_is_not_erased() {
+    for linked in [
+        ".local/share/mosaic/tools",
+        ".local/share/mosaic/mise",
+        ".cache/mosaic",
+    ] {
+        let (_tmp, home) = home();
+        let outside = home.join("outside");
+        fs::create_dir_all(outside.join("v")).unwrap();
+        fs::write(outside.join("lock"), "keep").unwrap();
+        let link = home.join(linked);
+        fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        let mise = Mise::new(&home);
+        let result = match linked {
+            ".cache/mosaic" => mise.erase_caches(),
+            _ => mise.erase_tools(),
+        };
+        let why = result.unwrap_err();
+        let said = format!(
+            "{} is a link; erase what it leads to yourself",
+            link.display()
+        );
+        assert_eq!(why, said);
+        // Not even the lock file is made through a linked mise folder.
+        if linked == ".local/share/mosaic/mise" {
+            mise.erase_caches().unwrap_err();
+        }
+        assert_eq!(fs::read_to_string(outside.join("lock")).unwrap(), "keep");
+        assert!(outside.join("v").exists(), "{linked}");
+    }
+}
+
+#[test]
+fn erasing_waits_for_another_run_of_mise() {
+    let (_tmp, home) = kept();
+    let lock = fs::File::create(home.join(".local/share/mosaic/mise/lock")).unwrap();
+    lock.lock().unwrap();
+    let mise = Mise::new(&home);
+    for result in [mise.erase_tools(), mise.erase_caches()] {
+        assert_eq!(result.unwrap_err(), "another run is using mise");
+    }
+    assert!(home.join(".local/share/mosaic/tools/installs").exists());
+    assert!(home.join(".cache/mosaic/setup").exists());
+}

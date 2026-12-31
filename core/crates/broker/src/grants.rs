@@ -81,6 +81,7 @@ pub struct Grants {
     roots: Roots,
     /// The flag: a missing parent folder is expected and denies nothing else.
     protected: Vec<(PathBuf, bool)>,
+    offline: bool,
 }
 
 impl Grants {
@@ -121,7 +122,18 @@ impl Grants {
         Grants {
             roots: Roots::default(),
             protected: vec![(own, false)],
+            offline: false,
         }
+    }
+
+    /// Offline, [`Broker::plan`](crate::Broker::plan) refuses every call that
+    /// needs the network. What is granted does not change.
+    pub fn set_offline(&mut self, on: bool) {
+        self.offline = on;
+    }
+
+    pub fn offline(&self) -> bool {
+        self.offline
     }
 
     /// Mark a file that can never be a tool target, as source or destination,

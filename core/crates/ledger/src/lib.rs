@@ -3,7 +3,7 @@
 //! flipped to `interrupted` and never retried.
 
 use mosaic_contracts::{Class, GroupId, ToolCall};
-use rusqlite::{params, Connection, Row};
+use rusqlite::{params, Connection, OpenFlags, Row};
 use serde_json::Value;
 use std::fmt;
 use std::path::Path;
@@ -20,6 +20,10 @@ pub enum Error {
     BadId(String),
     #[error("{0}")]
     State(String),
+    #[error("cannot keep {0:?} private: {1}")]
+    Private(std::path::PathBuf, std::io::Error),
+    #[error("cannot read {0:?}: {1}")]
+    Read(std::path::PathBuf, std::io::Error),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -163,6 +167,7 @@ fn entry(row: &Row) -> rusqlite::Result<Entry> {
 impl Ledger {
     /// Open (creating if needed) the ledger database in WAL mode.
     pub fn open(path: &Path) -> Result<Self> {
+        mosaic_contracts::owner_only(path).map_err(|e| Error::Private(path.into(), e))?;
         let db = Connection::open(path)?;
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         // synchronous=FULL so a committed intent row survives a crash.
@@ -184,6 +189,19 @@ impl Ledger {
              );",
         )?;
         Ok(Self { db })
+    }
+
+    /// Every entry, changing nothing: the file is opened read-only, and one
+    /// without the table holds none.
+    pub fn read(path: &Path) -> Result<Vec<Entry>> {
+        let uri = mosaic_contracts::read_uri(path).map_err(|e| Error::Read(path.into(), e))?;
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
+        let db = Connection::open_with_flags(uri, flags)?;
+        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        if !db.table_exists(None, "entries")? {
+            return Ok(Vec::new());
+        }
+        Self { db }.list()
     }
 
     /// Record the intent (committed before returning) ahead of running `call`.
@@ -225,6 +243,37 @@ impl Ledger {
         if n == 0 {
             return Err(Error::State(format!("{id} is not awaiting an outcome")));
         }
+        Ok(())
+    }
+
+    /// Deletes every entry so that no byte of it is left in the file or beside
+    /// it. Numbers are not reused.
+    pub fn erase(&self) -> Result<()> {
+        self.db
+            .execute_batch("PRAGMA secure_delete = ON; DELETE FROM entries; VACUUM;")?;
+        self.checkpoint()
+    }
+
+    /// Empties the side file, where deleted text stays until then.
+    pub fn checkpoint(&self) -> Result<()> {
+        let busy: bool = self
+            .db
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))?;
+        if busy {
+            return Err(Error::State(
+                "another program is reading the file, so erased text is still beside it".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Marks every tool install that `undo` would still act on as undone.
+    pub fn tools_erased(&self) -> Result<()> {
+        self.db.execute(
+            "UPDATE entries SET undone=1 WHERE tool='tool.install' AND undone=0
+             AND (status='done' AND can_undo=1 OR status='interrupted')",
+            [],
+        )?;
         Ok(())
     }
 

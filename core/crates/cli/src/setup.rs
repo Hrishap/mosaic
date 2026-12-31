@@ -7,12 +7,13 @@ use crate::install::{self, Need};
 use crate::{
     ask, at_terminal, load_grants, open_ledger, under_home, with_flags, Outcome, Terminal, BUSY,
 };
+use mosaic_broker::settings::{self, Settings};
 use mosaic_broker::{escape, Approver, Broker, Declined};
 use mosaic_contracts::{Kind, Report, ToolCall, MISE_VERSION};
 use mosaic_executor::mise::Mise;
 use mosaic_executor::tools::{fits, request, want, Choice, Want};
 use mosaic_executor::{sandbox, ExecError, Executor, StepEnv};
-use mosaic_model::Ollama;
+use mosaic_model::{Model, Ollama};
 use mosaic_planner::findings::{scan, Findings, BUILT};
 use mosaic_planner::setup::{alias, detect, is_key, known, plain_version, SetupPlan, Step};
 use mosaic_planner::{Limits, Stop};
@@ -240,20 +241,32 @@ pub fn run(
     run: bool,
     flags: &[(&str, &Path)],
 ) -> Outcome {
+    let Settings { ai, offline } = Settings::load(&settings::path_beside(grants))?;
     let Some((_, scope, _)) = ask::scoped(db, grants, dir)? else {
         return Ok(false);
     };
     let plan = detect(&scope);
-    let mut model = Ollama::new(server, model)?;
+    // None with AI off.
+    let mut model = ai.then(|| Ollama::new(server, model)).transpose()?;
     let limits = Limits {
         rounds: 12,
         time: Duration::from_secs(300),
         ..Limits::default()
     };
-    let found = scan(&mut model, &scope, &limits, &mut |line| say!("{line}"));
+    let found = model
+        .as_mut()
+        .map(|model| scan(model, &scope, &limits, &mut |line| say!("{line}")));
     // Without a usable HOME, `run_steps` refuses.
     let home = under_home("").and_then(|home| fs::canonicalize(home).ok());
-    for line in render(&plan, &found, scope.dir(), run, home.as_deref()) {
+    let lines = render(
+        &plan,
+        found.as_ref(),
+        scope.dir(),
+        run,
+        home.as_deref(),
+        offline,
+    );
+    for line in lines {
         // Much of this is from the project's files.
         say!("{}", escape(line.as_bytes()));
     }
@@ -268,6 +281,7 @@ pub fn run(
         scope.dir(),
         &plan,
         flags,
+        offline,
         &mut approved,
         &mut failure,
     );
@@ -276,7 +290,8 @@ pub fn run(
     }
     // Here the ledger is no longer locked, however long the model takes.
     if let Some(failure) = failure {
-        explain(&failure, &mut model, &scope, &search_path(scope.dir()));
+        let model = model.as_mut().map(|model| model as &mut dyn Model);
+        explain(&failure, model, &scope, &search_path(scope.dir()));
     }
     outcome
 }
@@ -390,13 +405,15 @@ fn tool_install(dir: &Path, tool: &str, version: &str) -> ToolCall {
 
 /// Every check that can fail comes before the first prompt, and runs nothing.
 /// `approved` is set once something was done after a yes, and `failure` when a
-/// step or an install fails.
+/// step or an install fails. `offline` is what the plan was printed with.
+#[allow(clippy::too_many_arguments)] // two are results, the rest what `run` was given
 fn run_steps(
     db: &Path,
     grants: &Path,
     dir: &Path,
     plan: &SetupPlan,
     flags: &[(&str, &Path)],
+    offline: bool,
     approved: &mut bool,
     failure: &mut Option<Failure>,
 ) -> Outcome {
@@ -453,6 +470,27 @@ fn run_steps(
         })
         .collect();
     let (mut tools, lookups) = install::split(plan, &needs, mise.tools());
+    // Loaded before any plan, so that offline is said in setup's own words. The
+    // broker refuses these calls too.
+    let Some(mut g) = load_grants(grants, db)? else {
+        return Ok(false);
+    };
+    // Turned off since the plan said "blocked", it still blocks this run.
+    g.set_offline(offline || g.offline());
+    if g.offline() {
+        let mut names: Vec<String> = lookups.iter().map(|l| l.name.clone()).collect();
+        let network = steps.iter().enumerate().filter(|(_, s)| s.network);
+        names.extend(network.map(|(i, s)| format!("step {} ({})", i + 1, s.argv.join(" "))));
+        if !names.is_empty() {
+            complain!(
+                "mosaic: offline is on, and these need the network: {}; nothing was run. \
+                 Turn it off with: {}",
+                escape(names.join(", ").as_bytes()),
+                with_flags("mosaic privacy offline off".into(), flags)
+            );
+            return Ok(false);
+        }
+    }
     let looked_up = !lookups.is_empty();
     let fetch = looked_up && !mise.present();
     if fetch {
@@ -460,9 +498,6 @@ fn run_steps(
     }
     // Planned once before the ledger is made, so a refusal leaves no file. The
     // grants do not depend on the versions, which are not known yet.
-    let Some(g) = load_grants(grants, db)? else {
-        return Ok(false);
-    };
     let fetched = fetch.then(|| tool_install(dir, "mise", MISE_VERSION));
     let unknown = lookups.iter().map(|l| tool_install(dir, &l.name, "0"));
     Broker::new(g).plan(
@@ -787,10 +822,11 @@ fn sandbox_path(all: &[PathBuf], home: &Path) -> Vec<PathBuf> {
 /// `home` is None without a usable HOME.
 fn render(
     plan: &SetupPlan,
-    found: &Findings,
+    found: Option<&Findings>,
     dir: &Path,
     run: bool,
     sandbox_home: Option<&Path>,
+    offline: bool,
 ) -> Vec<String> {
     // Only when the steps are about to run does what the sandbox sees count.
     let sandbox = sandbox_home.filter(|_| run);
@@ -810,7 +846,8 @@ fn render(
         Some(tools) => install::split(plan, &needs_of, tools),
         None => Default::default(),
     };
-    let pending = runs && !lookups.is_empty();
+    // Offline, nothing is looked up, so the copies there are have the last word.
+    let pending = runs && !lookups.is_empty() && !offline;
     let ours = if pending { Vec::new() } else { ours };
     for (tool, need) in plan.tools.iter().zip(needs_of) {
         let Need {
@@ -870,9 +907,15 @@ fn render(
             if unseen {
                 how.push_str(", not visible in the sandbox");
             }
-            if runs && choice == Some(Choice::Install) {
-                how.push_str("; --run installs it");
-            } else if install {
+            let by_run = runs && choice == Some(Choice::Install);
+            if by_run {
+                how.push_str(match offline {
+                    true => "; not installed: offline is on",
+                    false => "; --run installs it",
+                });
+            }
+            // Offline, what `--run` would install is left to the person.
+            if (by_run && offline) || (!by_run && install) {
                 for_you.push(format!("  Install {name}"));
             }
         }
@@ -884,10 +927,10 @@ fn render(
         .enumerate()
         .map(|(i, step)| {
             let what = format!("{}. {}", i + 1, step.argv.join(" "));
-            let how = if step.network {
-                "network, cannot be undone"
-            } else {
-                "cannot be undone"
+            let how = match (step.network, offline) {
+                (true, true) => "needs network, blocked: offline is on",
+                (true, false) => "network, cannot be undone",
+                (false, _) => "cannot be undone",
             };
             let mut line = row(&what, how, &step.source);
             // The editable install (`-e .`) has not been.
@@ -914,7 +957,9 @@ fn render(
         };
         for_you.push(format!("  Start with: {argv}  ({}){later}", start.source));
     }
-    suggested(plan, found, dir, &all, &mut needs, &mut for_you);
+    if let Some(found) = found {
+        suggested(plan, found, dir, &all, &mut needs, &mut for_you);
+    }
     let mut unknown = Vec::new();
     if plan.tools.is_empty() && plan.steps.is_empty() && plan.settings.is_empty() {
         let here = match plan.nested {
@@ -926,7 +971,8 @@ fn render(
         ));
     }
     unknown.extend(plan.undetermined.iter().cloned());
-    unknown.extend(not_checked(found));
+    let ai_off = || vec!["AI is off: README, Dockerfile and code were not checked".into()];
+    unknown.extend(found.map_or_else(ai_off, not_checked));
     let unknown = unknown.iter().map(|note| format!("  {note}")).collect();
 
     let mut lines = Vec::new();

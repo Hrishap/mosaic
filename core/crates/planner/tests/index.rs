@@ -3,7 +3,7 @@ mod common;
 use common::pdf;
 use mosaic_broker::escape;
 use mosaic_broker::grants::Grants;
-use mosaic_planner::index::{exclusions, path_beside, Folder, Index, Results, State};
+use mosaic_planner::index::{exclusions, path_beside, stats, Folder, Index, Results, State, Stats};
 use mosaic_planner::scope::Refusal;
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -889,4 +889,28 @@ fn partial_matches_stop_at_20_files_and_say_so() {
     let got = index.search_or_partial(&fx.all(), &fx.ledger, "rent zebra");
     let got = got.unwrap();
     assert_eq!((got.hits.len(), got.more), (20, true));
+}
+
+#[test]
+fn stats_counts_without_changing_the_file() {
+    let fx = Fx::new();
+    let db = path_beside(&fx.ledger);
+    assert_eq!(stats(&db).unwrap(), None);
+    assert!(!db.exists());
+    fx.write("a.txt", "rent\n");
+    // Skipped, so not counted.
+    fx.write("b.bin", [0u8, 1, 2]);
+    fx.add(&mut fx.index());
+    fx.write("c.txt", "not yet indexed\n");
+    let before = fs::read(&db).unwrap();
+    let got = stats(&db).unwrap();
+    assert_eq!(
+        got,
+        Some(Stats {
+            excluded: 0,
+            folders: 1,
+            files: 1
+        })
+    );
+    assert!(fs::read(&db).unwrap() == before);
 }

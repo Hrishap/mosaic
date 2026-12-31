@@ -1,7 +1,7 @@
 //! The `snapshots` table, kept in the ledger database file.
 
 use crate::{Error, Snapshot, VERSION};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OpenFlags};
 use serde_json::Value;
 use std::fmt;
 use std::path::Path;
@@ -54,6 +54,7 @@ fn decode(data: &str) -> Result<Snapshot, Error> {
 
 impl Store {
     pub fn open(db: &Path) -> Result<Store, Error> {
+        mosaic_contracts::owner_only(db).map_err(|e| Error::Io(db.into(), e))?;
         let db = Connection::open(db)?;
         db.busy_timeout(Duration::from_secs(5))?;
         db.execute_batch(
@@ -67,12 +68,41 @@ impl Store {
         Ok(Store { db })
     }
 
+    /// Every snapshot, changing nothing: the file is opened read-only, and one
+    /// without the table holds none.
+    pub fn read(db: &Path) -> Result<Vec<Stored>, Error> {
+        let uri = mosaic_contracts::read_uri(db).map_err(|e| Error::Io(db.into(), e))?;
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
+        let db = Connection::open_with_flags(uri, flags)?;
+        db.busy_timeout(Duration::from_secs(5))?;
+        if !db.table_exists(None, "snapshots")? {
+            return Ok(Vec::new());
+        }
+        Store { db }.list()
+    }
+
     pub fn save(&self, name: &str, time: i64, s: &Snapshot) -> Result<SnapId, Error> {
         self.db.execute(
             "INSERT INTO snapshots (name, time, data) VALUES (?, ?, ?)",
             params![name, time, serde_json::to_string(s)?],
         )?;
         Ok(SnapId(self.db.last_insert_rowid() as u64))
+    }
+
+    /// Deletes every snapshot so that no byte of it is left in the file or
+    /// beside it. Numbers are not reused.
+    pub fn erase(&self) -> Result<(), Error> {
+        self.db
+            .execute_batch("PRAGMA secure_delete = ON; DELETE FROM snapshots; VACUUM;")?;
+        let busy: bool = self
+            .db
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))?;
+        if busy {
+            return Err(Error::Refused(
+                "another program is reading the file, so erased text is still beside it".into(),
+            ));
+        }
+        Ok(())
     }
 
     /// Oldest first.

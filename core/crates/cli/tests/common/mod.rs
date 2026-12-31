@@ -10,6 +10,8 @@ use std::net::TcpListener;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::Path;
 use std::process::{ChildStdout, Command, Output, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::thread;
 
 const PROMPT: &str = "Type yes to approve: ";
@@ -188,6 +190,22 @@ pub fn fake_held(
         }
     });
     (addr, received)
+}
+
+/// A model server that only counts the connections made to it, and closes each.
+pub fn unanswered() -> (String, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let count = Arc::new(AtomicUsize::new(0));
+    let counted = count.clone();
+    thread::spawn(move || {
+        for connection in listener.incoming() {
+            // Before the close, so a client that waits for it is already counted.
+            counted.fetch_add(1, Ordering::SeqCst);
+            drop(connection);
+        }
+    });
+    (addr, count)
 }
 
 pub fn says(text: &str) -> String {

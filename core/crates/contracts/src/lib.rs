@@ -8,7 +8,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::ffi::OsString;
+use std::fs;
+use std::io::{self, ErrorKind};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 mod action;
@@ -17,6 +20,66 @@ mod report;
 pub use action::{action_tool, parse_action, ActionCall, ACTION_TOOLS};
 pub use read::{parse_read, read_tool, ReadCall, READ_TOOLS};
 pub use report::{parse_report, report_tool, Kind, Report, REPORT_TOOLS};
+
+/// Makes the database `db`, before SQLite would, readable by its owner only,
+/// and takes the rights of group and others off it and its sidecars. Anything
+/// but a regular file is left alone, as is a sidecar that is a link.
+pub fn owner_only(db: &Path) -> io::Result<()> {
+    // A database that is there is never opened here: closing that handle would
+    // drop the locks SQLite holds on it in this process.
+    if !db.exists() {
+        let mut options = fs::File::options();
+        options.append(true).create(true).mode(0o600).open(db)?;
+    }
+    // SQLite puts the sidecars beside the file a linked database points to.
+    let db = db.canonicalize()?;
+    if !fs::metadata(&db)?.is_file() {
+        return Ok(());
+    }
+    for suffix in ["", "-wal", "-shm", "-journal"] {
+        let mut name = OsString::from(&db);
+        name.push(suffix);
+        let mode = match fs::symlink_metadata(&name) {
+            Ok(meta) if meta.is_symlink() => continue,
+            Ok(meta) => meta.permissions().mode(),
+            Err(e) if e.kind() == ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
+        };
+        if mode & 0o077 != 0 {
+            match fs::set_permissions(&name, fs::Permissions::from_mode(mode & !0o077)) {
+                // SQLite removes a sidecar when the last connection closes.
+                Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
+                _ => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+/// What to open, read-only and as a URI, to read the database `db` and leave
+/// nothing behind: SQLite makes the sidecars of a WAL database even to read it.
+// shortcut: with no sidecar it is read as immutable, so a write that starts in
+// the middle of the read can show as an error or an old count; show again.
+pub fn read_uri(db: &Path) -> io::Result<String> {
+    let db = db.canonicalize()?;
+    let mut uri = String::from("file:");
+    for &b in db.as_os_str().as_bytes() {
+        if b.is_ascii_alphanumeric() || b"/._-".contains(&b) {
+            uri.push(char::from(b));
+        } else {
+            uri.push_str(&format!("%{b:02x}"));
+        }
+    }
+    let beside = |suffix| {
+        let mut name = OsString::from(&db);
+        name.push(suffix);
+        Path::new(&name).try_exists()
+    };
+    if !beside("-wal")? && !beside("-journal")? {
+        uri.push_str("?immutable=1");
+    }
+    Ok(uri)
+}
 
 /// The download limit for one tool, as the prompt says it and mise enforces it.
 pub const TOOL_LIMIT: u64 = 1_000_000_000;

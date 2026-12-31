@@ -6,6 +6,7 @@
 
 use clap::{Args, Parser, Subcommand};
 use mosaic_broker::grants::{Grants, LoadError};
+use mosaic_broker::settings::{self, Settings, SettingsError};
 use mosaic_broker::{escape, render_prompt, Approver, Broker, Plan, PlanError};
 use mosaic_contracts::{GroupId, ToolCall};
 use mosaic_executor::mise::Mise;
@@ -40,6 +41,7 @@ mod explain;
 mod guard;
 mod index;
 mod install;
+mod privacy;
 mod setup;
 mod snapshot;
 
@@ -79,6 +81,11 @@ enum Cmd {
     Search {
         #[arg(required = true)]
         words: Vec<String>,
+    },
+    /// Choose what MOSAIC may use
+    Privacy {
+        #[command(subcommand)]
+        command: Option<privacy::PrivacyCmd>,
     },
     /// List recorded actions
     History,
@@ -161,7 +168,9 @@ fn main() -> ExitCode {
         Err(e) => {
             let text = e.to_string();
             // TOML errors point at a column, so they need their lines.
-            if matches!(e.downcast_ref(), Some(LoadError::Parse(..))) {
+            if matches!(e.downcast_ref(), Some(LoadError::Parse(..)))
+                || matches!(e.downcast_ref(), Some(SettingsError::Parse(..)))
+            {
                 complain!("mosaic: {}", escape_lines(&text));
             } else {
                 complain!("mosaic: {}", escape(text.as_bytes()));
@@ -226,13 +235,15 @@ fn run(cli: Cli) -> Outcome {
         Cmd::Ask(a) => ask::run(&db, &grants, a, &given),
         Cmd::Index { command } => index::run(&db, &grants, command, &given),
         Cmd::Search { words } => index::search(&db, &grants, &words),
+        Cmd::Privacy { command } => privacy::run(&db, &grants, command, &given),
         Cmd::History => history(&db),
         Cmd::Undo(t) => undo(&db, &grants, t),
     }
 }
 
-/// Grants with the ledger, the index, their SQLite sidecars and the grants file
-/// protected, both the ones in use and the default ones.
+/// Grants with the ledger, the index, their SQLite sidecars, the grants file and
+/// the settings file protected, both the ones in use and the default ones.
+/// Offline is taken from the settings, and is on if they cannot be read.
 /// `None`, already explained, when there is no grants file.
 fn load_grants(path: &Path, db: &Path) -> Result<Option<Grants>, Box<dyn Error>> {
     if matches!(path.try_exists(), Ok(false)) {
@@ -243,7 +254,11 @@ fn load_grants(path: &Path, db: &Path) -> Result<Option<Grants>, Box<dyn Error>>
         return Ok(None);
     }
     let mut g = Grants::load(path)?;
+    let own = settings::path_beside(path);
+    g.set_offline(Settings::load(&own).map_or(true, |s| s.offline));
+    g.protect_absent_ok(own);
     if let Some(p) = under_home(DEFAULT_GRANTS) {
+        g.protect_absent_ok(settings::path_beside(&p));
         g.protect_absent_ok(p);
     }
     for db in [Some(db.to_path_buf()), under_home(DEFAULT_LEDGER)]
@@ -278,25 +293,36 @@ fn open_ledger(db: &Path) -> Result<Store, Box<dyn Error>> {
         fs::create_dir_all(dir)?;
     }
     let ledger = Ledger::open(db)?;
+    let lock = lock_ledger(db)?;
+    if lock.is_some() {
+        recover(&ledger)?;
+    }
+    Ok(Store { ledger, lock })
+}
+
+/// The lock of the ledger at `db`, which must be there; `None` if it is held.
+fn lock_ledger(db: &Path) -> Result<Option<File>, Box<dyn Error>> {
     // Lock the folder, not the database: closing a second handle on the
     // database would drop SQLite's own locks.
     let real = fs::canonicalize(db)?;
     let dir = File::open(real.parent().ok_or("the ledger has no folder")?)?;
-    let lock = match dir.try_lock() {
-        Ok(()) => Some(dir),
-        Err(TryLockError::WouldBlock) => None,
-        Err(TryLockError::Error(e)) => return Err(e.into()),
-    };
-    if lock.is_some() {
-        for e in ledger.recover_interrupted()? {
-            say!(
-                "interrupted: {} {} (not retried; check the files yourself)",
-                e.id,
-                describe(&e.args)
-            );
-        }
+    match dir.try_lock() {
+        Ok(()) => Ok(Some(dir)),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(e)) => Err(e.into()),
     }
-    Ok(Store { ledger, lock })
+}
+
+/// Marks and prints what a crash left unfinished. Only under the lock.
+fn recover(ledger: &Ledger) -> Result<(), Box<dyn Error>> {
+    for e in ledger.recover_interrupted()? {
+        say!(
+            "interrupted: {} {} (not retried; check the files yourself)",
+            e.id,
+            describe(&e.args)
+        );
+    }
+    Ok(())
 }
 
 const BUSY: &str = "another mosaic is using this ledger; try again when it has finished";

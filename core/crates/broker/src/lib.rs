@@ -2,6 +2,7 @@
 
 pub mod grants;
 mod plan;
+pub mod settings;
 mod token;
 
 pub use plan::{escape, needs_approval, next_group, render_prompt, Plan, PlanError, PlanItem};
