@@ -140,7 +140,8 @@ It needs `read` in the grants file:
     [grants]
     read = ["/home/you/project"]
 
-and [Ollama](https://ollama.com) on this machine, with cloud models off:
+and [Ollama](https://ollama.com) on this machine, with cloud models off (`ask`
+refuses while [AI is off](#privacy)):
 
     OLLAMA_NO_CLOUD=1 ollama serve
     ollama pull qwen3.5:4b          # once
@@ -234,7 +235,9 @@ on `DIR`.
   folder and the files it asks to read. What it finds is listed as
   `suggested by AI, check this` and can be wrong or incomplete; it never adds a
   step. A setting that the cited file does not name is left out. A dependency
-  it does not name is listed as such and gets no install line.
+  it does not name is listed as such and gets no install line. With
+  [AI off](#privacy) no model is contacted; with [offline on](#privacy) `--run`
+  refuses whatever needs the network.
 - The search of the whole folder stops after 30 seconds and skips excluded
   files, files ending in `.env` and folders named `target`, `vendor`, `dist` or
   `build`.
@@ -342,6 +345,66 @@ needs no admin rights. The system's copy is not touched.
   is undone through the later one, whose project folder must also be there and
   granted. It looks under the current `HOME`:
   run with another one, it marks the install undone without removing it.
+
+## Privacy
+
+    cargo run -p mosaic-cli -- privacy                  # show; changes nothing
+    cargo run -p mosaic-cli -- privacy ai off           # or: ai on
+    cargo run -p mosaic-cli -- privacy offline on       # or: offline off
+    cargo run -p mosaic-cli -- privacy erase index      # asks at a terminal
+
+`privacy` alone shows both switches, what the model can be given, and what is
+kept, where and how large. It contacts no model, opens no project file and does
+not refresh the index. A part it cannot read says so and the exit code is 1.
+
+The switches are saved in `settings.toml` beside the grants file
+(`~/.config/mosaic/settings.toml`; `--grants` moves both). With no file, AI is on
+and offline is off. No tool call may touch the file. A switch is read when a
+command starts, so it does not stop one that is running. If the file cannot be
+read or holds an unknown key, `ask`, `setup` and the switches stop with an error,
+and other commands treat offline as on.
+
+- **AI off:** no connection is made to the model server. `ask` refuses, `setup`
+  plans from known files alone and says so, and a failed step is explained only
+  if it has a known cause.
+- **Offline on:** `setup` marks what needs the network. `setup --run` stops
+  before the first prompt if a step or an install needs it, and runs nothing.
+  `undo` still works, installed tools included, and so does `ask`, as the model
+  is on this computer.
+
+Offline is MOSAIC declining to use the network, not a wall around it. It does
+not cover:
+
+- on WSL or in a virtual machine, a step marked as using no network can still
+  reach services on the host;
+- Ollama is another program, with its own network behaviour;
+- `setup` asks installed tools for their version outside the sandbox, where a
+  version manager's stand-in could go online by itself. The known ones are told
+  not to.
+
+`privacy erase` takes `index`, `history`, `snapshots`, `caches`, `tools` or
+`all`. It needs a terminal and the exact word `yes`; no flag skips that, and it
+cannot be undone.
+
+| Name | Erases |
+|---|---|
+| `index` | The indexed text and the folder list, as `index delete` does |
+| `history` | Every recorded action, so none of them can be undone any more |
+| `snapshots` | Every saved snapshot; your projects are not touched |
+| `caches` | `~/.cache/mosaic`: setup's downloads and logins that steps saved there |
+| `tools` | The tools MOSAIC installed, and mise; projects that use them stop working until setup runs again |
+| `all` | All five |
+
+- The grants file, the switches, your index exclusions and your own files stay.
+- It refuses while `apply`, `undo` or `setup --run` holds the same ledger. A run
+  started with another `--ledger` is not noticed: stop it first.
+- A link inside an erased folder is removed, not followed. A cache, tools or mise
+  folder that is itself a link is refused, but a link higher up, such as at
+  `~/.local/share/mosaic`, is followed.
+- `all` goes on after a part fails, says which were not erased and exits 1.
+- **Backups and old blocks on the disk are out of reach.**
+
+Nothing MOSAIC keeps is encrypted.
 
 ## Setup
 
