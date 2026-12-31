@@ -6,6 +6,7 @@
 
 use clap::{Args, Parser, Subcommand};
 use mosaic_broker::grants::{Grants, LoadError};
+use mosaic_broker::settings::{self, Settings, SettingsError};
 use mosaic_broker::{escape, render_prompt, Approver, Broker, Plan, PlanError};
 use mosaic_contracts::{GroupId, ToolCall};
 use mosaic_executor::mise::Mise;
@@ -40,6 +41,7 @@ mod explain;
 mod guard;
 mod index;
 mod install;
+mod privacy;
 mod setup;
 mod snapshot;
 
@@ -79,6 +81,11 @@ enum Cmd {
     Search {
         #[arg(required = true)]
         words: Vec<String>,
+    },
+    /// Choose what MOSAIC may use
+    Privacy {
+        #[command(subcommand)]
+        command: Option<privacy::PrivacyCmd>,
     },
     /// List recorded actions
     History,
@@ -161,7 +168,9 @@ fn main() -> ExitCode {
         Err(e) => {
             let text = e.to_string();
             // TOML errors point at a column, so they need their lines.
-            if matches!(e.downcast_ref(), Some(LoadError::Parse(..))) {
+            if matches!(e.downcast_ref(), Some(LoadError::Parse(..)))
+                || matches!(e.downcast_ref(), Some(SettingsError::Parse(..)))
+            {
                 complain!("mosaic: {}", escape_lines(&text));
             } else {
                 complain!("mosaic: {}", escape(text.as_bytes()));
@@ -226,13 +235,15 @@ fn run(cli: Cli) -> Outcome {
         Cmd::Ask(a) => ask::run(&db, &grants, a, &given),
         Cmd::Index { command } => index::run(&db, &grants, command, &given),
         Cmd::Search { words } => index::search(&db, &grants, &words),
+        Cmd::Privacy { command } => privacy::run(&grants, command, &given),
         Cmd::History => history(&db),
         Cmd::Undo(t) => undo(&db, &grants, t),
     }
 }
 
-/// Grants with the ledger, the index, their SQLite sidecars and the grants file
-/// protected, both the ones in use and the default ones.
+/// Grants with the ledger, the index, their SQLite sidecars, the grants file and
+/// the settings file protected, both the ones in use and the default ones.
+/// Offline is taken from the settings, and is on if they cannot be read.
 /// `None`, already explained, when there is no grants file.
 fn load_grants(path: &Path, db: &Path) -> Result<Option<Grants>, Box<dyn Error>> {
     if matches!(path.try_exists(), Ok(false)) {
@@ -243,7 +254,11 @@ fn load_grants(path: &Path, db: &Path) -> Result<Option<Grants>, Box<dyn Error>>
         return Ok(None);
     }
     let mut g = Grants::load(path)?;
+    let own = settings::path_beside(path);
+    g.set_offline(Settings::load(&own).map_or(true, |s| s.offline));
+    g.protect_absent_ok(own);
     if let Some(p) = under_home(DEFAULT_GRANTS) {
+        g.protect_absent_ok(settings::path_beside(&p));
         g.protect_absent_ok(p);
     }
     for db in [Some(db.to_path_buf()), under_home(DEFAULT_LEDGER)]

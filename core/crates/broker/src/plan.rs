@@ -22,6 +22,8 @@ pub enum PlanError {
     SelfMove(PathBuf),
     #[error("destination {0} is inside its own source")]
     DestInsideSource(PathBuf),
+    #[error("call {0} needs the network, and offline is on")]
+    Offline(usize),
 }
 
 #[derive(Debug)]
@@ -156,6 +158,9 @@ pub(crate) fn plan(grants: &Grants, calls: Vec<ToolCall>) -> Result<Plan, PlanEr
     let mut items = Vec::new();
     for (i, call) in calls.into_iter().enumerate() {
         let class = call.class();
+        if grants.offline() && class == Class::External {
+            return Err(PlanError::Offline(i));
+        }
         // The approved call, the prompt and the conflict checks all use these paths.
         let call = canonicalise(grants, &call).map_err(|d| PlanError::Denied(i, d))?;
         let paths = match &call {
